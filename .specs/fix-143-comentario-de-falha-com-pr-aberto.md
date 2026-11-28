@@ -1,6 +1,6 @@
 # O aviso de falha do agente de issues continua na issue depois que uma nova tentativa abre o pull request
 
-> Status: em-andamento
+> Status: resolvida (correção aprovada pelo reviewer, sem achado bloqueante)
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/143-comentario-de-falha-com-pr-aberto
@@ -77,6 +77,7 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - Mudar o texto dos avisos de cada desfecho além da linha de resolvido: a issue só trata do aviso de falha que fica para trás.
 - Mudar como a execução escolhe a issue, abre o pull request ou trata o limite de uso (assunto da #100).
 - Tratar avisos de falha antigos, sem marca: ficam como estão, por decisão do usuário (RN-08a).
+- Exportar e reaproveitar a busca paginada de comentários que já existe no script de seleção de issues: sugestão opcional do reviewer, sem decisão.
 - Mudar a configuração do workflow além do necessário: o job já tem permissão de escrita em issues e já conhece o número da issue.
 
 ## Plano de execução
