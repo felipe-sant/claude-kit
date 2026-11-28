@@ -35,9 +35,18 @@ test('o hook de pre-commit roda o sync e adiciona o .claude ao commit', () => {
   assert.match(claude, /npm run sync/)
 })
 
+test('o hook e a conferência de sincronia tratam só o arquivo de contribuição como gerado do GitHub', () => {
+  const hook = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'pre-commit'), 'utf8')
+  const checkSync = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'check-sync.js'), 'utf8')
+
+  assert.match(hook, /\.github\/CONTRIBUTING\.md/)
+  assert.doesNotMatch(hook, /git add [^\n]*\.github(\s|$)/)
+  assert.match(checkSync, /GENERATED_PATHS = \[[^\]]*'\.github\/CONTRIBUTING\.md'/)
+})
+
 const { spawnSync } = require('node:child_process')
 
-const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json']
+const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md']
 const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', 'package.json']
 const refusalHint = 'npm run sync'
 
@@ -105,6 +114,15 @@ function commitWithScratch(repo, ...args) {
 function head(repo) {
   return git(repo, 'rev-parse', 'HEAD').stdout.trim()
 }
+
+test('commit sem caminhos passa quando o arquivo de contribuição ainda não existe', () => {
+  const repo = makeHookedRepo()
+  appendLine(repo, 'README.md', 'linha nova')
+  git(repo, 'add', 'README.md')
+  const result = git(repo, 'commit', '-m', 'Altera texto')
+  assert.equal(result.status, 0, result.output)
+  assert.deepEqual(committedFiles(repo), ['README.md'])
+})
 
 test('commit por caminho só da fonte alterada é recusado e nada é commitado', () => {
   const repo = makeHookedRepo()
