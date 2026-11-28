@@ -31,7 +31,7 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 | `--check` | Confere se o catálogo e os perfis estão consistentes. |
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
 
-Perfis (`--profile`), todos com as nove regras gerais e as skills gerais:
+Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
 
 - `default`: o time completo.
 - `frontend`: `dev-frontend`, `dev-fullstack` e `dev-doc`, com `designer`.
@@ -53,6 +53,8 @@ Regras (9 gerais e as de cada stack, incluindo a `i18n-standard`, de textos de i
 
 ### Subagentes ou time de agentes
 
+Mais detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Subagentes-ou-time-de-agentes).
+
 Por padrão o time roda com subagentes. O time de agentes é opcional e experimental: ligue com `npx ai-sync --teams` (no clone do `claude-kit`, `node bin/ai-sync.js --teams`) e desligue com `--no-teams`. O `ai-sync` nunca o liga sozinho.
 
 ### Commits, coautoria e `.env`
@@ -72,6 +74,8 @@ Os ganchos não dependem de arquivos do projeto. Para desligá-los sem editar ar
 
 ## Contribuir
 
+A estrutura do repositório e o hook de commit estão na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Contribuir), e o fluxo de versão, em [Versão e publicação](https://github.com/felipe-sant/claude-kit/wiki/Versao-e-publicacao).
+
 Todo pull request traz uma nota de mudança (changeset) em `.changeset/`, com nome livre e único. Use `npm run changeset`, ou crie o arquivo à mão. Para documentação, textos, CI e testes, a nota é vazia (`npm run changeset -- --empty`).
 
 | Tipo | Quando |
@@ -82,4 +86,4 @@ Todo pull request traz uma nota de mudança (changeset) em `.changeset/`, com no
 
 Para testar uma mudança em outro repositório antes de publicar: `node bin/ai-sync.js /caminho/do/repo`.
 
-A documentação detalhada está sendo levada para a wiki do repositório: acompanhe na [issue #113](https://github.com/felipe-sant/claude-kit/issues/113).
+A documentação detalhada está na [wiki do repositório](https://github.com/felipe-sant/claude-kit/wiki).
