@@ -19,7 +19,12 @@
     "review-standard",
     "feedback-standard",
     "pull-request-standard",
-    "issue-standard"
+    "issue-standard",
+    "react-standard",
+    "react-organization-standard",
+    "style-standard",
+    "frontend-testing-standard",
+    "accessibility-standard"
   ],
   "skills": [
     "team-setup",
@@ -28,7 +33,10 @@
     "code-review",
     "bug-investigation",
     "documentation",
-    "tdd"
+    "tdd",
+    "react-component",
+    "accessibility-audit",
+    "exploratory-qa"
   ],
   "settings": [
     "base",

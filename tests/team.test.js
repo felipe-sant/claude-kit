@@ -446,6 +446,38 @@ test('o reviewer só bloqueia pelo que o código mostra e deixa o que depende de
   assert.match(body('reviewer'), /no que o código mostra.*o que depende de ver a tela \(aparência, foco na prática, leitor de tela\) fica com o `qa` e o `designer`/)
 })
 
+function profileNamed(name) {
+  return JSON.parse(fs.readFileSync(path.join(repoRoot, 'profiles', `${name}.json`), 'utf8'))
+}
+
+function reactItems(group) {
+  return Object.entries(catalog[group])
+    .filter(([, item]) => item.applies.includes('react'))
+    .map(([name]) => name)
+}
+
+for (const file of fs.readdirSync(path.join(repoRoot, 'profiles'))) {
+  const name = file.replace('.json', '')
+  const profile = profileNamed(name)
+  const hasFrontendDev = profile.agents.includes('dev-frontend')
+
+  test(`o perfil ${name} ${hasFrontendDev ? 'leva' : 'não leva'} as regras e skills de React`, () => {
+    for (const group of ['rules', 'skills']) {
+      for (const item of reactItems(group)) {
+        assert.equal(profile[group].includes(item), hasFrontendDev, `${group}/${item} no perfil ${name}`)
+      }
+    }
+  })
+}
+
+test('o README diz que os perfis default e frontend trazem as regras e skills de frontend', () => {
+  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8')
+
+  assert.match(readme, /- `default`: o time completo, com as regras e skills de frontend\./)
+  assert.match(readme, /- `frontend`: .*com as regras e skills de frontend\./)
+  assert.match(readme, /todos com as nove regras gerais e as skills gerais/)
+})
+
 test('o dev-fullstack lê as regras de frontend instaladas antes de implementar e cita as skills de frontend', () => {
   const text = body('dev-fullstack')
 
