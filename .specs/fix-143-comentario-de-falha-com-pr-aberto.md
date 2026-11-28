@@ -1,6 +1,6 @@
 # O aviso de falha do agente de issues continua na issue depois que uma nova tentativa abre o pull request
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/143-comentario-de-falha-com-pr-aberto
@@ -11,14 +11,14 @@ Issue: #143 de felipe-sant/claude-kit.
 ## Comportamento observado
 
 - A cada execução, o agente de issues deixa na issue um comentário de acompanhamento e, ao fim, troca o texto dele pelo desfecho.
-- Quando a execução falha (o agente falhou, o limite de uso do Claude foi atingido, o pull request não foi aberto ou o agente desistiu sem explicar), o comentário passa a dizer que houve falha.
+- Quando a execução falha (o agente falhou, o limite de uso do Claude foi atingido, o pull request não foi aberto, o agente desistiu sem explicar ou terminou sem fazer nada), o comentário passa a dizer que houve falha.
 - Se outra execução, no dia seguinte pelo agendamento ou disparada à mão, abre o pull request, ela deixa o próprio aviso de pull request aberto, mas o aviso de falha da execução anterior continua na issue do mesmo jeito.
 - Hoje os avisos de falha não têm nenhuma marca que os identifique, e nenhuma execução olha os avisos das execuções anteriores.
 
 ## Comportamento esperado
 
 - Quem lê a issue entende, sem abrir as execuções, que a falha anterior foi superada e que o pull request saiu numa nova tentativa.
-- O caminho para isso ainda não foi escolhido pelo usuário (ver Dúvidas). A proposta do dev, registrada aqui como ponto de partida, é:
+- O usuário escolheu o caminho proposto pelo dev (marcar a falha antiga como resolvida):
   - todo aviso de falha passa a levar uma marca invisível, própria de falha, que permite reconhecê-lo depois;
   - quando uma execução abre o pull request, ela procura na mesma issue os avisos de falha com essa marca e edita cada um, sem apagar, acrescentando uma linha que diz que o problema foi resolvido numa nova tentativa, com o link do pull request;
   - o aviso de pull request aberto da execução nova continua como está.
@@ -48,20 +48,21 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 ## Regras
 
 - RN-01: Depois que uma nova tentativa abre o pull request, a issue não pode dar a entender que o agente falhou sem dizer que a falha foi superada. Fonte: issue #143 (usuário).
-- RN-02: Todo aviso de falha passa a ser reconhecível pela automação por uma marca invisível, que não aparece para quem lê. Fonte: proposta do dev, a confirmar pelo usuário.
-- RN-03: Contam como falha: o agente falhou, o limite de uso do Claude foi atingido, o pull request não foi aberto e o agente desistiu sem fazer a mudança por comandos barrados. Fonte: proposta do dev, a confirmar pelo usuário (inclusão do limite de uso e do caso "terminou sem fazer nada" estão em Dúvidas).
-- RN-04: Quando uma execução abre o pull request, cada aviso de falha anterior marcado, da mesma issue, é editado (não apagado, para manter o histórico) com uma linha dizendo que o problema foi resolvido numa nova tentativa e com o link do pull request. Fonte: proposta do dev, a confirmar pelo usuário.
+- RN-02: Todo aviso de falha passa a ser reconhecível pela automação por uma marca invisível, que não aparece para quem lê. Fonte: proposta do dev, aprovada pelo usuário.
+- RN-03: Contam como falha: o agente falhou, o limite de uso do Claude foi atingido (parada da #100), o pull request não foi aberto, o agente desistiu sem fazer a mudança por comandos barrados, e o agente terminou sem fazer nada, sem criar branch e sem explicar. Fonte: proposta do dev e decisão do usuário.
+- RN-04: Quando uma execução abre o pull request, cada aviso de falha anterior marcado, da mesma issue, é editado (não apagado, para manter o histórico) com uma linha dizendo que o problema foi resolvido numa nova tentativa e com o link do pull request. Fonte: proposta do dev e decisão do usuário (editar, nunca apagar).
 - RN-05: Um aviso de falha já marcado como resolvido nunca é editado de novo. Fonte: proposta do dev.
-- RN-06: Só os avisos escritos pela própria automação são considerados; um comentário de outra pessoa com a mesma marca é ignorado. Fonte: proposta do dev (segurança), a confirmar pelo usuário.
+- RN-06: Só os avisos escritos pela própria automação são considerados; um comentário de outra pessoa com a mesma marca é ignorado. Fonte: proposta do dev (segurança), aprovada com o caminho escolhido pelo usuário.
 - RN-07: Falha ao procurar ou editar os avisos antigos nunca derruba a execução nem impede o aviso de pull request aberto: vira só um aviso no registro da execução. Fonte: proposta do dev, seguindo o comportamento atual do acompanhamento.
+- RN-08a: Avisos de falha anteriores a esta correção, sem marca, ficam como estão. Fonte: decisão do usuário.
 - RN-08: O aviso de pull request aberto, os avisos dos demais desfechos e a remoção do acompanhamento quando o agente já explicou em comentário continuam como hoje. Fonte: comportamento atual.
 
 ## Critérios de aceite
 
 - CA-01: QUANDO uma execução termina em falha do agente, com ou sem comandos barrados, ENTÃO o sistema DEVE deixar o aviso de falha com a marca de falha, sem mudar o texto que o leitor vê. (RN-02, RN-03)
-- CA-02: QUANDO uma execução termina porque o limite de uso foi atingido ENTÃO o sistema DEVE deixar o aviso com a marca de falha (se o usuário confirmar que o limite de uso entra). (RN-02, RN-03)
-- CA-03: QUANDO o agente termina mas o pull request não é aberto, ou ele desiste por comandos barrados, ENTÃO o sistema DEVE deixar o aviso com a marca de falha. (RN-02, RN-03)
-- CA-04: QUANDO a execução abre o pull request, ou o agente explica o motivo em comentário, ou termina sem fazer nada ENTÃO o sistema DEVE deixar o aviso sem a marca de falha (o último caso depende da resposta em Dúvidas). (RN-03, RN-08)
+- CA-02: QUANDO uma execução termina porque o limite de uso foi atingido ENTÃO o sistema DEVE deixar o aviso com a marca de falha. (RN-02, RN-03)
+- CA-03: QUANDO o agente termina mas o pull request não é aberto, ele desiste por comandos barrados, ou termina sem fazer nada, sem criar branch e sem explicar, ENTÃO o sistema DEVE deixar o aviso com a marca de falha. (RN-02, RN-03)
+- CA-04: QUANDO a execução abre o pull request, ou o agente explica o motivo em comentário ENTÃO o sistema DEVE deixar o aviso sem a marca de falha. (RN-03, RN-08)
 - CA-05: QUANDO uma execução abre o pull request e a issue tem um ou mais avisos de falha marcados de execuções anteriores ENTÃO o sistema DEVE editar cada um, mantendo o texto original e acrescentando a linha de resolvido numa nova tentativa com o link do pull request. (RN-01, RN-04)
 - CA-06: QUANDO a issue tem um aviso de falha já marcado como resolvido ENTÃO o sistema NÃO DEVE editá-lo de novo. (RN-05)
 - CA-07: QUANDO a issue tem um comentário com a marca de falha escrito por outra conta que não a da automação ENTÃO o sistema NÃO DEVE editá-lo. (RN-06)
@@ -69,13 +70,13 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - CA-09: QUANDO a busca ou a edição de um aviso antigo falha no GitHub ENTÃO o sistema DEVE registrar só um aviso, seguir para os demais, terminar a etapa sem erro e manter o aviso de pull request aberto da execução atual. (RN-07)
 - CA-10: QUANDO uma execução termina sem abrir o pull request ENTÃO o sistema NÃO DEVE mexer nos avisos de falha anteriores. (RN-04, RN-08)
 - CA-11: QUANDO os avisos de pull request aberto, de agente que explicou em comentário e dos demais desfechos são gerados ENTÃO o sistema DEVE manter os textos e a remoção do acompanhamento como hoje, e os testes que já existem continuam passando sem alteração. (RN-08)
-- CA-12: QUANDO a issue tem avisos de falha antigos, de antes desta correção e sem marca ENTÃO o sistema DEVE deixá-los como estão (a menos que o usuário decida tratá-los pelo texto, ver Dúvidas). (RN-02)
+- CA-12: QUANDO a issue tem avisos de falha antigos, de antes desta correção e sem marca ENTÃO o sistema DEVE deixá-los como estão. (RN-02, RN-08a)
 
 ## Fora do escopo
 
 - Mudar o texto dos avisos de cada desfecho além da linha de resolvido: a issue só trata do aviso de falha que fica para trás.
 - Mudar como a execução escolhe a issue, abre o pull request ou trata o limite de uso (assunto da #100).
-- Tratar avisos de falha antigos, sem marca, enquanto o usuário não decidir (Dúvidas).
+- Tratar avisos de falha antigos, sem marca: ficam como estão, por decisão do usuário (RN-08a).
 - Mudar a configuração do workflow além do necessário: o job já tem permissão de escrita em issues e já conhece o número da issue.
 
 ## Plano de execução
@@ -83,7 +84,6 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - Fase 1 (sequencial): T1 → T2. Em paralelo com a fase toda: T3 [P].
 - Gate de fase: `npm run lint`, `npm test` (suíte completa), `node bin/ai-sync.js --check` e `actionlint` (o CI roda os três primeiros por npm e o actionlint em job próprio; se o actionlint não estiver instalado localmente, registrar que só o CI o roda). Não há build nem typecheck no projeto.
 - T1 e T2 mexem no mesmo script e no mesmo teste, por isso são sequenciais. Nenhuma tarefa mexe em fonte do conteúdo sincronizado, então o hook de commit não trava entre elas.
-- As tarefas só começam depois que o usuário responder as Dúvidas que mudam o desenho (1 a 4); se o caminho escolhido for outro, esta especificação é atualizada antes.
 
 ## Tarefas
 
@@ -109,7 +109,7 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - Dev: dev-devops.
 - Depende de: T1.
 - Reaproveita: `request` e a paginação usada em `issue-context.js` e `open-pull-request.js`, `fetchWithRetry`, `PR_ISSUE` já disponível no job, o tratamento de erro que só emite `::warning::`, e o dublê de `fetch` dos testes atuais.
-- Atende: RN-01, RN-04, RN-05, RN-06, RN-07, RN-08, CA-05, CA-06, CA-07, CA-08, CA-09, CA-10, CA-12.
+- Atende: RN-01, RN-04, RN-05, RN-06, RN-07, RN-08, RN-08a, CA-05, CA-06, CA-07, CA-08, CA-09, CA-10, CA-12.
 - Pronto quando: os avisos marcados da automação são editados uma única vez, comentários de outras contas, sem marca ou já resolvidos ficam intactos, execução sem pull request não lista comentários, erro do GitHub vira só aviso, cada edição falha isolada não impede as outras nem o aviso da execução atual, e o gate passa.
 - Teste: unitário e com o `fetch` dublado. Falha primeiro: "com pull request aberto o aviso de falha anterior marcado ganha a linha de resolvido com o link do pull request". Depois: já resolvido não é editado, outra conta não é editada, sem marca não é editado, segunda página é lida, erro na listagem ou na edição só gera aviso e o passo termina com sucesso, sem pull request não há listagem.
 - Gate: `npm run lint`, `node --test tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-workflow.test.js`, `node bin/ai-sync.js --check`; `actionlint` só se o workflow for alterado.
@@ -133,12 +133,10 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 
 ## Dúvidas
 
-Para o usuário:
+Nenhuma. Decisões do usuário registradas na aprovação:
 
-1. Qual caminho seguir: (a) só avisar, no comentário da execução nova, que o pull request saiu numa nova tentativa; (b) marcar os avisos de falha anteriores como resolvidos (proposta do dev); ou os dois?
-2. O aviso de falha antigo é editado com uma linha de resolvido (proposta), apagado, ou só marcado de outra forma?
-3. Avisos de falha anteriores a esta correção, sem marca, entram (reconhecidos pelo texto) ou ficam de fora (proposta)?
-4. Vale também para a parada por limite de uso do Claude (proposta: sim)?
-5. O desfecho "terminou sem fazer nada, sem criar branch e sem explicar" conta como falha a ser marcada?
-
-Para o product-owner: nenhuma.
+1. Caminho: marcar a falha antiga como resolvida (proposta do dev).
+2. O aviso de falha antigo é editado, sem apagar, com uma linha dizendo que foi resolvido numa nova tentativa e com o link do pull request.
+3. Avisos de falha anteriores à correção, sem marca, ficam de fora.
+4. Vale também para a parada por limite de uso (#100).
+5. O desfecho "terminou sem fazer nada, sem criar branch e sem explicar" conta como falha a ser marcada.
