@@ -1,6 +1,6 @@
 # Fazer os perfis manuais de frontend instalarem as regras e skills de frontend
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/167-perfis-manuais-levam-regras-de-frontend
@@ -59,7 +59,7 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 ### T1 [P] Incluir o conteúdo de frontend nos perfis de frontend, com teste de guarda
 
 - O quê: os perfis `frontend.json` e `default.json` passam a listar as regras e skills com `applies` `["react"]`, e um teste garante que todo perfil com `dev-frontend` lista esses itens e nenhum perfil sem `dev-frontend` os lista.
-- Onde: `tests/team.test.js` (perto das asserções de perfis, linhas 215 a 340), `profiles/frontend.json`, `profiles/default.json`; se necessário, `tests/ai-sync.test.js` para os cenários de arquivo do usuário e troca de perfil com os perfis reais.
+- Onde: `tests/team.test.js` (perto das asserções de perfis, linhas 215 a 340), `tests/standards.test.js`, `profiles/frontend.json`, `profiles/default.json`; se necessário, `tests/ai-sync.test.js` para os cenários de arquivo do usuário e troca de perfil com os perfis reais.
 - Dev: dev-backend-1
 - Depende de: nada
 - Reaproveita: o loop de perfis e o `catalog` já lidos em `tests/team.test.js`; o teste "cada perfil do repositório aplica em um projeto limpo e roda de novo sem mudar nada" de `tests/ai-sync.test.js` (cobre CA-06 sem mudança); a lógica de conflito e remoção do `bin/ai-sync.js` (`syncFiles`), que não muda; os auxiliares `makeTarget`, `run` e `snapshot` de `tests/helpers.js`.
@@ -68,7 +68,7 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 - Teste: unitário e de integração. Primeiro o teste de guarda, que deve falhar hoje dizendo que `frontend.json` e `default.json` não listam `react-standard` (e os demais); depois os cenários CA-05 e CA-07, que falham enquanto os perfis não listam os itens.
 - Gate: `npm run lint`, `node --test tests/team.test.js tests/ai-sync.test.js` e `node bin/ai-sync.js --check`. Commit por caminhos; o hook regenera o `.claude/` e, como o perfil `tooling` não muda, nada do `.claude/` deve entrar. Se entrar, rodar `npm run sync`, incluir os gerados nos caminhos e avisar no relato.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 4df6b07; 5 falhas antes; gate ok: 793 testes)
 
 ### T2 [P] Atualizar a seção de perfis do README
 
@@ -82,7 +82,7 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 - Teste: unitário, a asserção sobre o README em `tests/team.test.js`; se for estendida para conferir a menção às regras de frontend, ela deve falhar antes da mudança no texto.
 - Gate: `npm run lint` e `node --test tests/team.test.js`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 669101e; README e teste; gate ok: 794 testes)
 
 ### T3 [P] Criar a nota de mudança
 
@@ -96,7 +96,7 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 - Teste: nenhum.
 - Gate: `npm run lint` e `node --test tests/changeset-check-workflow.test.js`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit fc83a20; nota de mudança patch; gate de fase completo ok: lint, testes, --check e npm pack)
 
 ## Dúvidas
 
