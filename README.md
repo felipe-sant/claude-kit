@@ -51,6 +51,8 @@ Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-ki
 
 Regras (9 gerais e as de cada stack, incluindo a `i18n-standard`, de textos de interface e tradução, aplicada quando o projeto usa uma biblioteca de tradução), copiadas para `.claude/rules/`: `commit-standard`, `code-standard`, `testing-standard`, `security-standard`, `review-standard`, `git-standard`, `feedback-standard`, `pull-request-standard` e `issue-standard`. A `pull-request-standard` define a descrição do pull request com "O que muda", "Como foi verificado" e "Observações". Problema nas instruções do próprio time vira issue no `felipe-sant/claude-kit`, pelo `feedback-standard`.
 
+O `ai-sync` também entrega o padrão de branches e commits como arquivo de contribuição do GitHub, em `.github/CONTRIBUTING.md`, para quem abre issue ou pull request sem usar o Claude. O conteúdo é o da regra `commit-standard`, sem cópia à parte. Se o repositório já tem um `.github/CONTRIBUTING.md` seu, o `ai-sync` não o altera: avisa o conflito e só o troca com `--force`. Arquivos de contribuição em outros lugares do repositório não são tocados.
+
 ### Subagentes ou time de agentes
 
 Mais detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Subagentes-ou-time-de-agentes).
