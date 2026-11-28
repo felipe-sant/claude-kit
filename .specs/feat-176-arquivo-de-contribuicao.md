@@ -14,20 +14,20 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 
 ## Regras
 
-- RN-01: O sincronizador entrega um arquivo de contribuição na pasta de configuração do GitHub do repositório (`.github/CONTRIBUTING.md`). Fonte: issue #176 e decisão do usuário.
-- RN-02: Tudo o que o sincronizador entrega para o GitHub fica dentro da pasta de configuração do GitHub (`.github/`), nunca em outro lugar do repositório. Fonte: decisão do usuário.
+- RN-01: O sincronizador entrega um arquivo de contribuição, com o nome que o GitHub reconhece, na pasta de configuração do GitHub do repositório. Fonte: issue #176 e decisão do usuário.
+- RN-02: Tudo o que o sincronizador entrega para o GitHub fica dentro da pasta de configuração do GitHub, nunca em outro lugar do repositório. Fonte: decisão do usuário.
 - RN-03: O conteúdo do arquivo de contribuição é exatamente o da regra de padrão de branches e commits do claude-kit. Ele vem da mesma fonte, nunca é uma cópia mantida à parte. Fonte: issue #176 e decisão do usuário.
 - RN-04: O texto da regra de commit não muda para servir de arquivo de contribuição: o título e o texto atuais servem como estão. Fonte: decisão do usuário (fora de escopo mudar o texto das regras).
 - RN-05: O arquivo de contribuição fica em português. Fonte: decisão do usuário.
 - RN-06: O arquivo de contribuição vale para qualquer projeto, de qualquer stack, na sincronização sem perfil. Fonte: issue #176.
 - RN-07: O arquivo de contribuição fica registrado no catálogo e nos perfis, como qualquer outro item. Entra nos perfis `default`, `frontend` e `backend`, mas não no `tooling`, porque o `tooling` é o perfil que sincroniza o próprio claude-kit e o claude-kit não deve ganhar esse arquivo. Fonte: issue #176 e decisão do usuário (fora de escopo o próprio claude-kit ganhar esses arquivos).
-- RN-08: Só conta como conflito um arquivo no mesmo caminho em que o sincronizador entregaria. Outros arquivos de contribuição do repositório (por exemplo na raiz ou em `docs/`) não são tocados nem tratados como conflito. Fonte: decisão do usuário.
+- RN-08: Só conta como conflito um arquivo no mesmo caminho em que o sincronizador entregaria. Outros arquivos de contribuição do repositório (por exemplo na raiz ou na pasta de documentação) não são tocados nem tratados como conflito. Fonte: decisão do usuário.
 - RN-09: Se o repositório já tem um arquivo próprio nesse caminho, o sincronizador não o apaga nem sobrescreve. Ele avisa o conflito e só troca o arquivo com a opção de forçar. Fonte: issue #176 e decisão do usuário.
 - RN-10: Um arquivo entregue pelo sincronizador e não alterado é atualizado quando o claude-kit muda e removido quando o item sai do catálogo ou deixa de valer para o projeto. Fonte: issue #176 e decisão do usuário.
 - RN-11: Um arquivo entregue e depois editado pelo usuário é mantido e gera aviso, tanto quando há versão nova quanto quando o item sai do catálogo. Fonte: issue #176 e decisão do usuário.
 - RN-12: O sincronizador nunca apaga a pasta de configuração do GitHub nem qualquer coisa que o usuário tenha nela. Só remove uma pasta que ele mesmo esvaziou ao retirar um arquivo dele, e nunca a própria `.github`. Fonte: decisão do usuário (garantia inegociável).
-- RN-13: A checagem do catálogo e a checagem de formato reconhecem o novo tipo de item e reprovam um item mal registrado: sem destino, com destino fora da pasta do GitHub, que tenta sair da pasta do repositório, ou com o mesmo destino de outro item. Fonte: orientação da tarefa.
-- RN-14: Um item do novo tipo pode ser um arquivo ou uma pasta. Uma pasta é entregue arquivo por arquivo, como já acontece com as skills. Fonte: orientação da tarefa (preparo para a issue #178).
+- RN-13: A checagem do catálogo e a checagem de formato reconhecem o novo tipo de item e reprovam um item mal registrado: sem destino, com destino fora da pasta do GitHub, que tenta sair da pasta do repositório, ou com o mesmo destino de outro item. Fonte: issue #176 (o item fica registrado no catálogo como qualquer outro, e os outros itens já passam por essas checagens) e decisão do usuário (tudo dentro da pasta do GitHub).
+- RN-14: Um item do novo tipo pode ser um arquivo ou uma pasta. Uma pasta é entregue arquivo por arquivo, como já acontece com as skills. Fonte: issue #176 (a mudança abre caminho para os arquivos de pull request e de issue, e os de issue são uma pasta com dois modelos).
 - RN-15: O comportamento de tudo o que já é entregue dentro da pasta do Claude não muda. Fonte: garantia inegociável do sincronizador.
 
 ## Critérios de aceite
@@ -38,7 +38,7 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 - CA-04: QUANDO o repositório já tem um arquivo próprio e diferente no mesmo caminho ENTÃO o sincronizador NÃO DEVE alterá-lo, DEVE listá-lo como deixado como estava e DEVE avisar que há uma versão disponível no claude-kit. Cobre RN-09.
 - CA-05: QUANDO o repositório já tem um arquivo próprio no mesmo caminho e o sincronizador roda com a opção de forçar ENTÃO ele DEVE substituir o arquivo, listá-lo como sobrescrito e passar a acompanhá-lo. Cobre RN-09.
 - CA-06: QUANDO o repositório já tem um arquivo no mesmo caminho e idêntico ao do claude-kit ENTÃO o sincronizador DEVE passar a acompanhá-lo sem alterá-lo. Cobre RN-09, RN-10.
-- CA-07: QUANDO o repositório tem arquivos de contribuição em outros lugares (na raiz ou em `docs/`) ou outros arquivos na pasta do GitHub (como as automações) ENTÃO o sincronizador NÃO DEVE alterá-los, removê-los nem avisar conflito sobre eles, com ou sem a opção de forçar. Cobre RN-08, RN-12.
+- CA-07: QUANDO o repositório tem arquivos de contribuição em outros lugares (na raiz ou na pasta de documentação) ou outros arquivos na pasta do GitHub (como as automações) ENTÃO o sincronizador NÃO DEVE alterá-los, removê-los nem avisar conflito sobre eles, com ou sem a opção de forçar. Cobre RN-08, RN-12.
 - CA-08: QUANDO o arquivo foi entregue, ninguém o alterou e a regra de commit muda no claude-kit ENTÃO o sincronizador DEVE atualizá-lo e listá-lo como atualizado. Cobre RN-03, RN-10.
 - CA-09: QUANDO o arquivo foi entregue e depois editado pelo usuário ENTÃO o sincronizador NÃO DEVE alterá-lo e DEVE avisar que ele foi editado, dizendo se há versão nova no claude-kit. Cobre RN-11.
 - CA-10: QUANDO o item sai do catálogo (ou deixa de valer para o projeto) e o arquivo entregue não foi alterado ENTÃO o sincronizador DEVE removê-lo e listá-lo como removido. Cobre RN-10.
@@ -71,7 +71,7 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 - Outros arquivos do GitHub, como dono de código (CODEOWNERS) e automações: decisão do usuário.
 - O modelo de pull request (issue #177) e os modelos de issue (issue #178): têm issues próprias, que reaproveitam o desenho desta.
 - O próprio claude-kit ganhar arquivo de contribuição ou outros arquivos na pasta do GitHub: decisão do usuário.
-- Tratar como conflito arquivos de contribuição em outros caminhos, ou avisar que o GitHub passa a mostrar o da pasta do GitHub no lugar deles: decisão do usuário (só conta o mesmo caminho).
+- Tratar como conflito arquivos de contribuição em outros caminhos: decisão do usuário (só conta o mesmo caminho). Avisar que o GitHub passa a mostrar o da pasta do GitHub no lugar deles fica fora até a resposta da dúvida sobre isso.
 - Entregar qualquer coisa fora da pasta do Claude e da pasta do GitHub.
 
 ## Desenho
@@ -202,7 +202,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Pronto quando: os testes provam, com o claude-kit real, que o caminho do item `github.contributing` é igual ao da regra `commit-standard`; que a fonte começa com o título "# " (sem cabeçalho); que a sincronização sem perfil, sem stack e com React entrega `.github/CONTRIBUTING.md` idêntico a `.claude/rules/commit-standard.md`; que `default`, `frontend` e `backend` entregam e `tooling` não entrega; que `node bin/ai-sync.js --check` passa; e que o teste de sincronia do `.claude/` e o de "cada perfil roda de novo sem mudar nada" continuam passando. O commit não leva nenhum arquivo de `.github/` do claude-kit.
 - Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega o arquivo de contribuição igual à regra de commit".
 - Gate: `node --test tests/contributing.test.js tests/self-sync.test.js tests/ai-sync.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
-- Modelo: economico
+- Modelo: padrao
 - Status: pendente
 
 ### T6 [P] Documentar a entrega na pasta do GitHub e criar a nota de mudança
