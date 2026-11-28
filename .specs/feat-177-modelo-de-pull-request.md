@@ -1,6 +1,6 @@
 # Levar o modelo de descrição de pull request para os repositórios pelo sincronizador
 
-> Status: em-andamento
+> Status: implementada (reviewer aprovou na conferência final, no commit e5dd7eb, sem achado bloqueante em aberto)
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/177-modelo-de-pull-request
@@ -219,7 +219,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: unitário com `node --test`. Deve falhar primeiro "o modelo de pull request tem as seções da regra na mesma ordem" (o arquivo ainda não existe).
 - Gate: `node --test tests/pull-request-template.test.js tests/content.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (sem aviso novo).
 - Modelo: padrao
-- Status: feita (commit 8957636; modelo templates/pull-request.md e teste de conformidade contra a regra real; vermelho: 8 testes de tests/pull-request-template.test.js falharam com ENOENT, o primeiro "o modelo de pull request tem as seções da regra na mesma ordem"; 4 testes de reprovação com cópia alterada da regra; gate final: 883 testes passando e 0 falhando, lint, --check e npm pack ok, sync sem mudança)
+- Status: feita (commit 8957636; modelo templates/pull-request.md e teste de conformidade contra a regra real; vermelho: 8 testes de tests/pull-request-template.test.js falharam com ENOENT, o primeiro "o modelo de pull request tem as seções da regra na mesma ordem"; 4 testes de reprovação com cópia alterada da regra; correção da revisão no commit e5dd7eb: o primeiro teste confere só que a lista de títulos da regra não é vazia, e a comparação completa segue em templateErrors e nos 4 testes de reprovação; gate após a revisão: 884 testes passando e 0 falhando, lint, --check e sync sem mudança; gate final: 883 testes passando e 0 falhando, lint, --check e npm pack ok, sync sem mudança)
 
 ### T5 Registrar o modelo no catálogo e nos perfis
 
@@ -233,7 +233,14 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega o modelo de pull request igual à fonte", seguido de "o perfil tooling entrega o modelo de pull request" e "item do modelo retirado do catálogo e intocado é removido sem tirar o arquivo de contribuição".
 - Gate: `node --test tests/pull-request-template.test.js tests/self-sync.test.js tests/contributing.test.js tests/github-files.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
-- Status: feita (commit bfe2b63; item github.pull-request-template no catálogo e nos perfis, .github/pull_request_template.md gerado e commitado; vermelho: 15 testes falharam, por exemplo "a sincronização sem perfil entrega o modelo de pull request igual à fonte" e "o perfil tooling entrega o modelo de pull request"; gate final: 883 testes passando e 0 falhando, lint, --check e npm pack ok, sync sem mudança, modelo gerado igual à fonte, só esse arquivo novo em .github, pasta temporária preservou o ci.yml do usuário; não testado: macOS e Windows (PULL_REQUEST_TEMPLATE.md em maiúsculas sem teste) e o fluxo real em outros repositórios; sobreposição de destinos e link simbólico ficam para a #178)
+- Status: feita (commit bfe2b63; item github.pull-request-template no catálogo e nos perfis, .github/pull_request_template.md gerado e commitado; vermelho: 15 testes falharam, por exemplo "a sincronização sem perfil entrega o modelo de pull request igual à fonte" e "o perfil tooling entrega o modelo de pull request"; gate final: 883 testes passando e 0 falhando, lint, --check e npm pack ok, sync sem mudança, modelo gerado igual à fonte, só esse arquivo novo em .github, pasta temporária preservou o ci.yml do usuário; não testado: o fluxo real em outros repositórios; sobreposição de destinos e link simbólico ficam para a #178; correção da revisão no commit b1a45a9: teste novo do PULL_REQUEST_TEMPLATE.md em maiúsculas do usuário, que fica intocado e sem aviso, com e sem --force, pulado onde o sistema ignora a caixa; sem vermelho natural porque o comportamento já existia, e a mutação que troca o destino do item no catálogo faz o teste falhar; gate após a revisão: 884 testes passando e 0 falhando, lint, --check e sync sem mudança)
+
+## Pendências não bloqueantes
+
+Apontadas na revisão, sem bloquear a entrega, e levadas para a issue #178:
+
+- Pendente: a sobreposição de destinos entre itens do grupo `github` só é barrada pelo `--check`, não na entrega.
+- Pendente: link simbólico em `.github` que aponta para fora do repositório não é tratado; a correção deve cobrir `.claude` junto.
 
 ## Dúvidas
 
