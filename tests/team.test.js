@@ -445,3 +445,28 @@ test('o qa cita as skills de QA exploratório e de auditoria de acessibilidade, 
 test('o reviewer só bloqueia pelo que o código mostra e deixa o que depende de ver a tela com o qa e o designer', () => {
   assert.match(body('reviewer'), /no que o código mostra.*o que depende de ver a tela \(aparência, foco na prática, leitor de tela\) fica com o `qa` e o `designer`/)
 })
+
+test('o dev-fullstack lê as regras de frontend instaladas antes de implementar e cita as skills de frontend', () => {
+  const text = body('dev-fullstack')
+
+  for (const rule of frontendRules) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  for (const skill of frontendSkills) assert.match(text, new RegExp('`' + skill + '`'), `deve citar ${skill}`)
+  assert.match(text, /Antes de implementar, leia as regras de frontend que estiverem instaladas em `\.claude\/rules\/`/)
+  assert.match(text, /se estiverem instaladas/)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+})
+
+const mobileRules = ['react-standard', 'react-organization-standard', 'typescript-standard', 'i18n-standard', 'frontend-testing-standard', 'accessibility-standard']
+const mobileSkills = ['redux-slice', 'rtk-query-endpoint']
+const mobileExcluded = ['style-standard', 'react-component', 'unit-component-testing', 'playwright-e2e']
+
+test('o dev-mobile cita só as regras e skills de frontend que valem para tela de aplicativo, se instaladas', () => {
+  const text = body('dev-mobile')
+
+  for (const name of [...mobileRules, ...mobileSkills]) assert.match(text, new RegExp('`' + name + '`'), `deve citar ${name}`)
+  for (const name of mobileExcluded) assert.doesNotMatch(text, new RegExp(name), `não deve citar ${name}`)
+  assert.match(text, /Antes de implementar, leia as regras de frontend que estiverem instaladas em `\.claude\/rules\/`/)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /e `accessibility-standard` \(desta, siga só o que vale para aplicativo: tamanho mínimo de toque, texto alternativo e contraste\)/)
+  assert.match(text, /Use as skills de estado, se estiverem instaladas/)
+})
