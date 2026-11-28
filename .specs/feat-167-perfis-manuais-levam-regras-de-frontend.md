@@ -1,6 +1,6 @@
 # Fazer os perfis manuais de frontend instalarem as regras e skills de frontend
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/167-perfis-manuais-levam-regras-de-frontend
@@ -16,9 +16,9 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 - RN-02: Quem usa um perfil sem frontend continua sem receber esse conteúdo. Fonte: issue #167.
 - RN-03: A instalação nunca apaga nem sobrescreve arquivo do usuário. Fonte: issue #167 e regras do projeto.
 - RN-04: A checagem do catálogo e os testes de perfis e de instalação continuam passando. Fonte: issue #167.
-- RN-05 (proposta, aguarda confirmação, ver Dúvidas PO-1): "Conteúdo de frontend" são as cinco regras de telas React (padrão de componentes, organização de arquivos, estilo, testes de frontend e acessibilidade) e as três skills de telas React (criar componente, auditoria de acessibilidade e teste exploratório de tela). Ficam de fora as regras e skills que dependem de uma ferramenta que o projeto pode não usar (TypeScript, tradução, Vitest, Testing Library, Playwright e Redux Toolkit). Fonte: recomendação do sdd.
-- RN-06 (proposta, aguarda confirmação, ver Dúvidas PO-2): "Perfil de frontend" é todo perfil que inclui o dev frontend. Hoje isso significa o perfil `frontend` e o perfil `default` (time completo); `backend` e `tooling` ficam sem o conteúdo. Fonte: recomendação do sdd.
-- RN-07 (proposta, aguarda confirmação, ver Dúvidas PO-3): Quando surgir uma nova regra ou skill de telas React, a suíte de testes reprova até que ela seja incluída nos perfis de frontend, para que esses perfis não fiquem para trás. Fonte: recomendação do sdd.
+- RN-05: "Conteúdo de frontend" são as cinco regras de telas React (padrão de componentes, organização de arquivos, estilo, testes de frontend e acessibilidade) e as três skills de telas React (criar componente, auditoria de acessibilidade e teste exploratório de tela). Ficam de fora as regras e skills que dependem de uma ferramenta que o projeto pode não usar (TypeScript, tradução, Vitest, Testing Library, Playwright e Redux Toolkit). Fonte: recomendação do sdd e decisão do usuário.
+- RN-06: "Perfil de frontend" é todo perfil que inclui o dev frontend. Hoje isso significa o perfil `frontend` e o perfil `default` (time completo); `backend` e `tooling` ficam sem o conteúdo. Fonte: recomendação do sdd e decisão do usuário.
+- RN-07: Os perfis de frontend listam os itens um a um, sem mudar a ferramenta de instalação. Quando surgir uma nova regra ou skill de telas React, a suíte de testes reprova até que ela seja incluída nos perfis de frontend, para que esses perfis não fiquem para trás. Fonte: recomendação do sdd e decisão do usuário (opção a).
 
 ## Critérios de aceite
 
@@ -43,9 +43,9 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 ## Fora do escopo
 
 - Instalação sem perfil (detecção automática): já instala o conteúdo de frontend quando encontra React e não muda.
-- Ensinar os perfis a declarar tecnologias em vez de listar os itens (alternativa da Dúvida PO-3): só entra se o PO escolher, e aí esta especificação é reescrita como `grande`.
+- Ensinar os perfis a declarar tecnologias em vez de listar os itens: o usuário escolheu listar os itens (opção a), sem mudar a ferramenta.
 - Mudar o texto dos agentes: eles já dizem para usar as regras e skills de frontend quando instaladas.
-- A página "Perfis" da wiki, que fica fora deste repositório (ver Dúvida US-1).
+- A página "Perfis" da wiki, que fica fora deste repositório: o time a atualiza depois do merge, e a descrição do pull request avisa isso (decisão do usuário).
 - Criar um perfil novo ou mudar os agentes de cada perfil.
 
 ## Plano de execução
@@ -92,7 +92,7 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 - Depende de: nada
 - Reaproveita: o formato de `.changeset/feat-132-agentes-de-frontend.md`.
 - Atende: RN-04 (CI de nota de mudança).
-- Pronto quando: a nota existe com tipo `patch` (vira `minor` se o PO escolher a alternativa de perfis que declaram tecnologias, ver PO-3); gate verde.
+- Pronto quando: a nota existe com tipo `patch`; gate verde.
 - Teste: nenhum.
 - Gate: `npm run lint` e `node --test tests/changeset-check-workflow.test.js`.
 - Modelo: economico
@@ -100,12 +100,9 @@ Quem instala o time escolhendo um perfil à mão (em vez de deixar a ferramenta 
 
 ## Dúvidas
 
-Para o product-owner:
+Nenhuma. Decisões do usuário registradas na aprovação:
 
-- PO-1: O perfil de frontend leva só as regras e skills de telas React (cinco regras e três skills) ou também as de TypeScript, tradução, Vitest, Testing Library, Playwright e Redux Toolkit (`typescript-standard`, `i18n-standard`, `unit-component-testing`, `playwright-e2e`, `redux-slice`, `rtk-query-endpoint`), que os agentes de tela também citam? Recomendação: só as de React, porque o perfil manual não detecta a tecnologia e instalaria regras de ferramentas que o projeto pode não usar; a especificação foi escrita assim.
-- PO-2: Quais perfis contam como "de frontend"? Recomendação: todo perfil com o dev frontend, ou seja, `frontend` e `default` (o `default` é o time completo e tem dev frontend, designer e QA); `backend` tem dev fullstack mas não dev frontend e fica de fora. A especificação foi escrita assim.
-- PO-3: Como os perfis passam a levar esse conteúdo? (a) listar os itens nos próprios perfis, sem mudar a ferramenta, com um teste que reprova quando surge item novo de React fora dos perfis; ou (b) o perfil declarar as tecnologias (por exemplo, React) e a ferramenta incluir sozinha os itens delas, o que muda a ferramenta, a validação do formato dos perfis e a checagem do catálogo, pede testes novos de que nada é apagado nem sobrescrito e vira nota `minor`. Recomendação: (a), mais simples e sem risco para a instalação; a especificação foi escrita assim e, se o PO escolher (b), ela é reescrita como `grande`.
-
-Para o usuário:
-
-- US-1: A página "Perfis" da wiki, fora deste repositório, também precisa citar o conteúdo de frontend nos perfis `frontend` e `default`. Quem a atualiza e quando (junto com o merge ou depois)?
+- PO-1: só o conteúdo de React (cinco regras e três skills). TypeScript, tradução, Vitest, Playwright e Redux Toolkit ficam fora.
+- PO-2: perfis `frontend` e `default`, ou seja, todo perfil com o dev frontend. `backend` e `tooling` ficam fora.
+- PO-3: opção (a). Os itens são listados nos perfis, com um teste de guarda que tira do catálogo todo item que se aplica a React. A ferramenta de instalação não muda, e a nota é `patch`.
+- US-1: o time atualiza a página "Perfis" da wiki depois do merge, e a descrição do pull request avisa isso.
