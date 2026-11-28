@@ -183,3 +183,120 @@ test('a marca de falha não muda o texto que o leitor vê', () => {
   const visible = buildEndMessage({ ...base, agentOutcome: 'failure', limitReached: true }).replace(FAILURE_MARK, '')
   assert.equal(visible.trim(), `O agente de issues parou porque o limite de uso do Claude foi atingido. Execução: ${RUN_URL}`)
 })
+
+const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
+const AUTOMATION = 'github-actions[bot]'
+
+function failureComment(id, extra = {}) {
+  return { id, user: { login: AUTOMATION }, body: `O agente de issues falhou durante a execução.\n\n${FAILURE_MARK}`, ...extra }
+}
+
+function runEndWithPull({ comments, failListing = false, failEditId = 0, pullRequestUrl = PULL_URL }) {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acompanhamento-'))
+  const stub = path.join(dir, 'stub-fetch.js')
+  const log = path.join(dir, 'calls.json')
+  fs.writeFileSync(
+    stub,
+    [
+      "const fs = require('node:fs')",
+      'globalThis.fetch = async (url, options = {}) => {',
+      "  const method = options.method || 'GET'",
+      "  fs.appendFileSync(process.env.STUB_LOG, JSON.stringify({ url, method, body: options.body ? JSON.parse(options.body).body : undefined }) + '\\n')",
+      "  if (method === 'GET') {",
+      "    if (process.env.STUB_FAIL_LISTING === 'yes') return { ok: false, status: 403, json: async () => ({}) }",
+      '    const page = Number(new URL(url).searchParams.get("page"))',
+      '    const all = JSON.parse(process.env.STUB_COMMENTS)',
+      '    return { ok: true, status: 200, json: async () => all.slice((page - 1) * 100, page * 100) }',
+      '  }',
+      "  if (url.endsWith('/' + process.env.STUB_FAIL_EDIT_ID)) return { ok: false, status: 500, json: async () => ({}) }",
+      '  return { ok: true, status: 200, json: async () => ({}) }',
+      '}'
+    ].join('\n')
+  )
+  fs.writeFileSync(path.join(dir, 'progress-comment-id'), '777')
+  const result = spawnSync(process.execPath, ['--require', stub, scriptPath, 'end'], {
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      STUB_LOG: log,
+      STUB_COMMENTS: JSON.stringify(comments),
+      STUB_FAIL_LISTING: failListing ? 'yes' : 'no',
+      STUB_FAIL_EDIT_ID: String(failEditId),
+      CHECK_DIR: dir,
+      REPORT_DIR: dir,
+      GITHUB_TOKEN: 'token-de-teste',
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_RUN_ID: '9',
+      PR_ISSUE: '5',
+      AGENT_OUTCOME: 'success',
+      OPEN_OUTCOME: 'success',
+      PULL_REQUEST_URL: pullRequestUrl
+    }
+  })
+  const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
+  fs.rmSync(dir, { recursive: true })
+  const edits = calls.filter((call) => call.method === 'PATCH' && !call.url.endsWith('/777'))
+  return { result, calls, edits }
+}
+
+test('com pull request aberto o aviso de falha anterior ganha a linha de resolvido com o link do pull request', () => {
+  const { result, edits } = runEndWithPull({ comments: [failureComment(11)] })
+  assert.equal(result.status, 0)
+  assert.equal(edits.length, 1)
+  assert.equal(edits[0].url, 'https://api.github.com/repos/o/r/issues/comments/11')
+  assert.ok(edits[0].body.startsWith('O agente de issues falhou durante a execução.'))
+  assert.match(edits[0].body, /nova tentativa/)
+  assert.ok(edits[0].body.includes(PULL_URL))
+  assert.ok(edits[0].body.includes(RESOLVED_MARK))
+})
+
+test('o aviso da execução atual é editado e os avisos antigos são resolvidos sem apagar nada', () => {
+  const { calls } = runEndWithPull({ comments: [failureComment(11), failureComment(12)] })
+  assert.ok(calls.some((call) => call.method === 'PATCH' && call.url.endsWith('/777') && call.body.includes(PULL_URL)))
+  assert.ok(!calls.some((call) => call.method === 'DELETE'))
+  assert.equal(calls.filter((call) => call.method === 'PATCH').length, 3)
+})
+
+test('aviso de falha já resolvido não é editado de novo', () => {
+  const resolved = failureComment(11, { body: `falhou\n\n${FAILURE_MARK}\n\n${RESOLVED_MARK}` })
+  assert.equal(runEndWithPull({ comments: [resolved] }).edits.length, 0)
+})
+
+test('comentário de outra conta com a marca de falha não é editado', () => {
+  const other = failureComment(11, { user: { login: 'alguem' } })
+  assert.equal(runEndWithPull({ comments: [other] }).edits.length, 0)
+})
+
+test('comentário da automação sem a marca de falha não é editado', () => {
+  const old = failureComment(11, { body: 'O agente de issues falhou durante a execução.' })
+  assert.equal(runEndWithPull({ comments: [old] }).edits.length, 0)
+})
+
+test('os avisos de falha das páginas seguintes também são resolvidos', () => {
+  const filler = Array.from({ length: 100 }, (_, index) => ({ id: 1000 + index, user: { login: 'alguem' }, body: 'oi' }))
+  const { edits } = runEndWithPull({ comments: [...filler, failureComment(11)] })
+  assert.equal(edits.length, 1)
+})
+
+test('se a listagem dos comentários falhar só sai um aviso e o aviso do pull request é mantido', () => {
+  const { result, calls } = runEndWithPull({ comments: [], failListing: true })
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /::warning::/)
+  assert.ok(calls.some((call) => call.method === 'PATCH' && call.url.endsWith('/777')))
+})
+
+test('se a edição de um aviso antigo falhar os demais ainda são editados', () => {
+  const { result, edits } = runEndWithPull({ comments: [failureComment(11), failureComment(12)], failEditId: 11 })
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /::warning::/)
+  assert.ok(edits.some((call) => call.url.endsWith('/12')))
+})
+
+test('sem pull request aberto nenhum comentário é listado', () => {
+  const { calls } = runEndWithPull({ comments: [failureComment(11)], pullRequestUrl: '' })
+  assert.ok(!calls.some((call) => call.method === 'GET'))
+})
