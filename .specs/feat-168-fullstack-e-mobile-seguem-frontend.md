@@ -1,6 +1,6 @@
 # Fazer o dev fullstack e o dev mobile seguirem as regras e skills de frontend
 
-> Status: em-andamento
+> Status: implementada (código aprovado pelo reviewer, sem achado bloqueante; ajuste de texto da revisão no dev mobile no commit 74d00ae)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/168-fullstack-e-mobile-seguem-frontend
@@ -87,7 +87,7 @@ Os dois agentes são fonte do conteúdo sincronizado (`agents/`) e as duas taref
 - Teste: unitário de conteúdo. Primeiro escreva o teste que confere, na definição do dev mobile, cada nome aprovado com a condição de estar instalado, a ressalva de aplicativo junto de `accessibility-standard` e que cada nome excluído não aparece; rode e veja falhar porque a definição ainda não cita os aprovados.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (commit 0ea016c; dev mobile cita as 5 regras, a accessibility-standard com a ressalva de aplicativo e as skills redux-slice e rtk-query-endpoint, e não cita style-standard, react-component, unit-component-testing nem playwright-e2e; o teste confere a ausência; teste falhou antes; gate ok: lint, 785 testes, --check, npm pack)
+- Status: feita (commit 0ea016c; dev mobile cita as 5 regras, a accessibility-standard com a ressalva de aplicativo e as skills redux-slice e rtk-query-endpoint, e não cita style-standard, react-component, unit-component-testing nem playwright-e2e; o teste confere a ausência; teste falhou antes; gate ok: lint, 785 testes, --check, npm pack) Ajuste de texto da revisão no dev mobile: commit 74d00ae.
 
 ### T3. [P] Nota de mudança
 
