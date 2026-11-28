@@ -47,7 +47,7 @@ test('o hook e a conferência de sincronia tratam só o arquivo de contribuiçã
 const { spawnSync } = require('node:child_process')
 
 const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md']
-const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', 'package.json']
+const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', 'package.json']
 const refusalHint = 'npm run sync'
 
 function gitEnv() {
@@ -140,7 +140,7 @@ test('commit por caminho da fonte com os gerados atualizados passa e fica em sin
   appendLine(repo, 'rules/commit-standard.md')
   const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
   assert.equal(synced.status, 0, synced.stderr)
-  const result = git(repo, 'commit', '-m', 'Altera regra', '--', 'rules/commit-standard.md', '.claude/rules/commit-standard.md', '.claude/claude-kit.lock.json')
+  const result = git(repo, 'commit', '-m', 'Altera regra', '--', 'rules/commit-standard.md', '.claude/rules/commit-standard.md', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md')
   assert.equal(result.status, 0, result.output)
   assert.ok(headIsInSync(repo))
 })
@@ -292,4 +292,38 @@ test('catálogo inválido no último commit recusa o commit por caminho da espec
   const before = head(repo)
   const stageBefore = stageSnapshot(repo)
   assertSyncFailureRefused(repo, before, stageBefore, commitWithScratch(repo, '-m', 'Docs', '--', '.specs/tarefa.md'), /o último commit/)
+})
+
+test('o arquivo de contribuição do repositório está idêntico à regra de commit e registrado', () => {
+  const lock = JSON.parse(h.read(h.repoRoot, '.claude/claude-kit.lock.json'))
+
+  assert.ok(lock.files['.github/CONTRIBUTING.md'])
+  assert.equal(h.read(h.repoRoot, '.github/CONTRIBUTING.md'), h.read(h.repoRoot, 'rules/commit-standard.md'))
+})
+
+test('commit sem caminhos com a regra de commit no stage leva a regra gerada e o arquivo de contribuição', () => {
+  const repo = makeHookedRepo()
+  appendLine(repo, 'rules/commit-standard.md')
+  git(repo, 'add', 'rules/commit-standard.md')
+  const result = git(repo, 'commit', '-m', 'Altera regra')
+
+  assert.equal(result.status, 0, result.output)
+  const files = committedFiles(repo)
+  assert.ok(files.includes('.claude/rules/commit-standard.md'))
+  assert.ok(files.includes('.github/CONTRIBUTING.md'))
+  assert.ok(files.every((file) => file === 'rules/commit-standard.md' || file.startsWith('.claude/') || file === '.github/CONTRIBUTING.md'))
+  assert.ok(headIsInSync(repo))
+})
+
+test('commit por caminhos sem o arquivo de contribuição atualizado é recusado', () => {
+  const repo = makeHookedRepo()
+  const before = head(repo)
+  appendLine(repo, 'rules/commit-standard.md')
+  const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+  assert.equal(synced.status, 0, synced.stderr)
+  const result = git(repo, 'commit', '-m', 'Altera regra', '--', 'rules/commit-standard.md', '.claude/rules/commit-standard.md', '.claude/claude-kit.lock.json')
+
+  assert.notEqual(result.status, 0, result.output)
+  assert.match(result.output, /\.github\/CONTRIBUTING\.md/)
+  assert.equal(head(repo), before)
 })

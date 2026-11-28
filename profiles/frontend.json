@@ -41,5 +41,8 @@
   "settings": [
     "base",
     "hooks"
+  ],
+  "github": [
+    "contributing"
   ]
 }

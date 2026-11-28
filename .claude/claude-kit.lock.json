@@ -95,6 +95,10 @@
     ".claude/skills/team-setup/SKILL.md": {
       "hash": "8c1c272aeb5ba672f90c9e84e2dd752aef4710622d941329f9cf7ff5d054ceaa",
       "version": "1.2.0"
+    },
+    ".github/CONTRIBUTING.md": {
+      "hash": "e8c5dc1b45d12df909680300b2852b5c38d2a1530fe2f51bf0f9aff2285778b3",
+      "version": "1.2.0"
     }
   },
   "settings": {
