@@ -181,7 +181,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "item do grupo github é criado no destino do catálogo e registrado" (hoje o grupo é ignorado), seguido de "remover o item não apaga a pasta .github" (hoje a poda para só em `.claude`).
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: feita (commit d2284f6; itens github entregues no destino do catálogo, 13 testes novos vermelhos antes, poda de pastas vazias para na raiz do caminho, corrigido erro antigo no allowWorktrees; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok)
+- Status: feita (commit d2284f6; itens github entregues no destino do catálogo, 13 testes novos vermelhos antes, poda de pastas vazias para na raiz do caminho, corrigido erro antigo no allowWorktrees; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok; vermelho: "item do grupo github é criado no destino do catálogo e registrado" e mais 12 testes de github-files falharam com o arquivo não criado e ausente do registro; correção da revisão no commit 0e4bf19: a entrega recusa destino fora de .github/ e .github/ sozinho, com 3 testes novos junto da T3; gate após a revisão: 852 testes passando e 0 falhando, lint, --check e sync sem mudança; link simbólico em .github não tratado, fica para a #178)
 
 ### T3 Validar o grupo novo no --check
 
@@ -195,7 +195,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "--check reprova item github com destino fora da pasta do GitHub".
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: feita (commit e49f8eb; --check valida o destino e as listas github dos perfis, 6 testes novos vermelhos antes; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok)
+- Status: feita (commit e49f8eb; --check valida o destino e as listas github dos perfis, 6 testes novos vermelhos antes; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok; vermelho: "--check reprova item github com destino fora da pasta do GitHub" e 5 irmãos saíam com status 0 em vez de 1; correção da revisão no commit 0e4bf19: o --check reprova destinos que se sobrepõem; gate após a revisão: 852 testes passando e 0 falhando, lint, --check e sync sem mudança)
 
 ### T4 [P] Aceitar a lista do grupo novo na checagem de formato dos perfis
 
@@ -209,7 +209,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: unitário com `node --test`. Deve falhar primeiro "perfil com a lista github é aceito".
 - Gate: `node --test tests/content.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: feita (commit 1f3ea06; checagem de formato aceita o grupo github, 4 testes novos; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok)
+- Status: feita (commit 1f3ea06; checagem de formato aceita o grupo github, 4 testes novos; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok; vermelho: o teste "perfil com a lista github é aceito" foi criado por um executor e a falha inicial dele não foi reportada, só os 4 testes passando)
 
 ### T5 Registrar o arquivo de contribuição no catálogo e nos perfis
 
@@ -223,7 +223,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega o arquivo de contribuição igual à regra de commit", seguido de "o perfil tooling entrega o arquivo de contribuição".
 - Gate: `node --test tests/contributing.test.js tests/self-sync.test.js tests/ai-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
-- Status: feita (commit c9626ae; item github.contributing no catálogo e nos 4 perfis, .github/CONTRIBUTING.md e registro gerados e commitados, teste de ponta a ponta vermelho antes; um teste existente de self-sync passou a incluir o arquivo de contribuição nos caminhos do commit, exigido pelo CA-24; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok, npm run sync sem mudança no git status, arquivo de contribuição igual à regra de commit, só esse arquivo novo em .github, sincronização em pasta temporária preservou .github/workflows do usuário; não testado: fluxo real de PR e CI, --force com o arquivo do próprio repositório, e destino malicioso no catálogo só é barrado pelo --check)
+- Status: feita (commit c9626ae; item github.contributing no catálogo e nos 4 perfis, .github/CONTRIBUTING.md e registro gerados e commitados, teste de ponta a ponta vermelho antes; um teste existente de self-sync passou a incluir o arquivo de contribuição nos caminhos do commit, exigido pelo CA-24; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok, npm run sync sem mudança no git status, arquivo de contribuição igual à regra de commit, só esse arquivo novo em .github, sincronização em pasta temporária preservou .github/workflows do usuário; não testado: fluxo real de PR e CI, --force com o arquivo do próprio repositório, e destino malicioso no catálogo só é barrado pelo --check; vermelho: "a sincronização sem perfil entrega o arquivo de contribuição igual à regra de commit", "o perfil tooling entrega o arquivo de contribuição" e mais 5 testes falharam com o arquivo inexistente e o catálogo sem o item)
 
 ### T6 [P] Documentar a entrega na pasta do GitHub e criar a nota de mudança
 
@@ -251,7 +251,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "o hook de pre-commit adiciona o arquivo de contribuição gerado ao commit", seguido de "o hook não falha quando o arquivo de contribuição ainda não existe".
 - Gate: `node --test tests/self-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: feita (commit 22437bd; gancho e conferência de sincronia tratam só o arquivo de contribuição como gerado, teste vermelho antes, 17 testes de self-sync passam; o caminho copiado no teste do gancho fica para a T5; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok)
+- Status: feita (commit 22437bd; gancho e conferência de sincronia tratam só o arquivo de contribuição como gerado, teste vermelho antes, 17 testes de self-sync passam; o caminho copiado no teste do gancho fica para a T5; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok; vermelho: "o hook e a conferência de sincronia tratam só o arquivo de contribuição como gerado do GitHub" falhou com AssertionError; correção da revisão no commit 78afeae: o teste do CA-26 monta o repositório sem o arquivo, sem o item e sem a lista nos perfis, falha com a inclusão fixa no gancho e antes passava em falso; gate após a revisão: 852 testes passando e 0 falhando, lint, --check e sync sem mudança)
 
 ## Dúvidas
 
