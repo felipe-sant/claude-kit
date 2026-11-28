@@ -123,7 +123,7 @@ test('cada padrão de stack se limita aos arquivos da stack e todo padrão é cu
   }
 })
 
-const generalSkills = ['bug-investigation', 'code-review', 'commit-message', 'create-pull-request', 'documentation', 'tdd', 'team-setup']
+const generalSkills = ['bug-investigation', 'code-review', 'commit-message', 'create-pull-request', 'documentation', 'non-functional-check', 'tdd', 'team-setup']
 const reduxSkills = ['redux-slice', 'rtk-query-endpoint']
 const conventionSentence = 'Se o projeto já tem uma convenção própria, ela vence esta skill.'
 const stackSkills = { react: ['react-component', 'accessibility-audit', 'exploratory-qa'], nestjs: ['nestjs-module'], 'redux-toolkit': reduxSkills }

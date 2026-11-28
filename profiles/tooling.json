@@ -25,6 +25,7 @@
     "commit-message",
     "create-pull-request",
     "code-review",
+    "non-functional-check",
     "bug-investigation",
     "documentation",
     "tdd"
