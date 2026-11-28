@@ -257,10 +257,10 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 
 Apontadas pelo reviewer na aprovação, sem bloquear a entrega:
 
-- Conferir o resultado da sincronização no teste auxiliar `removeContributingFromRepo`.
-- O último teste de `tests/github-files.test.js` grava fora da pasta temporária se a proteção quebrar.
-- A sobreposição de destinos entre itens do grupo `github` só é barrada pelo `--check`, não na entrega.
-- Link simbólico dentro de `.github` não é tratado: fica para a issue #178.
+- Resolvida no commit b507e7a: conferir o resultado da sincronização no teste auxiliar `removeContributingFromRepo`.
+- Resolvida no commit 9e31c86: o último teste de `tests/github-files.test.js` gravava fora da pasta temporária se a proteção quebrasse.
+- Pendente: a sobreposição de destinos entre itens do grupo `github` só é barrada pelo `--check`, não na entrega.
+- Pendente: link simbólico dentro de `.github` não é tratado: fica para a issue #178.
 
 ## Dúvidas
 
