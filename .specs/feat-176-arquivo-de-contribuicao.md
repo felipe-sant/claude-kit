@@ -1,6 +1,6 @@
 # Levar o arquivo de contribuição com o padrão de commit para os repositórios pelo sincronizador
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/176-arquivo-de-contribuicao
