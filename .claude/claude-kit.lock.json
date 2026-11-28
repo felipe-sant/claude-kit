@@ -21,11 +21,11 @@
       "version": "1.2.0"
     },
     ".claude/agents/qa.md": {
-      "hash": "7bd027d9fa6aac6db602f17efab2ee1f9501772588587ff51f9594061ca76682",
+      "hash": "62d1fe4cda219c02c04eeee104a73c79f23f3477e509d3f9cefdd91626e8a209",
       "version": "1.2.0"
     },
     ".claude/agents/reviewer.md": {
-      "hash": "449b50f27aa8bb2023bb153453c8a6d814c2dbec4755d4ab9c9ba88343e4af4f",
+      "hash": "ffdb77ef34407cee2054528c2023eb9671f158028ba6084e51b3519ae2f4c670",
       "version": "1.2.0"
     },
     ".claude/agents/sdd.md": {
@@ -86,6 +86,10 @@
     },
     ".claude/skills/documentation/SKILL.md": {
       "hash": "ebcf8a1cbf8111b3916d3708215e2d405d3058e703f5511e85e610cdc8e43bf2",
+      "version": "1.2.0"
+    },
+    ".claude/skills/non-functional-check/SKILL.md": {
+      "hash": "2786c33017f9fb51246ea5b3857bc81d4561974a0e406cabdc759ef9ec652adf",
       "version": "1.2.0"
     },
     ".claude/skills/tdd/SKILL.md": {

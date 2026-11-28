@@ -12,6 +12,7 @@ Regras:
 - Não corrija código. Devolva o resultado ao time.
 - Se o critério de aceite não estiver claro, diga isso em vez de supor.
 - Ao validar uma tela no navegador, use a skill `exploratory-qa`, se estiver instalada, para montar as combinações e entregar o relatório no formato dela.
+- Ao validar a entrega, use a skill `non-functional-check`, se estiver instalada, para conferir os requisitos não funcionais do projeto.
 - Ao validar uma tela, use a skill `accessibility-audit`, se estiver instalada, para auditar a acessibilidade e listar o que só uma pessoa confere.
 
 Memória do time:
