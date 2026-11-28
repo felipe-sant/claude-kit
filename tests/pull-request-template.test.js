@@ -258,6 +258,25 @@ test('modelos em outros lugares e outros arquivos do GitHub ficam intocados, com
   }
 })
 
+function filesystemIgnoresCase() {
+  const dir = h.tempDir('case')
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'a')
+  return fs.existsSync(path.join(dir, 'A.TXT'))
+}
+
+test('modelo em maiúsculas do usuário fica intocado e sem aviso onde o sistema de arquivos diferencia maiúsculas', { skip: filesystemIgnoresCase() }, () => {
+  const upperCaseTemplate = '.github/PULL_REQUEST_TEMPLATE.md'
+  const kit = copyKit()
+  const target = h.makeTarget({ [upperCaseTemplate]: 'maiúsculas\n' })
+
+  for (const extra of [[], ['--force']]) {
+    const result = h.run(kit, target, ...extra)
+    assert.equal(result.status, 0, result.output)
+    assert.doesNotMatch(result.stdout, /Avisos/)
+    assert.equal(h.read(target, upperCaseTemplate), 'maiúsculas\n')
+  }
+})
+
 test('segunda execução sem mudanças não altera nada', () => {
   const kit = copyKit()
   const target = h.makeTarget()
