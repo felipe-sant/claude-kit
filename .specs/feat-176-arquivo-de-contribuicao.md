@@ -167,7 +167,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: nenhum teste próprio (estrutura de teste). Os testes atuais continuam passando sem mudança.
 - Gate: `node --test tests/ai-sync.test.js tests/standards.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 40c3ffb; fixture de teste pronto e suíte verde; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok)
 
 ### T2 Entregar itens do grupo novo no destino do catálogo e podar pastas na raiz certa
 
@@ -181,7 +181,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "item do grupo github é criado no destino do catálogo e registrado" (hoje o grupo é ignorado), seguido de "remover o item não apaga a pasta .github" (hoje a poda para só em `.claude`).
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: pendente (liberada: fase 1 concluída)
 
 ### T3 Validar o grupo novo no --check
 
@@ -209,7 +209,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: unitário com `node --test`. Deve falhar primeiro "perfil com a lista github é aceito".
 - Gate: `node --test tests/content.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 1f3ea06; checagem de formato aceita o grupo github, 4 testes novos; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok)
 
 ### T5 Registrar o arquivo de contribuição no catálogo e nos perfis
 
@@ -237,7 +237,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: nenhum novo (só texto). Valem os testes de contrato existentes.
 - Gate: `node --test tests/package-contract.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 47586b4; README, CLAUDE.md e nota de mudança minor; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok)
 
 ### T7 [P] Tratar o arquivo de contribuição como gerado no gancho de commit
 
@@ -251,7 +251,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "o hook de pre-commit adiciona o arquivo de contribuição gerado ao commit", seguido de "o hook não falha quando o arquivo de contribuição ainda não existe".
 - Gate: `node --test tests/self-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 22437bd; gancho e conferência de sincronia tratam só o arquivo de contribuição como gerado, teste vermelho antes, 17 testes de self-sync passam; o caminho copiado no teste do gancho fica para a T5; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok)
 
 ## Dúvidas
 
