@@ -467,6 +467,6 @@ test('o dev-mobile cita só as regras e skills de frontend que valem para tela d
   for (const name of mobileExcluded) assert.doesNotMatch(text, new RegExp(name), `não deve citar ${name}`)
   assert.match(text, /Antes de implementar, leia as regras de frontend que estiverem instaladas em `\.claude\/rules\/`/)
   assert.match(text, /Regra que não está instalada não se aplica/)
-  assert.match(text, /`accessibility-standard`, seguindo só o que vale para aplicativo \(tamanho mínimo de toque, texto alternativo e contraste\)/)
+  assert.match(text, /e `accessibility-standard` \(desta, siga só o que vale para aplicativo: tamanho mínimo de toque, texto alternativo e contraste\)/)
   assert.match(text, /Use as skills de estado, se estiverem instaladas/)
 })
