@@ -35,18 +35,20 @@ test('o hook de pre-commit roda o sync e adiciona o .claude ao commit', () => {
   assert.match(claude, /npm run sync/)
 })
 
-test('o hook e a conferência de sincronia tratam só o arquivo de contribuição como gerado do GitHub', () => {
+test('o hook e a conferência de sincronia tratam só os arquivos gerados do GitHub', () => {
   const hook = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'pre-commit'), 'utf8')
   const checkSync = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'check-sync.js'), 'utf8')
 
   assert.match(hook, /\.github\/CONTRIBUTING\.md/)
   assert.doesNotMatch(hook, /git add [^\n]*\.github(\s|$)/)
   assert.match(checkSync, /GENERATED_PATHS = \[[^\]]*'\.github\/CONTRIBUTING\.md'/)
+  assert.match(hook, /\.github\/pull_request_template\.md/)
+  assert.match(checkSync, /GENERATED_PATHS = \[[^\]]*'\.github\/pull_request_template\.md'/)
 })
 
 const { spawnSync } = require('node:child_process')
 
-const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md']
+const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md']
 const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', 'package.json']
 const refusalHint = 'npm run sync'
 
@@ -65,26 +67,42 @@ function gitWithEnv(cwd, extraEnv, ...args) {
   return { status: result.status, output: result.stdout + result.stderr, stdout: result.stdout }
 }
 
-function removeContributingFromRepo(repo) {
-  fs.rmSync(path.join(repo, '.github'), { recursive: true, force: true })
+function removeGithubItems(repo, items) {
   const catalogFile = path.join(repo, 'catalog.json')
   const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
-  delete catalog.github
+  for (const [name, file] of Object.entries(items)) {
+    fs.rmSync(path.join(repo, file), { force: true })
+    delete (catalog.github || {})[name]
+  }
   fs.writeFileSync(catalogFile, JSON.stringify(catalog, null, 2))
-  for (const name of fs.readdirSync(path.join(repo, 'profiles'))) {
-    const profileFile = path.join(repo, 'profiles', name)
+  for (const profileName of fs.readdirSync(path.join(repo, 'profiles'))) {
+    const profileFile = path.join(repo, 'profiles', profileName)
     const profile = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
-    delete profile.github
+    if (profile.github) profile.github = profile.github.filter((name) => !(name in items))
     fs.writeFileSync(profileFile, JSON.stringify(profile, null, 2))
   }
   const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
   assert.equal(synced.status, 0, synced.stderr)
 }
 
-function makeHookedRepo({ withoutContributing = false } = {}) {
+const GITHUB_ITEM_FILES = {
+  contributing: '.github/CONTRIBUTING.md',
+  'pull-request-template': '.github/pull_request_template.md'
+}
+
+function removeContributingFromRepo(repo) {
+  removeGithubItems(repo, GITHUB_ITEM_FILES)
+}
+
+function removePullRequestTemplateFromRepo(repo) {
+  removeGithubItems(repo, { 'pull-request-template': GITHUB_ITEM_FILES['pull-request-template'] })
+}
+
+function makeHookedRepo({ withoutContributing = false, withoutPullRequestTemplate = false } = {}) {
   const repo = h.tempDir('hooked')
   for (const rel of copiedPaths) fs.cpSync(path.join(h.repoRoot, rel), path.join(repo, rel), { recursive: true })
   if (withoutContributing) removeContributingFromRepo(repo)
+  if (withoutPullRequestTemplate) removePullRequestTemplateFromRepo(repo)
   git(repo, 'init', '-q', '-b', 'main')
   git(repo, 'config', 'user.name', 'Teste')
   git(repo, 'config', 'user.email', 'teste@example.com')
@@ -135,6 +153,17 @@ function head(repo) {
 test('commit sem caminhos passa quando o arquivo de contribuição não existe nem está no catálogo', () => {
   const repo = makeHookedRepo({ withoutContributing: true })
   assert.equal(fs.existsSync(path.join(repo, '.github', 'CONTRIBUTING.md')), false)
+  appendLine(repo, 'README.md', 'linha nova')
+  git(repo, 'add', 'README.md')
+  const result = git(repo, 'commit', '-m', 'Altera texto')
+  assert.equal(result.status, 0, result.output)
+  assert.deepEqual(committedFiles(repo), ['README.md'])
+})
+
+test('commit sem caminhos passa quando o modelo de pull request não existe nem está no catálogo', () => {
+  const repo = makeHookedRepo({ withoutPullRequestTemplate: true })
+  assert.equal(fs.existsSync(path.join(repo, '.github', 'pull_request_template.md')), false)
+  assert.equal(fs.existsSync(path.join(repo, '.github', 'CONTRIBUTING.md')), true)
   appendLine(repo, 'README.md', 'linha nova')
   git(repo, 'add', 'README.md')
   const result = git(repo, 'commit', '-m', 'Altera texto')
