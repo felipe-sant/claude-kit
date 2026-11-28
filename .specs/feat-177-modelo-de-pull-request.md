@@ -1,6 +1,6 @@
 # Levar o modelo de descrição de pull request para os repositórios pelo sincronizador
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/177-modelo-de-pull-request
@@ -76,7 +76,7 @@ O modelo é entregue pelo mesmo caminho criado na issue #176 para o arquivo de c
 
 ## Desenho
 
-### Onde fica a fonte do modelo (decisão proposta)
+### Onde fica a fonte do modelo (decidido: opção A)
 
 A regra de padrão de pull request é um documento de regra: tem o título "# Padrão de pull request e comentários", as explicações e a seção de comentários. Entregá-la como está não serve de modelo, e mudar o texto dela está fora do escopo (RN-05). Foram avaliadas três opções:
 
@@ -86,7 +86,7 @@ A regra de padrão de pull request é um documento de regra: tem o título "# Pa
 | B. Modelo derivado da regra na entrega | O `ai-sync` extrai o bloco de títulos da regra e monta o modelo na hora. | Muda o mecanismo: `syncFiles` compara o hash do arquivo-fonte e copia o arquivo com `copyFileSync`, e passaria a ter de lidar com conteúdo gerado em memória, com efeito no registro, na adoção e na atualização. Depende de ler o formato da regra em tempo de execução em todos os repositórios, o que é frágil. "Conteúdo idêntico à fonte" deixa de valer como no arquivo de contribuição. |
 | C. Fonte em uma pasta nova `github/` | Igual à A, mas em pasta própria do grupo. | Exige mudar a lista `files` do `package.json` e o teste de contrato do pacote, que confere a lista exata, e a lista de fontes sincronizadas citada no `agents/sdd.md`, no `CLAUDE.md` e nas mensagens do gancho. `templates/` já é publicada e já é citada em todos esses lugares. |
 
-Recomendação: opção A. A fonte única continua sendo a regra (RN-04) porque o teste de conformidade deriva os títulos e a linha de fechamento da própria regra, sem lista fixa no teste. O preço é repetir três títulos, que o CI protege. Nada fora de `syncFiles` lê `templates/` inteira (só `applySettings`, pelos nomes do grupo `settings`), então o arquivo novo não afeta a configuração do Claude.
+Decisão do usuário: opção A. A fonte única continua sendo a regra (RN-04) porque o teste de conformidade deriva os títulos e a linha de fechamento da própria regra, sem lista fixa no teste. O preço é repetir três títulos, que o CI protege. Nada fora de `syncFiles` lê `templates/` inteira (só `applySettings`, pelos nomes do grupo `settings`), então o arquivo novo não afeta a configuração do Claude.
 
 ### Conteúdo proposto do modelo
 
@@ -104,7 +104,7 @@ Se este pull request conclui uma issue, troque `<número>` pelo número dela na 
 Closes #<número>
 ```
 
-O texto do lembrete é uma proposta e está em Dúvidas, com essa redação como padrão.
+O texto do lembrete é o padrão proposto, aprovado pelo usuário.
 
 ### Catálogo e perfis
 
@@ -243,6 +243,6 @@ Nenhuma.
 
 ### Usuário
 
-- Texto do lembrete da linha que fecha a issue. Proposta (padrão, se não houver resposta): dentro de "Observações", a frase "Se este pull request conclui uma issue, troque `<número>` pelo número dela na linha abaixo. Se não conclui, apague a linha." seguida da linha `Closes #<número>`. Não bloqueia.
-- Confirmar a opção A do Desenho (arquivo-modelo próprio em `templates/` com teste de conformidade com a regra), em vez de derivar o modelo da regra na entrega. Não bloqueia: é a recomendação.
-- Confirmar que as duas pendências da revisão da #176 (barrar na entrega destinos que se sobrepõem e tratar `.github` como atalho para fora do repositório) ficam para a #178. Não bloqueia.
+- Resolvida: texto do lembrete da linha que fecha a issue. O usuário aprovou o texto padrão proposto: dentro de "Observações", a frase "Se este pull request conclui uma issue, troque `<número>` pelo número dela na linha abaixo. Se não conclui, apague a linha." seguida da linha `Closes #<número>`.
+- Resolvida: o usuário confirmou a opção A do Desenho (arquivo-modelo próprio em `templates/` com teste de conformidade com a regra), em vez de derivar o modelo da regra na entrega.
+- Resolvida: o usuário confirmou que as duas pendências da revisão da #176 (barrar na entrega destinos que se sobrepõem e tratar `.github` como atalho para fora do repositório) ficam para a #178.
