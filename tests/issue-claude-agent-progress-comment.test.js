@@ -158,3 +158,28 @@ test('sem comentário do agente o acompanhamento é editado com PATCH e nunca ap
   assert.equal(result.status, 0)
   assert.deepEqual(calls, [{ url: 'https://api.github.com/repos/o/r/issues/comments/777', method: 'PATCH' }])
 })
+
+const FAILURE_MARK = '<!-- issue-agent-falha -->'
+const PULL_URL = 'https://github.com/o/r/pull/3'
+
+test('todo desfecho de falha leva a marca de falha no aviso', () => {
+  const failures = [
+    { ...base, agentOutcome: 'failure' },
+    { ...base, agentOutcome: 'failure', denied: ['Bash: git fetch'] },
+    { ...base, agentOutcome: 'failure', limitReached: true },
+    { ...base, openOutcome: 'failure', failureReason: 'motivo' },
+    { ...base, denied: ['x'] },
+    base
+  ]
+  for (const state of failures) assert.ok(buildEndMessage(state).includes(FAILURE_MARK))
+})
+
+test('o desfecho sem falha não leva a marca de falha', () => {
+  const successes = [{ ...base, pullRequestUrl: PULL_URL }, { ...base, agentCommented: true }]
+  for (const state of successes) assert.ok(!buildEndMessage(state).includes(FAILURE_MARK))
+})
+
+test('a marca de falha não muda o texto que o leitor vê', () => {
+  const visible = buildEndMessage({ ...base, agentOutcome: 'failure', limitReached: true }).replace(FAILURE_MARK, '')
+  assert.equal(visible.trim(), `O agente de issues parou porque o limite de uso do Claude foi atingido. Execução: ${RUN_URL}`)
+})

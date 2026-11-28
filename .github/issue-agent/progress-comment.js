@@ -7,6 +7,7 @@ const API_URL = 'https://api.github.com'
 const COMMENT_ID_FILE = 'progress-comment-id'
 const AGENT_COMMENTED_FILE = 'agent-commented'
 const REPORT_DATA_FILE = 'report-data.json'
+const FAILURE_MARK = '<!-- issue-agent-falha -->'
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
 
@@ -44,8 +45,13 @@ function describeOutcome(state) {
   return 'O agente de issues terminou sem fazer nada: não criou branch e não explicou o motivo.'
 }
 
+function isFailure(state) {
+  return !state.pullRequestUrl && !state.agentCommented
+}
+
 function buildEndMessage(state) {
-  return `${describeOutcome(state)} Execução: ${state.runUrl}`
+  const message = `${describeOutcome(state)} Execução: ${state.runUrl}`
+  return isFailure(state) ? `${message}\n\n${FAILURE_MARK}` : message
 }
 
 function shouldDeleteProgress(state) {
@@ -125,4 +131,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { shouldDeleteProgress, buildStartMessage, buildEndMessage, readReportData, COMMENT_ID_FILE, AGENT_COMMENTED_FILE }
+module.exports = { isFailure, FAILURE_MARK, shouldDeleteProgress, buildStartMessage, buildEndMessage, readReportData, COMMENT_ID_FILE, AGENT_COMMENTED_FILE }
