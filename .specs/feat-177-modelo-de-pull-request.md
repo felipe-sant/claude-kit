@@ -177,7 +177,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: unitário com `node --test`. Deve falhar primeiro "modelo em markdown na pasta de modelos é aceito".
 - Gate: `node --test tests/content.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit c3347a8; a checagem de formato aceita .md em templates/; vermelho: "modelo em markdown na pasta de modelos é aceito" falhou com "modelo deve ser um arquivo .json"; o teste do .txt reprovado continua passando; gate da fase 1: 855 testes passando e 0 falhando, lint, --check, npm pack e sync sem mudança ok)
 
 ### T2 [P] Tratar o modelo de pull request como gerado no gancho de commit
 
@@ -191,7 +191,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "o hook e a conferência de sincronia tratam os arquivos gerados do GitHub", seguido de "commit sem caminhos passa quando o modelo de pull request não existe nem está no catálogo".
 - Gate: `node --test tests/self-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit cc9f176; o gancho e a conferência de sincronia tratam o modelo de PR como gerado; vermelho: "o hook e a conferência de sincronia tratam só os arquivos gerados do GitHub" falhou com AssertionError; o teste novo de commit sem o modelo falha com `git add` fixo e passa com o gancho real; gate da fase 1: 855 testes passando e 0 falhando, lint, --check, npm pack e sync sem mudança ok)
 
 ### T3 [P] Documentar o modelo e criar a nota de mudança
 
@@ -205,7 +205,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: nenhum novo (só texto). Valem os testes de contrato existentes.
 - Gate: `node --test tests/package-contract.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 1abbe5c; README, CLAUDE.md e nota de mudança minor; gate da fase 1: 855 testes passando e 0 falhando, lint, --check, npm pack e sync sem mudança ok)
 
 ### T4 Criar o modelo e provar que ele segue a regra
 
@@ -219,7 +219,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: unitário com `node --test`. Deve falhar primeiro "o modelo de pull request tem as seções da regra na mesma ordem" (o arquivo ainda não existe).
 - Gate: `node --test tests/pull-request-template.test.js tests/content.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (sem aviso novo).
 - Modelo: padrao
-- Status: pendente
+- Status: pendente (liberada: fase 1 concluída)
 
 ### T5 Registrar o modelo no catálogo e nos perfis
 
