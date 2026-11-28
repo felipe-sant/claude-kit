@@ -399,3 +399,53 @@ test('a skill de Playwright cobre os assuntos pedidos, sem caminho de projeto', 
   assert.doesNotMatch(text, /\bsrc\/|\bapp\/|\btests?\/|\.spec\.|\.test\./)
   assert.ok(lines >= 19 && lines <= 60, `tem ${lines} linhas`)
 })
+
+const reactRules = stackRules.react
+const reactSkills = ['react-component', 'accessibility-audit', 'exploratory-qa']
+
+function skillsOf(target) {
+  const dir = path.join(target, '.claude', 'skills')
+  return fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []
+}
+
+for (const profile of ['frontend', 'default']) {
+  test(`o perfil ${profile} instala as regras e skills de React e nenhuma de outra tecnologia`, () => {
+    const target = h.makeTarget()
+    sync(target, '--profile', profile)
+
+    assert.deepEqual(rulesOf(target), [...general, ...reactRules].sort())
+    for (const skill of reactSkills) assert.ok(skillsOf(target).includes(skill), skill)
+    for (const skill of ['playwright-e2e', 'unit-component-testing', 'redux-slice', 'rtk-query-endpoint', 'nestjs-module']) {
+      assert.ok(!skillsOf(target).includes(skill), skill)
+    }
+  })
+}
+
+for (const profile of ['backend', 'tooling']) {
+  test(`o perfil ${profile} não instala regras nem skills de React`, () => {
+    const target = h.makeTarget()
+    sync(target, '--profile', profile)
+
+    assert.deepEqual(rulesOf(target), [...general].sort())
+    for (const skill of reactSkills) assert.ok(!skillsOf(target).includes(skill), skill)
+  })
+}
+
+test('o perfil frontend mantém a regra de React que o usuário já tinha e avisa', () => {
+  const target = h.makeTarget({ '.claude/rules/react-standard.md': 'minha regra\n' })
+  const output = sync(target, '--profile', 'frontend')
+
+  assert.equal(h.read(target, '.claude/rules/react-standard.md'), 'minha regra\n')
+  assert.match(output, /react-standard\.md/)
+})
+
+test('trocar o perfil frontend pelo backend remove o conteúdo de React sem alterações e mantém o editado', () => {
+  const target = h.makeTarget()
+  sync(target, '--profile', 'frontend')
+  fs.writeFileSync(path.join(target, '.claude/rules/style-standard.md'), 'editada\n')
+  sync(target, '--profile', 'backend')
+
+  assert.deepEqual(rulesOf(target), [...general, 'style-standard'].sort())
+  assert.equal(h.read(target, '.claude/rules/style-standard.md'), 'editada\n')
+  for (const skill of reactSkills) assert.ok(!skillsOf(target).includes(skill), skill)
+})
