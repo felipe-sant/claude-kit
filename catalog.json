@@ -272,6 +272,11 @@
       "applies": ["all"],
       "description": "Revisa uma mudança e entrega achados por gravidade, sem alterar o código."
     },
+    "non-functional-check": {
+      "path": "skills/non-functional-check",
+      "applies": ["all"],
+      "description": "Confere os requisitos não funcionais da entrega e devolve um relatório do que passou, falhou ou não deu para verificar."
+    },
     "bug-investigation": {
       "path": "skills/bug-investigation",
       "applies": ["all"],
