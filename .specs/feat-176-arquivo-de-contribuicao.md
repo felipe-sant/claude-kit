@@ -181,7 +181,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "item do grupo github é criado no destino do catálogo e registrado" (hoje o grupo é ignorado), seguido de "remover o item não apaga a pasta .github" (hoje a poda para só em `.claude`).
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente (liberada: fase 1 concluída)
+- Status: feita (commit d2284f6; itens github entregues no destino do catálogo, 13 testes novos vermelhos antes, poda de pastas vazias para na raiz do caminho, corrigido erro antigo no allowWorktrees; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok)
 
 ### T3 Validar o grupo novo no --check
 
@@ -195,7 +195,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "--check reprova item github com destino fora da pasta do GitHub".
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit e49f8eb; --check valida o destino e as listas github dos perfis, 6 testes novos vermelhos antes; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok)
 
 ### T4 [P] Aceitar a lista do grupo novo na checagem de formato dos perfis
 
@@ -223,7 +223,7 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega o arquivo de contribuição igual à regra de commit", seguido de "o perfil tooling entrega o arquivo de contribuição".
 - Gate: `node --test tests/contributing.test.js tests/self-sync.test.js tests/ai-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit c9626ae; item github.contributing no catálogo e nos 4 perfis, .github/CONTRIBUTING.md e registro gerados e commitados, teste de ponta a ponta vermelho antes; um teste existente de self-sync passou a incluir o arquivo de contribuição nos caminhos do commit, exigido pelo CA-24; gate da fase 4: npm test com 849 passando e 0 falhando, lint, --check e npm pack --dry-run ok, npm run sync sem mudança no git status, arquivo de contribuição igual à regra de commit, só esse arquivo novo em .github, sincronização em pasta temporária preservou .github/workflows do usuário; não testado: fluxo real de PR e CI, --force com o arquivo do próprio repositório, e destino malicioso no catálogo só é barrado pelo --check)
 
 ### T6 [P] Documentar a entrega na pasta do GitHub e criar a nota de mudança
 
