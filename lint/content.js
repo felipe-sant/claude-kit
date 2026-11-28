@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const GROUPS = ['agents', 'rules', 'skills', 'settings']
+const GROUPS = ['agents', 'rules', 'skills', 'settings', 'github']
 const REQUIRED_AGENT_KEYS = ['name', 'description', 'model']
 const MODELS = ['haiku', 'sonnet', 'opus']
 
