@@ -1,6 +1,6 @@
 # Levar o arquivo de contribuição com o padrão de commit para os repositórios pelo sincronizador
 
-> Status: em-andamento
+> Status: implementada (reviewer aprovou na re-revisão, no commit 0e4bf19, sem achado bloqueante em aberto)
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/176-arquivo-de-contribuicao
@@ -252,6 +252,15 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 - Gate: `node --test tests/self-sync.test.js` e `npm run lint`.
 - Modelo: padrao
 - Status: feita (commit 22437bd; gancho e conferência de sincronia tratam só o arquivo de contribuição como gerado, teste vermelho antes, 17 testes de self-sync passam; o caminho copiado no teste do gancho fica para a T5; gate da fase 1: npm test com 814 passando e 0 falhando, lint e --check ok; vermelho: "o hook e a conferência de sincronia tratam só o arquivo de contribuição como gerado do GitHub" falhou com AssertionError; correção da revisão no commit 78afeae: o teste do CA-26 monta o repositório sem o arquivo, sem o item e sem a lista nos perfis, falha com a inclusão fixa no gancho e antes passava em falso; gate após a revisão: 852 testes passando e 0 falhando, lint, --check e sync sem mudança)
+
+## Pendências não bloqueantes
+
+Apontadas pelo reviewer na aprovação, sem bloquear a entrega:
+
+- Conferir o resultado da sincronização no teste auxiliar `removeContributingFromRepo`.
+- O último teste de `tests/github-files.test.js` grava fora da pasta temporária se a proteção quebrar.
+- A sobreposição de destinos entre itens do grupo `github` só é barrada pelo `--check`, não na entrega.
+- Link simbólico dentro de `.github` não é tratado: fica para a issue #178.
 
 ## Dúvidas
 
