@@ -49,7 +49,7 @@ test('o hook e a conferência de sincronia tratam só os arquivos gerados do Git
 const { spawnSync } = require('node:child_process')
 
 const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md']
-const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', 'package.json']
+const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', 'package.json']
 const refusalHint = 'npm run sync'
 
 function gitEnv() {
@@ -372,5 +372,38 @@ test('commit por caminhos sem o arquivo de contribuição atualizado é recusado
 
   assert.notEqual(result.status, 0, result.output)
   assert.match(result.output, /\.github\/CONTRIBUTING\.md/)
+  assert.equal(head(repo), before)
+})
+
+test('o modelo de pull request do repositório está idêntico à fonte e registrado', () => {
+  const lock = JSON.parse(h.read(h.repoRoot, '.claude/claude-kit.lock.json'))
+
+  assert.ok(lock.files['.github/pull_request_template.md'])
+  assert.equal(h.read(h.repoRoot, '.github/pull_request_template.md'), h.read(h.repoRoot, 'templates/pull-request.md'))
+})
+
+test('commit sem caminhos com o modelo no stage leva o modelo gerado e nenhum outro arquivo do GitHub', () => {
+  const repo = makeHookedRepo()
+  appendLine(repo, 'templates/pull-request.md')
+  git(repo, 'add', 'templates/pull-request.md')
+  const result = git(repo, 'commit', '-m', 'Altera modelo')
+
+  assert.equal(result.status, 0, result.output)
+  const files = committedFiles(repo)
+  assert.ok(files.includes('.github/pull_request_template.md'))
+  assert.ok(files.every((file) => file === 'templates/pull-request.md' || file.startsWith('.claude/') || file === '.github/pull_request_template.md'))
+  assert.ok(headIsInSync(repo))
+})
+
+test('commit por caminhos sem o modelo de pull request atualizado é recusado', () => {
+  const repo = makeHookedRepo()
+  const before = head(repo)
+  appendLine(repo, 'templates/pull-request.md')
+  const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+  assert.equal(synced.status, 0, synced.stderr)
+  const result = git(repo, 'commit', '-m', 'Altera modelo', '--', 'templates/pull-request.md', '.claude/claude-kit.lock.json')
+
+  assert.notEqual(result.status, 0, result.output)
+  assert.match(result.output, /\.github\/pull_request_template\.md/)
   assert.equal(head(repo), before)
 })

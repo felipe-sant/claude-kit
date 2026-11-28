@@ -48,6 +48,7 @@
     "hooks"
   ],
   "github": [
-    "contributing"
+    "contributing",
+    "pull-request-template"
   ]
 }

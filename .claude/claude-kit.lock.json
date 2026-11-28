@@ -103,6 +103,10 @@
     ".github/CONTRIBUTING.md": {
       "hash": "e8c5dc1b45d12df909680300b2852b5c38d2a1530fe2f51bf0f9aff2285778b3",
       "version": "1.2.0"
+    },
+    ".github/pull_request_template.md": {
+      "hash": "4a74783f0cd2a5625f6325fbd7115bc66211f429cb14d343456399131e4a369e",
+      "version": "1.2.0"
     }
   },
   "settings": {

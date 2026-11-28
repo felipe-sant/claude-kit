@@ -1,8 +1,10 @@
-const { test } = require('node:test')
+const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const h = require('./helpers')
+
+afterEach(h.cleanup)
 
 const RULE_SECTION = '## Descrição do pull request'
 const CLOSES_PATTERN = /`(Closes #<número>)`/
@@ -93,4 +95,176 @@ test('a comparação reprova quando a regra muda a linha que fecha a issue', () 
   const changed = rule.replace('`Closes #<número>`', '`Fixes #<número>`')
 
   assert.ok(templateErrors(changed, readRepoFile(templateFile)).length > 0)
+})
+
+const TEMPLATE_TARGET = '.github/pull_request_template.md'
+const CONTRIBUTING_TARGET = '.github/CONTRIBUTING.md'
+const LOCK = '.claude/claude-kit.lock.json'
+const PROFILES = ['default', 'frontend', 'backend', 'tooling']
+const COPIED = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', 'package.json']
+
+function copyKit() {
+  const kit = h.tempDir('kit')
+  for (const rel of COPIED) fs.cpSync(path.join(h.repoRoot, rel), path.join(kit, rel), { recursive: true })
+  return kit
+}
+
+function dropTemplateItem(kit) {
+  const file = path.join(kit, 'catalog.json')
+  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
+  delete catalog.github['pull-request-template']
+  fs.writeFileSync(file, JSON.stringify(catalog, null, 2))
+  for (const name of PROFILES) {
+    const profileFile = path.join(kit, 'profiles', `${name}.json`)
+    const profile = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
+    profile.github = profile.github.filter((item) => item !== 'pull-request-template')
+    fs.writeFileSync(profileFile, JSON.stringify(profile, null, 2))
+  }
+}
+
+function locked(target) {
+  return JSON.parse(h.read(target, LOCK)).files
+}
+
+test('o item do modelo aponta para o arquivo-fonte com destino e alcance corretos', () => {
+  const { github } = JSON.parse(readRepoFile('catalog.json'))
+
+  assert.equal(github['pull-request-template'].path, 'templates/pull-request.md')
+  assert.equal(github['pull-request-template'].target, TEMPLATE_TARGET)
+  assert.deepEqual(github['pull-request-template'].applies, ['all'])
+})
+
+test('a sincronização sem perfil entrega o modelo de pull request igual à fonte', () => {
+  const target = h.makeTarget()
+  const result = h.run(h.repoRoot, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, TEMPLATE_TARGET), readRepoFile(templateFile))
+})
+
+test('a sincronização em projeto React também entrega o modelo de pull request', () => {
+  const target = h.makeTarget({ 'package.json': JSON.stringify({ dependencies: { react: '^19.0.0' } }) })
+  const result = h.run(h.repoRoot, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, TEMPLATE_TARGET), readRepoFile(templateFile))
+})
+
+for (const profile of PROFILES) {
+  test(`o perfil ${profile} entrega o modelo de pull request`, () => {
+    const target = h.makeTarget()
+    const result = h.run(h.repoRoot, target, '--profile', profile)
+
+    assert.equal(result.status, 0, result.output)
+    assert.equal(h.read(target, TEMPLATE_TARGET), readRepoFile(templateFile))
+  })
+}
+
+test('modelo novo é criado e registrado', () => {
+  const target = h.makeTarget()
+  const result = h.run(copyKit(), target)
+
+  assert.match(result.stdout, /Criados:[\s\S]*\.github\/pull_request_template\.md/)
+  assert.ok(locked(target)[TEMPLATE_TARGET])
+})
+
+test('modelo próprio do usuário no mesmo caminho é mantido com aviso', () => {
+  const target = h.makeTarget({ [TEMPLATE_TARGET]: 'meu modelo\n' })
+  const result = h.run(copyKit(), target)
+
+  assert.equal(h.read(target, TEMPLATE_TARGET), 'meu modelo\n')
+  assert.match(result.stdout, /\.github\/pull_request_template\.md: já existe um arquivo seu/)
+})
+
+test('--force sobrescreve o modelo do usuário', () => {
+  const target = h.makeTarget({ [TEMPLATE_TARGET]: 'meu modelo\n' })
+  const result = h.run(copyKit(), target, '--force')
+
+  assert.equal(h.read(target, TEMPLATE_TARGET), readRepoFile(templateFile))
+  assert.match(result.stdout, /Sobrescritos \(--force\):[\s\S]*\.github\/pull_request_template\.md/)
+})
+
+test('modelo idêntico no mesmo caminho passa a ser acompanhado sem alteração', () => {
+  const target = h.makeTarget({ [TEMPLATE_TARGET]: readRepoFile(templateFile) })
+  const result = h.run(copyKit(), target)
+
+  assert.match(result.stdout, /Já em dia[\s\S]*\.github\/pull_request_template\.md/)
+  assert.ok(locked(target)[TEMPLATE_TARGET])
+})
+
+test('modelo intocado é atualizado quando a fonte muda', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  fs.appendFileSync(path.join(kit, templateFile), '\nlinha nova\n')
+  const result = h.run(kit, target)
+
+  assert.match(h.read(target, TEMPLATE_TARGET), /linha nova/)
+  assert.match(result.stdout, /Atualizados:[\s\S]*\.github\/pull_request_template\.md/)
+})
+
+test('modelo editado pelo usuário é mantido com aviso de versão nova', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  fs.writeFileSync(path.join(target, TEMPLATE_TARGET), 'editado\n')
+  fs.appendFileSync(path.join(kit, templateFile), '\nlinha nova\n')
+  const result = h.run(kit, target)
+
+  assert.equal(h.read(target, TEMPLATE_TARGET), 'editado\n')
+  assert.match(result.stdout, /\.github\/pull_request_template\.md: você editou este arquivo; não mexi nele\. Há uma versão nova/)
+})
+
+test('item do modelo retirado do catálogo e intocado é removido sem tirar o arquivo de contribuição', () => {
+  const kit = copyKit()
+  const target = h.makeTarget({ '.github/workflows/ci.yml': 'ci\n' })
+  h.run(kit, target)
+  dropTemplateItem(kit)
+  const result = h.run(kit, target)
+
+  assert.equal(h.exists(target, TEMPLATE_TARGET), false)
+  assert.match(result.stdout, /Removidos:[\s\S]*\.github\/pull_request_template\.md/)
+  assert.ok(h.exists(target, CONTRIBUTING_TARGET))
+  assert.equal(h.read(target, '.github/workflows/ci.yml'), 'ci\n')
+})
+
+test('item do modelo retirado do catálogo e editado pelo usuário é mantido com aviso', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  fs.writeFileSync(path.join(target, TEMPLATE_TARGET), 'editado\n')
+  dropTemplateItem(kit)
+  const result = h.run(kit, target)
+
+  assert.equal(h.read(target, TEMPLATE_TARGET), 'editado\n')
+  assert.match(result.stdout, /\.github\/pull_request_template\.md: saiu do claude-kit, mas você editou este arquivo; não removi/)
+})
+
+test('modelos em outros lugares e outros arquivos do GitHub ficam intocados, com ou sem --force', () => {
+  const files = {
+    'pull_request_template.md': 'raiz\n',
+    'docs/pull_request_template.md': 'docs\n',
+    '.github/PULL_REQUEST_TEMPLATE/outro.md': 'outro\n',
+    '.github/workflows/ci.yml': 'ci\n'
+  }
+  const kit = copyKit()
+  const target = h.makeTarget(files)
+
+  for (const extra of [[], ['--force']]) {
+    const result = h.run(kit, target, ...extra)
+    assert.equal(result.status, 0, result.output)
+    assert.doesNotMatch(result.stdout, /Avisos/)
+    for (const [rel, content] of Object.entries(files)) assert.equal(h.read(target, rel), content)
+  }
+})
+
+test('segunda execução sem mudanças não altera nada', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  const before = h.snapshot(target)
+  const result = h.run(kit, target)
+
+  assert.match(result.stdout, /Tudo em dia, nada mudou\./)
+  assert.equal(h.snapshot(target), before)
 })
