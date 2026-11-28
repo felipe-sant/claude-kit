@@ -74,7 +74,7 @@ Os ganchos não dependem de arquivos do projeto. Para desligá-los sem editar ar
 
 ## Contribuir
 
-A estrutura do repositório, o hook de commit e o fluxo de versão estão na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Contribuir).
+A estrutura do repositório e o hook de commit estão na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Contribuir), e o fluxo de versão, em [Versão e publicação](https://github.com/felipe-sant/claude-kit/wiki/Versao-e-publicacao).
 
 Todo pull request traz uma nota de mudança (changeset) em `.changeset/`, com nome livre e único. Use `npm run changeset`, ou crie o arquivo à mão. Para documentação, textos, CI e testes, a nota é vazia (`npm run changeset -- --empty`).
 
