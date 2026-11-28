@@ -148,3 +148,16 @@ test('perfil com chave parecida com github continua reprovado como chave desconh
 
   assert.match(errors, /erro\.json: chave desconhecida "githb"/)
 })
+
+test('modelo em markdown na pasta de modelos é aceito', () => {
+  const root = fixture({ 'templates/pull-request.md': '## O que muda\n' })
+
+  assert.deepEqual(lintContent(root), [])
+})
+
+test('arquivo que não é json nem markdown na pasta de modelos continua reprovado', () => {
+  const root = fixture({ 'templates/modelo.txt': 'texto\n' })
+  const errors = lintContent(root).join('\n')
+
+  assert.match(errors, /modelo\.txt: modelo deve ser um arquivo \.json/)
+})

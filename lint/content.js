@@ -156,7 +156,7 @@ function lintContent(root) {
     for (const file of fs.readdirSync(templatesDir)) {
       const full = path.join(templatesDir, file)
       if (file.endsWith('.json')) lintSettingsTemplate(full, rel(full), errors)
-      else errors.push(`${rel(full)}: modelo deve ser um arquivo .json`)
+      else if (!file.endsWith('.md')) errors.push(`${rel(full)}: modelo deve ser um arquivo .json`)
     }
   }
 
