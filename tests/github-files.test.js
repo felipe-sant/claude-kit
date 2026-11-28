@@ -286,10 +286,12 @@ test('--check reprova item github cujo destino fica dentro do destino de outro i
 
 test('a entrega recusa destino fora da pasta do GitHub e não copia nada', () => {
   const core = h.makeCore({ items: [{ group: 'github', name: 'a', target: '../fora-github-test.md', files: 'a\n' }] })
-  const target = h.makeTarget()
+  const sandbox = h.tempDir('sandbox')
+  const target = path.join(sandbox, 'repo')
+  fs.mkdirSync(target)
   const result = h.run(core, target)
 
   assert.equal(result.status, 1)
   assert.match(result.output, /github\/a: "target" deve ficar dentro de \.github\//)
-  assert.equal(fs.existsSync(path.join(path.dirname(target), 'fora-github-test.md')), false)
+  assert.equal(fs.existsSync(path.join(sandbox, 'fora-github-test.md')), false)
 })
