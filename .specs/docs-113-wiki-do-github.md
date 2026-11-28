@@ -1,6 +1,6 @@
 # Wiki do GitHub com a documentação detalhada do claude-kit
 
-> Status: em-andamento
+> Status: implementada (wiki e README aprovados pelo reviewer, sem achado bloqueante em aberto; publicação confirmada pelo usuário; T17 em andamento)
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: docs/113-wiki-do-github
@@ -59,6 +59,7 @@ A wiki é um repositório à parte do código. As páginas são escritas e commi
 - Na página "Passos do dono", os passos da primeira publicação (1.0.0), que já aconteceu: saem, por decisão do usuário (D-04).
 - Automação que mantenha a wiki em dia sozinha ou teste que confira a wiki no CI: não foi pedido.
 - Versões em outro idioma.
+- Uniformizar a descrição do lint entre duas páginas da wiki: sugestão opcional do reviewer, sem decisão.
 
 ## Desenho
 
@@ -122,6 +123,7 @@ O projeto não tem typecheck nem formatador; os gates usam o lint, os testes e a
   - Gate de fase: na cópia local da wiki, todas as verificações da wiki em todas as páginas; na worktree, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Depois, o `reviewer` confere as páginas contra o projeto e contra o README.
 - Fase 3 (sequencial): o time mostra ao usuário a lista de páginas; só com a confirmação explícita dele, T17.
   - Gate de fase: a wiki pública mostra a página inicial e todas as páginas, e todos os links abrem.
+- Fase 2b (correções da revisão): T18 e T19. Gate de fase: as verificações da wiki nas páginas alteradas e, na worktree, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Fase 4: o pull request do README (T16) só vai para o merge depois da T17 (CA-14).
 
 ## Tarefas
@@ -252,7 +254,33 @@ Uma tarefa por página, todas com o mesmo formato:
 - Teste: nenhum; conferência na wiki pública.
 - Gate: conferência dos links na wiki publicada.
 - Modelo: padrao.
-- Status: pendente (falta a revisão do reviewer e a confirmação do usuário).
+- Status: em-andamento (reviewer aprovou e o usuário confirmou a publicação).
+
+### T18 Correções da revisão na wiki
+
+- O quê: corrigir os achados do reviewer nas páginas da wiki: o trecho dos ganchos, os links em "Contribuir" e o glossário.
+- Onde: cópia local da wiki (páginas dos ganchos, `Contribuir.md` e o glossário).
+- Dev: dev-doc.
+- Depende de: T1 a T15.
+- Atende: RN-04, RN-05, CA-01, CA-06, CA-08.
+- Pronto quando: os achados do reviewer estão corrigidos e as verificações da wiki seguem limpas.
+- Teste: nenhum (documentação).
+- Gate: as quatro verificações da wiki nas páginas alteradas.
+- Modelo: economico.
+- Status: feita (commits da wiki a961682, ganchos; b90f6ce, links em Contribuir; 7c68f34, glossário; sem envio até a T17).
+
+### T19 Correção da revisão no README
+
+- O quê: corrigir o achado do reviewer nos links do README para a wiki.
+- Onde: worktree do código, `README.md`.
+- Dev: dev-doc.
+- Depende de: T16.
+- Atende: RN-08, CA-12, CA-16.
+- Pronto quando: o achado está corrigido, o README só mudou em links e o gate passa.
+- Teste: nenhum (documentação).
+- Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
+- Modelo: economico.
+- Status: feita (commit 001ddbe).
 
 ## Dúvidas
 
