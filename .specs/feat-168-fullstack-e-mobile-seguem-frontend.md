@@ -1,6 +1,6 @@
 # Fazer o dev fullstack e o dev mobile seguirem as regras e skills de frontend
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/168-fullstack-e-mobile-seguem-frontend
@@ -73,7 +73,7 @@ Os dois agentes são fonte do conteúdo sincronizado (`agents/`) e as duas taref
 - Teste: unitário de conteúdo. Primeiro escreva o teste que confere, na definição do dev fullstack, cada nome de `frontendRules` e `frontendSkills`, a frase "Antes de implementar, leia as regras de frontend que estiverem instaladas", "se estiverem instaladas" e "Regra que não está instalada não se aplica"; rode e veja falhar porque a definição ainda não os cita.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 2a747dd; dev fullstack igual ao dev frontend, 7 regras e 5 skills "se estiver instalada"; teste falhou antes; gate ok: lint, 785 testes, --check, npm pack)
 
 ### T2. Dev mobile lê as regras e usa as skills de frontend que valem para tela de aplicativo
 
@@ -87,7 +87,7 @@ Os dois agentes são fonte do conteúdo sincronizado (`agents/`) e as duas taref
 - Teste: unitário de conteúdo. Primeiro escreva o teste que confere, na definição do dev mobile, cada nome aprovado com a condição de estar instalado, a ressalva de aplicativo junto de `accessibility-standard` e que cada nome excluído não aparece; rode e veja falhar porque a definição ainda não cita os aprovados.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 0ea016c; dev mobile cita as 5 regras, a accessibility-standard com a ressalva de aplicativo e as skills redux-slice e rtk-query-endpoint, e não cita style-standard, react-component, unit-component-testing nem playwright-e2e; o teste confere a ausência; teste falhou antes; gate ok: lint, 785 testes, --check, npm pack)
 
 ### T3. [P] Nota de mudança
 
@@ -101,7 +101,7 @@ Os dois agentes são fonte do conteúdo sincronizado (`agents/`) e as duas taref
 - Teste: nenhum (texto).
 - Gate: `npm run lint` e `node --test tests/changeset-check-workflow.test.js`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 7577c00; nota de mudança patch; gate ok: lint, 785 testes, --check, npm pack)
 
 ## Dúvidas
 
