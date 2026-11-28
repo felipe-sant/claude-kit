@@ -77,7 +77,8 @@ function removeContributingFromRepo(repo) {
     delete profile.github
     fs.writeFileSync(profileFile, JSON.stringify(profile, null, 2))
   }
-  spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+  const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+  assert.equal(synced.status, 0, synced.stderr)
 }
 
 function makeHookedRepo({ withoutContributing = false } = {}) {
