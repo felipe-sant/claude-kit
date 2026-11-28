@@ -269,3 +269,27 @@ test('--check reprova perfil que cita item github inexistente', () => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /perfil manual\.json: github\/nao-existe não está no catalog\.json/)
 })
+
+test('--check reprova destino que é só a pasta .github', () => {
+  const result = checkWith({ a: { ...validItem, target: '.github/' } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/a: "target" deve ficar dentro de \.github\//)
+})
+
+test('--check reprova item github cujo destino fica dentro do destino de outro item', () => {
+  const result = checkWith({ a: { ...validItem, target: '.github/ISSUE_TEMPLATE' }, b: { ...validItem, target: '.github/ISSUE_TEMPLATE/bug.md' } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/b: "target" sobrepõe github\/a/)
+})
+
+test('a entrega recusa destino fora da pasta do GitHub e não copia nada', () => {
+  const core = h.makeCore({ items: [{ group: 'github', name: 'a', target: '../fora-github-test.md', files: 'a\n' }] })
+  const target = h.makeTarget()
+  const result = h.run(core, target)
+
+  assert.equal(result.status, 1)
+  assert.match(result.output, /github\/a: "target" deve ficar dentro de \.github\//)
+  assert.equal(fs.existsSync(path.join(path.dirname(target), 'fora-github-test.md')), false)
+})

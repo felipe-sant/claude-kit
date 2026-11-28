@@ -27,12 +27,18 @@ const GITHUB_DIR = '.github/'
 
 function isInsideGithubDir(destination) {
   if (typeof destination !== 'string' || path.isAbsolute(destination) || destination.split(/[\\/]/).includes('..')) return false
-  return path.posix.normalize(destination.replace(/\\/g, '/')).startsWith(GITHUB_DIR)
+  const normalized = path.posix.normalize(destination.replace(/\\/g, '/'))
+  return normalized.startsWith(GITHUB_DIR) && normalized.length > GITHUB_DIR.length
+}
+
+function normalizedGithubTarget(destination) {
+  return path.posix.normalize(destination.replace(/\\/g, '/'))
 }
 
 function githubTargetErrors(items) {
   const errors = []
   const seen = new Set()
+  const owners = new Map()
   for (const [name, item] of Object.entries(items)) {
     if (!item.target) {
       errors.push(`github/${name}: falta "target"`)
@@ -42,9 +48,12 @@ function githubTargetErrors(items) {
       errors.push(`github/${name}: "target" deve ficar dentro de ${GITHUB_DIR}`)
       continue
     }
-    const normalized = path.posix.normalize(item.target.replace(/\\/g, '/'))
+    const normalized = normalizedGithubTarget(item.target)
     if (seen.has(normalized)) errors.push(`github/${name}: "target" repetido (${normalized})`)
+    const overlapped = [...owners].find(([other]) => normalized.startsWith(`${other}/`) || other.startsWith(`${normalized}/`))
+    if (overlapped) errors.push(`github/${name}: "target" sobrepõe github/${overlapped[1]}`)
     seen.add(normalized)
+    owners.set(normalized, name)
   }
   return errors
 }
@@ -227,6 +236,10 @@ function desiredFiles() {
       const item = items[name]
       if (!item || !fs.existsSync(path.join(root, item.path))) {
         console.error(`${group}/${name} não está registrado no catalog.json ou não existe`)
+        process.exit(1)
+      }
+      if (group === 'github' && !isInsideGithubDir(item.target)) {
+        console.error(`${group}/${name}: "target" deve ficar dentro de ${GITHUB_DIR}`)
         process.exit(1)
       }
       const source = path.join(root, item.path)
