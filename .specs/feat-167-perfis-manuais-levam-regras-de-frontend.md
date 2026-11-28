@@ -1,6 +1,6 @@
 # Fazer os perfis manuais de frontend instalarem as regras e skills de frontend
 
-> Status: em-andamento
+> Status: implementada (código aprovado pelo reviewer, sem achado bloqueante)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/167-perfis-manuais-levam-regras-de-frontend
