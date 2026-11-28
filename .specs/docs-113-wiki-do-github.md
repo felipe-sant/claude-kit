@@ -1,6 +1,6 @@
 # Wiki do GitHub com a documentação detalhada do claude-kit
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: docs/113-wiki-do-github
@@ -140,7 +140,7 @@ As tarefas T1 a T15 e T17 trabalham na cópia local da wiki; a T16, na worktree 
 - Teste: nenhum (documentação); vale a verificação de links internos.
 - Gate: verificações de links internos e de comentários.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit 1ec8171 na cópia local da wiki, sem envio; verificações da wiki limpas: sem linha repetida do README, sem segredos, sem link quebrado).
 
 ### T2 [P] Página do agente de issues
 
@@ -154,7 +154,7 @@ As tarefas T1 a T15 e T17 trabalham na cópia local da wiki; a T16, na worktree 
 - Teste: nenhum (documentação); vale a conferência de fatos.
 - Gate: as quatro verificações da wiki na página.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commit 110e806 na cópia local da wiki, sem envio; verificações da wiki limpas: sem linha repetida do README, sem segredos, sem link quebrado).
 
 ### T3 [P] Página de sincronização segura e registro
 
@@ -168,7 +168,7 @@ As tarefas T1 a T15 e T17 trabalham na cópia local da wiki; a T16, na worktree 
 - Teste: nenhum (documentação).
 - Gate: as quatro verificações da wiki na página.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commit c12c293 na cópia local da wiki, sem envio; verificações da wiki limpas: sem linha repetida do README, sem segredos, sem link quebrado).
 
 ### T4 Seção do hook de commit em "Contribuir"
 
@@ -182,7 +182,7 @@ As tarefas T1 a T15 e T17 trabalham na cópia local da wiki; a T16, na worktree 
 - Teste: nenhum (documentação).
 - Gate: as quatro verificações da wiki em `Contribuir.md`.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commit 5aebc91, o mesmo da T14, com o hook em seção própria de Contribuir, na cópia local da wiki, sem envio; verificações da wiki limpas: sem linha repetida do README, sem segredos, sem link quebrado).
 
 ### T5 [P] Página de versão e publicação
 
@@ -196,7 +196,7 @@ As tarefas T1 a T15 e T17 trabalham na cópia local da wiki; a T16, na worktree 
 - Teste: nenhum (documentação).
 - Gate: as quatro verificações da wiki na página.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commit c722d3a na cópia local da wiki, sem envio; verificações da wiki limpas: sem linha repetida do README, sem segredos, sem link quebrado).
 
 ### T6 a T15 [P] Demais páginas
 
@@ -224,7 +224,7 @@ Uma tarefa por página, todas com o mesmo formato:
 - Pronto quando: contagens e nomes conferidos contra o catálogo e as fontes (as divergências do Desenho corrigidas pelo projeto, D-02); onde o README resume o assunto, a página aprofunda sem copiar e aponta para ele; o que o README já diz fica de fora (por exemplo, os ganchos de proteção na T9 e a tabela da regra de versão na T6); verificações sem achados; commit local feito.
 - Teste: nenhum (documentação).
 - Gate: as quatro verificações da wiki na página.
-- Status: T6 pendente; T7 pendente; T8 pendente; T9 pendente; T10 pendente; T11 pendente; T12 pendente; T13 pendente; T14 pendente; T15 pendente.
+- Status: todas feitas na cópia local da wiki, sem envio; verificações da wiki limpas: sem linha repetida do README, sem segredos, sem link quebrado. T6 da82f2d; T7 d91d611; T8 e39c9cc; T9 5414764; T10 3b1dd98; T11 9a84807; T12 8cf5661; T13 d361308; T14 5aebc91 (junto com a seção do hook da T4); T15 3aea6c2.
 
 ### T16 [P] Links do README para a wiki e nota vazia
 
@@ -238,7 +238,7 @@ Uma tarefa por página, todas com o mesmo formato:
 - Teste: nenhum novo (documentação); os testes de nota de mudança e de conteúdo já cobrem o formato.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check` (sem typecheck nem formatador no projeto).
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit d5628cf na worktree do código, README com links para a wiki e nota de mudança vazia; gate ok: lint, 779 testes, --check).
 
 ### T17 Publicar a wiki
 
@@ -252,7 +252,7 @@ Uma tarefa por página, todas com o mesmo formato:
 - Teste: nenhum; conferência na wiki pública.
 - Gate: conferência dos links na wiki publicada.
 - Modelo: padrao.
-- Status: pendente.
+- Status: pendente (falta a revisão do reviewer e a confirmação do usuário).
 
 ## Dúvidas
 
