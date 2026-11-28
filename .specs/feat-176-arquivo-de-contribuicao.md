@@ -1,6 +1,6 @@
 # Levar o arquivo de contribuição com o padrão de commit para os repositórios pelo sincronizador
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/176-arquivo-de-contribuicao
@@ -12,6 +12,8 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 
 É o primeiro item entregue fora da pasta do Claude. Por isso o jeito de entregar fica genérico: o catálogo passa a dizer para onde vai cada item desse tipo. As próximas entregas (o modelo de pull request da issue #177 e os modelos de issue da #178) reaproveitam esse caminho sem mudar o sincronizador de novo.
 
+Como o claude-kit sincroniza a si mesmo, ele também passa a ter o arquivo de contribuição, gerado e guardado junto com o resto do que o sincronizador gera para ele, e a conferência de que o gerado está em dia passa a valer também para esse arquivo.
+
 ## Regras
 
 - RN-01: O sincronizador entrega um arquivo de contribuição, com o nome que o GitHub reconhece, na pasta de configuração do GitHub do repositório. Fonte: issue #176 e decisão do usuário.
@@ -20,8 +22,9 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 - RN-04: O texto da regra de commit não muda para servir de arquivo de contribuição: o título e o texto atuais servem como estão. Fonte: decisão do usuário (fora de escopo mudar o texto das regras).
 - RN-05: O arquivo de contribuição fica em português. Fonte: decisão do usuário.
 - RN-06: O arquivo de contribuição vale para qualquer projeto, de qualquer stack, na sincronização sem perfil. Fonte: issue #176.
-- RN-07: O arquivo de contribuição fica registrado no catálogo e nos perfis, como qualquer outro item. Entra nos perfis `default`, `frontend` e `backend`, mas não no `tooling`, porque o `tooling` é o perfil que sincroniza o próprio claude-kit e o claude-kit não deve ganhar esse arquivo. Fonte: issue #176 e decisão do usuário (fora de escopo o próprio claude-kit ganhar esses arquivos).
-- RN-08: Só conta como conflito um arquivo no mesmo caminho em que o sincronizador entregaria. Outros arquivos de contribuição do repositório (por exemplo na raiz ou na pasta de documentação) não são tocados nem tratados como conflito. Fonte: decisão do usuário.
+- RN-07: O arquivo de contribuição fica registrado no catálogo e nos perfis, como qualquer outro item, e entra em todos os perfis: `default`, `frontend`, `backend` e `tooling`. Fonte: issue #176 e decisão do usuário.
+- RN-16: O claude-kit, que sincroniza a si mesmo com o perfil `tooling`, passa a ter o arquivo de contribuição gerado e guardado no repositório já nesta tarefa. Esse arquivo é tratado como gerado: ninguém o edita à mão, e a conferência de sincronia (no CI e no gancho de commit) reprova quando ele falta ou está desatualizado, como já faz com a pasta do Claude. Fonte: decisão do usuário.
+- RN-08: Só conta como conflito um arquivo no mesmo caminho em que o sincronizador entregaria, dentro da pasta do GitHub. Arquivos de contribuição em outros lugares do repositório (por exemplo na raiz ou na pasta de documentação) não são tocados, não são tratados como conflito e não geram aviso, mesmo que o GitHub passe a mostrar o da pasta do GitHub no lugar deles. Fonte: decisão do usuário.
 - RN-09: Se o repositório já tem um arquivo próprio nesse caminho, o sincronizador não o apaga nem sobrescreve. Ele avisa o conflito e só troca o arquivo com a opção de forçar. Fonte: issue #176 e decisão do usuário.
 - RN-10: Um arquivo entregue pelo sincronizador e não alterado é atualizado quando o claude-kit muda e removido quando o item sai do catálogo ou deixa de valer para o projeto. Fonte: issue #176 e decisão do usuário.
 - RN-11: Um arquivo entregue e depois editado pelo usuário é mantido e gera aviso, tanto quando há versão nova quanto quando o item sai do catálogo. Fonte: issue #176 e decisão do usuário.
@@ -34,11 +37,11 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 
 - CA-01: QUANDO o sincronizador roda pela primeira vez em um repositório sem arquivo de contribuição na pasta do GitHub ENTÃO ele DEVE criar esse arquivo com o conteúdo idêntico ao da regra de commit, listá-lo como criado e registrá-lo no controle do que instalou. Cobre RN-01, RN-03, RN-05.
 - CA-02: QUANDO o sincronizador roda sem perfil em um projeto de qualquer stack, inclusive sem stack reconhecida ENTÃO ele DEVE entregar o arquivo de contribuição. Cobre RN-06.
-- CA-03: QUANDO o sincronizador roda com os perfis `default`, `frontend` ou `backend` ENTÃO ele DEVE entregar o arquivo de contribuição, e QUANDO roda com o perfil `tooling` ENTÃO NÃO DEVE entregá-lo. Cobre RN-07.
+- CA-03: QUANDO o sincronizador roda com qualquer um dos perfis `default`, `frontend`, `backend` ou `tooling` ENTÃO ele DEVE entregar o arquivo de contribuição. Cobre RN-07.
 - CA-04: QUANDO o repositório já tem um arquivo próprio e diferente no mesmo caminho ENTÃO o sincronizador NÃO DEVE alterá-lo, DEVE listá-lo como deixado como estava e DEVE avisar que há uma versão disponível no claude-kit. Cobre RN-09.
 - CA-05: QUANDO o repositório já tem um arquivo próprio no mesmo caminho e o sincronizador roda com a opção de forçar ENTÃO ele DEVE substituir o arquivo, listá-lo como sobrescrito e passar a acompanhá-lo. Cobre RN-09.
 - CA-06: QUANDO o repositório já tem um arquivo no mesmo caminho e idêntico ao do claude-kit ENTÃO o sincronizador DEVE passar a acompanhá-lo sem alterá-lo. Cobre RN-09, RN-10.
-- CA-07: QUANDO o repositório tem arquivos de contribuição em outros lugares (na raiz ou na pasta de documentação) ou outros arquivos na pasta do GitHub (como as automações) ENTÃO o sincronizador NÃO DEVE alterá-los, removê-los nem avisar conflito sobre eles, com ou sem a opção de forçar. Cobre RN-08, RN-12.
+- CA-07: QUANDO o repositório tem arquivos de contribuição em outros lugares (na raiz ou na pasta de documentação) ou outros arquivos na pasta do GitHub (como as automações) ENTÃO o sincronizador NÃO DEVE alterá-los, removê-los, avisar conflito nem emitir qualquer aviso sobre eles, com ou sem a opção de forçar. Cobre RN-08, RN-12.
 - CA-08: QUANDO o arquivo foi entregue, ninguém o alterou e a regra de commit muda no claude-kit ENTÃO o sincronizador DEVE atualizá-lo e listá-lo como atualizado. Cobre RN-03, RN-10.
 - CA-09: QUANDO o arquivo foi entregue e depois editado pelo usuário ENTÃO o sincronizador NÃO DEVE alterá-lo e DEVE avisar que ele foi editado, dizendo se há versão nova no claude-kit. Cobre RN-11.
 - CA-10: QUANDO o item sai do catálogo (ou deixa de valer para o projeto) e o arquivo entregue não foi alterado ENTÃO o sincronizador DEVE removê-lo e listá-lo como removido. Cobre RN-10.
@@ -54,13 +57,17 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 - CA-20: QUANDO a checagem do catálogo e a de formato rodam sobre o catálogo e os perfis do próprio claude-kit ENTÃO as duas DEVEM passar. Cobre RN-07, RN-13.
 - CA-21: QUANDO o catálogo do claude-kit é lido ENTÃO o item do arquivo de contribuição DEVE apontar para a mesma fonte da regra de commit, e o arquivo entregue em um projeto DEVE ser idêntico, byte a byte, à regra de commit entregue na pasta do Claude. Cobre RN-03, RN-04.
 - CA-22: QUANDO o sincronizador roda em um repositório depois da mudança ENTÃO o que ele entrega, atualiza, mantém e remove dentro da pasta do Claude DEVE continuar igual a antes, e toda a suíte de testes existente DEVE continuar passando sem alteração nos testes atuais. Cobre RN-15.
-- CA-23: QUANDO o claude-kit sincroniza a si mesmo ENTÃO ele NÃO DEVE ganhar arquivo na pasta do GitHub, e a conferência de que a pasta do Claude está em dia DEVE continuar passando. Cobre RN-07.
+- CA-23: QUANDO o claude-kit sincroniza a si mesmo ENTÃO ele DEVE ganhar o arquivo de contribuição na pasta do GitHub, idêntico à regra de commit e guardado no repositório, e os outros arquivos da pasta do GitHub dele (automações e o agente de issues) DEVEM continuar iguais. Cobre RN-07, RN-12, RN-16.
+- CA-24: QUANDO o arquivo de contribuição gerado do claude-kit falta ou está diferente do que a sincronização produz ENTÃO o teste de sincronia do CI DEVE reprovar, e o gancho de commit DEVE recusar o commit por caminhos que não o inclua atualizado, com a mesma orientação que já dá para a pasta do Claude. Cobre RN-16.
+- CA-25: QUANDO a regra de commit muda no claude-kit e o commit é feito sem caminhos ENTÃO o gancho de commit DEVE regenerar e incluir no commit tanto a regra na pasta do Claude quanto o arquivo de contribuição, e nenhum outro arquivo da pasta do GitHub. Cobre RN-16.
+- CA-26: QUANDO o gancho de commit roda em um estado em que o arquivo de contribuição ainda não existe nem está registrado ENTÃO ele NÃO DEVE falhar por causa disso. Cobre RN-15, RN-16.
 
 ## Critérios de sucesso
 
 - Em um repositório novo, uma única sincronização cria o arquivo de contribuição na pasta do GitHub, igual à regra de commit, e o GitHub o mostra a quem abre issue ou pull request.
 - Quando a regra de commit muda no claude-kit, uma nova sincronização atualiza o arquivo em todos os repositórios em que ele não foi editado.
 - Nenhum arquivo do usuário é apagado ou sobrescrito sem a opção de forçar, o que os testes de arquivo novo, editado, próprio do usuário e retirado do catálogo comprovam.
+- O próprio claude-kit passa a mostrar no GitHub o arquivo de contribuição, sempre em dia com a regra de commit, garantido pelo CI e pelo gancho de commit.
 - As issues #177 e #178 conseguem entregar os próprios arquivos só registrando itens no catálogo e nos perfis, sem mudar o sincronizador.
 - `npm run lint` e `npm test` passam no CI.
 
@@ -70,8 +77,8 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 - Versão em inglês do arquivo de contribuição: decisão do usuário.
 - Outros arquivos do GitHub, como dono de código (CODEOWNERS) e automações: decisão do usuário.
 - O modelo de pull request (issue #177) e os modelos de issue (issue #178): têm issues próprias, que reaproveitam o desenho desta.
-- O próprio claude-kit ganhar arquivo de contribuição ou outros arquivos na pasta do GitHub: decisão do usuário.
-- Tratar como conflito arquivos de contribuição em outros caminhos: decisão do usuário (só conta o mesmo caminho). Avisar que o GitHub passa a mostrar o da pasta do GitHub no lugar deles fica fora até a resposta da dúvida sobre isso.
+- O próprio claude-kit ganhar os modelos de pull request e de issue: fica em tarefa à parte, depois das issues #177 e #178. Nesta tarefa ele ganha só o arquivo de contribuição.
+- Tratar como conflito, ou avisar sobre, arquivos de contribuição em outros caminhos: decisão do usuário (só conta o mesmo caminho dentro da pasta do GitHub).
 - Entregar qualquer coisa fora da pasta do Claude e da pasta do GitHub.
 
 ## Desenho
@@ -98,8 +105,18 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 
 ### Perfis
 
-- Os perfis ganham a chave opcional `github`, uma lista de nomes. `default`, `frontend` e `backend` recebem `["contributing"]`. O `tooling` fica sem a chave, porque o `npm run sync` deste repositório usa o `tooling`. A conferência de sincronia lê cada chave do registro a partir do próprio repositório, e o gancho de commit só adiciona caminhos de `.claude/`. Se o `tooling` levasse o item, o claude-kit teria de commitar o arquivo na pasta do GitHub (fora do escopo) ou o CI reprovaria.
+- Os perfis ganham a chave opcional `github`, uma lista de nomes. `default`, `frontend`, `backend` e `tooling` recebem `["contributing"]`.
 - Sem perfil, `autoConfig` escolhe os itens do grupo novo pelo `applies`, como nos outros grupos.
+
+### Sincronia do próprio claude-kit
+
+- Com o `tooling` levando o item, o `npm run sync` deste repositório gera `.github/CONTRIBUTING.md` e o registro `.claude/claude-kit.lock.json` ganha essa chave. Os dois são commitados.
+- O teste de sincronia do CI (`tests/self-sync.test.js`) já percorre todas as chaves do registro, então passa a comparar o arquivo novo sem mudança na lógica.
+- O gancho de commit tem duas listas fixas de gerados: a do `git add -A --` em `.githooks/pre-commit` e `GENERATED_PATHS` em `.githooks/check-sync.js`. As duas passam a incluir `.github/CONTRIBUTING.md`, só esse arquivo e nunca a pasta `.github` inteira, que tem as automações do usuário. O teste espelha essas listas em `generatedPaths` e `copiedPaths` de `tests/self-sync.test.js`.
+- `git add -A -- <caminho>` falha com "pathspec did not match" quando o caminho não existe nem está no índice, e o gancho roda com `set -e`. Por isso o gancho só passa `.github/CONTRIBUTING.md` ao `git add` quando o arquivo existe ou está no índice (CA-26).
+- `copiedPaths` só ganha `.github/CONTRIBUTING.md` junto com o item no catálogo (T5): antes disso o arquivo não existe e a cópia falha; depois, sem a cópia, o commit base do repositório de teste fica fora de sincronia.
+- As mensagens do gancho podem continuar citando o `.claude/`; não é preciso reescrevê-las.
+- O fluxo de versão (`changeset:version` e `sync:version`) não tem lista de caminhos e não muda.
 
 ### Entrega (`bin/ai-sync.js`)
 
@@ -123,13 +140,16 @@ Hoje o padrão de branches e commits do time chega aos repositórios só como re
 
 ## Plano de execução
 
-Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteúdo sincronizado nesta tarefa, e apenas a T5 mexe neles. `bin/ai-sync.js`, `lint/`, `tests/`, `README.md`, `.claude/CLAUDE.md` e a nota de mudança não são fonte. A T2 e a T3 mexem no mesmo arquivo do sincronizador, então seguem em ordem fixa de commit: a T3 só começa depois do commit da T2.
+Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteúdo sincronizado nesta tarefa, e apenas a T5 mexe neles. `bin/ai-sync.js`, `lint/`, `.githooks/`, `tests/`, `README.md`, `.claude/CLAUDE.md` e a nota de mudança não são fonte. A T2 e a T3 mexem no mesmo arquivo do sincronizador, então seguem em ordem fixa de commit: a T3 só começa depois do commit da T2. A T7 mexe só no gancho e no teste de sincronia, então roda em paralelo com a T1, a T4 e a T6.
 
-- Fase 1 (paralelo): T1 [P], T4 [P], T6 [P]
+- Fase 1 (paralelo): T1 [P], T4 [P], T6 [P], T7 [P]
 - Fase 2 (sequencial): T2
 - Fase 3 (sequencial): T3
 - Fase 4 (sequencial): T5
-- Gate de fase (ao fim de cada fase e antes do reviewer): `npm run lint` (oxlint e checagem de formato do conteúdo), `npm test` (suíte completa), `node bin/ai-sync.js --check` e `npm pack --dry-run`. Ao fim da fase 4, também a sincronização em pasta temporária com e sem pasta do GitHub do usuário:
+- Gate de fase (ao fim de cada fase e antes do reviewer): `npm run lint` (oxlint e checagem de formato do conteúdo), `npm test` (suíte completa), `node bin/ai-sync.js --check` e `npm pack --dry-run`. Ao fim da fase 4, também:
+  - `npm run sync` seguido de `git status --short` sem nenhuma mudança (o gerado já está commitado), e `diff .github/CONTRIBUTING.md rules/commit-standard.md` sem diferença, na própria worktree;
+  - `git diff main --stat -- .github` mostrando só `.github/CONTRIBUTING.md`;
+  - a sincronização em pasta temporária com pasta do GitHub do usuário:
   `T=$(mktemp -d) && mkdir -p "$T/.github/workflows" && echo x > "$T/.github/workflows/ci.yml" && node bin/ai-sync.js "$T" && ls -R "$T/.github" && diff "$T/.github/CONTRIBUTING.md" rules/commit-standard.md; rm -rf "$T"`
 - O projeto não tem typecheck, build nem formatador (é JavaScript, sem etapa de compilação): o gate é testes, lint e a checagem do catálogo.
 
@@ -193,30 +213,44 @@ Só um dev (Dev Backend). Só `catalog.json` e `profiles/` são fonte do conteú
 
 ### T5 Registrar o arquivo de contribuição no catálogo e nos perfis
 
-- O quê: o catálogo ganha o item `github.contributing` apontando para a fonte da regra de commit com destino `.github/CONTRIBUTING.md`, e os perfis `default`, `frontend` e `backend` passam a listá-lo. O `tooling` fica sem ele.
-- Onde: `catalog.json`, `profiles/default.json`, `profiles/frontend.json`, `profiles/backend.json`. Testes em um arquivo novo, `tests/contributing.test.js`. O gancho de commit regenera o `.claude/`, que não deve mudar.
+- O quê: o catálogo ganha o item `github.contributing` apontando para a fonte da regra de commit com destino `.github/CONTRIBUTING.md`, os quatro perfis passam a listá-lo, e o claude-kit commita o arquivo de contribuição gerado.
+- Onde: `catalog.json`, `profiles/default.json`, `profiles/frontend.json`, `profiles/backend.json`, `profiles/tooling.json`. Testes em um arquivo novo, `tests/contributing.test.js`, e em `tests/self-sync.test.js` (`copiedPaths` ganha `.github/CONTRIBUTING.md`, mais os testes de ponta a ponta do gancho). Gerados: `.github/CONTRIBUTING.md` e `.claude/claude-kit.lock.json`, regenerados com `npm run sync`.
 - Dev: Dev Backend
-- Depende de: T2, T3, T4
-- Reaproveita: o registro de itens no catálogo e nos perfis, e os testes de repositório real (`h.repoRoot`).
-- Atende: RN-01, RN-03 a RN-07; CA-01 a CA-03, CA-20, CA-21, CA-23.
-- Pronto quando: os testes provam, com o claude-kit real, que o caminho do item `github.contributing` é igual ao da regra `commit-standard`; que a fonte começa com o título "# " (sem cabeçalho); que a sincronização sem perfil, sem stack e com React entrega `.github/CONTRIBUTING.md` idêntico a `.claude/rules/commit-standard.md`; que `default`, `frontend` e `backend` entregam e `tooling` não entrega; que `node bin/ai-sync.js --check` passa; e que o teste de sincronia do `.claude/` e o de "cada perfil roda de novo sem mudar nada" continuam passando. O commit não leva nenhum arquivo de `.github/` do claude-kit.
-- Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega o arquivo de contribuição igual à regra de commit".
-- Gate: `node --test tests/contributing.test.js tests/self-sync.test.js tests/ai-sync.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
+- Depende de: T2, T3, T4, T7
+- Reaproveita: o registro de itens no catálogo e nos perfis, os testes de repositório real (`h.repoRoot`) e `makeHookedRepo`.
+- Atende: RN-01, RN-03 a RN-07, RN-16; CA-01 a CA-03, CA-20, CA-21, CA-23 a CA-25.
+- Pronto quando: os testes provam, com o claude-kit real, que o caminho do item `github.contributing` é igual ao da regra `commit-standard`; que a fonte começa com o título "# " (sem cabeçalho); que a sincronização sem perfil, sem stack e com React entrega `.github/CONTRIBUTING.md` idêntico a `.claude/rules/commit-standard.md`; que `default`, `frontend`, `backend` e `tooling` entregam; que `node bin/ai-sync.js --check` passa; que o teste de sincronia reprova quando o `.github/CONTRIBUTING.md` do repositório falta ou difere; que, no repositório de teste do gancho, mudar a regra de commit e commitar sem caminhos inclui a regra da pasta do Claude e o arquivo de contribuição, e que o commit por caminhos sem o arquivo de contribuição atualizado é recusado; e que o de "cada perfil roda de novo sem mudar nada" continua passando. O commit leva as fontes, os testes, o `.github/CONTRIBUTING.md` e o `.claude/claude-kit.lock.json` regenerados, e nenhum outro arquivo de `.github/`.
+- Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega o arquivo de contribuição igual à regra de commit", seguido de "o perfil tooling entrega o arquivo de contribuição".
+- Gate: `node --test tests/contributing.test.js tests/self-sync.test.js tests/ai-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
 - Status: pendente
 
 ### T6 [P] Documentar a entrega na pasta do GitHub e criar a nota de mudança
 
-- O quê: o README diz que o sincronizador entrega o arquivo de contribuição na pasta do GitHub e como ele trata conflito. O `CLAUDE.md` do repositório cita o grupo novo e o destino próprio. A nota de mudança é minor.
-- Onde: `README.md` (seção de regras e o que é instalado), `.claude/CLAUDE.md` (linha do `catalog.json` na tabela de estrutura, a linha do `bin/ai-sync.js` e a regra "Item novo"), e `.changeset/arquivo-de-contribuicao.md` com `"@felipe-sant/claude-kit": minor` e um corpo de uma ou duas linhas em português simples.
+- O quê: o README diz que o sincronizador entrega o arquivo de contribuição na pasta do GitHub e como ele trata conflito. O `CLAUDE.md` do repositório cita o grupo novo e o destino próprio, e diz que o `.github/CONTRIBUTING.md` deste repositório também é gerado (nunca editado à mão, regenerado pelo gancho de commit). A nota de mudança é minor.
+- Onde: `README.md` (seção de regras e o que é instalado), `.claude/CLAUDE.md` (linha do `catalog.json` na tabela de estrutura, a linha do `bin/ai-sync.js`, a regra "Item novo" e a regra que diz que o `.claude/` é gerado), e `.changeset/arquivo-de-contribuicao.md` com `"@felipe-sant/claude-kit": minor` e um corpo de uma ou duas linhas em português simples.
 - Dev: Dev Backend
 - Depende de: nada (o contrato está fixado no Desenho)
 - Reaproveita: o texto atual do README e do `CLAUDE.md`.
 - Atende: RN-01, RN-07, RN-09; Critérios de sucesso.
-- Pronto quando: o README cita o arquivo de contribuição, o caminho e o comportamento em conflito; o `CLAUDE.md` cita o grupo `github` com o `target`; a nota passa no teste de contrato das notas de mudança.
+- Pronto quando: o README cita o arquivo de contribuição, o caminho e o comportamento em conflito; o `CLAUDE.md` cita o grupo `github` com o `target` e trata o `.github/CONTRIBUTING.md` como gerado; a nota passa no teste de contrato das notas de mudança.
 - Teste: nenhum novo (só texto). Valem os testes de contrato existentes.
 - Gate: `node --test tests/package-contract.test.js` e `npm run lint`.
 - Modelo: economico
+- Status: pendente
+
+### T7 [P] Tratar o arquivo de contribuição como gerado no gancho de commit
+
+- O quê: o gancho de commit e a conferência de sincronia passam a tratar `.github/CONTRIBUTING.md` como arquivo gerado, sem falhar enquanto ele ainda não existe.
+- Onde: `.githooks/pre-commit` (lista do `git add -A --`), `.githooks/check-sync.js` (`GENERATED_PATHS`) e `tests/self-sync.test.js` (`generatedPaths` e o teste estático do gancho). `copiedPaths` fica para a T5.
+- Dev: Dev Backend
+- Depende de: nada
+- Reaproveita: `readGenerated` e `listFiles` do `check-sync.js`, que já ignoram caminho inexistente, e `makeHookedRepo`.
+- Atende: RN-15, RN-16; CA-22, CA-24 (parte do gancho), CA-26.
+- Pronto quando: as duas listas citam `.github/CONTRIBUTING.md` (só o arquivo, nunca a pasta `.github`); o gancho só passa esse caminho ao `git add` quando o arquivo existe ou está no índice; o teste estático do gancho confere o caminho novo; um commit no repositório de teste do gancho, ainda sem o item no catálogo, passa sem erro; e todos os testes atuais de `tests/self-sync.test.js` continuam passando. A prova de ponta a ponta (regenerar e recusar o arquivo desatualizado) fica na T5, porque depende do item no catálogo.
+- Teste: integração com `node --test`. Deve falhar primeiro "o hook de pre-commit adiciona o arquivo de contribuição gerado ao commit", seguido de "o hook não falha quando o arquivo de contribuição ainda não existe".
+- Gate: `node --test tests/self-sync.test.js` e `npm run lint`.
+- Modelo: padrao
 - Status: pendente
 
 ## Dúvidas
@@ -227,5 +261,4 @@ Nenhuma.
 
 ### Usuário
 
-- Repositórios de outras pessoas que usam o perfil `tooling` também não recebem o arquivo de contribuição, porque o `tooling` é o mesmo perfil que sincroniza o próprio claude-kit. Isso está aceito, ou o `tooling` deve receber o arquivo por outro caminho em uma tarefa futura?
-- Quando existe o arquivo de contribuição na pasta do GitHub, o GitHub passa a mostrá-lo no lugar de um arquivo de contribuição que o repositório tenha na raiz ou em `docs/`. Pela decisão, isso não conta como conflito e não gera aviso. Confirma?
+Nenhuma.
