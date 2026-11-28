@@ -73,7 +73,7 @@ if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
 }
 
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
-const fileGroups = ['agents', 'rules', 'skills']
+const fileGroups = ['agents', 'rules', 'skills', 'github']
 const groups = [...fileGroups, 'settings']
 const ignoredDirs = new Set(['node_modules', 'vendor', 'dist', 'build', 'coverage'])
 
@@ -187,6 +187,11 @@ function listFiles(abs) {
   return out
 }
 
+function destinationOf(group, item, rel) {
+  if (group === 'github') return path.join(item.target, rel)
+  return path.join('.claude', group, path.basename(item.path), rel)
+}
+
 function desiredFiles() {
   const desired = new Map()
   for (const group of fileGroups) {
@@ -200,7 +205,7 @@ function desiredFiles() {
       const source = path.join(root, item.path)
       for (const rel of listFiles(source)) {
         const from = rel === '' ? source : path.join(source, rel)
-        const to = path.join('.claude', group, path.basename(item.path), rel)
+        const to = destinationOf(group, item, rel)
         desired.set(to, from)
       }
     }
@@ -210,7 +215,7 @@ function desiredFiles() {
 
 function pruneEmptyDirs(file) {
   let dir = path.dirname(file)
-  const stop = path.join(target, '.claude')
+  const stop = path.join(target, path.relative(target, file).split(path.sep)[0])
   while (dir.startsWith(stop) && dir !== stop && fs.existsSync(dir) && fs.readdirSync(dir).length === 0) {
     fs.rmdirSync(dir)
     dir = path.dirname(dir)
@@ -548,6 +553,7 @@ function allowWorktrees() {
     additionalDirectories: missingDir ? [...dirs, dir] : dirs,
     allow: [...allow, ...missingRules]
   }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`)
   console.log(`\nPasta de worktrees liberada (leitura e edição): ${dir}`)
 }
