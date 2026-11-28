@@ -207,3 +207,65 @@ test('retirar uma skill continua removendo a pasta vazia dentro de .claude sem t
   assert.equal(h.exists(target, '.claude/skills/x'), false)
   assert.ok(h.exists(target, '.claude'))
 })
+
+function checkWith(github, profiles = {}) {
+  const core = h.makeCore({ items: [], profiles })
+  const catalogFile = path.join(core, 'catalog.json')
+  const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
+  catalog.github = github
+  fs.writeFileSync(catalogFile, JSON.stringify(catalog))
+  h.write(path.join(core, 'github/a.md'), 'a\n')
+  return h.run(core, null, '--check')
+}
+
+const validItem = { path: 'github/a.md', target: '.github/A.md', applies: ['all'], description: 'a' }
+
+test('--check aprova item github válido', () => {
+  const result = checkWith({ a: validItem })
+
+  assert.equal(result.status, 0, result.output)
+})
+
+test('--check reprova item github sem destino', () => {
+  const semDestino = { ...validItem }
+  delete semDestino.target
+  const result = checkWith({ a: semDestino })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/a: falta "target"/)
+})
+
+test('--check reprova item github com destino fora da pasta do GitHub', () => {
+  const result = checkWith({ a: { ...validItem, target: 'docs/A.md' } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/a: "target" deve ficar dentro de \.github\//)
+})
+
+test('--check reprova item github com destino absoluto', () => {
+  const result = checkWith({ a: { ...validItem, target: '/etc/A.md' } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/a: "target" deve ficar dentro de \.github\//)
+})
+
+test('--check reprova item github com destino que sai da pasta do repositório', () => {
+  const result = checkWith({ a: { ...validItem, target: '.github/../../A.md' } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/a: "target" deve ficar dentro de \.github\//)
+})
+
+test('--check reprova dois itens github com o mesmo destino', () => {
+  const result = checkWith({ a: validItem, b: { ...validItem } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/b: "target" repetido/)
+})
+
+test('--check reprova perfil que cita item github inexistente', () => {
+  const result = checkWith({ a: validItem }, { manual: { github: ['nao-existe'] } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /perfil manual\.json: github\/nao-existe não está no catalog\.json/)
+})

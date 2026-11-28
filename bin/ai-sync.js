@@ -23,9 +23,35 @@ for (let i = 0; i < args.length; i++) {
   else target = path.resolve(args[i])
 }
 
+const GITHUB_DIR = '.github/'
+
+function isInsideGithubDir(destination) {
+  if (typeof destination !== 'string' || path.isAbsolute(destination) || destination.split(/[\\/]/).includes('..')) return false
+  return path.posix.normalize(destination.replace(/\\/g, '/')).startsWith(GITHUB_DIR)
+}
+
+function githubTargetErrors(items) {
+  const errors = []
+  const seen = new Set()
+  for (const [name, item] of Object.entries(items)) {
+    if (!item.target) {
+      errors.push(`github/${name}: falta "target"`)
+      continue
+    }
+    if (!isInsideGithubDir(item.target)) {
+      errors.push(`github/${name}: "target" deve ficar dentro de ${GITHUB_DIR}`)
+      continue
+    }
+    const normalized = path.posix.normalize(item.target.replace(/\\/g, '/'))
+    if (seen.has(normalized)) errors.push(`github/${name}: "target" repetido (${normalized})`)
+    seen.add(normalized)
+  }
+  return errors
+}
+
 function runCheck() {
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
-  const groups = ['agents', 'rules', 'skills', 'settings']
+  const groups = ['agents', 'rules', 'skills', 'settings', 'github']
   const knownStacks = Object.keys(catalog.stacks || {})
   const errors = []
   const warnings = []
@@ -39,6 +65,7 @@ function runCheck() {
       }
       if (!item.description) errors.push(`${group}/${name}: falta "description"`)
     }
+    if (group === 'github') errors.push(...githubTargetErrors(catalog.github || {}))
     const dir = path.join(root, group)
     if (fs.existsSync(dir)) {
       const registered = new Set(Object.values(catalog[group] || {}).map((i) => path.normalize(i.path)))
