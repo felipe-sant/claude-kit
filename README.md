@@ -33,8 +33,8 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 
 Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
 
-- `default`: o time completo.
-- `frontend`: `dev-frontend`, `dev-fullstack` e `dev-doc`, com `designer`.
+- `default`: o time completo, com as regras e skills de frontend.
+- `frontend`: `dev-frontend`, `dev-fullstack` e `dev-doc`, com `designer` e com as regras e skills de frontend.
 - `backend`: `dev-backend`, `dev-fullstack`, `dev-database`, `dev-devops` e `dev-doc`, sem `designer`.
 - `tooling`: para repositórios de ferramentas, scripts e conteúdo, sem telas nem banco.
 

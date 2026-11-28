@@ -469,3 +469,11 @@ for (const file of fs.readdirSync(path.join(repoRoot, 'profiles'))) {
     }
   })
 }
+
+test('o README diz que os perfis default e frontend trazem as regras e skills de frontend', () => {
+  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8')
+
+  assert.match(readme, /- `default`: o time completo, com as regras e skills de frontend\./)
+  assert.match(readme, /- `frontend`: .*com as regras e skills de frontend\./)
+  assert.match(readme, /todos com as nove regras gerais e as skills gerais/)
+})
