@@ -7,6 +7,10 @@ const API_URL = 'https://api.github.com'
 const COMMENT_ID_FILE = 'progress-comment-id'
 const AGENT_COMMENTED_FILE = 'agent-commented'
 const REPORT_DATA_FILE = 'report-data.json'
+const FAILURE_MARK = '<!-- issue-agent-falha -->'
+const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
+const AUTOMATION_AUTHOR = 'github-actions[bot]'
+const PAGE_SIZE = 100
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
 
@@ -44,12 +48,56 @@ function describeOutcome(state) {
   return 'O agente de issues terminou sem fazer nada: não criou branch e não explicou o motivo.'
 }
 
+function isFailure(state) {
+  return !state.pullRequestUrl && !state.agentCommented
+}
+
 function buildEndMessage(state) {
-  return `${describeOutcome(state)} Execução: ${state.runUrl}`
+  const message = `${describeOutcome(state)} Execução: ${state.runUrl}`
+  return isFailure(state) ? `${message}\n\n${FAILURE_MARK}` : message
 }
 
 function shouldDeleteProgress(state) {
   return state.agentCommented && !state.pullRequestUrl
+}
+
+function isUnresolvedFailure(comment) {
+  const body = comment.body || ''
+  return comment.user?.login === AUTOMATION_AUTHOR && body.includes(FAILURE_MARK) && !body.includes(RESOLVED_MARK)
+}
+
+function buildResolvedBody(body, pullRequestUrl) {
+  return `${body}\n\nResolvido: o pull request saiu numa nova tentativa do agente de issues: ${pullRequestUrl}\n\n${RESOLVED_MARK}`
+}
+
+async function listComments(url) {
+  const comments = []
+  for (let page = 1; ; page += 1) {
+    const batch = await request(process.env.GITHUB_TOKEN, `${url}?per_page=${PAGE_SIZE}&page=${page}`)
+    comments.push(...batch)
+    if (batch.length < PAGE_SIZE) return comments
+  }
+}
+
+async function resolveEarlierFailures(pullRequestUrl) {
+  const issueCommentsUrl = `${commentsUrl()}/${process.env.PR_ISSUE}/comments`
+  let comments
+  try {
+    comments = await listComments(issueCommentsUrl)
+  } catch (error) {
+    console.log(`::warning::${error.message}`)
+    return
+  }
+  for (const comment of comments.filter(isUnresolvedFailure)) {
+    try {
+      await request(process.env.GITHUB_TOKEN, `${commentsUrl()}/comments/${comment.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ body: buildResolvedBody(comment.body, pullRequestUrl) })
+      })
+    } catch (error) {
+      console.log(`::warning::${error.message}`)
+    }
+  }
 }
 
 async function deleteComment(url) {
@@ -110,6 +158,7 @@ async function end() {
     method: 'PATCH',
     body: JSON.stringify({ body: buildEndMessage(state) })
   })
+  if (state.pullRequestUrl) await resolveEarlierFailures(state.pullRequestUrl)
 }
 
 async function main() {
@@ -125,4 +174,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { shouldDeleteProgress, buildStartMessage, buildEndMessage, readReportData, COMMENT_ID_FILE, AGENT_COMMENTED_FILE }
+module.exports = { isFailure, FAILURE_MARK, shouldDeleteProgress, buildStartMessage, buildEndMessage, readReportData, COMMENT_ID_FILE, AGENT_COMMENTED_FILE }
