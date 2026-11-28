@@ -65,9 +65,25 @@ function gitWithEnv(cwd, extraEnv, ...args) {
   return { status: result.status, output: result.stdout + result.stderr, stdout: result.stdout }
 }
 
-function makeHookedRepo() {
+function removeContributingFromRepo(repo) {
+  fs.rmSync(path.join(repo, '.github'), { recursive: true, force: true })
+  const catalogFile = path.join(repo, 'catalog.json')
+  const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
+  delete catalog.github
+  fs.writeFileSync(catalogFile, JSON.stringify(catalog, null, 2))
+  for (const name of fs.readdirSync(path.join(repo, 'profiles'))) {
+    const profileFile = path.join(repo, 'profiles', name)
+    const profile = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
+    delete profile.github
+    fs.writeFileSync(profileFile, JSON.stringify(profile, null, 2))
+  }
+  spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+}
+
+function makeHookedRepo({ withoutContributing = false } = {}) {
   const repo = h.tempDir('hooked')
   for (const rel of copiedPaths) fs.cpSync(path.join(h.repoRoot, rel), path.join(repo, rel), { recursive: true })
+  if (withoutContributing) removeContributingFromRepo(repo)
   git(repo, 'init', '-q', '-b', 'main')
   git(repo, 'config', 'user.name', 'Teste')
   git(repo, 'config', 'user.email', 'teste@example.com')
@@ -115,8 +131,9 @@ function head(repo) {
   return git(repo, 'rev-parse', 'HEAD').stdout.trim()
 }
 
-test('commit sem caminhos passa quando o arquivo de contribuição ainda não existe', () => {
-  const repo = makeHookedRepo()
+test('commit sem caminhos passa quando o arquivo de contribuição não existe nem está no catálogo', () => {
+  const repo = makeHookedRepo({ withoutContributing: true })
+  assert.equal(fs.existsSync(path.join(repo, '.github', 'CONTRIBUTING.md')), false)
   appendLine(repo, 'README.md', 'linha nova')
   git(repo, 'add', 'README.md')
   const result = git(repo, 'commit', '-m', 'Altera texto')
