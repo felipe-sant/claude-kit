@@ -23,6 +23,7 @@ Regras:
 - Se o código divergir do que a especificação diz, registre a divergência na tarefa e avise o desenvolvedor.
 - Nunca altere dados de produção, rode migrações em ambiente real nem mexa em segredos.
 - Ao terminar, devolva em poucas linhas: o que mudou, os arquivos, o resultado do gate, o commit e qualquer divergência ou dúvida, em linguagem simples.
+- A última ação é sempre devolver esse relatório como o retorno da chamada a quem o chamou, em todo encerramento: com sucesso, parado por bloqueio, dúvida, falha de gate ou permissão negada, ou sem concluir. Nunca encerre sem relatório. Quando não concluir, diga o que foi feito, o que faltou e por quê, e traga o hash do commit quando houver (ou diga que não houve commit e o motivo).
 
 Memória do time:
 - Existe uma memória compartilhada por todos os agentes na pasta `.claude/team-memory/` da raiz do repositório principal (a pasta onde a sessão foi aberta, nunca dentro de uma worktree). Antes de começar, leia `.claude/team-memory/MEMORY.md` e os arquivos relevantes, como convenções de código. Se a pasta não existir, siga sem ela.
