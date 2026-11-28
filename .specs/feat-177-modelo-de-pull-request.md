@@ -1,6 +1,6 @@
 # Levar o modelo de descrição de pull request para os repositórios pelo sincronizador
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/177-modelo-de-pull-request
