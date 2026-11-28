@@ -455,3 +455,18 @@ test('o dev-fullstack lê as regras de frontend instaladas antes de implementar 
   assert.match(text, /se estiverem instaladas/)
   assert.match(text, /Regra que não está instalada não se aplica/)
 })
+
+const mobileRules = ['react-standard', 'react-organization-standard', 'typescript-standard', 'i18n-standard', 'frontend-testing-standard', 'accessibility-standard']
+const mobileSkills = ['redux-slice', 'rtk-query-endpoint']
+const mobileExcluded = ['style-standard', 'react-component', 'unit-component-testing', 'playwright-e2e']
+
+test('o dev-mobile cita só as regras e skills de frontend que valem para tela de aplicativo, se instaladas', () => {
+  const text = body('dev-mobile')
+
+  for (const name of [...mobileRules, ...mobileSkills]) assert.match(text, new RegExp('`' + name + '`'), `deve citar ${name}`)
+  for (const name of mobileExcluded) assert.doesNotMatch(text, new RegExp(name), `não deve citar ${name}`)
+  assert.match(text, /Antes de implementar, leia as regras de frontend que estiverem instaladas em `\.claude\/rules\/`/)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /`accessibility-standard`, seguindo só o que vale para aplicativo \(tamanho mínimo de toque, texto alternativo e contraste\)/)
+  assert.match(text, /Use as skills de estado, se estiverem instaladas/)
+})
