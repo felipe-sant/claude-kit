@@ -1,6 +1,6 @@
 # O aviso de falha do agente de issues continua na issue depois que uma nova tentativa abre o pull request
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/143-comentario-de-falha-com-pr-aberto
@@ -100,7 +100,7 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - Gate: `npm run lint`, `node --test tests/issue-claude-agent-progress-comment.test.js`, `node bin/ai-sync.js --check` (sem typecheck nem formatador no projeto).
 - Regra: nunca escrever comentários no código nem no workflow.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit b1874d2; marca invisível nos avisos de falha; o teste falhou antes com a marca ausente; gate ok: lint, 786 testes, --check).
 
 ### T2: A execução que abre o pull request marca as falhas anteriores como resolvidas
 
@@ -115,7 +115,7 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - Gate: `npm run lint`, `node --test tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-workflow.test.js`, `node bin/ai-sync.js --check`; `actionlint` só se o workflow for alterado.
 - Regra: nunca escrever comentários no código nem no workflow.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commit 91bd0da; a execução que abre o pull request edita os avisos de falha anteriores com a linha de resolvido e o link do pull request; 5 testes falharam antes; gate ok: lint, 795 testes, --check; workflow não alterado, actionlint não se aplica).
 
 ### T3 [P]: Nota de mudança
 
@@ -129,7 +129,7 @@ Hipótese: o fim do acompanhamento só conhece a execução atual. Como o aviso 
 - Teste: nenhum.
 - Gate: `npm run lint`, `npm test`.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit 1a668db; nota de mudança patch).
 
 ## Dúvidas
 
