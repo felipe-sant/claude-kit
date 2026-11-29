@@ -195,6 +195,12 @@ test('o sdd sempre devolve o relatório e os devs conferem a especificação qua
   }
 })
 
+test('o sdd entrega o relatório final também quando tudo deu certo, com o caminho e as dúvidas em aberto', () => {
+  const sdd = body('sdd')
+  assert.match(sdd, /Gravar e commitar a especificação não encerra o seu trabalho: o trabalho só termina quando o relatório é enviado/)
+  assert.match(sdd, /com o caminho do arquivo e as dúvidas em aberto, inclusive quando tudo deu certo/)
+})
+
 test('os devs esperam o relatório do sdd antes de chamar outro e o sdd relê a especificação antes de editar', () => {
   assert.match(body('sdd'), /Antes de editar, confira se o arquivo da especificação mudou desde a sua última leitura/)
   for (const name of devs) {
