@@ -253,6 +253,14 @@ function desiredFiles() {
   return desired
 }
 
+const MANAGED_PREFIXES = ['.claude/agents/', '.claude/rules/', '.claude/skills/', GITHUB_DIR]
+
+function isManagedPath(rel) {
+  if (typeof rel !== 'string' || path.isAbsolute(rel) || path.win32.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return false
+  const normalized = path.posix.normalize(rel.replace(/\\/g, '/'))
+  return MANAGED_PREFIXES.some((prefix) => normalized.startsWith(prefix) && normalized.length > prefix.length)
+}
+
 function pruneEmptyDirs(file) {
   let dir = path.dirname(file)
   const stop = path.join(target, path.relative(target, file).split(path.sep)[0])
@@ -314,6 +322,10 @@ function syncFiles() {
 
   for (const [rel, recorded] of Object.entries(previous)) {
     if (desired.has(rel)) continue
+    if (!isManagedPath(rel)) {
+      report.warnings.push(`${rel}: caminho fora das pastas gerenciadas pelo claude-kit; ignorei a entrada do registro e não mexi no arquivo.`)
+      continue
+    }
     const dest = path.join(target, rel)
     if (!fs.existsSync(dest)) continue
     if (hashOf(dest) === recorded.hash) {

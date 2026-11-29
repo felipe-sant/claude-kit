@@ -694,3 +694,45 @@ test('migração deixa intactos os outros arquivos da pasta .claude', () => {
   assert.equal(h.read(target, '.claude/meu-arquivo.txt'), 'meu\n')
   assert.equal(h.read(target, '.claude/agents/meu-agente.md'), 'meu\n')
 })
+
+function lockWithEntries(entries) {
+  const files = {}
+  for (const [rel, content] of Object.entries(entries)) {
+    files[rel] = { hash: require('node:crypto').createHash('sha256').update(content).digest('hex'), version: '1.0.0' }
+  }
+  return `${JSON.stringify({ files }, null, 2)}\n`
+}
+
+test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o arquivo não é apagado', () => {
+  const core = basicCore()
+  const target = h.makeTarget()
+  const outsideDir = h.tempDir('outside')
+  const absolute = path.join(outsideDir, 'absoluto.txt')
+  fs.writeFileSync(absolute, 'absoluto\n')
+  const entries = {
+    '../fora.txt': 'fora\n',
+    'README.md': 'meu readme\n',
+    '.claude/settings.json': '{}\n',
+    '.claude/agents/../settings.json': '{}\n',
+    [absolute]: 'absoluto\n'
+  }
+  const outside = path.join(path.dirname(target), 'fora.txt')
+  h.write(outside, 'fora\n')
+  h.write(path.join(target, 'README.md'), 'meu readme\n')
+  h.write(path.join(target, '.claude/settings.json'), '{}\n')
+  h.write(path.join(target, '.claude/claude-kit.lock.json'), lockWithEntries(entries))
+
+  const result = h.run(core, target)
+
+  assert.equal(result.status, 0)
+  assert.ok(fs.existsSync(outside))
+  assert.ok(fs.existsSync(absolute))
+  assert.ok(h.exists(target, 'README.md'))
+  assert.ok(h.exists(target, '.claude/settings.json'))
+  assert.match(result.output, /\.\.\/fora\.txt: caminho fora das pastas gerenciadas/)
+  assert.match(result.output, /README\.md: caminho fora das pastas gerenciadas/)
+  const lock = JSON.parse(h.read(target, '.claude/claude-kit.lock.json'))
+  assert.ok(!('README.md' in lock.files))
+  assert.ok(!('../fora.txt' in lock.files))
+  fs.rmSync(outside, { force: true })
+})
