@@ -1,5 +1,25 @@
 # @felipe-sant/claude-kit
 
+## 1.3.0
+
+### Minor Changes
+
+- [#181](https://github.com/felipe-sant/claude-kit/pull/181) [`47586b4`](https://github.com/felipe-sant/claude-kit/commit/47586b4ae9b69410e5d2deac02e2d499695dca85) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Novo arquivo de contribuição do GitHub, com o padrão de branches e commits, entregue pelo ai-sync para quem contribui sem o Claude. Um arquivo próprio do repositório nesse lugar não é trocado sem a opção de forçar.
+
+- [#174](https://github.com/felipe-sant/claude-kit/pull/174) [`9468e1b`](https://github.com/felipe-sant/claude-kit/commit/9468e1b5040483409bd5d8005151107d9caaf335) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - Nova skill que confere os requisitos não funcionais da entrega e devolve um relatório do que passou, do que falhou e do que não deu para verificar.
+
+- [#182](https://github.com/felipe-sant/claude-kit/pull/182) [`1abbe5c`](https://github.com/felipe-sant/claude-kit/commit/1abbe5c9231e947a84bdcf45a1b8539ec30da464) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Novo modelo de descrição de pull request do GitHub, com as seções do padrão do time, entregue pelo ai-sync. Um modelo próprio do repositório nesse lugar não é trocado sem a opção de forçar.
+
+- [#185](https://github.com/felipe-sant/claude-kit/pull/185) [`49226c1`](https://github.com/felipe-sant/claude-kit/commit/49226c19e1dd26dca4957a58b983bb6ee17ea6d9) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Novos modelos de issue do GitHub, de bug e de funcionalidade, com as seções e as etiquetas do padrão do time, entregues pelo ai-sync. O ai-sync também passa a recusar destinos do GitHub sobrepostos e a não gravar através de link simbólico para fora da pasta.
+
+### Patch Changes
+
+- [#180](https://github.com/felipe-sant/claude-kit/pull/180) [`4d40980`](https://github.com/felipe-sant/claude-kit/commit/4d409803394b66cec05f54c0eecc1d28e5021c70) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - O executor e o escritor de especificação agora sempre terminam entregando o relatório, mesmo quando param por bloqueio. Os devs passam a conferir o histórico e pedir o relatório quando ele não chega.
+
+- [#186](https://github.com/felipe-sant/claude-kit/pull/186) [`ad786cb`](https://github.com/felipe-sant/claude-kit/commit/ad786cba1d18e73d5780a379c749c19a4c0d99a5) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - O sincronizador deixa de apagar arquivos fora das pastas que ele gerencia quando o registro de instalação traz um caminho estranho: ele ignora a entrada e avisa.
+
+- [#188](https://github.com/felipe-sant/claude-kit/pull/188) [`cf01a7f`](https://github.com/felipe-sant/claude-kit/commit/cf01a7f11e90cbb5e0ee78fe9dad109c7fff380d) Thanks [@felipe-sant](https://github.com/felipe-sant)! - O gancho de proteção passa a aceitar a limpeza de pastas temporárias criadas várias vezes no mesmo comando e fica mais estrito com o que não é uma pasta temporária recém-criada.
+
 ## 1.2.0
 
 ### Minor Changes
