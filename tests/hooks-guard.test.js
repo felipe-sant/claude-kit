@@ -403,6 +403,30 @@ test('variável que já existe no ambiente do gancho é barrada', () => {
 })
 
 for (const command of [
+  'T=$(mktemp -d); eval "$(printf \'\\x54=/\')"; rm -rf "$T"',
+  'T=$(mktemp -d); . ./x.sh; rm -rf "$T"',
+  'T=$(mktemp -d); source ./x.sh; rm -rf "$T"',
+  'T=$(mktemp -d); source <(echo T=/); rm -rf "$T"',
+  'T=$(mktemp -d); rm -rf "$T"; eval x',
+  'sudo eval x; T=$(mktemp -d); rm -rf "$T"'
+]) {
+  test(`comando que executa código dinâmico desliga a exceção: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
+  'T=$(mktemp -d); echo "eval"; rm -rf "$T"',
+  'T=$(mktemp -d); ls . ; rm -rf "$T"'
+]) {
+  test(`palavra eval em texto ou ponto como argumento não desliga a exceção: ${JSON.stringify(command)}`, () => {
+    allowed(runGuard({ command, cwd: makeRepo('feat/1-x') }))
+  })
+}
+
+for (const command of [
   'npm test && git push --force origin feat/x',
   'ls; rm -rf x',
   'ls | xargs echo && rm -rf x',

@@ -123,7 +123,7 @@
       "effortLevel",
       "env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
       "hooks.PostToolUse.5abfde16b7",
-      "hooks.PreToolUse.b16f47a27f"
+      "hooks.PreToolUse.263cb86cd2"
     ]
   }
 }
