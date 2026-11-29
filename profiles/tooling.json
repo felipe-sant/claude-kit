@@ -36,6 +36,7 @@
   ],
   "github": [
     "contributing",
-    "pull-request-template"
+    "pull-request-template",
+    "issue-templates"
   ]
 }

@@ -1,8 +1,10 @@
-const { test } = require('node:test')
+const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const h = require('./helpers')
+
+afterEach(h.cleanup)
 
 const SOURCE_DIR = 'templates/issue'
 const BUG_FILE = `${SOURCE_DIR}/bug.md`
@@ -124,4 +126,193 @@ test('a comparação reprova modelo sem cabeçalho, com campo a mais ou pedindo 
   assert.ok(templateErrors(expected.bug, body(bug)).length > 0)
   assert.ok(templateErrors(expected.bug, bug.replace('labels: bug', 'labels: bug\ntitle: x')).length > 0)
   assert.ok(templateErrors(expected.bug, `${bug}\nTamanho:\n`).length > 0)
+})
+
+const FOLDER_TARGET = '.github/ISSUE_TEMPLATE'
+const BUG_TARGET = `${FOLDER_TARGET}/bug.md`
+const FEATURE_TARGET = `${FOLDER_TARGET}/feature.md`
+const LOCK = '.claude/claude-kit.lock.json'
+const PROFILES = ['default', 'frontend', 'backend', 'tooling']
+const COPIED = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', 'package.json']
+
+function copyKit() {
+  const kit = h.tempDir('kit')
+  for (const rel of COPIED) fs.cpSync(path.join(h.repoRoot, rel), path.join(kit, rel), { recursive: true })
+  return kit
+}
+
+function dropItem(kit, name) {
+  const file = path.join(kit, 'catalog.json')
+  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
+  delete catalog.github[name]
+  fs.writeFileSync(file, JSON.stringify(catalog, null, 2))
+  for (const profileName of PROFILES) {
+    const profileFile = path.join(kit, 'profiles', `${profileName}.json`)
+    const profile = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
+    profile.github = profile.github.filter((item) => item !== name)
+    fs.writeFileSync(profileFile, JSON.stringify(profile, null, 2))
+  }
+}
+
+function locked(target) {
+  return JSON.parse(h.read(target, LOCK)).files
+}
+
+test('o item dos modelos aponta para a pasta-fonte com destino e alcance corretos', () => {
+  const { github } = JSON.parse(readRepoFile('catalog.json'))
+
+  assert.equal(github['issue-templates'].path, SOURCE_DIR)
+  assert.equal(github['issue-templates'].target, FOLDER_TARGET)
+  assert.deepEqual(github['issue-templates'].applies, ['all'])
+})
+
+test('a sincronização sem perfil entrega os modelos de issue iguais às fontes', () => {
+  const target = h.makeTarget()
+  const result = h.run(h.repoRoot, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, BUG_TARGET), readRepoFile(BUG_FILE))
+  assert.equal(h.read(target, FEATURE_TARGET), readRepoFile(FEATURE_FILE))
+})
+
+test('a sincronização em projeto React também entrega os modelos de issue', () => {
+  const target = h.makeTarget({ 'package.json': JSON.stringify({ dependencies: { react: '^19.0.0' } }) })
+  const result = h.run(h.repoRoot, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, BUG_TARGET), readRepoFile(BUG_FILE))
+})
+
+for (const profile of PROFILES) {
+  test(`o perfil ${profile} entrega os modelos de issue`, () => {
+    const target = h.makeTarget()
+    const result = h.run(h.repoRoot, target, '--profile', profile)
+
+    assert.equal(result.status, 0, result.output)
+    assert.equal(h.read(target, BUG_TARGET), readRepoFile(BUG_FILE))
+    assert.equal(h.read(target, FEATURE_TARGET), readRepoFile(FEATURE_FILE))
+  })
+}
+
+test('modelos novos são criados e registrados', () => {
+  const target = h.makeTarget()
+  const result = h.run(copyKit(), target)
+
+  assert.match(result.stdout, /Criados:[\s\S]*\.github\/ISSUE_TEMPLATE\/bug\.md[\s\S]*\.github\/ISSUE_TEMPLATE\/feature\.md/)
+  assert.ok(locked(target)[BUG_TARGET] && locked(target)[FEATURE_TARGET])
+})
+
+test('modelo próprio no mesmo caminho é mantido com aviso e o outro é entregue', () => {
+  const target = h.makeTarget({ [BUG_TARGET]: 'meu bug\n' })
+  const result = h.run(copyKit(), target)
+
+  assert.equal(h.read(target, BUG_TARGET), 'meu bug\n')
+  assert.match(result.stdout, /\.github\/ISSUE_TEMPLATE\/bug\.md: já existe um arquivo seu/)
+  assert.equal(h.read(target, FEATURE_TARGET), readRepoFile(FEATURE_FILE))
+})
+
+test('--force sobrescreve o modelo do usuário', () => {
+  const target = h.makeTarget({ [BUG_TARGET]: 'meu bug\n' })
+  const result = h.run(copyKit(), target, '--force')
+
+  assert.equal(h.read(target, BUG_TARGET), readRepoFile(BUG_FILE))
+  assert.match(result.stdout, /Sobrescritos \(--force\):[\s\S]*\.github\/ISSUE_TEMPLATE\/bug\.md/)
+})
+
+test('modelo idêntico no mesmo caminho passa a ser acompanhado sem alteração', () => {
+  const target = h.makeTarget({ [BUG_TARGET]: readRepoFile(BUG_FILE) })
+  const result = h.run(copyKit(), target)
+
+  assert.match(result.stdout, /Já em dia[\s\S]*\.github\/ISSUE_TEMPLATE\/bug\.md/)
+  assert.ok(locked(target)[BUG_TARGET])
+})
+
+test('só o modelo alterado na fonte é atualizado', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  fs.appendFileSync(path.join(kit, BUG_FILE), '\nlinha nova\n')
+  const result = h.run(kit, target)
+
+  assert.match(h.read(target, BUG_TARGET), /linha nova/)
+  assert.match(result.stdout, /Atualizados:\n {2}\.github\/ISSUE_TEMPLATE\/bug\.md\n(?!\s*\.github)/)
+  assert.equal(h.read(target, FEATURE_TARGET), readRepoFile(FEATURE_FILE))
+})
+
+test('modelo editado pelo usuário é mantido com aviso de versão nova', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  fs.writeFileSync(path.join(target, BUG_TARGET), 'editado\n')
+  fs.appendFileSync(path.join(kit, BUG_FILE), '\nlinha nova\n')
+  const result = h.run(kit, target)
+
+  assert.equal(h.read(target, BUG_TARGET), 'editado\n')
+  assert.match(result.stdout, /\.github\/ISSUE_TEMPLATE\/bug\.md: você editou este arquivo; não mexi nele\. Há uma versão nova/)
+})
+
+test('item dos modelos retirado do catálogo e intocado é removido sem tirar a pasta do GitHub', () => {
+  const kit = copyKit()
+  const target = h.makeTarget({ '.github/workflows/ci.yml': 'ci\n' })
+  h.run(kit, target)
+  dropItem(kit, 'issue-templates')
+  const result = h.run(kit, target)
+
+  assert.equal(h.exists(target, FOLDER_TARGET), false)
+  assert.match(result.stdout, /Removidos:[\s\S]*\.github\/ISSUE_TEMPLATE\/bug\.md/)
+  assert.ok(h.exists(target, '.github/CONTRIBUTING.md'))
+  assert.ok(h.exists(target, '.github/pull_request_template.md'))
+  assert.equal(h.read(target, '.github/workflows/ci.yml'), 'ci\n')
+})
+
+test('item retirado com arquivo do usuário na pasta de modelos preserva a pasta e o arquivo', () => {
+  const kit = copyKit()
+  const target = h.makeTarget({ [`${FOLDER_TARGET}/config.yml`]: 'config\n' })
+  h.run(kit, target)
+  dropItem(kit, 'issue-templates')
+  h.run(kit, target)
+
+  assert.equal(h.read(target, `${FOLDER_TARGET}/config.yml`), 'config\n')
+  assert.equal(h.exists(target, BUG_TARGET), false)
+})
+
+test('item retirado e modelo editado pelo usuário é mantido com aviso', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  fs.writeFileSync(path.join(target, BUG_TARGET), 'editado\n')
+  dropItem(kit, 'issue-templates')
+  const result = h.run(kit, target)
+
+  assert.equal(h.read(target, BUG_TARGET), 'editado\n')
+  assert.match(result.stdout, /\.github\/ISSUE_TEMPLATE\/bug\.md: saiu do claude-kit, mas você editou este arquivo; não removi/)
+  assert.equal(h.exists(target, FEATURE_TARGET), false)
+})
+
+test('modelo com outro nome, config.yml e automações ficam intocados e sem aviso, com e sem --force', () => {
+  const files = {
+    [`${FOLDER_TARGET}/meu-modelo.md`]: 'meu\n',
+    [`${FOLDER_TARGET}/config.yml`]: 'config\n',
+    '.github/workflows/ci.yml': 'ci\n'
+  }
+  const kit = copyKit()
+  const target = h.makeTarget(files)
+
+  for (const extra of [[], ['--force']]) {
+    const result = h.run(kit, target, ...extra)
+    assert.equal(result.status, 0, result.output)
+    assert.doesNotMatch(result.stdout, /Avisos/)
+    for (const [rel, content] of Object.entries(files)) assert.equal(h.read(target, rel), content)
+  }
+})
+
+test('segunda execução sem mudanças não altera nada', () => {
+  const kit = copyKit()
+  const target = h.makeTarget()
+  h.run(kit, target)
+  const before = h.snapshot(target)
+  const result = h.run(kit, target)
+
+  assert.match(result.stdout, /Tudo em dia, nada mudou\./)
+  assert.equal(h.snapshot(target), before)
 })

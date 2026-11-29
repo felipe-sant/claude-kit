@@ -55,7 +55,7 @@ test('o hook e a conferência de sincronia tratam só os arquivos gerados do Git
 const { spawnSync } = require('node:child_process')
 
 const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', '.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/feature.md']
-const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', 'package.json']
+const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', '.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/feature.md', 'package.json']
 const refusalHint = 'npm run sync'
 
 function gitEnv() {
@@ -428,5 +428,57 @@ test('commit por caminhos sem o modelo de pull request atualizado é recusado', 
 
   assert.notEqual(result.status, 0, result.output)
   assert.match(result.output, /\.github\/pull_request_template\.md/)
+  assert.equal(head(repo), before)
+})
+
+test('os modelos de issue do repositório estão idênticos às fontes e registrados', () => {
+  const lock = JSON.parse(h.read(h.repoRoot, '.claude/claude-kit.lock.json'))
+
+  for (const name of ['bug', 'feature']) {
+    assert.ok(lock.files[`.github/ISSUE_TEMPLATE/${name}.md`])
+    assert.equal(h.read(h.repoRoot, `.github/ISSUE_TEMPLATE/${name}.md`), h.read(h.repoRoot, `templates/issue/${name}.md`))
+  }
+})
+
+test('as listas de gerados do GitHub no gancho e na conferência batem com o que o perfil tooling entrega', () => {
+  const target = h.makeTarget()
+  const result = h.run(h.repoRoot, target, '--profile', 'tooling')
+  assert.equal(result.status, 0, result.output)
+  const delivered = Object.keys(JSON.parse(h.read(target, '.claude/claude-kit.lock.json')).files)
+    .filter((file) => file.startsWith('.github/'))
+    .sort()
+  const hook = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'pre-commit'), 'utf8')
+  const checkSync = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'check-sync.js'), 'utf8')
+  const inHook = hook.match(/for generated in ([^;]*); do/)[1].split(/\s+/).sort()
+  const inCheckSync = [...checkSync.match(/GENERATED_PATHS = \[([^\]]*)\]/)[1].matchAll(/'(\.github\/[^']+)'/g)].map((found) => found[1]).sort()
+
+  assert.deepEqual(inHook, delivered)
+  assert.deepEqual(inCheckSync, delivered)
+  assert.deepEqual(generatedPaths.filter((file) => file.startsWith('.github/')).sort(), delivered)
+})
+
+test('commit sem caminhos com um modelo de issue no stage leva só os modelos gerados do GitHub', () => {
+  const repo = makeHookedRepo()
+  appendLine(repo, 'templates/issue/bug.md')
+  git(repo, 'add', 'templates/issue/bug.md')
+  const result = git(repo, 'commit', '-m', 'Altera modelo')
+
+  assert.equal(result.status, 0, result.output)
+  const files = committedFiles(repo)
+  assert.ok(files.includes('.github/ISSUE_TEMPLATE/bug.md'))
+  assert.ok(files.every((file) => file === 'templates/issue/bug.md' || file.startsWith('.claude/') || file === '.github/ISSUE_TEMPLATE/bug.md'))
+  assert.ok(headIsInSync(repo))
+})
+
+test('commit por caminhos sem o modelo de issue atualizado é recusado', () => {
+  const repo = makeHookedRepo()
+  const before = head(repo)
+  appendLine(repo, 'templates/issue/bug.md')
+  const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+  assert.equal(synced.status, 0, synced.stderr)
+  const result = git(repo, 'commit', '-m', 'Altera modelo', '--', 'templates/issue/bug.md', '.claude/claude-kit.lock.json')
+
+  assert.notEqual(result.status, 0, result.output)
+  assert.match(result.output, /\.github\/ISSUE_TEMPLATE\/bug\.md/)
   assert.equal(head(repo), before)
 })
