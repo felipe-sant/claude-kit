@@ -69,14 +69,13 @@ Por padrão o time roda com subagentes. O time de agentes é opcional e experime
 - Para um repositório que proíbe a coautoria do Claude, use `"attribution": { "commit": "", "pr": "" }` no `.claude/settings.json`.
 - Os agentes podem ler e copiar o `.env`, mas nunca imprimem os valores nem o commitam.
 
-### Ganchos de proteção
+### Gancho de formatação
 
-O `ai-sync` acrescenta ao `.claude/settings.json` do projeto dois ganchos, sem alterar os que o projeto já tem:
+O `ai-sync` acrescenta ao `.claude/settings.json` do projeto um gancho, sem alterar os que o projeto já tem: depois de cada edição de arquivo, formata com o `prettier` (só se o projeto tem configuração dele) e confere com o `oxlint`, usando o que o projeto já tem instalado. Se a conferência achar problemas, o agente é avisado e a edição é mantida.
 
-- Antes de cada comando no terminal, barra commit e envio direto nas branches `main`, `master`, `develop`, `production` e `staging` (inclusive o envio de todas as branches a partir delas), envio forçado em qualquer branch e remoção recursiva de arquivos (`rm -r`), avisando o motivo em português. A remoção recursiva das pastas criadas por `mktemp -d` no mesmo comando é permitida, inclusive em vários ciclos, desde que a variável da pasta não receba outro valor nem seja usada de outro jeito no comando. Na dúvida, o comando passa.
-- Depois de cada edição de arquivo, formata com o `prettier` (só se o projeto tem configuração dele) e confere com o `oxlint`, usando o que o projeto já tem instalado. Se a conferência achar problemas, o agente é avisado e a edição é mantida.
+O gancho não depende de arquivos do projeto. Para desligá-lo sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`.
 
-Os ganchos não dependem de arquivos do projeto. Para desligá-los sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`.
+Versões anteriores do kit também instalavam um gancho de proteção, que barrava commit e envio direto em branch protegida, envio forçado e remoção recursiva. Ele foi removido do kit, mas o `ai-sync` nunca apaga o que já está no `.claude/settings.json` do projeto, então quem o recebeu continua com ele até removê-lo à mão: abra o `.claude/settings.json`, apague de `hooks.PreToolUse` a entrada com `"matcher": "Bash"` cujo comando começa com `[ "$CLAUDE_KIT_HOOKS_OFF" = 1 ]` e, se quiser, a linha correspondente em `settings.applied` de `.claude/claude-kit.lock.json`.
 
 ## Contribuir
 
