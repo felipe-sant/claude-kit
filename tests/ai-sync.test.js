@@ -2,6 +2,7 @@ const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
+const crypto = require('node:crypto')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
@@ -693,4 +694,81 @@ test('migração deixa intactos os outros arquivos da pasta .claude', () => {
 
   assert.equal(h.read(target, '.claude/meu-arquivo.txt'), 'meu\n')
   assert.equal(h.read(target, '.claude/agents/meu-agente.md'), 'meu\n')
+})
+
+function lockWithEntries(entries) {
+  const files = {}
+  for (const [rel, content] of Object.entries(entries)) {
+    files[rel] = { hash: crypto.createHash('sha256').update(content).digest('hex'), version: '1.0.0' }
+  }
+  return `${JSON.stringify({ files }, null, 2)}\n`
+}
+
+test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o arquivo não é apagado', () => {
+  const core = basicCore()
+  const sandbox = h.tempDir('sandbox')
+  const target = path.join(sandbox, 'repo')
+  fs.mkdirSync(target)
+  const absolute = path.join(sandbox, 'absoluto.txt')
+  fs.writeFileSync(absolute, 'absoluto\n')
+  const entries = {
+    '../fora.txt': 'fora\n',
+    'README.md': 'meu readme\n',
+    '.claude/settings.json': '{}\n',
+    '.claude/agents/../settings.json': '{}\n',
+    '.claude\\agents\\x.md': 'x\n',
+    '.githubx/a.md': 'a\n',
+    '.claude/agentsx/a.md': 'a\n',
+    [absolute]: 'absoluto\n'
+  }
+  const outside = path.join(sandbox, 'fora.txt')
+  h.write(outside, 'fora\n')
+  h.write(path.join(target, 'README.md'), 'meu readme\n')
+  h.write(path.join(target, '.claude/settings.json'), '{}\n')
+  h.write(path.join(target, '.claude\\agents\\x.md'), 'x\n')
+  h.write(path.join(target, '.githubx/a.md'), 'a\n')
+  h.write(path.join(target, '.claude/agentsx/a.md'), 'a\n')
+  h.write(path.join(target, '.claude/claude-kit.lock.json'), lockWithEntries(entries))
+
+  const result = h.run(core, target)
+
+  assert.equal(result.status, 0)
+  assert.ok(fs.existsSync(outside))
+  assert.ok(fs.existsSync(absolute))
+  assert.ok(h.exists(target, 'README.md'))
+  assert.ok(h.exists(target, '.claude/settings.json'))
+  assert.ok(h.exists(target, '.claude\\agents\\x.md'))
+  assert.ok(h.exists(target, '.githubx/a.md'))
+  assert.ok(h.exists(target, '.claude/agentsx/a.md'))
+  assert.match(result.output, /\.githubx\/a\.md: caminho fora das pastas gerenciadas/)
+  assert.match(result.output, /\.claude\/agentsx\/a\.md: caminho fora das pastas gerenciadas/)
+  assert.match(result.output, /\.\.\/fora\.txt: caminho fora das pastas gerenciadas/)
+  assert.match(result.output, /README\.md: caminho fora das pastas gerenciadas/)
+  assert.match(result.output, /\.claude\\agents\\x\.md: caminho fora das pastas gerenciadas/)
+  const lock = JSON.parse(h.read(target, '.claude/claude-kit.lock.json'))
+  assert.ok(!('README.md' in lock.files))
+  assert.ok(!('../fora.txt' in lock.files))
+})
+
+test('entrada não gerenciada atrás de link para fora sai do registro e o arquivo fica', () => {
+  const core = basicCore()
+  const sandbox = h.tempDir('sandbox')
+  const target = path.join(sandbox, 'repo')
+  const outside = path.join(sandbox, 'fora')
+  fs.mkdirSync(target)
+  fs.mkdirSync(outside)
+  fs.writeFileSync(path.join(outside, 'x.md'), 'x\n')
+  try {
+    fs.symlinkSync(outside, path.join(target, 'docs'))
+  } catch {
+    return
+  }
+  h.write(path.join(target, '.claude/claude-kit.lock.json'), lockWithEntries({ 'docs/x.md': 'x\n' }))
+
+  const result = h.run(core, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(fs.readFileSync(path.join(outside, 'x.md'), 'utf8'), 'x\n')
+  assert.match(result.output, /docs\/x\.md: caminho fora das pastas gerenciadas/)
+  assert.ok(!('docs/x.md' in JSON.parse(h.read(target, '.claude/claude-kit.lock.json')).files))
 })
