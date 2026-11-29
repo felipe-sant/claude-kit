@@ -1,6 +1,6 @@
 # Levar os modelos de issue de bug e de funcionalidade para os repositórios pelo sincronizador
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/178-modelos-de-issue
@@ -31,9 +31,9 @@ A tarefa também fecha as duas pendências deixadas pela revisão da #176 e da #
 - RN-13: Um modelo entregue e depois editado pelo usuário é mantido e gera aviso, tanto quando há versão nova quanto quando o item sai do catálogo. Fonte: decisão do usuário.
 - RN-14: O sincronizador nunca apaga a pasta do GitHub nem arquivo do usuário. A pasta de modelos de issue só é removida quando o próprio sincronizador a esvaziou ao retirar os modelos dele. Fonte: decisão do usuário (garantia inegociável).
 - RN-15: O claude-kit, que sincroniza a si mesmo com o perfil `tooling`, passa a ter os dois modelos gerados e guardados no repositório já nesta tarefa, tratados como gerados: ninguém os edita à mão, e a conferência de sincronia (no CI e no gancho de commit) reprova quando faltam ou estão desatualizados. Só os dois arquivos são tratados como gerados, nunca a pasta inteira. Fonte: decisão do usuário.
-- RN-16: Se dois itens do GitHub escolhidos para a sincronização têm destinos que se sobrepõem (o mesmo destino, ou um destino dentro do outro), o sincronizador para com erro antes de gravar qualquer coisa. Fonte: pendência da revisão da #176 e da #177, pedida pelo usuário; comportamento proposto nesta especificação.
-- RN-17: O sincronizador nunca grava nem apaga através de um link simbólico que leva para fora da pasta sincronizada, nem através de link quebrado. Vale para a pasta do GitHub, para a pasta do Claude, para qualquer subpasta do caminho e para o próprio arquivo de destino, e vale mesmo com a opção de forçar. Fonte: pendência da revisão da #176 e da #177, pedida pelo usuário; comportamento proposto nesta especificação, com o que conta como "fora" e o parar ou pular a confirmar em Dúvidas.
-- RN-18: Link simbólico que leva para dentro da pasta sincronizada continua funcionando como hoje. Fonte: pedido do usuário de não quebrar quem já usa a pasta do Claude ou do GitHub como link para dentro do próprio repositório; o limite de "dentro" a confirmar em Dúvidas.
+- RN-16: Se dois itens do GitHub escolhidos para a sincronização têm destinos que se sobrepõem (o mesmo destino, ou um destino dentro do outro), o sincronizador para com erro antes de gravar qualquer coisa. Fonte: pendência da revisão da #176 e da #177, pedida pelo usuário; comportamento aprovado pelo usuário com esta especificação.
+- RN-17: O sincronizador nunca grava nem apaga através de um link simbólico que leva para fora da pasta sincronizada, nem através de link quebrado. Vale para a pasta do GitHub, para a pasta do Claude, para qualquer subpasta do caminho e para o próprio arquivo de destino, e vale mesmo com a opção de forçar. Fonte: pendência da revisão da #176 e da #177, pedida pelo usuário; decisão do usuário: "fora" é fora da pasta em que o sincronizador roda, e com link para fora ele para com erro quando o link é a pasta `.claude` ou o registro e, nos demais casos, pula só os arquivos afetados com aviso e segue.
+- RN-18: Link simbólico que leva para dentro da pasta sincronizada continua funcionando como hoje. Fonte: pedido do usuário de não quebrar quem já usa a pasta do Claude ou do GitHub como link para dentro do próprio repositório; decisão do usuário: "dentro" é dentro da pasta em que o sincronizador roda.
 - RN-19: O que o sincronizador já entrega (a pasta do Claude, o arquivo de contribuição e o modelo de pull request) continua igual quando não há link simbólico para fora nem sobreposição de destinos. Fonte: garantia inegociável do sincronizador.
 
 ## Critérios de aceite
@@ -108,7 +108,7 @@ A tarefa também fecha as duas pendências deixadas pela revisão da #176 e da #
 - Outros arquivos do GitHub, como a configuração da tela de escolha de modelos e o dono de código: decisão do usuário.
 - Criar as etiquetas `bug` e `enhancement` nos repositórios: decisão do usuário e regra de padrão de issues ("não crie etiqueta nova"). Se o repositório não tiver a etiqueta, o GitHub abre a issue sem ela.
 - Modelos em formulário: decisão do usuário (texto em markdown).
-- Passar a ignorar maiúsculas e minúsculas na checagem de destinos repetidos ou sobrepostos: mudaria o comportamento da checagem do catálogo, que ninguém pediu. Fica em Dúvidas.
+- Passar a ignorar maiúsculas e minúsculas na checagem de destinos repetidos ou sobrepostos: mudaria o comportamento da checagem do catálogo, que ninguém pediu. Decisão do usuário: fica fora desta tarefa.
 - Proteger contra link simbólico a gravação na pasta interna do git (a lista local de arquivos ignorados): não é conteúdo entregue pelo catálogo e a pasta é do próprio git.
 - Um arquivo comum do usuário no lugar de uma pasta de destino (por exemplo um arquivo com o nome da pasta de modelos): hoje o sincronizador falha sem apagar nada, e isso vale para qualquer grupo. Não pedido.
 
@@ -120,7 +120,7 @@ A tarefa também fecha as duas pendências deixadas pela revisão da #176 e da #
 - Nada fora de `syncFiles` lê `templates/` inteira (só `applySettings`, pelos nomes do grupo `settings`), então a subpasta não afeta a configuração do Claude.
 - A checagem de formato (`lint/content.js`) hoje reprova qualquer entrada de `templates/` que não termine em `.json` ou `.md`, e uma subpasta cai nessa mensagem. Ela passa a aceitar subpasta e conferir, dentro dela, que todo arquivo é `.md`.
 
-### Conteúdo proposto
+### Conteúdo
 
 Cabeçalho só com `name`, `about` e `labels` (o GitHub esconde da tela de escolha o modelo sem `name` ou `about`), sem `title`, sem `assignees`, sem comentário escondido e sem as explicações da regra:
 
@@ -154,7 +154,7 @@ labels: enhancement
 ## Critérios de aceite
 ```
 
-Os textos de `name` e `about` são proposta e ficam para o usuário confirmar (Dúvidas).
+Os textos de `name` e `about` foram aprovados pelo usuário.
 
 ### Catálogo e perfis
 
@@ -183,16 +183,16 @@ Os textos de `name` e `about` são proposta e ficam para o usuário confirmar (D
 
 - Hoje `desiredFiles` só confere, item por item, que o destino fica dentro de `.github/`. A sobreposição só é barrada no `--check`. Sem ela, o mapa de desejados junta destinos repetidos sem avisar (o último item vence), e um item de arquivo dentro de um item de pasta faz um sobrescrever o outro.
 - `desiredFiles` passa a rodar `githubTargetErrors` sobre os itens do grupo `github` escolhidos (perfil ou detecção), antes de montar o mapa. Havendo erro, imprime cada um no formato que o `--check` já usa e sai com código 1, pelo mesmo caminho da saída que já existe para destino fora de `.github/`. Como `syncFiles` chama `desiredFiles` antes de gravar, nada é criado, alterado nem removido, nem o registro.
-- Mensagem proposta, depois das linhas de erro: "Os destinos do GitHub no catálogo se sobrepõem; nada foi copiado. Rode ai-sync --check para ver os problemas."
+- Mensagem, depois das linhas de erro: "Os destinos do GitHub no catálogo se sobrepõem; nada foi copiado. Rode ai-sync --check para ver os problemas."
 - Só os itens escolhidos contam (CA-27): um item com problema que o perfil não usa não trava a sincronização, e o `--check` continua barrando o catálogo publicado.
-- A comparação segue diferenciando maiúsculas, como hoje (ver Fora do escopo e Dúvidas).
+- A comparação segue diferenciando maiúsculas, como hoje, por decisão do usuário (ver Fora do escopo).
 
 ### Não gravar através de link simbólico para fora
 
 - "Pasta sincronizada" é a pasta que o sincronizador recebe. A conferência compara caminhos reais (`fs.realpathSync`) dos dois lados, então a pasta temporária do macOS, que fica sob um link, e quem passa a pasta por um link continuam funcionando (CA-37).
 - Uma função nova, por exemplo `linkOutsideReason(rel)`, percorre o caminho relativo segmento por segmento, da pasta sincronizada até o arquivo, com `fs.lstatSync` (sem seguir link). Para no primeiro segmento que não existe (o resto será criado como pasta comum). Se um segmento é link: link quebrado é recusado; link cujo caminho real fica fora do caminho real da pasta sincronizada é recusado; link para dentro é aceito e a busca segue. Segue a forma de `statWithoutFollowing` de `.github/issue-agent/apply-claude-guide.js` e o vocabulário "pasta comum" das mensagens dele, copiando o padrão sem importar o arquivo, que não vai no pacote publicado.
 - Onde ela vale:
-  - antes de tudo, para `.claude` e `.claude/claude-kit.lock.json`: se recusado, o sincronizador para com erro e não grava nada (CA-32). Mensagem proposta: "A pasta .claude (ou o registro .claude/claude-kit.lock.json) é um link simbólico que leva para fora desta pasta ou está quebrado; o claude-kit não grava através dele. Troque-o por uma pasta comum, ou por um link para dentro desta pasta, e rode de novo. Nada foi copiado.";
+  - antes de tudo, para `.claude` e `.claude/claude-kit.lock.json`: se recusado, o sincronizador para com erro e não grava nada (CA-32). Mensagem: "A pasta .claude (ou o registro .claude/claude-kit.lock.json) é um link simbólico que leva para fora desta pasta ou está quebrado; o claude-kit não grava através dele. Troque-o por uma pasta comum, ou por um link para dentro desta pasta, e rode de novo. Nada foi copiado.";
   - em `syncFiles`, para cada arquivo desejado, antes de criar, adotar, atualizar ou sobrescrever, inclusive com `--force`: se recusado, vai para "Deixados como estavam", com o aviso "`<arquivo>`: o caminho passa por um link simbólico que leva para fora desta pasta ou está quebrado; não mexi nele.", e o registro anterior, se havia, é mantido (CA-34);
   - em `syncFiles`, para cada arquivo que saiu do catálogo, antes de remover: se recusado, fica, com o aviso "`<arquivo>`: saiu do claude-kit, mas o caminho passa por um link simbólico que leva para fora desta pasta ou está quebrado; não removi.", e o registro é mantido;
   - em `applySettings`, para `.claude/settings.json`, e em `allowWorktrees` e `setTeams`, para `.claude/settings.local.json`: se recusado, não grava e avisa no mesmo tom; as chaves que deixaram de ser gravadas não entram em `settings.applied` (CA-33).
@@ -341,7 +341,7 @@ Nenhuma.
 
 ### Usuário
 
-- Texto do nome e da descrição dos modelos na tela de escolha do GitHub. Proposta: "Bug" com "Algo não funciona como deveria." e "Funcionalidade" com "Pedir algo novo ou uma melhoria.".
-- O que conta como "fora" para o link simbólico. Proposta: fora da pasta em que o sincronizador roda (a pasta passada a ele). Efeito: quem tem a pasta `.claude` como link para fora dessa pasta passa a receber erro e nada é copiado, por exemplo um pacote de monorepo ligado ao `.claude` da raiz, ou um gerenciador de configurações pessoais que liga o `.claude` a outra pasta. Para esse caso, a saída é rodar o sincronizador na pasta para onde o link aponta. A alternativa, aceitar links para qualquer lugar dentro do mesmo repositório git, cobre o monorepo, mas faz duas sincronizações dividirem o mesmo registro e uma pode remover o que a outra entregou.
-- Comportamento proposto para link para fora: parar com erro quando é a pasta `.claude` ou o registro (sem eles nada pode ser acompanhado com segurança) e, nos demais casos, deixar só os arquivos afetados com aviso e seguir com o resto. Confirmar, ou preferir parar com erro em qualquer caso.
-- Passar a tratar como iguais destinos que só diferem em maiúsculas e minúsculas (no macOS e no Windows eles são o mesmo arquivo), tanto na checagem do catálogo quanto na entrega. A proposta é não fazer nesta tarefa, porque muda o comportamento da checagem e nenhum item atual tem esse problema.
+- Resolvida: texto do nome e da descrição dos modelos na tela de escolha do GitHub. O usuário aprovou o padrão: "Bug" com "Algo não funciona como deveria." e "Funcionalidade" com "Pedir algo novo ou uma melhoria.".
+- Resolvida: o que conta como "fora" para o link simbólico. Decisão do usuário: fora da pasta em que o sincronizador roda (a pasta passada a ele). Efeito: quem tem a pasta `.claude` como link para fora dessa pasta passa a receber erro e nada é copiado, por exemplo um pacote de monorepo ligado ao `.claude` da raiz, ou um gerenciador de configurações pessoais que liga o `.claude` a outra pasta. Para esse caso, a saída é rodar o sincronizador na pasta para onde o link aponta. A alternativa, aceitar links para qualquer lugar dentro do mesmo repositório git, cobre o monorepo, mas faz duas sincronizações dividirem o mesmo registro e uma pode remover o que a outra entregou.
+- Resolvida: comportamento para link para fora. Decisão do usuário: parar com erro quando é a pasta `.claude` ou o registro (sem eles nada pode ser acompanhado com segurança) e, nos demais casos, pular só os arquivos afetados com aviso e seguir com o resto.
+- Passar a tratar como iguais destinos que só diferem em maiúsculas e minúsculas (no macOS e no Windows eles são o mesmo arquivo), tanto na checagem do catálogo quanto na entrega. Resolvida: decisão do usuário de não fazer nesta tarefa, porque muda o comportamento da checagem e nenhum item atual tem esse problema.
