@@ -1,6 +1,6 @@
 # Levar os modelos de issue de bug e de funcionalidade para os repositórios pelo sincronizador
 
-> Status: em-andamento
+> Status: implementada (reviewer aprovou no commit 165efdc, sem achado bloqueante em aberto)
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/178-modelos-de-issue
@@ -294,14 +294,14 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 ### T5 Não gravar nem apagar através de link simbólico para fora
 
 - O quê: o sincronizador confere cada caminho que vai gravar ou apagar (arquivos do catálogo, registro, configuração do Claude e configuração local) e recusa os que passam por link simbólico para fora da pasta sincronizada ou quebrado, como descrito no Desenho; e a poda de pastas vazias nunca remove um link.
-- Onde: `bin/ai-sync.js` (função nova de conferência de caminho, `syncFiles`, `pruneEmptyDirs`, `applySettings`, `allowWorktrees`, `setTeams` e a conferência inicial de `.claude`) e um arquivo de teste novo, `tests/links.test.js`.
+- Onde: `bin/ai-sync.js` (função nova de conferência de caminho, `syncFiles`, `pruneEmptyDirs`, `applySettings`, `allowWorktrees`, `setTeams` e a conferência inicial de `.claude`) e um arquivo de teste novo, `tests/symlinks.test.js`.
 - Dev: Dev Backend
 - Depende de: T4 (mesmo arquivo, commit em ordem)
 - Reaproveita: a forma de `statWithoutFollowing` e o vocabulário "pasta comum" de `.github/issue-agent/apply-claude-guide.js`, só copiando o padrão e nunca importando o arquivo (a pasta `.github` não vai no pacote publicado e o import quebraria o sincronizador instalado), o padrão de teste de link de `tests/issue-claude-agent-apply-claude-guide.test.js`, `report.kept` e `report.warnings`, `h.makeCore`, `h.makeTarget`, `h.run` e `h.snapshot`.
 - Atende: RN-17, RN-18, RN-19; CA-28 a CA-39.
 - Pronto quando: os testes provam, com pastas temporárias e sem tocar em nada fora delas: destino que é link quebrado não cria arquivo no lugar apontado e é deixado com aviso, enquanto os outros arquivos são entregues; `.github` como link para fora deixa a pasta apontada intacta, avisa cada arquivo do GitHub e entrega a pasta do Claude; o mesmo com a pasta de modelos de issue e com uma subpasta do Claude como link para fora, e com o arquivo de destino como link para fora; arquivo retirado do catálogo atrás de link para fora não é removido e avisa; `.claude` como link para fora e o registro como link para fora param com erro, sem gravar nada na pasta apontada; `.claude/settings.json` e `.claude/settings.local.json` como link para fora não são gravados, avisam e nada novo entra em `settings.applied`; com `--force`, tudo isso igual; registro anterior mantido para arquivo barrado, e, depois de trocar o link por pasta comum, a sincronização seguinte atualiza ou remove normalmente; `.github`, a pasta de modelos e `.claude` como link para dentro da pasta sincronizada funcionam, e retirar o item remove os arquivos sem remover o link nem falhar; pasta sincronizada passada por um link funciona; todos os testes pulam com motivo onde o sistema não deixa criar link; e a suíte atual continua passando.
 - Teste: integração com `node --test`. Deve falhar primeiro "destino que é link simbólico quebrado não cria arquivo fora da pasta" (hoje o arquivo é criado onde o link aponta), seguido de "pasta .github como link para fora não recebe nada" (hoje a criação de pastas grava através dela) e "retirar o item com a pasta de modelos como link para dentro não remove o link nem falha" (hoje a poda falha).
-- Gate: `node --test tests/links.test.js tests/github-files.test.js tests/ai-sync.test.js tests/settings.test.js tests/teams-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
+- Gate: `node --test tests/symlinks.test.js tests/github-files.test.js tests/ai-sync.test.js tests/settings.test.js tests/teams-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
 - Status: feita (commit e2a9091; o sincronizador não grava nem apaga através de link simbólico para fora da pasta sincronizada ou quebrado: 14 testes novos em tests/symlinks.test.js, 13 vermelhos em worktree isolada, por exemplo "pasta .github como link para fora não recebe nada..." falhou com a pasta apontada recebendo CONTRIBUTING.md e ISSUE_TEMPLATE/bug.md; .claude ou registro fora dá erro e nada é copiado; arquivo barrado vai para "Deixados como estavam" com aviso; item que sai do catálogo atrás de link para fora não é removido, gera aviso e mantém o registro; settings.json fora não é gravado; --force não libera; link para dentro e pasta alcançada por link funcionam; gate da fase 3: 905 testes passando e 0 falhando, lint, --check, sync sem mudança e npm pack ok)
 
@@ -332,6 +332,15 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Gate: `node --test tests/issue-templates.test.js tests/self-sync.test.js tests/github-files.test.js tests/pull-request-template.test.js tests/contributing.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
 - Status: feita (commit 8c42a59; item github.issue-templates no catálogo e nos perfis, os dois modelos gerados e commitados; vermelho: 15 testes falharam, por exemplo "a sincronização sem perfil entrega os modelos de issue iguais às fontes", "o perfil tooling entrega os modelos de issue" e "item dos modelos retirado do catálogo e intocado é removido sem tirar a pasta do GitHub"; mais um teste que compara as listas do gancho, do check-sync e do generatedPaths com o que o tooling entrega, e o teste de ponta a ponta do gancho; gate final: 936 testes passando e 0 falhando, lint, --check, npm pack e sync sem mudança ok, os dois modelos iguais às fontes, só os 2 modelos novos em .github, pasta temporária preservou ci.yml, config.yml e meu-modelo.md do usuário; não testado: Windows e macOS (os testes de link pulam sem permissão), caixa de letras (fora da tarefa), fluxo real em outros repositórios e .claude/team-memory como link (não coberto pela guarda))
+
+## Pendências não bloqueantes
+
+Apontadas pelo reviewer na aprovação, sem bloquear a entrega:
+
+- Pendente: a mensagem "se sobrepõem; nada foi copiado" também aparece quando o destino de um item está fora da pasta do GitHub, sem sobreposição. Trocar por uma frase neutra.
+- Pendente: o aviso de link simbólico na configuração local sai depois do relatório, fora da lista de avisos.
+- Fora desta tarefa: a janela entre conferir o caminho e gravar o arquivo (TOCTOU), o comportamento no Windows e no macOS, e destinos que só diferem em maiúsculas e minúsculas.
+- Falha antiga, fora do escopo e já presente na main, que vai virar issue própria: a remoção de arquivos do registro anterior não confere o caminho que vem do registro.
 
 ## Dúvidas
 
