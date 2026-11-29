@@ -317,7 +317,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: unitário com `node --test`. Deve falhar primeiro "o modelo de bug tem as seções da regra na mesma ordem" (o arquivo ainda não existe).
 - Gate: `node --test tests/issue-templates.test.js tests/content.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (sem aviso novo).
 - Modelo: padrao
-- Status: pendente (liberada: fases 2 e 3 concluídas)
+- Status: feita (commit 0bef356; modelos templates/issue/bug.md e feature.md e teste de conformidade; vermelho: 8 testes de tests/issue-templates.test.js falharam com ENOENT, o primeiro "o modelo de bug tem as seções da regra na mesma ordem"; a conformidade lê a regra real e o cabeçalho só tem name, about e labels, sem tamanho, prioridade nem comentário; 3 testes de reprovação com regra alterada; gate final: 936 testes passando e 0 falhando, lint, --check, npm pack e sync sem mudança ok)
 
 ### T7 Registrar os modelos no catálogo e nos perfis
 
@@ -331,7 +331,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega os modelos de issue iguais às fontes", seguido de "o perfil tooling entrega os modelos de issue" e "item dos modelos retirado do catálogo e intocado é removido sem tirar a pasta do GitHub".
 - Gate: `node --test tests/issue-templates.test.js tests/self-sync.test.js tests/github-files.test.js tests/pull-request-template.test.js tests/contributing.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
-- Status: pendente (liberada pela orchestrator; começa só depois do commit da T6, conforme o Depende de)
+- Status: feita (commit 8c42a59; item github.issue-templates no catálogo e nos perfis, os dois modelos gerados e commitados; vermelho: 15 testes falharam, por exemplo "a sincronização sem perfil entrega os modelos de issue iguais às fontes", "o perfil tooling entrega os modelos de issue" e "item dos modelos retirado do catálogo e intocado é removido sem tirar a pasta do GitHub"; mais um teste que compara as listas do gancho, do check-sync e do generatedPaths com o que o tooling entrega, e o teste de ponta a ponta do gancho; gate final: 936 testes passando e 0 falhando, lint, --check, npm pack e sync sem mudança ok, os dois modelos iguais às fontes, só os 2 modelos novos em .github, pasta temporária preservou ci.yml, config.yml e meu-modelo.md do usuário; não testado: Windows e macOS (os testes de link pulam sem permissão), caixa de letras (fora da tarefa), fluxo real em outros repositórios e .claude/team-memory como link (não coberto pela guarda))
 
 ## Dúvidas
 
