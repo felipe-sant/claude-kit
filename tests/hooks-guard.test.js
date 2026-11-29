@@ -382,6 +382,27 @@ for (const command of [
 }
 
 for (const command of [
+  'true || XDG_RUNTIME_DIR=$(mktemp -d); rm -rf "$XDG_RUNTIME_DIR"',
+  'XDG_CONFIG_HOME=$(mktemp -d); rm -rf "$XDG_CONFIG_HOME"',
+  'TMP=$(mktemp -d); rm -rf "$TMP"',
+  'TEMP=$(mktemp -d); rm -rf "$TEMP"',
+  'LOGNAME=$(mktemp -d); rm -rf "$LOGNAME"'
+]) {
+  test(`variável com nome de ambiente conhecido é barrada: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+test('variável que já existe no ambiente do gancho é barrada', () => {
+  const command = 'true || JAVA_HOME=$(mktemp -d); rm -rf "$JAVA_HOME"'
+  const cwd = makeRepo('feat/1-x')
+  allowed(runGuard({ command, cwd }))
+  blocked(runGuard({ command, cwd, env: { JAVA_HOME: '/opt/java' } }))
+})
+
+for (const command of [
   'npm test && git push --force origin feat/x',
   'ls; rm -rf x',
   'ls | xargs echo && rm -rf x',
