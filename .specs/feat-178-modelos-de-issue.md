@@ -247,7 +247,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: unitário com `node --test`. Deve falhar primeiro "pasta com modelos .md em templates é aceita" (hoje cai em "modelo deve ser um arquivo .json").
 - Gate: `node --test tests/content.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 2cfb9c6; a checagem de formato aceita a pasta de modelos de issue em templates/; vermelho: "pasta com modelos .md em templates é aceita" falhou com "templates/issue: modelo deve ser um arquivo .json", e "arquivo que não é markdown dentro da pasta de modelos é reprovado citando o arquivo"; gate da fase 1: 887 testes passando e 0 falhando, lint e --check ok)
 
 ### T2 [P] Tratar os modelos de issue como gerados no gancho de commit
 
@@ -261,7 +261,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "o hook e a conferência de sincronia tratam só os arquivos gerados do GitHub" (com os dois caminhos novos), seguido de "commit sem caminhos passa quando os modelos de issue não existem nem estão no catálogo".
 - Gate: `node --test tests/self-sync.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit a8f7583; o gancho e a conferência de sincronia tratam os modelos de issue como gerados; vermelho: "o hook e a conferência de sincronia tratam só os arquivos gerados do GitHub", ampliado com bug.md e feature.md, falhou com AssertionError; o teste novo de commit sem os modelos falha com `git add` fixo e passa com o gancho real; o auxiliar de teste aceita item de pasta; gate da fase 1: 887 testes passando e 0 falhando, lint e --check ok)
 
 ### T3 [P] Documentar os modelos, as proteções e criar a nota de mudança
 
@@ -275,7 +275,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: nenhum novo (só texto). Valem os testes de contrato existentes.
 - Gate: `node --test tests/package-contract.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 49226c1; README, CLAUDE.md e nota de mudança minor; gate da fase 1: 887 testes passando e 0 falhando, lint e --check ok)
 
 ### T4 Barrar na entrega destinos do GitHub que se sobrepõem
 
@@ -289,7 +289,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "itens do GitHub com um destino dentro do outro param a sincronização sem copiar nada" (hoje a sincronização passa e um arquivo sobrescreve o outro).
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: pendente (liberada: fase 1 concluída)
 
 ### T5 Não gravar nem apagar através de link simbólico para fora
 
