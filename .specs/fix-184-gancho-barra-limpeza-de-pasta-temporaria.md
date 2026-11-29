@@ -226,7 +226,7 @@ Um único dev (Dev Devops), sem tarefas paralelas. T1 e T2 mexem no modelo de ga
   - `npm run lint`
   - `node bin/ai-sync.js --check`
   - `npm run sync`, com a cópia gerada no commit pelo caminho; o gancho de commit confere a coerência
-- Status: pendente.
+- Status: feita (commit 452928e; modelo de ganchos, testes, .claude/settings.json e registro regenerados; vermelho: 5 testes falharam antes da mudança: "remoção recursiva de pasta temporária criada de novo pela mesma variável passa" (bloqueado, 2 !== 0), "caso real de várias pastas temporárias e vários ciclos numa chamada passa", "criação com aspas em volta da substituição passa" e os dois barrados `: ${T:=/x}` e `: ${T=/x}` (0 !== 2); gate: hooks-guard 130/130, npm test 996/996, lint e --check ok; mutações: sem a checagem de contagem 23 testes falham, sem a ordem (criação antes da remoção) 2 falham, sem a detecção de `${T:=...}` 2 falham).
 
 ### T2 Criação segura mais estrita e nomes reservados
 
@@ -247,7 +247,7 @@ Um único dev (Dev Devops), sem tarefas paralelas. T1 e T2 mexem no modelo de ga
   - Os casos de CA-05 com `-dt`, `-dq` e `tmp.XXXXXX` entram como `allowed` e precisam continuar verdes.
 - Pronto quando: os testes novos passam; os testes de T1 e os anteriores continuam passando sem alteração; o gate passa; o commit leva o modelo, os testes e a cópia gerada.
 - Gate: o mesmo de T1.
-- Status: pendente.
+- Status: pendente (liberada: T1 commitada).
 
 ### T3 Documentação dos ganchos e nota de mudança
 
