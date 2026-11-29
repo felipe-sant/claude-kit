@@ -1,6 +1,6 @@
 # O gancho de proteção barra a limpeza de pasta temporária do roteiro de verificação
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: bug
 > Tamanho: grande
 > Branch: fix/184-gancho-barra-limpeza-de-pasta-temporaria
