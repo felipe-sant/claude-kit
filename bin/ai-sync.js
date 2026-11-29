@@ -228,7 +228,17 @@ function destinationOf(group, item, rel) {
   return path.join('.claude', group, path.basename(item.path), rel)
 }
 
+function refuseInvalidGithubTargets() {
+  const chosen = Object.fromEntries((config.github || []).filter((name) => catalog.github?.[name]).map((name) => [name, catalog.github[name]]))
+  const errors = githubTargetErrors(chosen)
+  if (errors.length === 0) return
+  errors.forEach((error) => console.error(`erro: ${error}`))
+  console.error('Os destinos do GitHub no catálogo se sobrepõem; nada foi copiado. Rode ai-sync --check para ver os problemas.')
+  process.exit(1)
+}
+
 function desiredFiles() {
+  refuseInvalidGithubTargets()
   const desired = new Map()
   for (const group of fileGroups) {
     const items = catalog[group] || {}
