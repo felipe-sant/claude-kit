@@ -366,6 +366,22 @@ for (const command of [
 }
 
 for (const command of [
+  "echo 'a; T=$(mktemp -d);'; rm -rf \"$T\"",
+  'echo "a; XDG_CONFIG_HOME=$(mktemp -d);"; rm -rf "$XDG_CONFIG_HOME"',
+  'echo "a; T=$(mktemp -d);"; rm -rf "$T"',
+  'cat <<X\nT=$(mktemp -d)\nX\nrm -rf "$T"',
+  "cat <<'X'\nT=$(mktemp -d)\nX\nrm -rf \"$T\"",
+  'cat <<<"x"; T=$(mktemp -d); rm -rf "$T"',
+  'echo a\\; T=$(mktemp -d); rm -rf "$T"'
+]) {
+  test(`criação que só aparece dentro de texto entre aspas ou de heredoc é barrada: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
   'npm test && git push --force origin feat/x',
   'ls; rm -rf x',
   'ls | xargs echo && rm -rf x',
