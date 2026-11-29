@@ -266,9 +266,9 @@ function desiredFiles() {
 const MANAGED_PREFIXES = ['.claude/agents/', '.claude/rules/', '.claude/skills/', GITHUB_DIR]
 
 function isManagedPath(rel) {
-  if (typeof rel !== 'string' || path.isAbsolute(rel) || path.win32.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return false
-  const normalized = path.posix.normalize(rel.replace(/\\/g, '/'))
-  return MANAGED_PREFIXES.some((prefix) => normalized.startsWith(prefix) && normalized.length > prefix.length)
+  if (typeof rel !== 'string' || rel.includes('\\') || path.isAbsolute(rel) || path.win32.isAbsolute(rel) || rel.split('/').includes('..')) return false
+  const normalized = path.posix.normalize(rel)
+  return normalized === rel && MANAGED_PREFIXES.some((prefix) => normalized.startsWith(prefix) && normalized.length > prefix.length)
 }
 
 const syncedRoot = fs.realpathSync(target)

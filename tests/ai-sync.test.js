@@ -716,12 +716,14 @@ test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o 
     'README.md': 'meu readme\n',
     '.claude/settings.json': '{}\n',
     '.claude/agents/../settings.json': '{}\n',
+    '.claude\\agents\\x.md': 'x\n',
     [absolute]: 'absoluto\n'
   }
   const outside = path.join(sandbox, 'fora.txt')
   h.write(outside, 'fora\n')
   h.write(path.join(target, 'README.md'), 'meu readme\n')
   h.write(path.join(target, '.claude/settings.json'), '{}\n')
+  h.write(path.join(target, '.claude\\agents\\x.md'), 'x\n')
   h.write(path.join(target, '.claude/claude-kit.lock.json'), lockWithEntries(entries))
 
   const result = h.run(core, target)
@@ -731,8 +733,10 @@ test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o 
   assert.ok(fs.existsSync(absolute))
   assert.ok(h.exists(target, 'README.md'))
   assert.ok(h.exists(target, '.claude/settings.json'))
+  assert.ok(h.exists(target, '.claude\\agents\\x.md'))
   assert.match(result.output, /\.\.\/fora\.txt: caminho fora das pastas gerenciadas/)
   assert.match(result.output, /README\.md: caminho fora das pastas gerenciadas/)
+  assert.match(result.output, /\.claude\\agents\\x\.md: caminho fora das pastas gerenciadas/)
   const lock = JSON.parse(h.read(target, '.claude/claude-kit.lock.json'))
   assert.ok(!('README.md' in lock.files))
   assert.ok(!('../fora.txt' in lock.files))
