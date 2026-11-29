@@ -1,6 +1,6 @@
 # O gancho de proteção barra a limpeza de pasta temporária do roteiro de verificação
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: bug
 > Tamanho: grande
 > Branch: fix/184-gancho-barra-limpeza-de-pasta-temporaria
@@ -73,7 +73,7 @@ Hipótese: a exceção conta quantas vezes o nome da variável aparece solto no 
 
 - RN-01: A remoção recursiva continua barrada, salvo a exceção da pasta temporária da RN-02. Fonte: especificação da #131 (RN-08) e decisão do usuário nesta issue.
 - RN-02: A exceção vale quando todos os alvos da remoção são a variável de uma pasta temporária recém-criada no mesmo comando, escrita só como `"$NOME"`, `"${NOME}"`, `$NOME` ou `${NOME}`. Ela passa a aceitar várias criações da mesma variável (ciclos), várias remoções e vários alvos. Fonte: usuário.
-- RN-03: A variável só conta como pasta temporária quando todas as vezes em que o nome dela aparece solto no comando são criações seguras (RN-04). Qualquer outra aparição (leitura, laço, acréscimo, apagar a variável, exportar sem valor ou com outro valor, declarar, texto solto como `echo T` ou `T.txt`, expansão com operador como `${T:=...}`) faz a remoção dessa variável ser barrada no comando inteiro. Fonte: decisão técnica delegada pela orchestrator (leitura estrita), a confirmar na aprovação.
+- RN-03: A variável só conta como pasta temporária quando todas as vezes em que o nome dela aparece solto no comando são criações seguras (RN-04). Qualquer outra aparição (leitura, laço, acréscimo, apagar a variável, exportar sem valor ou com outro valor, declarar, texto solto como `echo T` ou `T.txt`, expansão com operador como `${T:=...}`) faz a remoção dessa variável ser barrada no comando inteiro. Fonte: decisão técnica delegada pela orchestrator (leitura estrita), confirmada pelo usuário na aprovação.
 - RN-04: A criação é segura quando:
   - é a atribuição sozinha no seu trecho, com ou sem `export` na frente;
   - tem como valor exatamente uma substituição de `mktemp`, com ou sem aspas em volta e nada antes ou depois;
@@ -81,11 +81,11 @@ Hipótese: a exceção conta quantas vezes o nome da variável aparece solto no 
   - fica fora de grupo entre parênteses e fora de encadeamento com `|`;
   - não é prefixo de outro comando.
 
-  Fonte: decisão técnica delegada pela orchestrator (leitura estrita), a confirmar na aprovação.
+  Fonte: decisão técnica delegada pela orchestrator (leitura estrita), confirmada pelo usuário na aprovação.
 - RN-05: Pelo menos uma criação segura da variável precisa terminar antes da remoção no texto do comando. Fonte: especificação da #131.
-- RN-06: Nomes que o sistema já usa ou que mudam o significado de outros comandos nunca entram na exceção, mesmo criados por pasta temporária: `HOME`, `PATH`, `PWD`, `OLDPWD`, `TMPDIR`, `IFS`, `USER`, `SHELL` e `CDPATH`. Fonte: decisão técnica delegada pela orchestrator, a confirmar na aprovação.
-- RN-07: A variável escrita sem aspas (`$T` ou `${T}`) continua aceita, para não quebrar o que passa hoje. A exceção é quando o comando cita `IFS` ou `TMPDIR` em qualquer lugar: aí só a forma com aspas passa. Fonte: decisão técnica delegada pela orchestrator, com a dúvida D-U1 em aberto.
-- RN-08: A criação que pode não ter rodado, por estar depois de `&&` ou `||` (por exemplo, `cd pasta && T=$(mktemp -d)`), continua aceita. Fechar esse caso barraria o próprio caso real relatado. A brecha fica registrada como limite conhecido e é reduzida pela RN-06. Fonte: decisão técnica delegada pela orchestrator, a confirmar na aprovação.
+- RN-06: Nomes que o sistema já usa ou que mudam o significado de outros comandos nunca entram na exceção, mesmo criados por pasta temporária: `HOME`, `PATH`, `PWD`, `OLDPWD`, `TMPDIR`, `IFS`, `USER`, `SHELL` e `CDPATH`. Fonte: decisão técnica delegada pela orchestrator, confirmada pelo usuário na aprovação.
+- RN-07: A variável escrita sem aspas (`$T` ou `${T}`) continua aceita, para não quebrar o que passa hoje. A exceção é quando o comando cita `IFS` ou `TMPDIR` em qualquer lugar: aí só a forma com aspas passa. Fonte: decisão técnica delegada pela orchestrator, confirmada pelo usuário na aprovação (D-U1: manter aceita a variável sem aspas).
+- RN-08: A criação que pode não ter rodado, por estar depois de `&&` ou `||` (por exemplo, `cd pasta && T=$(mktemp -d)`), continua aceita. Fechar esse caso barraria o próprio caso real relatado. A brecha fica registrada como limite conhecido e é reduzida pela RN-06. Fonte: decisão técnica delegada pela orchestrator, confirmada pelo usuário na aprovação.
 - RN-09: Para o resto, o gancho continua do jeito que é hoje. Comando que ele não consegue ler, ausência do `node` e erro interno deixam passar, como diz a documentação. A leitura estrita ("na dúvida, barra") vale só para a exceção da pasta temporária. Fonte: especificação da #131 e documentação dos ganchos.
 - RN-10: O roteiro de verificação do projeto e os passos de conferência das especificações não mudam. Fonte: usuário.
 
@@ -274,9 +274,10 @@ Product-owner:
 
 Usuário:
 
-- D-U1: a variável sem aspas (`rm -rf $T`) deve continuar aceita (padrão desta especificação, RN-07, para não mudar o teste que já passa com ``DIR=`mktemp -d`; rm -r ${DIR}``)? Ou a exceção deve aceitar só a forma com aspas, que é imune a mudanças de expansão? Escolher "só com aspas" muda esse teste e barra quem escreve sem aspas.
-- D-U2: as decisões técnicas tomadas aqui em nome da leitura estrita precisam de confirmação na aprovação:
+- D-U1 (resolvida): a variável sem aspas (`rm -rf $T`) continua aceita, como na RN-07, e o teste que já passa com ``DIR=`mktemp -d`; rm -r ${DIR}`` não muda. Decisão do usuário.
+- D-U2 (resolvida): o usuário confirmou as decisões técnicas tomadas em nome da leitura estrita:
   - a lista de nomes reservados (RN-06);
   - as opções permitidas do `mktemp`: `-d` obrigatório, sem `-p`, sem `--tmpdir` e sem modelo com barra (RN-04);
   - manter barrado o nome solto em texto (`echo T`);
   - manter aceita a criação depois de `&&`/`||` (RN-08).
+- A T2 (endurecer a criação da pasta temporária) entra inteira nesta tarefa. Decisão do usuário.
