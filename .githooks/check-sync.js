@@ -3,7 +3,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
-const GENERATED_PATHS = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md']
+const GENERATED_PATHS = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', '.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/feature.md']
 const TEMP_PREFIX = 'claude-kit-hook-'
 const COMPARE_STAGE = 'stage'
 const COMPARE_FOLDER = 'folder'

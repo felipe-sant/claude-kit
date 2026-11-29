@@ -44,11 +44,17 @@ test('o hook e a conferência de sincronia tratam só os arquivos gerados do Git
   assert.match(checkSync, /GENERATED_PATHS = \[[^\]]*'\.github\/CONTRIBUTING\.md'/)
   assert.match(hook, /\.github\/pull_request_template\.md/)
   assert.match(checkSync, /GENERATED_PATHS = \[[^\]]*'\.github\/pull_request_template\.md'/)
+  for (const file of ['bug.md', 'feature.md']) {
+    assert.match(hook, new RegExp(`\\.github/ISSUE_TEMPLATE/${file.replace('.', '\\.')}`))
+    assert.match(checkSync, new RegExp(`GENERATED_PATHS = \\[[^\\]]*'\\.github/ISSUE_TEMPLATE/${file.replace('.', '\\.')}'`))
+  }
+  assert.doesNotMatch(hook, /\.github\/ISSUE_TEMPLATE(\s|"|$)/)
+  assert.doesNotMatch(checkSync, /'\.github\/ISSUE_TEMPLATE'/)
 })
 
 const { spawnSync } = require('node:child_process')
 
-const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md']
+const generatedPaths = ['.claude/agents', '.claude/rules', '.claude/skills', '.claude/settings.json', '.claude/claude-kit.lock.json', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', '.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/feature.md']
 const copiedPaths = ['bin', 'catalog.json', 'agents', 'rules', 'skills', 'stacks', 'templates', 'profiles', '.claude', '.githooks', '.github/CONTRIBUTING.md', '.github/pull_request_template.md', 'package.json']
 const refusalHint = 'npm run sync'
 
@@ -71,7 +77,7 @@ function removeGithubItems(repo, items) {
   const catalogFile = path.join(repo, 'catalog.json')
   const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
   for (const [name, file] of Object.entries(items)) {
-    fs.rmSync(path.join(repo, file), { force: true })
+    fs.rmSync(path.join(repo, file), { recursive: true, force: true })
     delete (catalog.github || {})[name]
   }
   fs.writeFileSync(catalogFile, JSON.stringify(catalog, null, 2))
@@ -87,7 +93,8 @@ function removeGithubItems(repo, items) {
 
 const GITHUB_ITEM_FILES = {
   contributing: '.github/CONTRIBUTING.md',
-  'pull-request-template': '.github/pull_request_template.md'
+  'pull-request-template': '.github/pull_request_template.md',
+  'issue-templates': '.github/ISSUE_TEMPLATE'
 }
 
 function removeContributingFromRepo(repo) {
@@ -98,11 +105,16 @@ function removePullRequestTemplateFromRepo(repo) {
   removeGithubItems(repo, { 'pull-request-template': GITHUB_ITEM_FILES['pull-request-template'] })
 }
 
-function makeHookedRepo({ withoutContributing = false, withoutPullRequestTemplate = false } = {}) {
+function removeIssueTemplatesFromRepo(repo) {
+  removeGithubItems(repo, { 'issue-templates': GITHUB_ITEM_FILES['issue-templates'] })
+}
+
+function makeHookedRepo({ withoutContributing = false, withoutPullRequestTemplate = false, withoutIssueTemplates = false } = {}) {
   const repo = h.tempDir('hooked')
   for (const rel of copiedPaths) fs.cpSync(path.join(h.repoRoot, rel), path.join(repo, rel), { recursive: true })
   if (withoutContributing) removeContributingFromRepo(repo)
   if (withoutPullRequestTemplate) removePullRequestTemplateFromRepo(repo)
+  if (withoutIssueTemplates) removeIssueTemplatesFromRepo(repo)
   git(repo, 'init', '-q', '-b', 'main')
   git(repo, 'config', 'user.name', 'Teste')
   git(repo, 'config', 'user.email', 'teste@example.com')
@@ -163,6 +175,17 @@ test('commit sem caminhos passa quando o arquivo de contribuição não existe n
 test('commit sem caminhos passa quando o modelo de pull request não existe nem está no catálogo', () => {
   const repo = makeHookedRepo({ withoutPullRequestTemplate: true })
   assert.equal(fs.existsSync(path.join(repo, '.github', 'pull_request_template.md')), false)
+  assert.equal(fs.existsSync(path.join(repo, '.github', 'CONTRIBUTING.md')), true)
+  appendLine(repo, 'README.md', 'linha nova')
+  git(repo, 'add', 'README.md')
+  const result = git(repo, 'commit', '-m', 'Altera texto')
+  assert.equal(result.status, 0, result.output)
+  assert.deepEqual(committedFiles(repo), ['README.md'])
+})
+
+test('commit sem caminhos passa quando os modelos de issue não existem nem estão no catálogo', () => {
+  const repo = makeHookedRepo({ withoutIssueTemplates: true })
+  assert.equal(fs.existsSync(path.join(repo, '.github', 'ISSUE_TEMPLATE')), false)
   assert.equal(fs.existsSync(path.join(repo, '.github', 'CONTRIBUTING.md')), true)
   appendLine(repo, 'README.md', 'linha nova')
   git(repo, 'add', 'README.md')
