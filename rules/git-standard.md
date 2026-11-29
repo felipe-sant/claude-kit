@@ -12,6 +12,16 @@ Vale sempre que mais de um agente ou sessão usa a mesma worktree. Eles comparti
 - Se um arquivo de outro agente entrou no commit, não reescreva o histórico sozinho: avise o dev responsável e a orchestrator.
 - Nunca rode `git reset`, `git restore`, `git checkout -- .`, `git stash` nem `git clean` sem caminhos: isso mexe nos arquivos dos outros.
 
+## Arquivo compartilhado
+
+Quando dois agentes precisam alterar o mesmo arquivo na mesma pasta, o risco é um sobrescrever a edição do outro antes de ela ser commitada.
+
+- Quem divide o trabalho (a especificação e a orchestrator) evita, quando possível, que dois agentes mexam no mesmo arquivo: cada arquivo tem um dono.
+- Quando não der para evitar, separe o arquivo em blocos próprios de cada agente e edite só o seu bloco.
+- Commite o seu bloco logo depois de editar, pelo caminho do arquivo, antes de seguir para outra coisa.
+- Antes de editar o arquivo de novo, leia-o de novo: o outro agente pode ter alterado e commitado desde a sua última leitura.
+- Se o arquivo tiver alterações não commitadas de outro agente, não edite: avise o dono e espere ele commitar.
+
 ## Isolar uma falha
 
 Para descobrir se uma falha de teste vem do arquivo de outro agente, nunca use stash, reset, restore nem clean. Use uma destas saídas:
