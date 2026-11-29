@@ -357,6 +357,12 @@
       "target": ".github/pull_request_template.md",
       "applies": ["all"],
       "description": "Modelo de descrição de pull request do GitHub com as seções do padrão de pull request."
+    },
+    "issue-templates": {
+      "path": "templates/issue",
+      "target": ".github/ISSUE_TEMPLATE",
+      "applies": ["all"],
+      "description": "Modelos de issue do GitHub, de bug e de funcionalidade, com as seções e as etiquetas do padrão de issues."
     }
   }
 }

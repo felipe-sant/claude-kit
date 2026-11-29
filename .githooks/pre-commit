@@ -13,7 +13,7 @@ case "$GIT_INDEX_FILE" in
   *)
     node .githooks/check-sync.js folder
     extra=""
-    for generated in .github/CONTRIBUTING.md .github/pull_request_template.md; do
+    for generated in .github/CONTRIBUTING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/bug.md .github/ISSUE_TEMPLATE/feature.md; do
       if [ -e "$generated" ] || git ls-files --error-unmatch "$generated" > /dev/null 2>&1; then
         extra="$extra $generated"
       fi

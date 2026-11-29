@@ -55,6 +55,8 @@ O `ai-sync` também entrega o padrão de branches e commits como arquivo de cont
 
 O `ai-sync` também entrega o modelo de descrição de pull request, em `.github/pull_request_template.md`, para todo pull request abrir já com as seções "O que muda", "Como foi verificado" e "Observações" e o lembrete da linha que fecha a issue. As seções seguem as da regra `pull-request-standard`, e o projeto confere isso nos testes. Se o repositório já tem um `.github/pull_request_template.md` seu, o `ai-sync` não o altera: avisa o conflito e só o troca com `--force`. Modelos em outros lugares do repositório não são tocados.
 
+O `ai-sync` também entrega dois modelos de issue, um de bug e um de funcionalidade, em `.github/ISSUE_TEMPLATE/` (`bug.md` e `feature.md`), em texto markdown, com as seções da regra `issue-standard` e as etiquetas `bug` e `enhancement`, sem tamanho nem prioridade. Um modelo seu no mesmo caminho não é alterado: o `ai-sync` avisa o conflito e só o troca com `--force`; outros arquivos seus na mesma pasta (um modelo com outro nome, um `config.yml`) não são tocados. O `ai-sync` também recusa, antes de copiar qualquer coisa, itens do GitHub com destinos que se sobrepõem, e não grava nem apaga através de link simbólico que leve para fora da pasta sincronizada ou que esteja quebrado, com ou sem `--force`.
+
 ### Subagentes ou time de agentes
 
 Mais detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Subagentes-ou-time-de-agentes).
