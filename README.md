@@ -53,6 +53,8 @@ Regras (9 gerais e as de cada stack, incluindo a `i18n-standard`, de textos de i
 
 O `ai-sync` também entrega o padrão de branches e commits como arquivo de contribuição do GitHub, em `.github/CONTRIBUTING.md`, para quem abre issue ou pull request sem usar o Claude. O conteúdo é o da regra `commit-standard`, sem cópia à parte. Se o repositório já tem um `.github/CONTRIBUTING.md` seu, o `ai-sync` não o altera: avisa o conflito e só o troca com `--force`. Arquivos de contribuição em outros lugares do repositório não são tocados.
 
+O `ai-sync` também entrega o modelo de descrição de pull request, em `.github/pull_request_template.md`, para todo pull request abrir já com as seções "O que muda", "Como foi verificado" e "Observações" e o lembrete da linha que fecha a issue. As seções seguem as da regra `pull-request-standard`, e o projeto confere isso nos testes. Se o repositório já tem um `.github/pull_request_template.md` seu, o `ai-sync` não o altera: avisa o conflito e só o troca com `--force`. Modelos em outros lugares do repositório não são tocados.
+
 ### Subagentes ou time de agentes
 
 Mais detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Subagentes-ou-time-de-agentes).

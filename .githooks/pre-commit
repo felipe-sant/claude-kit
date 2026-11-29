@@ -12,11 +12,12 @@ case "$GIT_INDEX_FILE" in
     ;;
   *)
     node .githooks/check-sync.js folder
-    contributing=".github/CONTRIBUTING.md"
     extra=""
-    if [ -e "$contributing" ] || git ls-files --error-unmatch "$contributing" > /dev/null 2>&1; then
-      extra="$contributing"
-    fi
+    for generated in .github/CONTRIBUTING.md .github/pull_request_template.md; do
+      if [ -e "$generated" ] || git ls-files --error-unmatch "$generated" > /dev/null 2>&1; then
+        extra="$extra $generated"
+      fi
+    done
     git add -A -- .claude/agents .claude/rules .claude/skills .claude/settings.json .claude/claude-kit.lock.json $extra
     ;;
 esac

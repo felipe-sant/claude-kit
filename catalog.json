@@ -351,6 +351,12 @@
       "target": ".github/CONTRIBUTING.md",
       "applies": ["all"],
       "description": "Arquivo de contribuição do GitHub com o padrão de branches e commits, da mesma fonte da regra de commit."
+    },
+    "pull-request-template": {
+      "path": "templates/pull-request.md",
+      "target": ".github/pull_request_template.md",
+      "applies": ["all"],
+      "description": "Modelo de descrição de pull request do GitHub com as seções do padrão de pull request."
     }
   }
 }
