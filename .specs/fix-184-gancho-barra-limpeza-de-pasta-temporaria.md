@@ -247,7 +247,7 @@ Um único dev (Dev Devops), sem tarefas paralelas. T1 e T2 mexem no modelo de ga
   - Os casos de CA-05 com `-dt`, `-dq` e `tmp.XXXXXX` entram como `allowed` e precisam continuar verdes.
 - Pronto quando: os testes novos passam; os testes de T1 e os anteriores continuam passando sem alteração; o gate passa; o commit leva o modelo, os testes e a cópia gerada.
 - Gate: o mesmo de T1.
-- Status: pendente (liberada: T1 commitada).
+- Status: feita (commit c284d7b; a criação por `mktemp` pede `-d` ou `--directory` e aceita só `-q` e `-t`, com no máximo um modelo sem barra; recusa `-p`, `--tmpdir`, `--`, `$X` e `&& echo ~`; a criação precisa ser a atribuição sozinha no trecho, sem prefixo de outro comando, parênteses nem `|`; nomes reservados HOME, PATH, PWD, OLDPWD, TMPDIR, IFS, USER, SHELL e CDPATH recusados; com IFS ou TMPDIR no comando o alvo sem aspas é barrado; o leitor de comandos guarda se a palavra veio entre aspas; vermelho: 28 testes falharam, todos de casos que devem ser barrados, por exemplo `T=$(mktemp -d && echo ~); rm -rf $T`, `mktemp` sem `-d`, `-p /home`, `HOME=...`, parênteses e `|`, e os casos aceitos já passavam; mutações: contagem 23, nomes reservados 10, sufixo da criação 6, opções do mktemp 4, aspas com IFS/TMPDIR 2, ordem 2; gate: hooks-guard com 166 testes e suíte 1032/1032, lint, --check, ai-sync em pasta temporária e npm pack ok, testes antigos do gancho sem alteração; reversão: git revert cf01a7f c284d7b 452928e; limites conhecidos, já registrados: criação depois de `&&`/`||` pode não ter rodado e passa com nome não reservado, nome solto em texto (`echo T`) ainda barra, e `xargs rm`, `find -delete` e `bash -c` seguem fora).
 
 ### T3 Documentação dos ganchos e nota de mudança
 
@@ -264,7 +264,7 @@ Um único dev (Dev Devops), sem tarefas paralelas. T1 e T2 mexem no modelo de ga
 - Teste: nenhum (só texto).
 - Pronto quando: a frase do README descreve a regra nova sem código além do nome do `mktemp`; a nota existe com tipo patch; o gate passa.
 - Gate: `npm run lint` e `npm test` (o README e a nota não são fonte do conteúdo sincronizado, mas a suíte confere o formato do conteúdo).
-- Status: pendente.
+- Status: feita (commit cf01a7f; frase do README e nota de mudança patch, feita pelo dev, sem executor; gate: hooks-guard com 166 testes e suíte 1032/1032, lint, --check, ai-sync em pasta temporária e npm pack ok, testes antigos do gancho sem alteração; reversão: git revert cf01a7f c284d7b 452928e).
 
 ## Dúvidas
 
