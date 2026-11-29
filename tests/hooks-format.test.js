@@ -48,6 +48,11 @@ const quiet = (result) => {
   assert.equal(result.stderr, '')
 }
 
+test('o modelo de ganchos traz só o gancho de formatação, sem gancho de proteção', () => {
+  assert.deepEqual(Object.keys(template.hooks), ['PostToolUse'])
+  assert.equal(template.hooks.PostToolUse.length, 1)
+})
+
 test('o gancho de formatação vale para edição e escrita e tem tempo limite de 30 segundos', () => {
   assert.match(formatEntry.matcher, /Edit/)
   assert.match(formatEntry.matcher, /Write/)
