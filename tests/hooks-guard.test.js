@@ -220,6 +220,212 @@ test('remoção recursiva com variável que não vem de mktemp ou foi reatribuí
   blocked(runGuard({ command: 'T=$(mktemp -d); T+=/; rm -rf "$T"', cwd }))
 })
 
+test('remoção recursiva de pasta temporária criada de novo pela mesma variável passa', () => {
+  const cwd = makeRepo('feat/1-x')
+  allowed(runGuard({ command: 'T=$(mktemp -d) && ls "$T"; rm -rf "$T"; T=$(mktemp -d) && ls "$T"; rm -rf "$T"', cwd }))
+  allowed(runGuard({ command: 'T=$(mktemp -d); rm -rf "$T"; T=$(mktemp -d); rm -rf "$T"; T=$(mktemp -d); rm -rf "$T"', cwd }))
+  allowed(runGuard({ command: 'T=$(mktemp -d) && F=$(mktemp -d); rm -rf "$T" "$F"; T=$(mktemp -d) && F=$(mktemp -d); rm -rf "$F"; rm -rf "$T"', cwd }))
+})
+
+test('caso real de várias pastas temporárias e vários ciclos numa chamada passa', () => {
+  const cwd = makeRepo('feat/1-x')
+  const command =
+    'cd . && T=$(mktemp -d) && mkdir -p "$T/.github/workflows" && touch "$T/.github/workflows/ci.yml" && node bin/ai-sync.js "$T" && ls -R "$T/.github" && diff "$T/.github/workflows/ci.yml" "$T/.github/workflows/ci.yml"; rm -rf "$T"; npm pack --dry-run; T=$(mktemp -d) && F=$(mktemp -d) && ln -s "$F" "$T/.github" && node bin/ai-sync.js "$T" | grep -c x; ls -A "$F"; rm -rf "$T" "$F"'
+  allowed(runGuard({ command, cwd }))
+})
+
+test('criação com aspas em volta da substituição passa', () => {
+  const cwd = makeRepo('feat/1-x')
+  allowed(runGuard({ command: 'T="$(mktemp -d)"; rm -rf "$T"', cwd }))
+  allowed(runGuard({ command: 'T="`mktemp -d`"; rm -rf "$T"', cwd }))
+})
+
+for (const command of [
+  'T=$(mktemp -d) && node bin/ai-sync.js "$T" && ls -R "$T/.claude"; rm -rf "$T"',
+  'T=$(mktemp -d); rm -rf "$T"; rm -rf "$T"',
+  'T=$(mktemp -d) && F=$(mktemp -d) && ls "$F"; rm -rf "$T" "$F"',
+  'T=$(mktemp -d); rm -rf -- "$T"',
+  'export T=$(mktemp -d); rm -rf "$T"',
+  'T=$(mktemp -d); sudo rm -rf "$T"',
+  'cd /x && T=$(mktemp -d) && rm -rf "$T"',
+  'T=$(mktemp -d); rm -fr "$T"',
+  'T=$(mktemp -d); rm -Rf "$T"',
+  'T=$(mktemp -d); rm -r -f "$T"',
+  'T=$(mktemp -d); rm --recursive --force "$T"',
+  'T=$(mktemp -d); rm -rf ${T}'
+]) {
+  test(`limpeza válida de pasta temporária continua passando: ${JSON.stringify(command)}`, () => {
+    allowed(runGuard({ command, cwd: makeRepo('feat/1-x') }))
+  })
+}
+
+for (const command of [
+  'rm -rf /',
+  'rm -rf ~',
+  'rm -rf .',
+  'rm -rf ..',
+  'rm -rf *',
+  'rm -rf "$T" && T=$(mktemp -d)',
+  'T=$(mktemp -d); T=/; rm -rf "$T"',
+  'T=$(mktemp -d); rm -rf "$T"; T=/; rm -rf "$T"',
+  'T=$(mktemp -d); rm -rf "$T"; T=$(mktemp -d); rm -rf "$T"; T=/; rm -rf "$T"',
+  'T=$(mktemp -d); T=/; T=$(mktemp -d); rm -rf "$T"',
+  'T=$(mktemp -d); T=$(mktemp -d); T=/; rm -rf "$T"',
+  'T=$(mktemp -d); read T; rm -rf "$T"',
+  'T=$(mktemp -d); for T in /; do rm -rf "$T"; done',
+  'T=$(mktemp -d); T+=/; rm -rf "$T"',
+  'T=$(mktemp -d); T[0]=/; rm -rf "$T"',
+  'T=$(mktemp -d); unset T; rm -rf "$T"',
+  'T=$(mktemp -d); export T=/; rm -rf "$T"',
+  'T=$(mktemp -d); export T; rm -rf "$T"',
+  'T=$(mktemp -d); declare T=/; rm -rf "$T"',
+  'T=$(mktemp -d); local T=/; rm -rf "$T"',
+  'T=$(mktemp -d); printf -v T /; rm -rf "$T"',
+  'T=$(mktemp -d); mapfile T; rm -rf "$T"',
+  'T=$(mktemp -d); getopts a T; rm -rf "$T"',
+  'T=$(mktemp -d); let T=1; rm -rf "$T"',
+  'T=$(mktemp -d); eval T=/; rm -rf "$T"',
+  'T=$(mktemp -d); : ${T:=/x}; rm -rf "$T"',
+  'T=$(mktemp -d); : ${T=/x}; rm -rf "$T"',
+  "T=$(mktemp -d); bash -c 'T=/'; rm -rf \"$T\"",
+  'T=$(mktemp -d)$X; rm -rf "$T"',
+  'T=$(mktemp -d)/..; rm -rf "$T"',
+  'T=$(mktemp -d)/../..; rm -rf "$T"',
+  'T=$(mktemp -d); rm -rf "$T/.."',
+  'T=$(mktemp -d); rm -rf "$T/x"',
+  'T=$(mktemp -d); rm -rf "$T"/*',
+  'T=$(mktemp -d); rm -rf "$T"x',
+  'T=$(mktemp -d); rm -rf "$T"$X',
+  'T=$(mktemp -d); rm -rf ""',
+  'T=$(mktemp -d); rm -rf "$(echo /)"',
+  'T=$(mktemp -d); rm -rf "$T" /etc',
+  'T=$(mktemp -d); rm -rf "$T" | rm -rf /',
+  'T=$(mktemp -d) && rm -rf "$T" && sudo rm -rf x',
+  'T=$(mktemp -d); rm -rf "$T"; rm -rf x',
+  'T=$(mktemp -d); rm -rf "$T"\nrm -rf x',
+  'T=$(mktemp -d) && rm -rf "$T" || rm -rf /',
+  'T=$(mktemp -d); rm -rf $U'
+]) {
+  test(`limpeza que não é só de pasta temporária criada no comando é barrada: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
+  'T=$(mktemp -dt); rm -rf "$T"',
+  'T=$(mktemp -d tmp.XXXXXX); rm -rf "$T"',
+  'T=$(mktemp -dq); rm -rf "$T"',
+  'T=$(mktemp --directory); rm -rf "$T"',
+  'T=$(mktemp -d -q); rm -rf "$T"',
+  'T=$(mktemp -d); IFS=/; rm -rf "$T"',
+  'cd x && T=$(mktemp -d) && rm -rf "$T"',
+  'false || T=$(mktemp -d); rm -rf "$T"'
+]) {
+  test(`criação por mktemp com opções permitidas passa: ${JSON.stringify(command)}`, () => {
+    allowed(runGuard({ command, cwd: makeRepo('feat/1-x') }))
+  })
+}
+
+for (const command of [
+  'T=$(mktemp -d && echo ~); rm -rf $T',
+  'T=$(mktemp -d; echo /); rm -rf "$T"',
+  'T=$(mktemp); rm -rf "$T"',
+  'T=$(mktemp -t); rm -rf "$T"',
+  'T=$(mktemp -d -p /home); rm -rf "$T"',
+  'T=$(mktemp -d --tmpdir=/home); rm -rf "$T"',
+  'T=$(mktemp -d /home/XXXX); rm -rf "$T"',
+  'T=$(mktemp -d \'*XXXX\'); rm -rf "$T"',
+  'T=$(mktemp -d $X); rm -rf "$T"',
+  'T=$(mktemp -d a b); rm -rf "$T"',
+  'T=$(mktemp -d --); rm -rf "$T"',
+  'T=$(mktemp -d) rm -rf "$T"',
+  '(T=$(mktemp -d)); rm -rf "$T"',
+  'T=$(mktemp -d) | cat; rm -rf "$T"',
+  'echo | T=$(mktemp -d); rm -rf "$T"',
+  'echo T=$(mktemp -d); rm -rf "$T"',
+  'HOME=$(mktemp -d); rm -rf "$HOME"',
+  'false && HOME=$(mktemp -d); rm -rf "$HOME"',
+  'PATH=$(mktemp -d); rm -rf "$PATH"',
+  'PWD=$(mktemp -d); rm -rf "$PWD"',
+  'OLDPWD=$(mktemp -d); rm -rf "$OLDPWD"',
+  'TMPDIR=$(mktemp -d); rm -rf "$TMPDIR"',
+  'IFS=$(mktemp -d); rm -rf "$IFS"',
+  'USER=$(mktemp -d); rm -rf "$USER"',
+  'SHELL=$(mktemp -d); rm -rf "$SHELL"',
+  'CDPATH=$(mktemp -d); rm -rf "$CDPATH"',
+  'T=$(mktemp -d); IFS=/; rm -rf $T',
+  'T=$(mktemp -d); TMPDIR=/home; rm -rf $T'
+]) {
+  test(`criação insegura ou alvo sem aspas com IFS ou TMPDIR é barrado: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
+  "echo 'a; T=$(mktemp -d);'; rm -rf \"$T\"",
+  'echo "a; XDG_CONFIG_HOME=$(mktemp -d);"; rm -rf "$XDG_CONFIG_HOME"',
+  'echo "a; T=$(mktemp -d);"; rm -rf "$T"',
+  'cat <<X\nT=$(mktemp -d)\nX\nrm -rf "$T"',
+  "cat <<'X'\nT=$(mktemp -d)\nX\nrm -rf \"$T\"",
+  'cat <<<"x"; T=$(mktemp -d); rm -rf "$T"',
+  'echo a\\; T=$(mktemp -d); rm -rf "$T"'
+]) {
+  test(`criação que só aparece dentro de texto entre aspas ou de heredoc é barrada: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
+  'true || XDG_RUNTIME_DIR=$(mktemp -d); rm -rf "$XDG_RUNTIME_DIR"',
+  'XDG_CONFIG_HOME=$(mktemp -d); rm -rf "$XDG_CONFIG_HOME"',
+  'TMP=$(mktemp -d); rm -rf "$TMP"',
+  'TEMP=$(mktemp -d); rm -rf "$TEMP"',
+  'LOGNAME=$(mktemp -d); rm -rf "$LOGNAME"'
+]) {
+  test(`variável com nome de ambiente conhecido é barrada: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+test('variável que já existe no ambiente do gancho é barrada', () => {
+  const command = 'true || JAVA_HOME=$(mktemp -d); rm -rf "$JAVA_HOME"'
+  const cwd = makeRepo('feat/1-x')
+  allowed(runGuard({ command, cwd }))
+  blocked(runGuard({ command, cwd, env: { JAVA_HOME: '/opt/java' } }))
+})
+
+for (const command of [
+  'T=$(mktemp -d); eval "$(printf \'\\x54=/\')"; rm -rf "$T"',
+  'T=$(mktemp -d); . ./x.sh; rm -rf "$T"',
+  'T=$(mktemp -d); source ./x.sh; rm -rf "$T"',
+  'T=$(mktemp -d); source <(echo T=/); rm -rf "$T"',
+  'T=$(mktemp -d); rm -rf "$T"; eval x',
+  'sudo eval x; T=$(mktemp -d); rm -rf "$T"'
+]) {
+  test(`comando que executa código dinâmico desliga a exceção: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
+  'T=$(mktemp -d); echo "eval"; rm -rf "$T"',
+  'T=$(mktemp -d); ls . ; rm -rf "$T"'
+]) {
+  test(`palavra eval em texto ou ponto como argumento não desliga a exceção: ${JSON.stringify(command)}`, () => {
+    allowed(runGuard({ command, cwd: makeRepo('feat/1-x') }))
+  })
+}
+
 for (const command of [
   'npm test && git push --force origin feat/x',
   'ls; rm -rf x',
