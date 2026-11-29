@@ -73,9 +73,9 @@ Por padrão o time roda com subagentes. O time de agentes é opcional e experime
 
 O `ai-sync` acrescenta ao `.claude/settings.json` do projeto um gancho, sem alterar os que o projeto já tem: depois de cada edição de arquivo, formata com o `prettier` (só se o projeto tem configuração dele) e confere com o `oxlint`, usando o que o projeto já tem instalado. Se a conferência achar problemas, o agente é avisado e a edição é mantida.
 
-O gancho não depende de arquivos do projeto. Para desligá-lo sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`.
+O gancho não depende de arquivos do projeto. Para desligá-lo sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`. Em quem ainda tem o gancho de proteção antigo, a mesma variável desliga os dois.
 
-Versões anteriores do kit também instalavam um gancho de proteção, que barrava commit e envio direto em branch protegida, envio forçado e remoção recursiva. Ele foi removido do kit, mas o `ai-sync` nunca apaga o que já está no `.claude/settings.json` do projeto, então quem o recebeu continua com ele até removê-lo à mão: abra o `.claude/settings.json`, apague de `hooks.PreToolUse` a entrada com `"matcher": "Bash"` cujo comando começa com `[ "$CLAUDE_KIT_HOOKS_OFF" = 1 ]` e, se quiser, a linha correspondente em `settings.applied` de `.claude/claude-kit.lock.json`.
+Versões anteriores do kit também instalavam um gancho de proteção, que barrava commit e envio direto em branch protegida, envio forçado e remoção recursiva. Ele foi removido do kit, mas o `ai-sync` nunca apaga o que já está no `.claude/settings.json` do projeto, então quem o recebeu continua com ele até removê-lo à mão: abra o `.claude/settings.json`, apague de `hooks.PreToolUse` a entrada com `"matcher": "Bash"` cujo comando começa com `[ "$CLAUDE_KIT_HOOKS_OFF" = 1 ]` e, se a lista de `hooks.PreToolUse` ficar vazia, apague também a chave. Em `.claude/claude-kit.lock.json`, se quiser, apague de `settings.applied` a linha que começa com `hooks.PreToolUse`.
 
 ## Contribuir
 
