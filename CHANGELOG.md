@@ -1,5 +1,15 @@
 # @felipe-sant/claude-kit
 
+## 1.4.0
+
+### Minor Changes
+
+- [#195](https://github.com/felipe-sant/claude-kit/pull/195) [`e821a91`](https://github.com/felipe-sant/claude-kit/commit/e821a91ea3fcc7b2cafab45e8ebb483d28aea13d) Thanks [@felipe-sant](https://github.com/felipe-sant)! - O gancho de proteção (que barrava commit e envio direto em branch protegida, envio forçado e remoção recursiva) foi removido do kit; o gancho de formatação continua. Quem já tinha o gancho de proteção instalado continua com ele até removê-lo à mão do `.claude/settings.json`, porque o `ai-sync` nunca apaga o que já está no projeto (o passo a passo está no README).
+
+### Patch Changes
+
+- [#193](https://github.com/felipe-sant/claude-kit/pull/193) [`6b8fae7`](https://github.com/felipe-sant/claude-kit/commit/6b8fae7a573a97a8114b05dd68f6e795f000c4a1) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - O escritor de especificação agora sempre envia o relatório final ao dev que o chamou, com o caminho do arquivo e as dúvidas em aberto, mesmo quando tudo deu certo.
+
 ## 1.3.0
 
 ### Minor Changes
