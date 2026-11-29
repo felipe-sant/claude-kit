@@ -161,3 +161,16 @@ test('arquivo que não é json nem markdown na pasta de modelos continua reprova
 
   assert.match(errors, /modelo\.txt: modelo deve ser um arquivo \.json/)
 })
+
+test('pasta com modelos .md em templates é aceita', () => {
+  const root = fixture({ 'templates/issue/bug.md': '## O que aconteceu\n' })
+
+  assert.deepEqual(lintContent(root), [])
+})
+
+test('arquivo que não é markdown dentro da pasta de modelos é reprovado citando o arquivo', () => {
+  const root = fixture({ 'templates/issue/notas.txt': 'texto\n' })
+  const errors = lintContent(root).join('\n')
+
+  assert.match(errors, /templates\/issue\/notas\.txt: modelo deve ser um arquivo \.md/)
+})

@@ -295,3 +295,55 @@ test('a entrega recusa destino fora da pasta do GitHub e não copia nada', () =>
   assert.match(result.output, /github\/a: "target" deve ficar dentro de \.github\//)
   assert.equal(fs.existsSync(path.join(sandbox, 'fora-github-test.md')), false)
 })
+
+function overlapCore(secondTarget = '.github/ISSUE_TEMPLATE/bug.md') {
+  return h.makeCore({
+    items: [
+      { group: 'github', name: 'pasta', target: '.github/ISSUE_TEMPLATE', files: { 'bug.md': 'bug\n' } },
+      { group: 'github', name: 'arquivo', target: secondTarget, files: 'outro\n' }
+    ],
+    profiles: { ambos: { github: ['pasta', 'arquivo'] }, so_pasta: { github: ['pasta'] } }
+  })
+}
+
+test('itens do GitHub com um destino dentro do outro param a sincronização sem copiar nada', () => {
+  const core = overlapCore()
+  const target = h.makeTarget({ '.github/workflows/ci.yml': 'ci\n' })
+  const before = h.snapshot(target)
+  const result = h.run(core, target, '--profile', 'ambos')
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/arquivo: "target" sobrepõe github\/pasta/)
+  assert.match(result.stderr, /nada foi copiado/)
+  assert.equal(h.snapshot(target), before)
+})
+
+test('itens do GitHub com o mesmo destino param a sincronização sem copiar nada', () => {
+  const core = overlapCore('.github/ISSUE_TEMPLATE')
+  const target = h.makeTarget()
+  const result = h.run(core, target, '--profile', 'ambos')
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/arquivo: "target" repetido/)
+  assert.equal(h.exists(target, '.github'), false)
+})
+
+test('a sobreposição não mexe em arquivos já entregues nem no registro anterior', () => {
+  const core = overlapCore()
+  const target = h.makeTarget()
+  h.run(core, target, '--profile', 'so_pasta')
+  const before = h.snapshot(target)
+  const result = h.run(core, target, '--profile', 'ambos')
+
+  assert.equal(result.status, 1)
+  assert.equal(h.snapshot(target), before)
+})
+
+test('perfil que escolhe só um dos itens sobrepostos sincroniza normalmente', () => {
+  const core = overlapCore()
+  const target = h.makeTarget()
+  const result = h.run(core, target, '--profile', 'so_pasta')
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, '.github/ISSUE_TEMPLATE/bug.md'), 'bug\n')
+})

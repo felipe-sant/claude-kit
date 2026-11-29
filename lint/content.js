@@ -93,6 +93,13 @@ const FORBIDDEN_SETTINGS = [
   ['enableAllProjectMcpServers']
 ]
 
+function lintTemplateFolder(folder, rel, errors) {
+  for (const file of fs.readdirSync(folder)) {
+    const full = path.join(folder, file)
+    if (!file.endsWith('.md')) errors.push(`${rel(full)}: modelo deve ser um arquivo .md`)
+  }
+}
+
 function lintSettingsTemplate(file, label, errors) {
   const template = readJson(file, errors, label)
   if (!template || typeof template !== 'object' || Array.isArray(template)) {
@@ -155,7 +162,8 @@ function lintContent(root) {
   if (fs.existsSync(templatesDir)) {
     for (const file of fs.readdirSync(templatesDir)) {
       const full = path.join(templatesDir, file)
-      if (file.endsWith('.json')) lintSettingsTemplate(full, rel(full), errors)
+      if (fs.statSync(full).isDirectory()) lintTemplateFolder(full, rel, errors)
+      else if (file.endsWith('.json')) lintSettingsTemplate(full, rel(full), errors)
       else if (!file.endsWith('.md')) errors.push(`${rel(full)}: modelo deve ser um arquivo .json`)
     }
   }

@@ -104,6 +104,14 @@
       "hash": "e8c5dc1b45d12df909680300b2852b5c38d2a1530fe2f51bf0f9aff2285778b3",
       "version": "1.2.0"
     },
+    ".github/ISSUE_TEMPLATE/bug.md": {
+      "hash": "de9d6ffe9235b5f36be942275ac5600b804483f653750f480150bd8c0e146f4c",
+      "version": "1.2.0"
+    },
+    ".github/ISSUE_TEMPLATE/feature.md": {
+      "hash": "cf22d9f21a98dff01ed3bc9f65d61c680cbb840b8ec057eb0be75ed349f87044",
+      "version": "1.2.0"
+    },
     ".github/pull_request_template.md": {
       "hash": "4a74783f0cd2a5625f6325fbd7115bc66211f429cb14d343456399131e4a369e",
       "version": "1.2.0"
