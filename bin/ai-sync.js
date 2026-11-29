@@ -263,22 +263,63 @@ function desiredFiles() {
   return desired
 }
 
+const syncedRoot = fs.realpathSync(target)
+
+function isInsideSyncedRoot(real) {
+  return real === syncedRoot || real.startsWith(`${syncedRoot}${path.sep}`)
+}
+
+function leavesSyncedRoot(rel) {
+  let current = target
+  for (const segment of rel.split(path.sep)) {
+    current = path.join(current, segment)
+    let stat
+    try {
+      stat = fs.lstatSync(current)
+    } catch (error) {
+      return error.code !== 'ENOENT' && error.code !== 'ENOTDIR'
+    }
+    if (!stat.isSymbolicLink()) continue
+    try {
+      if (!isInsideSyncedRoot(fs.realpathSync(current))) return true
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+const LINK_WARNING = 'o caminho passa por um link simbólico que leva para fora desta pasta ou está quebrado'
+
+function refuseClaudeFolderLinks() {
+  if (!leavesSyncedRoot('.claude') && !leavesSyncedRoot(path.join('.claude', 'claude-kit.lock.json'))) return
+  console.error('A pasta .claude (ou o registro .claude/claude-kit.lock.json) é um link simbólico que leva para fora desta pasta ou está quebrado; o claude-kit não grava através dele. Troque-o por uma pasta comum, ou por um link para dentro desta pasta, e rode de novo. Nada foi copiado.')
+  process.exit(1)
+}
+
 function pruneEmptyDirs(file) {
   let dir = path.dirname(file)
   const stop = path.join(target, path.relative(target, file).split(path.sep)[0])
-  while (dir.startsWith(stop) && dir !== stop && fs.existsSync(dir) && fs.readdirSync(dir).length === 0) {
+  while (dir.startsWith(stop) && dir !== stop && fs.existsSync(dir) && !fs.lstatSync(dir).isSymbolicLink() && fs.readdirSync(dir).length === 0) {
     fs.rmdirSync(dir)
     dir = path.dirname(dir)
   }
 }
 
 function syncFiles() {
+  refuseClaudeFolderLinks()
   const desired = desiredFiles()
 
   for (const [rel, from] of desired) {
     const dest = path.join(target, rel)
     const sourceHash = hashOf(from)
     const recorded = previous[rel]
+    if (leavesSyncedRoot(rel)) {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(rel)
+      report.warnings.push(`${rel}: ${LINK_WARNING}; não mexi nele.`)
+      continue
+    }
     const install = (list) => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
@@ -325,6 +366,12 @@ function syncFiles() {
   for (const [rel, recorded] of Object.entries(previous)) {
     if (desired.has(rel)) continue
     const dest = path.join(target, rel)
+    if (leavesSyncedRoot(rel)) {
+      manifest[rel] = recorded
+      report.kept.push(rel)
+      report.warnings.push(`${rel}: saiu do claude-kit, mas ${LINK_WARNING}; não removi.`)
+      continue
+    }
     if (!fs.existsSync(dest)) continue
     if (hashOf(dest) === recorded.hash) {
       fs.rmSync(dest)
@@ -472,6 +519,10 @@ function applySettings() {
     return readJson(path.join(root, item.path))
   })
   if (templates.length === 0) return
+  if (leavesSyncedRoot(path.join('.claude', 'settings.json'))) {
+    report.warnings.push(`.claude/settings.json: ${LINK_WARNING}; não mexi nele.`)
+    return
+  }
 
   const recommended = templates.reduce(mergeTemplates, {})
 
@@ -573,6 +624,10 @@ writeManifest()
 printReport()
 
 function allowWorktrees() {
+  if (leavesSyncedRoot(path.join('.claude', 'settings.local.json'))) {
+    console.log(`\n.claude/settings.local.json: ${LINK_WARNING}; não mexi nele.`)
+    return
+  }
   const dir = path.join(path.dirname(target), `${path.basename(target)}-worktrees`)
   const file = path.join(target, '.claude', 'settings.local.json')
 
@@ -611,6 +666,10 @@ function allowWorktrees() {
 const TEAMS_FLAG = 'CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS'
 
 function setTeams(enabled) {
+  if (leavesSyncedRoot(path.join('.claude', 'settings.local.json'))) {
+    console.log(`\n.claude/settings.local.json: ${LINK_WARNING}; não mexi nele.`)
+    return
+  }
   const file = path.join(target, '.claude', 'settings.local.json')
 
   let settings = {}
