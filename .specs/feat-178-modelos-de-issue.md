@@ -31,9 +31,9 @@ A tarefa também fecha as duas pendências deixadas pela revisão da #176 e da #
 - RN-13: Um modelo entregue e depois editado pelo usuário é mantido e gera aviso, tanto quando há versão nova quanto quando o item sai do catálogo. Fonte: decisão do usuário.
 - RN-14: O sincronizador nunca apaga a pasta do GitHub nem arquivo do usuário. A pasta de modelos de issue só é removida quando o próprio sincronizador a esvaziou ao retirar os modelos dele. Fonte: decisão do usuário (garantia inegociável).
 - RN-15: O claude-kit, que sincroniza a si mesmo com o perfil `tooling`, passa a ter os dois modelos gerados e guardados no repositório já nesta tarefa, tratados como gerados: ninguém os edita à mão, e a conferência de sincronia (no CI e no gancho de commit) reprova quando faltam ou estão desatualizados. Só os dois arquivos são tratados como gerados, nunca a pasta inteira. Fonte: decisão do usuário.
-- RN-16: Se dois itens do GitHub escolhidos para a sincronização têm destinos que se sobrepõem (o mesmo destino, ou um destino dentro do outro), o sincronizador para com erro antes de gravar qualquer coisa. Fonte: decisão do usuário (fechar a pendência da revisão da #176 e da #177).
-- RN-17: O sincronizador nunca grava nem apaga através de um link simbólico que leva para fora da pasta sincronizada, nem através de link quebrado. Vale para a pasta do GitHub, para a pasta do Claude, para qualquer subpasta do caminho e para o próprio arquivo de destino, e vale mesmo com a opção de forçar. Fonte: decisão do usuário (fechar a pendência da revisão da #176 e da #177). O que conta como "fora" está em Dúvidas.
-- RN-18: Link simbólico que leva para dentro da pasta sincronizada continua funcionando como hoje. Fonte: decisão do usuário (não quebrar quem já usa a pasta do Claude ou do GitHub como link para dentro do próprio repositório).
+- RN-16: Se dois itens do GitHub escolhidos para a sincronização têm destinos que se sobrepõem (o mesmo destino, ou um destino dentro do outro), o sincronizador para com erro antes de gravar qualquer coisa. Fonte: pendência da revisão da #176 e da #177, pedida pelo usuário; comportamento proposto nesta especificação.
+- RN-17: O sincronizador nunca grava nem apaga através de um link simbólico que leva para fora da pasta sincronizada, nem através de link quebrado. Vale para a pasta do GitHub, para a pasta do Claude, para qualquer subpasta do caminho e para o próprio arquivo de destino, e vale mesmo com a opção de forçar. Fonte: pendência da revisão da #176 e da #177, pedida pelo usuário; comportamento proposto nesta especificação, com o que conta como "fora" e o parar ou pular a confirmar em Dúvidas.
+- RN-18: Link simbólico que leva para dentro da pasta sincronizada continua funcionando como hoje. Fonte: pedido do usuário de não quebrar quem já usa a pasta do Claude ou do GitHub como link para dentro do próprio repositório; o limite de "dentro" a confirmar em Dúvidas.
 - RN-19: O que o sincronizador já entrega (a pasta do Claude, o arquivo de contribuição e o modelo de pull request) continua igual quando não há link simbólico para fora nem sobreposição de destinos. Fonte: garantia inegociável do sincronizador.
 
 ## Critérios de aceite
@@ -190,7 +190,7 @@ Os textos de `name` e `about` são proposta e ficam para o usuário confirmar (D
 ### Não gravar através de link simbólico para fora
 
 - "Pasta sincronizada" é a pasta que o sincronizador recebe. A conferência compara caminhos reais (`fs.realpathSync`) dos dois lados, então a pasta temporária do macOS, que fica sob um link, e quem passa a pasta por um link continuam funcionando (CA-37).
-- Uma função nova, por exemplo `linkOutsideReason(rel)`, percorre o caminho relativo segmento por segmento, da pasta sincronizada até o arquivo, com `fs.lstatSync` (sem seguir link). Para no primeiro segmento que não existe (o resto será criado como pasta comum). Se um segmento é link: link quebrado é recusado; link cujo caminho real fica fora do caminho real da pasta sincronizada é recusado; link para dentro é aceito e a busca segue. Reaproveita a forma de `statWithoutFollowing` de `.github/issue-agent/apply-claude-guide.js` e o vocabulário "pasta comum" das mensagens dele.
+- Uma função nova, por exemplo `linkOutsideReason(rel)`, percorre o caminho relativo segmento por segmento, da pasta sincronizada até o arquivo, com `fs.lstatSync` (sem seguir link). Para no primeiro segmento que não existe (o resto será criado como pasta comum). Se um segmento é link: link quebrado é recusado; link cujo caminho real fica fora do caminho real da pasta sincronizada é recusado; link para dentro é aceito e a busca segue. Segue a forma de `statWithoutFollowing` de `.github/issue-agent/apply-claude-guide.js` e o vocabulário "pasta comum" das mensagens dele, copiando o padrão sem importar o arquivo, que não vai no pacote publicado.
 - Onde ela vale:
   - antes de tudo, para `.claude` e `.claude/claude-kit.lock.json`: se recusado, o sincronizador para com erro e não grava nada (CA-32). Mensagem proposta: "A pasta .claude (ou o registro .claude/claude-kit.lock.json) é um link simbólico que leva para fora desta pasta ou está quebrado; o claude-kit não grava através dele. Troque-o por uma pasta comum, ou por um link para dentro desta pasta, e rode de novo. Nada foi copiado.";
   - em `syncFiles`, para cada arquivo desejado, antes de criar, adotar, atualizar ou sobrescrever, inclusive com `--force`: se recusado, vai para "Deixados como estavam", com o aviso "`<arquivo>`: o caminho passa por um link simbólico que leva para fora desta pasta ou está quebrado; não mexi nele.", e o registro anterior, se havia, é mantido (CA-34);
@@ -216,15 +216,17 @@ Os textos de `name` e `about` são proposta e ficam para o usuário confirmar (D
 
 ## Plano de execução
 
-Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `templates/` (T6) e `catalog.json` e `profiles/` (T7), em ordem fixa de commit: a T7 só começa depois do commit da T6. A T4 e a T5 mexem no mesmo arquivo do sincronizador, então a T5 só começa depois do commit da T4. As demais não mexem em fonte sincronizada nem nos mesmos arquivos entre si.
+Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `templates/` (T6) e `catalog.json` e `profiles/` (T7), em ordem fixa de commit: a T7 só começa depois do commit da T6. A T4 e a T5 mexem no sincronizador, que o gancho de commit (`npm run sync`), os testes de sincronia (que copiam a pasta `bin`) e o `--check` rodam a partir da pasta de trabalho: uma edição pela metade nele faria falhar os commits e os gates das outras tarefas. Por isso a T4 e a T5 ficam em fases sozinhas, sem `[P]`, e a T5 só começa depois do commit da T4. A T1, a T2 e a T3 não mexem em fonte sincronizada, no sincronizador nem nos mesmos arquivos entre si.
 
-- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P], T4 [P]
-- Fase 2 (paralelo): T5 [P], T6 [P]
-- Fase 3 (sequencial): T7
+- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P]
+- Fase 2 (sequencial): T4
+- Fase 3 (sequencial): T5
+- Fase 4 (sequencial): T6
+- Fase 5 (sequencial): T7
 - Gate de fase (ao fim de cada fase e antes do reviewer): `npm run lint` (oxlint e checagem de formato do conteúdo), `npm test` (suíte completa), `node bin/ai-sync.js --check`, `npm pack --dry-run` e `npm run sync` seguido de `git status --short` sem mudança.
-- Ao fim da fase 2, também a conferência à mão de link simbólico:
+- Ao fim da fase 3, também a conferência à mão de link simbólico:
   `T=$(mktemp -d) && F=$(mktemp -d) && ln -s "$F" "$T/.github" && node bin/ai-sync.js "$T"; ls -A "$F"; rm -rf "$T" "$F"` (a pasta apontada continua vazia e a saída avisa os arquivos do GitHub deixados como estavam).
-- Ao fim da fase 3, também:
+- Ao fim da fase 5, também:
   - `diff .github/ISSUE_TEMPLATE/bug.md templates/issue/bug.md` e `diff .github/ISSUE_TEMPLATE/feature.md templates/issue/feature.md` sem diferença;
   - `git diff 688a9d2 --stat -- .github` mostrando só os dois modelos (a branch parte da #177, ainda não mesclada);
   - a sincronização em pasta temporária com arquivos do usuário na pasta do GitHub:
@@ -275,7 +277,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Modelo: economico
 - Status: pendente
 
-### T4 [P] Barrar na entrega destinos do GitHub que se sobrepõem
+### T4 Barrar na entrega destinos do GitHub que se sobrepõem
 
 - O quê: o sincronizador para com erro, antes de gravar qualquer coisa, quando os itens do GitHub escolhidos têm destino repetido ou um dentro do outro.
 - Onde: `bin/ai-sync.js` (`desiredFiles`, reaproveitando `githubTargetErrors` sobre os itens escolhidos no lugar da checagem por item) e `tests/github-files.test.js`.
@@ -289,13 +291,13 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Modelo: padrao
 - Status: pendente
 
-### T5 [P] Não gravar nem apagar através de link simbólico para fora
+### T5 Não gravar nem apagar através de link simbólico para fora
 
 - O quê: o sincronizador confere cada caminho que vai gravar ou apagar (arquivos do catálogo, registro, configuração do Claude e configuração local) e recusa os que passam por link simbólico para fora da pasta sincronizada ou quebrado, como descrito no Desenho; e a poda de pastas vazias nunca remove um link.
 - Onde: `bin/ai-sync.js` (função nova de conferência de caminho, `syncFiles`, `pruneEmptyDirs`, `applySettings`, `allowWorktrees`, `setTeams` e a conferência inicial de `.claude`) e um arquivo de teste novo, `tests/links.test.js`.
 - Dev: Dev Backend
 - Depende de: T4 (mesmo arquivo, commit em ordem)
-- Reaproveita: a forma de `statWithoutFollowing` e o vocabulário "pasta comum" de `.github/issue-agent/apply-claude-guide.js`, o padrão de teste de link de `tests/issue-claude-agent-apply-claude-guide.test.js`, `report.kept` e `report.warnings`, `h.makeCore`, `h.makeTarget`, `h.run` e `h.snapshot`.
+- Reaproveita: a forma de `statWithoutFollowing` e o vocabulário "pasta comum" de `.github/issue-agent/apply-claude-guide.js`, só copiando o padrão e nunca importando o arquivo (a pasta `.github` não vai no pacote publicado e o import quebraria o sincronizador instalado), o padrão de teste de link de `tests/issue-claude-agent-apply-claude-guide.test.js`, `report.kept` e `report.warnings`, `h.makeCore`, `h.makeTarget`, `h.run` e `h.snapshot`.
 - Atende: RN-17, RN-18, RN-19; CA-28 a CA-39.
 - Pronto quando: os testes provam, com pastas temporárias e sem tocar em nada fora delas: destino que é link quebrado não cria arquivo no lugar apontado e é deixado com aviso, enquanto os outros arquivos são entregues; `.github` como link para fora deixa a pasta apontada intacta, avisa cada arquivo do GitHub e entrega a pasta do Claude; o mesmo com a pasta de modelos de issue e com uma subpasta do Claude como link para fora, e com o arquivo de destino como link para fora; arquivo retirado do catálogo atrás de link para fora não é removido e avisa; `.claude` como link para fora e o registro como link para fora param com erro, sem gravar nada na pasta apontada; `.claude/settings.json` e `.claude/settings.local.json` como link para fora não são gravados, avisam e nada novo entra em `settings.applied`; com `--force`, tudo isso igual; registro anterior mantido para arquivo barrado, e, depois de trocar o link por pasta comum, a sincronização seguinte atualiza ou remove normalmente; `.github`, a pasta de modelos e `.claude` como link para dentro da pasta sincronizada funcionam, e retirar o item remove os arquivos sem remover o link nem falhar; pasta sincronizada passada por um link funciona; todos os testes pulam com motivo onde o sistema não deixa criar link; e a suíte atual continua passando.
 - Teste: integração com `node --test`. Deve falhar primeiro "destino que é link simbólico quebrado não cria arquivo fora da pasta" (hoje o arquivo é criado onde o link aponta), seguido de "pasta .github como link para fora não recebe nada" (hoje a criação de pastas grava através dela) e "retirar o item com a pasta de modelos como link para dentro não remove o link nem falha" (hoje a poda falha).
@@ -303,12 +305,12 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Modelo: padrao
 - Status: pendente
 
-### T6 [P] Criar os modelos de issue e provar que eles seguem a regra
+### T6 Criar os modelos de issue e provar que eles seguem a regra
 
 - O quê: os dois arquivos-fonte dos modelos são criados com o conteúdo do Desenho, e um teste prova, lendo a regra real, que seções, ordem e etiquetas vêm da regra de padrão de issues.
 - Onde: `templates/issue/bug.md`, `templates/issue/feature.md` e um arquivo de teste novo, `tests/issue-templates.test.js`.
 - Dev: Dev Backend
-- Depende de: T1 (a checagem de formato precisa aceitar a pasta)
+- Depende de: T1 (a checagem de formato precisa aceitar a pasta) e T5 (fase anterior; o commit da fonte em `templates/` passa pelo gancho, que roda o sincronizador)
 - Reaproveita: `h.repoRoot` e `h.read` de `tests/helpers.js` e o desenho de `tests/pull-request-template.test.js`.
 - Atende: RN-02 a RN-08; CA-04 a CA-07.
 - Pronto quando: os testes provam, com a regra real, que os títulos de cada modelo são exatamente os do bloco correspondente e na mesma ordem; que o cabeçalho tem só `name`, `about` e `labels`, com nome e descrição não vazios e a etiqueta da regra; que não há comentário escondido, pedido de tamanho ou prioridade, nem frase explicativa da regra; que a pasta-fonte tem só os dois arquivos; e que a comparação reprova cópias da regra com seção a mais, a menos, fora de ordem e etiqueta trocada. A regra não muda.
