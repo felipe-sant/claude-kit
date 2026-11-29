@@ -289,7 +289,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "itens do GitHub com um destino dentro do outro param a sincronização sem copiar nada" (hoje a sincronização passa e um arquivo sobrescreve o outro).
 - Gate: `node --test tests/github-files.test.js tests/ai-sync.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente (liberada: fase 1 concluída)
+- Status: feita (commit 7a7bb54; a entrega barra destinos do GitHub que se sobrepõem ou são iguais: imprime os erros e "Os destinos do GitHub no catálogo se sobrepõem; nada foi copiado..." e sai com 1 antes de gravar; perfil que escolhe só um item passa; vermelhos: "itens do GitHub com um destino dentro do outro param a sincronização sem copiar nada", "itens do GitHub com o mesmo destino param..." e "a sobreposição não mexe em arquivos já entregues nem no registro anterior", que saíam com 0 e sobrescreviam; gate da fase 2: 891 testes passando e 0 falhando, lint, --check, sync sem mudança e npm pack ok)
 
 ### T5 Não gravar nem apagar através de link simbólico para fora
 
@@ -303,7 +303,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "destino que é link simbólico quebrado não cria arquivo fora da pasta" (hoje o arquivo é criado onde o link aponta), seguido de "pasta .github como link para fora não recebe nada" (hoje a criação de pastas grava através dela) e "retirar o item com a pasta de modelos como link para dentro não remove o link nem falha" (hoje a poda falha).
 - Gate: `node --test tests/links.test.js tests/github-files.test.js tests/ai-sync.test.js tests/settings.test.js tests/teams-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit e2a9091; o sincronizador não grava nem apaga através de link simbólico para fora da pasta sincronizada ou quebrado: 14 testes novos em tests/symlinks.test.js, 13 vermelhos em worktree isolada, por exemplo "pasta .github como link para fora não recebe nada..." falhou com a pasta apontada recebendo CONTRIBUTING.md e ISSUE_TEMPLATE/bug.md; .claude ou registro fora dá erro e nada é copiado; arquivo barrado vai para "Deixados como estavam" com aviso; item que sai do catálogo atrás de link para fora não é removido, gera aviso e mantém o registro; settings.json fora não é gravado; --force não libera; link para dentro e pasta alcançada por link funcionam; gate da fase 3: 905 testes passando e 0 falhando, lint, --check, sync sem mudança e npm pack ok)
 
 ### T6 Criar os modelos de issue e provar que eles seguem a regra
 
@@ -317,7 +317,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: unitário com `node --test`. Deve falhar primeiro "o modelo de bug tem as seções da regra na mesma ordem" (o arquivo ainda não existe).
 - Gate: `node --test tests/issue-templates.test.js tests/content.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (sem aviso novo).
 - Modelo: padrao
-- Status: pendente
+- Status: pendente (liberada: fases 2 e 3 concluídas)
 
 ### T7 Registrar os modelos no catálogo e nos perfis
 
@@ -331,7 +331,7 @@ Um único dev (Dev Backend). Fontes do conteúdo sincronizado nesta tarefa: `tem
 - Teste: integração com `node --test`. Deve falhar primeiro "a sincronização sem perfil entrega os modelos de issue iguais às fontes", seguido de "o perfil tooling entrega os modelos de issue" e "item dos modelos retirado do catálogo e intocado é removido sem tirar a pasta do GitHub".
 - Gate: `node --test tests/issue-templates.test.js tests/self-sync.test.js tests/github-files.test.js tests/pull-request-template.test.js tests/contributing.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, e `npm run sync` sem deixar mudança em `git status --short` depois do commit.
 - Modelo: padrao
-- Status: pendente
+- Status: pendente (liberada pela orchestrator; começa só depois do commit da T6, conforme o Depende de)
 
 ## Dúvidas
 
