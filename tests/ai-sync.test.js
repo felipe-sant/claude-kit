@@ -2,6 +2,7 @@ const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
+const crypto = require('node:crypto')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
@@ -698,16 +699,17 @@ test('migração deixa intactos os outros arquivos da pasta .claude', () => {
 function lockWithEntries(entries) {
   const files = {}
   for (const [rel, content] of Object.entries(entries)) {
-    files[rel] = { hash: require('node:crypto').createHash('sha256').update(content).digest('hex'), version: '1.0.0' }
+    files[rel] = { hash: crypto.createHash('sha256').update(content).digest('hex'), version: '1.0.0' }
   }
   return `${JSON.stringify({ files }, null, 2)}\n`
 }
 
 test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o arquivo não é apagado', () => {
   const core = basicCore()
-  const target = h.makeTarget()
-  const outsideDir = h.tempDir('outside')
-  const absolute = path.join(outsideDir, 'absoluto.txt')
+  const sandbox = h.tempDir('sandbox')
+  const target = path.join(sandbox, 'repo')
+  fs.mkdirSync(target)
+  const absolute = path.join(sandbox, 'absoluto.txt')
   fs.writeFileSync(absolute, 'absoluto\n')
   const entries = {
     '../fora.txt': 'fora\n',
@@ -716,7 +718,7 @@ test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o 
     '.claude/agents/../settings.json': '{}\n',
     [absolute]: 'absoluto\n'
   }
-  const outside = path.join(path.dirname(target), 'fora.txt')
+  const outside = path.join(sandbox, 'fora.txt')
   h.write(outside, 'fora\n')
   h.write(path.join(target, 'README.md'), 'meu readme\n')
   h.write(path.join(target, '.claude/settings.json'), '{}\n')
@@ -734,5 +736,4 @@ test('entrada do registro fora das pastas gerenciadas é ignorada com aviso e o 
   const lock = JSON.parse(h.read(target, '.claude/claude-kit.lock.json'))
   assert.ok(!('README.md' in lock.files))
   assert.ok(!('../fora.txt' in lock.files))
-  fs.rmSync(outside, { force: true })
 })
