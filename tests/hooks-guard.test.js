@@ -314,6 +314,58 @@ for (const command of [
 }
 
 for (const command of [
+  'T=$(mktemp -dt); rm -rf "$T"',
+  'T=$(mktemp -d tmp.XXXXXX); rm -rf "$T"',
+  'T=$(mktemp -dq); rm -rf "$T"',
+  'T=$(mktemp --directory); rm -rf "$T"',
+  'T=$(mktemp -d -q); rm -rf "$T"',
+  'T=$(mktemp -d); IFS=/; rm -rf "$T"',
+  'cd x && T=$(mktemp -d) && rm -rf "$T"',
+  'false || T=$(mktemp -d); rm -rf "$T"'
+]) {
+  test(`criação por mktemp com opções permitidas passa: ${JSON.stringify(command)}`, () => {
+    allowed(runGuard({ command, cwd: makeRepo('feat/1-x') }))
+  })
+}
+
+for (const command of [
+  'T=$(mktemp -d && echo ~); rm -rf $T',
+  'T=$(mktemp -d; echo /); rm -rf "$T"',
+  'T=$(mktemp); rm -rf "$T"',
+  'T=$(mktemp -t); rm -rf "$T"',
+  'T=$(mktemp -d -p /home); rm -rf "$T"',
+  'T=$(mktemp -d --tmpdir=/home); rm -rf "$T"',
+  'T=$(mktemp -d /home/XXXX); rm -rf "$T"',
+  'T=$(mktemp -d \'*XXXX\'); rm -rf "$T"',
+  'T=$(mktemp -d $X); rm -rf "$T"',
+  'T=$(mktemp -d a b); rm -rf "$T"',
+  'T=$(mktemp -d --); rm -rf "$T"',
+  'T=$(mktemp -d) rm -rf "$T"',
+  '(T=$(mktemp -d)); rm -rf "$T"',
+  'T=$(mktemp -d) | cat; rm -rf "$T"',
+  'echo | T=$(mktemp -d); rm -rf "$T"',
+  'echo T=$(mktemp -d); rm -rf "$T"',
+  'HOME=$(mktemp -d); rm -rf "$HOME"',
+  'false && HOME=$(mktemp -d); rm -rf "$HOME"',
+  'PATH=$(mktemp -d); rm -rf "$PATH"',
+  'PWD=$(mktemp -d); rm -rf "$PWD"',
+  'OLDPWD=$(mktemp -d); rm -rf "$OLDPWD"',
+  'TMPDIR=$(mktemp -d); rm -rf "$TMPDIR"',
+  'IFS=$(mktemp -d); rm -rf "$IFS"',
+  'USER=$(mktemp -d); rm -rf "$USER"',
+  'SHELL=$(mktemp -d); rm -rf "$SHELL"',
+  'CDPATH=$(mktemp -d); rm -rf "$CDPATH"',
+  'T=$(mktemp -d); IFS=/; rm -rf $T',
+  'T=$(mktemp -d); TMPDIR=/home; rm -rf $T'
+]) {
+  test(`criação insegura ou alvo sem aspas com IFS ou TMPDIR é barrado: ${JSON.stringify(command)}`, () => {
+    const result = runGuard({ command, cwd: makeRepo('feat/1-x') })
+    blocked(result)
+    assert.match(result.stderr, /remoção recursiva/)
+  })
+}
+
+for (const command of [
   'npm test && git push --force origin feat/x',
   'ls; rm -rf x',
   'ls | xargs echo && rm -rf x',
