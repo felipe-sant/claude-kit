@@ -121,3 +121,30 @@ test('modelo de configuração que concede permissões amplas ou tem JSON invál
   assert.match(errors, /settings\.quebrado\.json: JSON inválido/)
   assert.match(errors, /settings\.txt: modelo deve ser um arquivo \.json/)
 })
+
+test('perfil com a lista github é aceito', () => {
+  const root = fixture({ 'profiles/default.json': '{ "agents": [], "github": ["contributing"] }\n' })
+
+  assert.deepEqual(lintContent(root), [])
+})
+
+test('perfil com github que não é lista de nomes é reprovado', () => {
+  const root = fixture({ 'profiles/texto.json': '{ "github": "contributing" }\n' })
+  const errors = lintContent(root).join('\n')
+
+  assert.match(errors, /texto\.json: "github" deve ser uma lista de nomes/)
+})
+
+test('perfil com github que repete nomes é reprovado', () => {
+  const root = fixture({ 'profiles/repetido.json': '{ "github": ["a", "a"] }\n' })
+  const errors = lintContent(root).join('\n')
+
+  assert.match(errors, /repetido\.json: "github" tem nomes repetidos/)
+})
+
+test('perfil com chave parecida com github continua reprovado como chave desconhecida', () => {
+  const root = fixture({ 'profiles/erro.json': '{ "githb": ["contributing"] }\n' })
+  const errors = lintContent(root).join('\n')
+
+  assert.match(errors, /erro\.json: chave desconhecida "githb"/)
+})

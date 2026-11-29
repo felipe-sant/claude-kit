@@ -25,24 +25,39 @@ function write(file, content) {
   fs.writeFileSync(file, content)
 }
 
+function itemPathFor(item) {
+  const { group, name, path: sourcePath, files } = item
+  if (sourcePath) return sourcePath
+  if (group === 'skills') return `skills/${name}`
+  if (group === 'settings') return `templates/settings.${name}.json`
+  if (group === 'github') return typeof files === 'string' ? `github/${name}.md` : `github/${name}`
+  return `${group}/${name}.md`
+}
+
+function writeItemSource(core, item, itemPath) {
+  const { group, path: sourcePath, files } = item
+  if (sourcePath) return
+  if (group === 'skills' || (group === 'github' && typeof files !== 'string')) {
+    for (const [rel, content] of Object.entries(files)) write(path.join(core, itemPath, rel), content)
+  } else if (group === 'settings') {
+    write(path.join(core, itemPath), JSON.stringify(files, null, 2))
+  } else {
+    write(path.join(core, itemPath), files)
+  }
+}
+
 function makeCore({ items = [], stacks = {}, profiles = {}, version = '1.0.0' } = {}) {
   const core = tempDir('core')
   fs.mkdirSync(path.join(core, 'bin'))
   fs.copyFileSync(path.join(repoRoot, 'bin', 'ai-sync.js'), path.join(core, 'bin', 'ai-sync.js'))
   write(path.join(core, 'package.json'), JSON.stringify({ name: 'fixture', version }))
 
-  const catalog = { stacks, agents: {}, rules: {}, skills: {}, settings: {} }
+  const catalog = { stacks, agents: {}, rules: {}, skills: {}, settings: {}, github: {} }
   for (const item of items) {
-    const { group, name, applies = ['all'], files } = item
-    const itemPath = group === 'skills' ? `skills/${name}` : group === 'settings' ? `templates/settings.${name}.json` : `${group}/${name}.md`
-    catalog[group][name] = { path: itemPath, applies, description: `${name} de teste` }
-    if (group === 'skills') {
-      for (const [rel, content] of Object.entries(files)) write(path.join(core, itemPath, rel), content)
-    } else if (group === 'settings') {
-      write(path.join(core, itemPath), JSON.stringify(files, null, 2))
-    } else {
-      write(path.join(core, itemPath), files)
-    }
+    const { group, name, applies = ['all'], target } = item
+    const itemPath = itemPathFor(item)
+    catalog[group][name] = { path: itemPath, applies, description: `${name} de teste`, ...(target === undefined ? {} : { target }) }
+    writeItemSource(core, item, itemPath)
   }
   write(path.join(core, 'catalog.json'), JSON.stringify(catalog, null, 2))
 

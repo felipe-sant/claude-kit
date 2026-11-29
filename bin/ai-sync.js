@@ -23,9 +23,44 @@ for (let i = 0; i < args.length; i++) {
   else target = path.resolve(args[i])
 }
 
+const GITHUB_DIR = '.github/'
+
+function isInsideGithubDir(destination) {
+  if (typeof destination !== 'string' || path.isAbsolute(destination) || destination.split(/[\\/]/).includes('..')) return false
+  const normalized = path.posix.normalize(destination.replace(/\\/g, '/'))
+  return normalized.startsWith(GITHUB_DIR) && normalized.length > GITHUB_DIR.length
+}
+
+function normalizedGithubTarget(destination) {
+  return path.posix.normalize(destination.replace(/\\/g, '/'))
+}
+
+function githubTargetErrors(items) {
+  const errors = []
+  const seen = new Set()
+  const owners = new Map()
+  for (const [name, item] of Object.entries(items)) {
+    if (!item.target) {
+      errors.push(`github/${name}: falta "target"`)
+      continue
+    }
+    if (!isInsideGithubDir(item.target)) {
+      errors.push(`github/${name}: "target" deve ficar dentro de ${GITHUB_DIR}`)
+      continue
+    }
+    const normalized = normalizedGithubTarget(item.target)
+    if (seen.has(normalized)) errors.push(`github/${name}: "target" repetido (${normalized})`)
+    const overlapped = [...owners].find(([other]) => normalized.startsWith(`${other}/`) || other.startsWith(`${normalized}/`))
+    if (overlapped) errors.push(`github/${name}: "target" sobrepõe github/${overlapped[1]}`)
+    seen.add(normalized)
+    owners.set(normalized, name)
+  }
+  return errors
+}
+
 function runCheck() {
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
-  const groups = ['agents', 'rules', 'skills', 'settings']
+  const groups = ['agents', 'rules', 'skills', 'settings', 'github']
   const knownStacks = Object.keys(catalog.stacks || {})
   const errors = []
   const warnings = []
@@ -39,6 +74,7 @@ function runCheck() {
       }
       if (!item.description) errors.push(`${group}/${name}: falta "description"`)
     }
+    if (group === 'github') errors.push(...githubTargetErrors(catalog.github || {}))
     const dir = path.join(root, group)
     if (fs.existsSync(dir)) {
       const registered = new Set(Object.values(catalog[group] || {}).map((i) => path.normalize(i.path)))
@@ -73,7 +109,7 @@ if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
 }
 
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
-const fileGroups = ['agents', 'rules', 'skills']
+const fileGroups = ['agents', 'rules', 'skills', 'github']
 const groups = [...fileGroups, 'settings']
 const ignoredDirs = new Set(['node_modules', 'vendor', 'dist', 'build', 'coverage'])
 
@@ -187,6 +223,11 @@ function listFiles(abs) {
   return out
 }
 
+function destinationOf(group, item, rel) {
+  if (group === 'github') return path.join(item.target, rel)
+  return path.join('.claude', group, path.basename(item.path), rel)
+}
+
 function desiredFiles() {
   const desired = new Map()
   for (const group of fileGroups) {
@@ -197,10 +238,14 @@ function desiredFiles() {
         console.error(`${group}/${name} não está registrado no catalog.json ou não existe`)
         process.exit(1)
       }
+      if (group === 'github' && !isInsideGithubDir(item.target)) {
+        console.error(`${group}/${name}: "target" deve ficar dentro de ${GITHUB_DIR}`)
+        process.exit(1)
+      }
       const source = path.join(root, item.path)
       for (const rel of listFiles(source)) {
         const from = rel === '' ? source : path.join(source, rel)
-        const to = path.join('.claude', group, path.basename(item.path), rel)
+        const to = destinationOf(group, item, rel)
         desired.set(to, from)
       }
     }
@@ -210,7 +255,7 @@ function desiredFiles() {
 
 function pruneEmptyDirs(file) {
   let dir = path.dirname(file)
-  const stop = path.join(target, '.claude')
+  const stop = path.join(target, path.relative(target, file).split(path.sep)[0])
   while (dir.startsWith(stop) && dir !== stop && fs.existsSync(dir) && fs.readdirSync(dir).length === 0) {
     fs.rmdirSync(dir)
     dir = path.dirname(dir)
@@ -548,6 +593,7 @@ function allowWorktrees() {
     additionalDirectories: missingDir ? [...dirs, dir] : dirs,
     allow: [...allow, ...missingRules]
   }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`)
   console.log(`\nPasta de worktrees liberada (leitura e edição): ${dir}`)
 }

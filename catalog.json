@@ -344,5 +344,13 @@
       "applies": ["all"],
       "description": "Ganchos de proteção: barra commit e envio direto em branch protegida, envio forçado e remoção recursiva, e formata e confere o arquivo depois de cada edição."
     }
+  },
+  "github": {
+    "contributing": {
+      "path": "rules/commit-standard.md",
+      "target": ".github/CONTRIBUTING.md",
+      "applies": ["all"],
+      "description": "Arquivo de contribuição do GitHub com o padrão de branches e commits, da mesma fonte da regra de commit."
+    }
   }
 }
