@@ -1,5 +1,17 @@
 # @felipe-sant/claude-kit
 
+## 1.4.1
+
+### Patch Changes
+
+- [#206](https://github.com/felipe-sant/claude-kit/pull/206) [`a9984ef`](https://github.com/felipe-sant/claude-kit/commit/a9984efd5219604cced2c9c92a95f58f4faf5bff) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - Quem escolhe os nomes padrão ao montar o time não recebe mais perguntas de nome a cada tarefa: a orchestrator usa o nome padrão do papel e avisa quem entrou.
+
+- [#199](https://github.com/felipe-sant/claude-kit/pull/199) [`3e1cd8c`](https://github.com/felipe-sant/claude-kit/commit/3e1cd8cd193363e3e89817aaabbc68f069014e99) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - A regra de git com vários agentes agora diz como dois agentes editam o mesmo arquivo: dividir o trabalho para evitar isso, separar em blocos, commitar logo e reler antes de editar de novo.
+
+- [#202](https://github.com/felipe-sant/claude-kit/pull/202) [`3cf156a`](https://github.com/felipe-sant/claude-kit/commit/3cf156a69bbd8eb43315f445fe218047dd3deae7) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - O agente de especificação agora tem como enviar o relatório final a quem o chamou e, sem isso, o entrega como resposta final da tarefa.
+
+- [#203](https://github.com/felipe-sant/claude-kit/pull/203) [`2875830`](https://github.com/felipe-sant/claude-kit/commit/2875830262aa3699fc12962f4084530542e4b9ca) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - Quando quem chamou um agente já encerrou, o agente entrega o relatório final uma única vez e para, sem repetir o mesmo aviso.
+
 ## 1.4.0
 
 ### Minor Changes
