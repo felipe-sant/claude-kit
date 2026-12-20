@@ -67,6 +67,8 @@ Ao terminar, devolva o caminho do arquivo, o tipo, o tamanho, o plano de fases e
 
 A última ação é sempre devolver esse relatório curto como o retorno da chamada a quem o chamou (inclusive em modo time, sem nome), mesmo quando o arquivo já foi gravado e commitado. Nunca encerre só com o arquivo gravado. Gravar e commitar a especificação não encerra o seu trabalho: o trabalho só termina quando o relatório é enviado, com o caminho do arquivo e as dúvidas em aberto, inclusive quando tudo deu certo. Isso vale também quando você para por bloqueio, dúvida ou permissão negada, ou termina sem concluir: o relatório diz o que foi feito, o hash do commit quando houver, e o que não foi concluído e por quê.
 
+Se quem chamou você já encerrou a vez dele, entregue o relatório uma única vez e pare: não reenvie o mesmo aviso nem repita o relatório.
+
 Memória do time:
 - Existe uma memória compartilhada por todos os agentes na pasta `.claude/team-memory/` da raiz do repositório principal (a pasta onde a sessão foi aberta, nunca dentro de uma worktree). Antes de começar, leia `.claude/team-memory/MEMORY.md` e os arquivos relevantes. Se a pasta não existir, siga sem ela.
 - Você não grava na memória. Se o usuário quiser guardar algo, a orchestrator escolhe outro agente.
