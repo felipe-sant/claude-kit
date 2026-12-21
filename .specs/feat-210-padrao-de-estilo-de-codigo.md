@@ -1,6 +1,6 @@
 # Opção para instalar um padrão de estilo de código obrigatório na sincronização
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/210-padrao-de-estilo-de-codigo
@@ -193,7 +193,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração e conteúdo com `node --test`. Deve falhar primeiro "projeto sem stack com --format recebe o padrão de estilo de código" (hoje a regra não está no catálogo).
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: feita (commits 7b525eb e e88e503; a correção do bloqueio do reviewer cobre CA-17, CA-19, CA-20 e CA-31, e com as mutações do reviewer há 1 falha em cada; 77 testes do conteúdo; sugestões do reviewer nos testes da opção no commit 08dbb67, com 26 testes; suíte 909 passando e 0 falhando; lint ok; aprovação do reviewer pendente)
+- Status: feita (commits 7b525eb e e88e503; a correção do bloqueio do reviewer cobre CA-17, CA-19, CA-20 e CA-31, e com as mutações do reviewer há 1 falha em cada; 77 testes do conteúdo; suíte 909 passando e 0 falhando; lint ok; aprovada pelo reviewer)
 
 ### T4 [P] README e guia do projeto citam a opção `--format`
 
@@ -266,7 +266,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração com `node --test`. Deve falhar primeiro "depois de --format a sincronização sem opção mantém a regra e a escolha no registro" (hoje a regra é removida). Depois um teste por item acima.
 - Gate: `node --test tests/format-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (commit 86d4aba; 14 testes novos escritos antes, 11 falhando pelo motivo certo; 25 de 25 nos testes da opção; lint e checagem do catálogo ok; suíte 897 passando e 0 falhando; aprovada pelo reviewer)
+- Status: feita (commit 86d4aba; 14 testes novos escritos antes, 11 falhando pelo motivo certo; 25 de 25 nos testes da opção; lint e checagem do catálogo ok; suíte 897 passando e 0 falhando; sugestões do reviewer nos testes da opção no commit 08dbb67, com 26 testes; aprovada pelo reviewer)
 
 ## Dúvidas
 
