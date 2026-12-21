@@ -72,7 +72,7 @@ Por padrão o time roda com subagentes. O time de agentes é opcional e experime
 
 ### Padrão de estilo de código
 
-`npx ai-sync --format` instala a regra `format-standard`, que traz o estilo de código obrigatório para JavaScript e TypeScript: identificadores em inglês, exports no final do arquivo com um símbolo por arquivo, tipos em arquivos próprios, imports pelo apelido `@/`, formatação (sem ponto e vírgula, aspas duplas, recuo de 4 espaços e linhas de até 100 caracteres) e as opções extras do TypeScript. Os devs e o executor seguem a regra e o revisor a cobra.
+`npx ai-sync --format` instala a regra `format-standard`, que traz o estilo de código obrigatório para JavaScript e TypeScript: identificadores em inglês, exports no final do arquivo com um símbolo por arquivo, tipos em arquivos próprios, imports pelo apelido `@/`, formatação (sem ponto e vírgula, aspas duplas, recuo de 4 espaços e linhas de até 100 caracteres) e as opções extras do TypeScript. Os devs, o executor e o dev-doc (nos exemplos de código) seguem a regra e o revisor a cobra.
 
 Ela instala só a regra, nunca arquivos de configuração do Prettier, do oxlint nem do TypeScript: a regra descreve a configuração esperada. O gancho de formatação do kit só usa o Prettier se o projeto tiver configuração dele. Funciona com `--profile` e com as demais opções.
 
