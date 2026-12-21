@@ -23,7 +23,10 @@ function core() {
       { group: 'rules', name: 'react-standard', applies: ['react'], files: '# React\n' },
       { group: 'rules', name: 'format-standard', applies: ['format'], files: '# Padrão de estilo de código\n' }
     ],
-    profiles: { basic: { agents: [], rules: ['general-standard'], skills: [], settings: [], github: [] } }
+    profiles: {
+      basic: { agents: [], rules: ['general-standard'], skills: [], settings: [], github: [] },
+      withformat: { agents: [], rules: ['general-standard', 'format-standard'], skills: [], settings: [], github: [] }
+    }
   })
 }
 
@@ -70,6 +73,16 @@ test('com --profile e --format o projeto recebe o perfil e a regra de estilo uma
   assert.deepEqual(files.filter((file) => file === RULE), [RULE])
   assert.ok(h.exists(target, '.claude/rules/general-standard.md'))
   assert.ok(result.stdout.includes(LINE))
+})
+
+test('com perfil que já lista a regra de estilo e --format ela é instalada e registrada uma única vez', () => {
+  const target = h.makeTarget()
+  const result = h.run(core(), target, '--profile', 'withformat', '--format')
+  const created = result.stdout.split('\n').map((line) => line.trim()).filter((line) => line === RULE)
+
+  assert.equal(result.status, 0, result.output)
+  assert.deepEqual(created, [RULE])
+  assert.equal(Object.keys(lock(target).files).filter((file) => file === RULE).length, 1)
 })
 
 test('com --profile sem --format a regra de estilo não é instalada', () => {
