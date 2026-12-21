@@ -147,7 +147,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração com `node --test`. Deve falhar primeiro "com --format sem perfil o projeto recebe a regra de estilo e o relatório diz que o padrão foi ligado" (hoje `--format` é lido como a pasta de destino). Depois os demais casos acima, um teste por comportamento.
 - Gate: `node --test tests/format-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (commit 45c8d55; 12 testes da opção escritos antes, 8 falhando pelo motivo certo, depois 12 de 12; lint e checagem do catálogo ok; suíte 884 passando e 0 falhando)
+- Status: feita (commit 45c8d55; 12 testes da opção escritos antes, 8 falhando pelo motivo certo, depois 12 de 12; lint e checagem do catálogo ok; suíte 884 passando e 0 falhando; reforço do teste de perfil com `--format` no commit e5ab42c, suíte 907 passando e 0 falhando; aprovada pelo reviewer)
 
 ### T2 [P] Texto da regra de padrão de estilo de código
 
@@ -171,7 +171,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum nesta tarefa (só texto). O conteúdo é conferido pelos testes da T3.
 - Gate: `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (commit 086fdaa; gate: lint e checagem do catálogo ok, só com o aviso esperado de regra fora do catálogo até a T3)
+- Status: feita (commit 086fdaa; gate: lint e checagem do catálogo ok, só com o aviso esperado de regra fora do catálogo até a T3; aprovada pelo reviewer)
 
 ### T3 [P] Registro da regra e da stack `format` no catálogo, com testes do conteúdo
 
@@ -193,7 +193,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração e conteúdo com `node --test`. Deve falhar primeiro "projeto sem stack com --format recebe o padrão de estilo de código" (hoje a regra não está no catálogo).
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: feita (commit 7b525eb; 8 testes escritos antes, todos falhando; testes do conteúdo 75 de 75; lint ok; checagem do catálogo sem aviso; suíte 906 passando e 0 falhando)
+- Status: em-andamento (em correção: o reviewer bloqueou porque o teste do conteúdo não cobre CA-17, CA-19, CA-20 e CA-31; commit anterior 7b525eb)
 
 ### T4 [P] README e guia do projeto citam a opção `--format`
 
@@ -207,7 +207,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (commit fe8094e; lint ok; suíte 884 passando e 0 falhando; o README foi conferido com a saída real da T7 e bate)
+- Status: feita (commit fe8094e; lint ok; suíte 884 passando e 0 falhando; o README foi conferido com a saída real da T7 e bate; aprovada pelo reviewer)
 
 ### T5 [P] Agentes que escrevem e revisam código seguem e cobram a regra de estilo
 
@@ -221,7 +221,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: conteúdo com `node --test`. Deve falhar primeiro "devs que escrevem código, executor e reviewer citam a regra format-standard quando instalada".
 - Gate: `node --test tests/agents.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: feita (commits a4085d9 e 19cba4b; a correção do bloqueio do reviewer faz o teste exigir também seguir e cobrar a regra; com as mutações do reviewer o teste 16 falha e os outros 17 passam; lint ok; suíte 906 passando e 0 falhando; aprovação final com o reviewer)
+- Status: feita (commits a4085d9 e 19cba4b; a correção do bloqueio do reviewer faz o teste exigir também seguir e cobrar a regra; com as mutações do reviewer o teste 16 falha e os outros 17 passam; lint ok; suíte 906 passando e 0 falhando; aprovada pelo reviewer)
 
 ### T6 [P] Nota de mudança minor
 
@@ -235,7 +235,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum (a checagem de nota de mudança do CI confere).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (commit 899c956; nota de mudança minor; lint ok; suíte 884 passando e 0 falhando)
+- Status: feita (commit 899c956; nota de mudança minor; lint ok; suíte 884 passando e 0 falhando; aprovada pelo reviewer)
 
 ### T7 Escolha guardada no registro e opção `--no-format`
 
@@ -266,7 +266,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração com `node --test`. Deve falhar primeiro "depois de --format a sincronização sem opção mantém a regra e a escolha no registro" (hoje a regra é removida). Depois um teste por item acima.
 - Gate: `node --test tests/format-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (commit 86d4aba; 14 testes novos escritos antes, 11 falhando pelo motivo certo; 25 de 25 nos testes da opção; lint e checagem do catálogo ok; suíte 897 passando e 0 falhando)
+- Status: feita (commit 86d4aba; 14 testes novos escritos antes, 11 falhando pelo motivo certo; 25 de 25 nos testes da opção; lint e checagem do catálogo ok; suíte 897 passando e 0 falhando; aprovada pelo reviewer)
 
 ## Dúvidas
 
