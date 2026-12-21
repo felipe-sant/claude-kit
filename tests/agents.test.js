@@ -187,6 +187,21 @@ test('devs que escrevem código, executor e reviewer citam a skill tdd', () => {
   }
 })
 
+test('devs que escrevem código, executor e reviewer citam a regra format-standard quando instalada', () => {
+  for (const name of tddCiters) {
+    const text = body(name)
+    assert.match(text, /`format-standard`/, `${name} deve citar a regra format-standard`)
+    assert.match(text, /`format-standard`[^\n]*\.claude\/rules\/[^\n]*(não a exija|não a cobre)/, `${name} deve dizer que sem a regra instalada ela não é exigida`)
+  }
+})
+
+test('o dev-doc segue a regra format-standard nos exemplos de código e mantém o texto em português liberado', () => {
+  const text = body('dev-doc')
+  assert.match(text, /`format-standard`[^\n]*exemplos de código/)
+  assert.match(text, /texto em português continua liberado/)
+  assert.match(text, /`format-standard`[^\n]*não a exija/)
+})
+
 test('a instrução que o dev passa ao executor inclui a skill tdd', () => {
   for (const name of executorCallers) {
     assert.match(body(name), /as regras deste time: nunca escrever comentários, TDD em lógica e comportamento \(skill `tdd`\)/, `${name} deve mandar o executor usar a skill tdd`)
