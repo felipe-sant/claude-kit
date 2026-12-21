@@ -6,7 +6,11 @@ afterEach(h.cleanup)
 
 const FLAG = 'CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS'
 const RULE = '.claude/rules/format-standard.md'
-const LINE = 'Padrão de estilo de código ligado (--format).'
+const LINE = 'Padrão de estilo de código ligado (para desligar, use --no-format).'
+const OFF_LINE = 'Padrão de estilo de código desligado (--no-format).'
+const LOCK = '.claude/claude-kit.lock.json'
+
+const lock = (target) => JSON.parse(h.read(target, LOCK))
 
 function core() {
   return h.makeCore({
@@ -139,4 +143,143 @@ test('--help cita --format e o que ela instala', () => {
 
   assert.equal(result.status, 0)
   assert.match(result.stdout, /--format instala a regra de padrão de estilo de código/)
+})
+
+test('depois de --format a sincronização sem opção mantém a regra e a escolha no registro', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--format')
+  const result = h.run(sourceCore, target)
+
+  assert.ok(h.exists(target, RULE))
+  assert.deepEqual(lock(target).options, { format: true })
+  assert.ok(result.stdout.includes(LINE))
+  assert.doesNotMatch(result.stdout, /Removidos:/)
+})
+
+test('--format grava options.format no registro depois de files e settings', () => {
+  const target = h.makeTarget()
+  h.run(core(), target, '--format')
+  const keys = Object.keys(lock(target))
+
+  assert.deepEqual(lock(target).options, { format: true })
+  assert.equal(keys[keys.length - 1], 'options')
+})
+
+test('sem --format o registro não tem a chave options', () => {
+  const target = h.makeTarget()
+  h.run(core(), target)
+
+  assert.equal(lock(target).options, undefined)
+})
+
+test('com o padrão ligado, sincronizar de novo sem opção e sem mudança não altera nada e diz que está tudo em dia', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--format')
+  const before = h.snapshot(target)
+  const result = h.run(sourceCore, target)
+
+  assert.equal(h.snapshot(target), before)
+  assert.match(result.stdout, /Tudo em dia, nada mudou\./)
+  assert.ok(result.stdout.includes(LINE))
+})
+
+test('com o padrão ligado e perfil, sincronizar sem opção mantém a regra', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--profile', 'basic', '--format')
+  h.run(sourceCore, target, '--profile', 'basic')
+
+  assert.ok(h.exists(target, RULE))
+  assert.deepEqual(lock(target).options, { format: true })
+})
+
+test('--no-format remove a regra não editada, apaga a escolha do registro e diz que desligou', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--format')
+  const result = h.run(sourceCore, target, '--no-format')
+
+  assert.ok(!h.exists(target, RULE))
+  assert.equal(lock(target).options, undefined)
+  assert.match(result.stdout, /Removidos:[\s\S]*format-standard\.md/)
+  assert.ok(result.stdout.includes(OFF_LINE))
+})
+
+test('a sincronização depois de --no-format não traz a regra de volta', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--format')
+  h.run(sourceCore, target, '--no-format')
+  const result = h.run(sourceCore, target)
+
+  assert.ok(!h.exists(target, RULE))
+  assert.ok(!result.stdout.includes(OFF_LINE))
+  assert.ok(!result.stdout.includes(LINE))
+})
+
+test('--no-format com a regra editada não a apaga, avisa e apaga a escolha do registro', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--format')
+  h.write(`${target}/${RULE}`, 'editado\n')
+  const result = h.run(sourceCore, target, '--no-format')
+
+  assert.equal(h.read(target, RULE), 'editado\n')
+  assert.match(result.stdout, /saiu do claude-kit, mas você editou este arquivo/)
+  assert.equal(lock(target).options, undefined)
+})
+
+test('--no-format em projeto que nunca ligou o padrão não muda nada', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target)
+  const before = h.snapshot(target)
+  const result = h.run(sourceCore, target, '--no-format')
+
+  assert.equal(h.snapshot(target), before)
+  assert.ok(!result.stdout.includes(OFF_LINE))
+  assert.ok(!result.stdout.includes(LINE))
+})
+
+test('registro sem options deixa o padrão desligado', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target)
+  h.run(sourceCore, target)
+
+  assert.ok(!h.exists(target, RULE))
+})
+
+test('com --format e --no-format juntos vale a última da linha de comando', () => {
+  const offLast = h.makeTarget()
+  h.run(core(), offLast, '--format', '--no-format')
+  const onLast = h.makeTarget()
+  h.run(core(), onLast, '--no-format', '--format')
+
+  assert.ok(!h.exists(offLast, RULE))
+  assert.ok(h.exists(onLast, RULE))
+})
+
+test('registro apagado depois de ligar: sem opção não toca na regra e com --format ela volta a ser acompanhada', () => {
+  const target = h.makeTarget()
+  const sourceCore = core()
+  h.run(sourceCore, target, '--format')
+  require('node:fs').rmSync(`${target}/${LOCK}`)
+  h.run(sourceCore, target)
+
+  assert.ok(h.exists(target, RULE))
+  assert.equal(lock(target).options, undefined)
+
+  h.run(sourceCore, target, '--format')
+
+  assert.ok(lock(target).files[RULE])
+  assert.deepEqual(lock(target).options, { format: true })
+})
+
+test('--help cita --no-format e o que ela faz', () => {
+  const result = h.run(core(), null, '--help')
+
+  assert.match(result.stdout, /--no-format a desliga e retira a regra, se você não a editou/)
 })
