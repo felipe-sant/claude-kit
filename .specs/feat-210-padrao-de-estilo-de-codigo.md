@@ -193,7 +193,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração e conteúdo com `node --test`. Deve falhar primeiro "projeto sem stack com --format recebe o padrão de estilo de código" (hoje a regra não está no catálogo).
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: em-andamento (em correção: o reviewer bloqueou porque o teste do conteúdo não cobre CA-17, CA-19, CA-20 e CA-31; commit anterior 7b525eb)
+- Status: feita (commits 7b525eb e e88e503; a correção do bloqueio do reviewer cobre CA-17, CA-19, CA-20 e CA-31, e com as mutações do reviewer há 1 falha em cada; 77 testes do conteúdo; sugestões do reviewer nos testes da opção no commit 08dbb67, com 26 testes; suíte 909 passando e 0 falhando; lint ok; aprovação do reviewer pendente)
 
 ### T4 [P] README e guia do projeto citam a opção `--format`
 
