@@ -147,7 +147,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração com `node --test`. Deve falhar primeiro "com --format sem perfil o projeto recebe a regra de estilo e o relatório diz que o padrão foi ligado" (hoje `--format` é lido como a pasta de destino). Depois os demais casos acima, um teste por comportamento.
 - Gate: `node --test tests/format-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 45c8d55; 12 testes da opção escritos antes, 8 falhando pelo motivo certo, depois 12 de 12; lint e checagem do catálogo ok; suíte 884 passando e 0 falhando)
 
 ### T2 [P] Texto da regra de padrão de estilo de código
 
@@ -235,7 +235,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum (a checagem de nota de mudança do CI confere).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 899c956; nota de mudança minor; lint ok; suíte 884 passando e 0 falhando)
 
 ### T7 Escolha guardada no registro e opção `--no-format`
 
