@@ -171,7 +171,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum nesta tarefa (só texto). O conteúdo é conferido pelos testes da T3.
 - Gate: `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit a9a6fdc; gate: lint e checagem do catálogo ok, só com o aviso esperado de regra fora do catálogo até a T3)
 
 ### T3 [P] Registro da regra e da stack `format` no catálogo, com testes do conteúdo
 
@@ -221,7 +221,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: conteúdo com `node --test`. Deve falhar primeiro "devs que escrevem código, executor e reviewer citam a regra format-standard quando instalada".
 - Gate: `node --test tests/agents.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit a4085d9; teste dos agentes escrito antes e falhando, 18 passando depois; lint, checagem do catálogo e sincronização sem mudança ok)
 
 ### T6 [P] Nota de mudança minor
 
