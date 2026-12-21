@@ -1,5 +1,6 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
@@ -279,13 +280,15 @@ test('registro apagado depois de ligar: sem opção não toca na regra e com --f
   const target = h.makeTarget()
   const sourceCore = core()
   h.run(sourceCore, target, '--format')
-  require('node:fs').rmSync(`${target}/${LOCK}`)
+  fs.rmSync(`${target}/${LOCK}`)
   h.run(sourceCore, target)
 
-  assert.ok(h.exists(target, RULE))
+  assert.equal(h.read(target, RULE), '# Padrão de estilo de código\n')
   assert.equal(lock(target).options, undefined)
 
   h.run(sourceCore, target, '--format')
+
+  assert.equal(h.read(target, RULE), '# Padrão de estilo de código\n')
 
   assert.ok(lock(target).files[RULE])
   assert.deepEqual(lock(target).options, { format: true })
