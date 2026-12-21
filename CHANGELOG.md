@@ -1,5 +1,19 @@
 # @felipe-sant/claude-kit
 
+## 1.5.0
+
+### Minor Changes
+
+- [#215](https://github.com/felipe-sant/claude-kit/pull/215) [`899c956`](https://github.com/felipe-sant/claude-kit/commit/899c956832d28aeb6e74b9cb7f3bd0710e3efe6d) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Nova opção `--format` do ai-sync, que instala a regra de padrão de estilo de código (nomes em inglês, exports, imports e formatação). A escolha fica guardada e a opção `--no-format` a desliga.
+
+### Patch Changes
+
+- [#208](https://github.com/felipe-sant/claude-kit/pull/208) [`4a72c87`](https://github.com/felipe-sant/claude-kit/commit/4a72c87e9aa00a00073c52ae9b86c1940dd42c08) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - Na primeira pergunta do time, o usuário já pode escolher nomes padrão para todos e pular as perguntas de nome.
+
+- [#212](https://github.com/felipe-sant/claude-kit/pull/212) [`8292a44`](https://github.com/felipe-sant/claude-kit/commit/8292a44d7c5edfb8fb6d2a17e6068c9671672251) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - Escolher "Sem tema" na primeira pergunta do time agora dá nomes padrão para todos os agentes, sem nenhuma pergunta de nome.
+
+- [#214](https://github.com/felipe-sant/claude-kit/pull/214) [`233bca5`](https://github.com/felipe-sant/claude-kit/commit/233bca55fa8223213f8133fb5e2421baf9c43b37) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - A regra de git agora deixa claro que é permitido desfazer a alteração de um arquivo próprio pelo caminho exato, e que continua proibido descartar ou guardar alterações da pasta inteira ou de arquivos de outros agentes.
+
 ## 1.4.1
 
 ### Patch Changes
