@@ -88,18 +88,16 @@ Esta tarefa cria uma opção nova no sincronizador que, quando usada, instala no
 
 Dois devs: Dev Back (`dev-backend`) e Dev Doc (`dev-doc`). Cada arquivo tem um único dono.
 
-Fontes do conteúdo sincronizado tocadas nesta tarefa: `rules/` (T2), `catalog.json` (T3) e `agents/` (T5). O gancho de commit recusa o commit de uma enquanto outra tem fonte alterada e não commitada, então elas seguem em ordem fixa de commit, nunca em paralelo entre si: a T3 só começa depois do commit da T2, e a T5 só começa depois do commit da T3. A ordem T2 antes da T3 é obrigatória: o catálogo não pode apontar para uma regra que ainda não existe, senão a checagem do catálogo e o `npm run sync` do gancho falham. Por isso, a ideia de "regra, opção e catálogo em paralelo" na Fase 1 não é possível: só a regra e a opção andam juntas.
+Fontes do conteúdo sincronizado tocadas nesta tarefa: `rules/` (T2), `agents/` (T5) e `catalog.json` (T3). Elas seguem em ordem fixa de commit, nunca em paralelo entre si: T2, depois T5, depois T3. A próxima só começa depois do commit da anterior. A T2 vem antes da T3 por obrigação: o catálogo não pode apontar para uma regra que ainda não existe, senão a checagem do catálogo e o `npm run sync` do gancho falham. Por isso, "regra, opção e catálogo em paralelo" na Fase 1 não é possível. A T5 não depende do catálogo (o texto dos agentes vale "quando a regra estiver instalada"), então vai logo depois da T2, com o Dev Doc, enquanto o Dev Back faz a T1.
 
-A T1 mexe no sincronizador, que não é fonte sincronizada, mas é o que o gancho de commit roda (`npm run sync`) a partir da pasta de trabalho. Ela fica em paralelo com a T2 porque a T2 só cria uma regra nova que o perfil `tooling` não usa: o commit da T2 só precisa que o sincronizador rode. Condição: o Dev Back mantém o sincronizador sempre executável enquanto edita (passos pequenos, sem deixá-lo quebrado na pasta). Se o commit da T2 for recusado porque o `npm run sync` falhou, o Dev Doc espera o commit da T1 e tenta de novo, sem mexer no arquivo do Dev Back.
+A T1 mexe no sincronizador, que não é fonte sincronizada, mas é o que o gancho de commit roda (`npm run sync`) a partir da pasta de trabalho. Conferido no gancho: a conferência de sincronia compara os arquivos gerados com o que o perfil `tooling` produz a partir do que vai no commit, e a regra nova e o sincronizador alterado sem a opção não mudam esse resultado. Então a T1 fica em paralelo com a T2 e a T5, com uma condição: o Dev Back mantém o sincronizador sempre executável enquanto edita (passos pequenos, sem deixá-lo quebrado na pasta), porque o gancho do commit do Dev Doc roda o sincronizador da pasta. Se um commit do Dev Doc for recusado porque o `npm run sync` falhou, ele espera o commit da T1 e tenta de novo, sem mexer no arquivo do Dev Back.
 
 A T4 (README e guia do projeto) e a T6 (nota de mudança) não tocam fonte sincronizada nem o sincronizador, e rodam em paralelo com o que estiver em andamento.
 
-- Fase 1 (paralelo): T1 [P] (Dev Back), T2 [P] (Dev Doc)
+- Fase 1 (paralelo): Dev Back: T1 [P] e T6 [P]; Dev Doc: T2 [P] e, depois do commit da T2, T5
 - Gate de fase 1.
-- Fase 2 (paralelo): T3 (Dev Back; só depois do commit da T1 e da T2), T4 [P] (Dev Doc), T6 [P] (Dev Back, depois da T3 ou junto dela, por ser curta)
-- Gate de fase 2.
-- Fase 3 (sequencial): T5 (Dev Doc; só depois do commit da T3)
-- Gate de fase 3, antes do reviewer.
+- Fase 2 (paralelo): T3 (Dev Back; só depois do commit da T1, da T2 e da T5), T4 [P] (Dev Doc; depois do commit da T1)
+- Gate de fase 2, antes do reviewer.
 
 Gate de fase (ao fim de cada fase e antes do reviewer): `npm run lint` (oxlint e checagem de formato do conteúdo), `npm test` (suíte completa), `node bin/ai-sync.js --check`, `npm pack --dry-run` e `npm run sync` seguido de `git status --short` sem mudança. Ao fim da fase 2, também a conferência à mão em pasta temporária:
 `T=$(mktemp -d) && node bin/ai-sync.js "$T" --format && ls -A "$T" "$T/.claude/rules" && node bin/ai-sync.js "$T" && ls "$T/.claude/rules"; rm -rf "$T"` (na primeira rodada a regra de estilo aparece e não há arquivo de configuração de formatador, linter ou TypeScript na raiz; na segunda, o resultado segue D-1).
@@ -162,7 +160,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - O quê: registrar a stack `format` (sem `detect`, com descrição dizendo que só a opção `--format` a liga) e o item `format-standard` em `rules` com `applies: ["format"]`, e testar a regra real e a opção com o catálogo real.
 - Onde: `catalog.json` e `tests/standards.test.js`.
 - Dev: Dev Back
-- Depende de: T1 e T2 (commitadas)
+- Depende de: T1, T2 e T5 (commitadas; a T5 pela ordem fixa de commit das fontes sincronizadas)
 - Reaproveita: `sync`, `rulesOf` e `projects` de `tests/standards.test.js`; o teste "cada padrão de stack se limita aos arquivos da stack e todo padrão é curto", que passa a cobrir a regra nova sem mudança.
 - Atende: RN-01, RN-02, RN-06 a RN-16; CA-02, CA-03, CA-04, CA-11, CA-13, CA-14, CA-15 a CA-20.
 - Pronto quando:
@@ -193,12 +191,12 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Modelo: economico
 - Status: pendente
 
-### T5 Agentes que escrevem e revisam código seguem e cobram a regra de estilo
+### T5 [P] Agentes que escrevem e revisam código seguem e cobram a regra de estilo
 
 - O quê: os devs que escrevem código e o executor passam a seguir a regra de estilo quando instalada, e o revisor a cobrar, com o teste de conteúdo dos agentes.
 - Onde: `agents/dev-frontend.md`, `agents/dev-backend.md`, `agents/dev-mobile.md`, `agents/dev-devops.md`, `agents/dev-database.md`, `agents/dev-fullstack.md`, `agents/executor.md`, `agents/reviewer.md` (e `agents/dev-doc.md` só se D-5 decidir) e `tests/agents.test.js`. Não há agentes em `stacks/*/agents`.
 - Dev: Dev Doc (o teste fica com ele para escrever o teste antes do texto sem commitar teste quebrado e manter um dono por arquivo)
-- Depende de: T3 (commitada)
+- Depende de: T2 (commitada; ordem fixa de commit das fontes sincronizadas)
 - Reaproveita: a lista `tddCiters` e o teste "devs que escrevem código, executor e reviewer citam a skill tdd" em `tests/agents.test.js`; a forma "regra que não está instalada não se aplica" já usada pelos devs de frontend.
 - Atende: RN-17; CA-21, CA-22.
 - Pronto quando: cada agente da lista cita `format-standard` dizendo que segue (ou, no revisor, cobra) a regra quando ela estiver em `.claude/rules/`, e que sem ela não a exige; o teste novo passa; o `.claude/agents/` gerado entra no mesmo commit pelo gancho; o gate passa.
