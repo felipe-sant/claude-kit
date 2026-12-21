@@ -113,9 +113,9 @@ A T1 e a T7 mexem no sincronizador, que não é fonte sincronizada, mas é o que
 A T4 (README e guia do projeto) e a T6 (nota de mudança) não tocam fonte sincronizada nem o sincronizador, e rodam em paralelo com o que estiver em andamento. Os textos da ajuda e do relatório e o lugar da escolha no registro ficam fixados na T7 desta especificação, que é o contrato: por isso a T4 pode começar depois da T1, sem esperar a T7, e o reviewer confere que o README bate com a saída final.
 
 - Fase 1 (paralelo): Dev Back: T1 [P] e T6 [P]; Dev Doc: T2 [P] e, depois do commit da T2, T5 [P]
-- Gate de fase 1.
+- Gate de fase 1: passou (Dev Back, antes da Fase 2): lint, checagem do catálogo, suíte 884 passando e 0 falhando, conferência do pacote e sincronização sem mudança.
 - Fase 2 (paralelo): Dev Back: T7 (depois do commit da T1) e T3 [P] (depois dos commits da T1, da T2 e da T5; pode ir a um executor enquanto o Dev Back faz a T7, porque mexe em outros arquivos); Dev Doc: T4 [P] (depois do commit da T1)
-- Gate de fase 2, antes do reviewer.
+- Gate de fase 2, antes do reviewer: passou (Dev Back, no commit 2edbc5d): lint, checagem do catálogo sem aviso, suíte 906 passando e 0 falhando em duas rodadas, pacote com a regra, sincronização sem mudança e conferência em pasta temporária ok (com `--format`, depois sem opção, depois `--no-format`, com a regra editada mantida intacta).
 
 Gate de fase (ao fim de cada fase e antes do reviewer): `npm run lint` (oxlint e checagem de formato do conteúdo), `npm test` (suíte completa), `node bin/ai-sync.js --check`, `npm pack --dry-run` e `npm run sync` seguido de `git status --short` sem mudança. Ao fim da fase 2, também a conferência à mão em pasta temporária:
 `T=$(mktemp -d) && node bin/ai-sync.js "$T" --format && ls -A "$T" "$T/.claude/rules" && node bin/ai-sync.js "$T" && ls "$T/.claude/rules" && node bin/ai-sync.js "$T" --no-format && ls "$T/.claude/rules" && cat "$T/.claude/claude-kit.lock.json"; rm -rf "$T"` (na primeira rodada a regra aparece e não há arquivo de configuração de formatador, linter ou TypeScript na raiz; na segunda, sem opção, a regra continua; na terceira, a regra sai e o registro não tem mais `options`).
@@ -207,7 +207,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (commit fe8094e; lint ok; suíte 884 passando e 0 falhando; o README segue o contrato da T7 e será conferido com a saída final depois do commit da T7)
+- Status: feita (commit fe8094e; lint ok; suíte 884 passando e 0 falhando; o README foi conferido com a saída real da T7 e bate)
 
 ### T5 [P] Agentes que escrevem e revisam código seguem e cobram a regra de estilo
 
