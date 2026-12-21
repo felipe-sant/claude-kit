@@ -10,7 +10,7 @@
 
 Hoje as preferências de estilo de código (nomes em inglês, um export por arquivo, formatação, opções extras do TypeScript) só existem em instruções escritas à mão dentro de cada projeto. Um projeto novo que recebe o kit não as conhece, e o primeiro código escrito pelos agentes sai fora do padrão e precisa ser descartado.
 
-Esta tarefa cria uma opção nova no sincronizador que, quando usada, instala no projeto uma regra de estilo de código obrigatório, válida para qualquer stack. Os agentes que escrevem e revisam código passam a seguir e cobrar essa regra quando ela estiver instalada. Sem a opção, nada muda para quem já usa o kit.
+Esta tarefa cria uma opção nova no sincronizador que, quando usada, instala no projeto uma regra de estilo de código obrigatório, válida para qualquer projeto JavaScript ou TypeScript (frontend, backend ou ferramentas). Os agentes que escrevem e revisam código passam a seguir e cobrar essa regra quando ela estiver instalada. Sem a opção, nada muda para quem já usa o kit.
 
 ## Regras
 
@@ -27,8 +27,10 @@ Esta tarefa cria uma opção nova no sincronizador que, quando usada, instala no
 - RN-11: A regra traz as opções do TypeScript além do modo estrito: `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noImplicitOverride` e `noUncheckedIndexedAccess`. Fonte: issue #210.
 - RN-12: A regra pede tipo de retorno explícito em funções assíncronas e em handlers, e sempre esperar (`await`) a chamada de um serviço assíncrono. Fonte: issue #210.
 - RN-13: As ferramentas são o Prettier para formatar e o oxlint para o lint. A regra descreve a configuração esperada de cada um (o que dá para verificar por ferramenta) e deixa o resto descrito para a revisão. Os arquivos de configuração não são instalados. Fonte: product-owner e usuário.
-- RN-14: Quando a stack exige outra forma (por exemplo, export nomeado em classes do NestJS e do AdonisJS), vence a convenção da stack; no resto, vale o padrão. A regra diz isso e diz como se relaciona com as regras já existentes de organização do frontend, de TypeScript, de NestJS, de AdonisJS, de Laravel e com o padrão geral de código. Fonte: product-owner.
-- RN-15: Fora do TypeScript (Laravel e outras), valem só os itens gerais: nomes em inglês, formatação e um símbolo por arquivo quando fizer sentido. Os itens próprios do TypeScript valem só em projeto TypeScript. Fonte: product-owner.
+- RN-14: Quando a stack exige outra forma (por exemplo, export nomeado em classes do NestJS e do AdonisJS), vence a convenção da stack; no resto, vale o padrão. A regra diz isso e diz como se relaciona com as regras já existentes de organização do frontend, de TypeScript, de NestJS, de AdonisJS e com o padrão geral de código. Fonte: product-owner.
+- RN-15: Em arquivos JavaScript sem TypeScript, valem só os itens gerais: nomes em inglês, formatação e um símbolo por arquivo quando fizer sentido. Os itens próprios do TypeScript valem só em projeto TypeScript. Fonte: product-owner e usuário (D-2).
+- RN-20: A regra vale só para arquivos JavaScript e TypeScript e para o arquivo de pacote do projeto; não vale para PHP nem para outras linguagens. Fonte: usuário (D-2).
+- RN-21: A regra cabe no limite de 60 linhas das regras do kit, sem exceção no teste. Fonte: usuário (D-2).
 - RN-16: O padrão vale para código novo. Código existente não é reformatado. A regra de não escrever comentários continua valendo. Fonte: product-owner.
 - RN-17: Os agentes que escrevem código (os devs e o executor) seguem o padrão, e o revisor o cobra, sempre que a regra estiver instalada. Sem a regra instalada, ninguém a exige. Fonte: issue #210 e product-owner.
 - RN-18: O README documenta a opção. Fonte: issue #210 e product-owner.
@@ -57,10 +59,10 @@ Esta tarefa cria uma opção nova no sincronizador que, quando usada, instala no
 
 - CA-15: QUANDO a regra de estilo é lida ENTÃO ela DEVE trazer todos os itens das RN-06 a RN-12, cada um em linguagem direta. Cobre RN-06 a RN-12.
 - CA-16: QUANDO a regra de estilo é lida ENTÃO ela DEVE descrever a configuração esperada do Prettier (ponto e vírgula, aspas, recuo, largura da linha e a exceção do arquivo de pacote) e do oxlint (o que dá para verificar dos imports e dos exports), DEVE dizer que os arquivos de configuração não vêm com o kit e DEVE dizer que o que a ferramenta não verifica fica com a revisão. Cobre RN-13.
-- CA-17: QUANDO a regra de estilo é lida ENTÃO ela DEVE dizer que, em conflito com o que a stack exige, vence a convenção da stack, com o exemplo do export nomeado em classes do NestJS e do AdonisJS, e DEVE citar como se relaciona com as regras de organização do frontend, de TypeScript, de NestJS, de AdonisJS, de Laravel e com o padrão geral de código. Cobre RN-14.
-- CA-18: QUANDO a regra de estilo é lida ENTÃO ela DEVE dizer que, fora do TypeScript, valem só os itens gerais, e que os itens próprios do TypeScript valem só em projeto TypeScript. Cobre RN-15.
+- CA-17: QUANDO a regra de estilo é lida ENTÃO ela DEVE dizer que, em conflito com o que a stack exige, vence a convenção da stack, com o exemplo do export nomeado em classes do NestJS e do AdonisJS, e DEVE citar como se relaciona com as regras de organização do frontend, de TypeScript, de NestJS, de AdonisJS e com o padrão geral de código. Cobre RN-14.
+- CA-18: QUANDO a regra de estilo é lida ENTÃO ela DEVE dizer que, em arquivos JavaScript sem TypeScript, valem só os itens gerais, e que os itens próprios do TypeScript valem só em projeto TypeScript. Cobre RN-15.
 - CA-19: QUANDO a regra de estilo é lida ENTÃO ela DEVE dizer que vale para código novo, que código existente não é reformatado e que a regra de não escrever comentários continua valendo. Cobre RN-16.
-- CA-20: QUANDO a checagem de formato do conteúdo e os testes de padrões rodam ENTÃO a regra de estilo DEVE passar como qualquer regra do kit: título, quebra de linha final, cabeçalho com os tipos de arquivo em que vale e o limite de tamanho das regras. Cobre RN-14, RN-15.
+- CA-20: QUANDO a checagem de formato do conteúdo e os testes de padrões rodam ENTÃO a regra de estilo DEVE passar como qualquer regra do kit: título, quebra de linha final, cabeçalho só com arquivos JavaScript, TypeScript e o arquivo de pacote (sem PHP), e no máximo 60 linhas, sem exceção no teste. Cobre RN-14, RN-15, RN-20, RN-21.
 
 ### Agentes e documentação
 
@@ -83,6 +85,7 @@ Esta tarefa cria uma opção nova no sincronizador que, quando usada, instala no
 - Guardar a escolha da opção no controle do que foi instalado, para valer nas próximas sincronizações sem repeti-la: só entra se D-1 escolher essa alternativa.
 - Criar um perfil novo ou incluir a regra nos perfis existentes: a regra só entra pela opção.
 - Ligar o padrão no próprio claude-kit, cujo código segue outro estilo.
+- Aplicar o padrão a PHP (Laravel) ou a outras linguagens: decisão do usuário em D-2.
 
 ## Plano de execução
 
@@ -139,15 +142,15 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Dev: Dev Doc
 - Depende de: nada
 - Reaproveita: o formato das regras com cabeçalho `paths:` (como `stacks/react/rules/react-organization-standard.md` e `stacks/typescript/rules/typescript-standard.md`); o texto da `react-organization-standard`, que já traz parte dos itens, para manter a mesma forma de dizer.
-- Atende: RN-06 a RN-16; CA-15 a CA-20.
+- Atende: RN-06 a RN-16, RN-20, RN-21; CA-15 a CA-20.
 - Pronto quando:
-  - começa com o cabeçalho `paths:` (obrigatório para regra que não vale para todos, pelo teste de padrões) com os tipos de arquivo de código das stacks do kit; a lista proposta é `**/*.ts`, `**/*.tsx`, `**/*.js`, `**/*.jsx`, `**/*.mjs`, `**/*.cjs`, `**/*.php` e `**/package.json`, sujeita a D-2;
+  - começa com o cabeçalho `paths:` (obrigatório para regra que não vale para todos, pelo teste de padrões) exatamente com `**/*.ts`, `**/*.tsx`, `**/*.js`, `**/*.jsx`, `**/*.mjs`, `**/*.cjs` e `**/package.json`, sem PHP (decisão do usuário em D-2);
   - depois do cabeçalho, título `# Padrão de estilo de código` e uma linha dizendo que a regra só é instalada pela opção `--format`;
   - traz os itens das RN-06 a RN-12, a configuração esperada do Prettier (`semi: false`, aspas duplas, `tabWidth: 4`, `printWidth: 100`, exceção de 2 espaços no `package.json`) e do oxlint (o que é verificável: imports que sobem pasta, import de namespace, export junto da declaração quando a ferramenta permitir), que os arquivos de configuração não vêm com o kit e que o resto fica com a revisão;
-  - diz que a convenção da stack vence em conflito (exemplo: export nomeado em classes do NestJS e do AdonisJS) e cita a relação com `react-organization-standard`, `typescript-standard`, `nestjs-standard`, `adonisjs-standard`, `laravel-standard` e `code-standard`;
-  - diz que fora do TypeScript valem só os itens gerais e que os itens de TypeScript valem só em projeto TypeScript (sujeito a D-6);
+  - diz que a convenção da stack vence em conflito (exemplo: export nomeado em classes do NestJS e do AdonisJS) e cita a relação com `react-organization-standard`, `typescript-standard`, `nestjs-standard`, `adonisjs-standard` e `code-standard`;
+  - diz que em arquivos JavaScript sem TypeScript valem só os itens gerais e que os itens de TypeScript valem só em projeto TypeScript;
   - diz que vale para código novo, que código existente não é reformatado e que não se escrevem comentários;
-  - tem no máximo 60 linhas no total, cabeçalho incluído (limite do teste de padrões; se não couber, D-2);
+  - tem no máximo 60 linhas no total, cabeçalho incluído, sem exceção no teste de padrões (decisão do usuário em D-2): se não couber, o texto é enxugado;
   - termina com quebra de linha;
   - o gate passa (a checagem do catálogo só avisa que a regra ainda não está no catálogo, até a T3).
 - Teste: nenhum nesta tarefa (só texto). O conteúdo é conferido pelos testes da T3.
@@ -162,12 +165,12 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Dev: Dev Back
 - Depende de: T1, T2 e T5 (commitadas; a T5 pela ordem fixa de commit das fontes sincronizadas)
 - Reaproveita: `sync`, `rulesOf` e `projects` de `tests/standards.test.js`; o teste "cada padrão de stack se limita aos arquivos da stack e todo padrão é curto", que passa a cobrir a regra nova sem mudança.
-- Atende: RN-01, RN-02, RN-06 a RN-16; CA-02, CA-03, CA-04, CA-11, CA-13, CA-14, CA-15 a CA-20.
+- Atende: RN-01, RN-02, RN-06 a RN-16, RN-20, RN-21; CA-02, CA-03, CA-04, CA-11, CA-13, CA-14, CA-15 a CA-20.
 - Pronto quando:
   - projeto sem stack com `--format` recebe os padrões gerais mais `format-standard`, e sem a opção não recebe;
   - projeto React com `--format` recebe os de React mais `format-standard`;
   - cada perfil com `--format` recebe `format-standard`, e sem a opção não recebe;
-  - um teste confere que a regra cita os itens obrigatórios (inglês, `export default`, um símbolo por arquivo, `import type`, `@/`, `import * as`, ponto e vírgula, aspas duplas, 4 e 2 espaços, 100 caracteres, as seis opções do TypeScript, `await`, Prettier, oxlint, que a convenção da stack vence, que fora do TypeScript valem só os itens gerais, que vale para código novo e que não se escrevem comentários);
+  - um teste confere que a regra cita os itens obrigatórios (inglês, `export default`, um símbolo por arquivo, `import type`, `@/`, `import * as`, ponto e vírgula, aspas duplas, 4 e 2 espaços, 100 caracteres, as seis opções do TypeScript, `await`, Prettier, oxlint, que a convenção da stack vence, que em JavaScript sem TypeScript valem só os itens gerais, que o cabeçalho tem só os tipos de arquivo JavaScript, TypeScript e o arquivo de pacote, que vale para código novo e que não se escrevem comentários);
   - a stack `format` não tem `detect` e a descrição cita `--format`;
   - `--check` passa sem o aviso de regra fora do catálogo;
   - o `.claude/` do próprio kit continua igual (o perfil `tooling` não recebe a regra);
@@ -227,8 +230,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - D-3: O padrão geral de código diz que a convenção que o projeto já tem (formatador, linter, nomes) vence. Com a regra de estilo instalada pela opção, ela vence uma configuração que o projeto já tem (por exemplo, um Prettier com ponto e vírgula), ou a do projeto continua vencendo?
 - D-4: "Vale para código novo": ao acrescentar código em um arquivo que já existe e segue outro estilo, vale o padrão ou o estilo do arquivo? E um arquivo novo em pasta onde todos os outros seguem outro estilo?
 - D-5: O `dev-doc` não escreve código, mas pode escrever exemplos de código na documentação. Ele também segue a regra de estilo?
-- D-6: Em PHP (Laravel), parte da formatação pedida não se aplica (ponto e vírgula é obrigatório na linguagem, e o formatador comum é outro). Fora do TypeScript, quais itens de formatação valem: só recuo de 4 espaços, aspas e largura de linha, ou a formatação fica com o formatador próprio da stack?
 
 ### Só o usuário responde
 
-- D-2: Quais tipos de arquivo entram no cabeçalho da regra (o que decide quando ela é carregada)? A proposta cobre TypeScript, JavaScript, PHP e o `package.json`. E, se o conteúdo pedido não couber no limite de 60 linhas das regras do kit, pode-se abrir uma exceção no teste só para esta regra, ou o texto deve ser enxugado até caber?
+- D-2: Resolvida pelo usuário: a regra vale só para JavaScript e TypeScript (cabeçalho com `**/*.ts`, `**/*.tsx`, `**/*.js`, `**/*.jsx`, `**/*.mjs`, `**/*.cjs` e `**/package.json`, sem PHP) e cabe em 60 linhas, sem exceção no teste. Com isso, a antiga D-6 (formatação em PHP) deixou de existir. Registrada em RN-15, RN-20 e RN-21.
