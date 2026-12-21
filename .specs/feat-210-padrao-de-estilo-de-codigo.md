@@ -193,7 +193,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração e conteúdo com `node --test`. Deve falhar primeiro "projeto sem stack com --format recebe o padrão de estilo de código" (hoje a regra não está no catálogo).
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 7b525eb; 8 testes escritos antes, todos falhando; testes do conteúdo 75 de 75; lint ok; checagem do catálogo sem aviso; suíte 906 passando e 0 falhando)
 
 ### T4 [P] README e guia do projeto citam a opção `--format`
 
@@ -266,7 +266,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: integração com `node --test`. Deve falhar primeiro "depois de --format a sincronização sem opção mantém a regra e a escolha no registro" (hoje a regra é removida). Depois um teste por item acima.
 - Gate: `node --test tests/format-flag.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 86d4aba; 14 testes novos escritos antes, 11 falhando pelo motivo certo; 25 de 25 nos testes da opção; lint e checagem do catálogo ok; suíte 897 passando e 0 falhando)
 
 ## Dúvidas
 
