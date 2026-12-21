@@ -10,15 +10,18 @@ let target = process.cwd()
 let check = false
 let force = false
 let teams = null
+let format = null
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
   else if (args[i] === '--no-teams') teams = false
+  else if (args[i] === '--format') format = true
+  else if (args[i] === '--no-format') format = false
   else if (args[i] === '--force') force = true
   else target = path.resolve(args[i])
 }
@@ -157,6 +160,8 @@ function detectStacks() {
     .map(([name]) => name)
 }
 
+const FORMAT_STACK = 'format'
+
 function autoConfig(stacks) {
   const result = {}
   for (const group of groups) {
@@ -166,6 +171,23 @@ function autoConfig(stacks) {
   }
   return result
 }
+
+function withFormatItems(base) {
+  const result = { ...base }
+  for (const group of groups) {
+    const names = Object.entries(catalog[group] || {})
+      .filter(([, item]) => item.applies.includes(FORMAT_STACK))
+      .map(([name]) => name)
+    result[group] = [...new Set([...(base[group] || []), ...names])]
+  }
+  return result
+}
+
+const manifestPath = path.join(target, '.claude', 'claude-kit.lock.json')
+const legacyManifestPath = path.join(target, '.claude', 'claude-core.lock.json')
+const storedManifest = readJson(fs.existsSync(manifestPath) ? manifestPath : legacyManifestPath)
+const formatWasOn = storedManifest.options?.format === true
+const formatOn = format === null ? formatWasOn : format
 
 let config
 let detected = []
@@ -177,9 +199,10 @@ if (profile) {
     process.exit(1)
   }
   config = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
+  if (formatOn) config = withFormatItems(config)
 } else {
   detected = detectStacks()
-  config = autoConfig(detected)
+  config = autoConfig(formatOn ? [...detected, FORMAT_STACK] : detected)
 }
 
 const crypto = require('crypto')
@@ -566,10 +589,11 @@ function applySettings() {
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
-  const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}) }, null, 2)}\n`
+  const options = formatOn ? { format: true } : undefined
+  const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
   const migrating = fs.existsSync(legacyManifestFile)
-  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && current === '')
+  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !formatOn && current === '')
   if (!unchanged || (migrating && !fs.existsSync(manifestFile))) {
     fs.mkdirSync(path.dirname(manifestFile), { recursive: true })
     fs.writeFileSync(manifestFile, content)
@@ -732,11 +756,13 @@ allowWorktrees()
 if (teams !== null) setTeams(teams)
 excludeLocalFiles()
 
+if (formatOn) console.log('\nPadrão de estilo de código ligado (para desligar, use --no-format).')
+else if (formatWasOn) console.log('\nPadrão de estilo de código desligado (--no-format).')
 if (profile) {
   console.log(`\nPerfil "${profile}" aplicado em ${target} (sem detecção de stack)`)
 } else {
   console.log(`\nStacks detectadas: ${detected.length ? detected.join(', ') : 'nenhuma'}`)
-  if (detected.length === 0) console.log('Nenhuma stack reconhecida: foi aplicado só o que vale para qualquer projeto.')
+  if (detected.length === 0 && !formatOn) console.log('Nenhuma stack reconhecida: foi aplicado só o que vale para qualquer projeto.')
   console.log(`Aplicado em ${target}`)
 }
 console.log('Para montar o time, abra o Claude e rode /team-setup')

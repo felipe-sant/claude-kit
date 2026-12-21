@@ -26,7 +26,7 @@ Todo o texto dos agentes, das regras e da documentação é em **português**. N
 | `.changeset/` | Notas de mudança (uma por pull request) e a configuração da ferramenta de versões. |
 | `scripts/` | Scripts das automações de versão e publicação, em JS puro e sem dependências. |
 | `.github/workflows/changeset-check.yml`, `.github/workflows/version.yml` e `.github/workflows/release.yml` | Reprova o PR sem nota de mudança, abre o pull request de versão e, no merge dele, cria a tag e o Release e publica no npm. |
-| `bin/ai-sync.js` | Copia o conteúdo para um repositório. Sem `--profile`, detecta as stacks e aplica o que vale para todos mais o das stacks; com `--profile`, aplica só o perfil. Entrega também os itens do grupo `github` no `target` do catálogo, dentro de `.github/`. Registra o que instalou em `.claude/claude-kit.lock.json` e só atualiza ou remove arquivo instalado e sem alterações; `--force` sobrescreve os arquivos em conflito que o catálogo entrega. |
+| `bin/ai-sync.js` | Copia o conteúdo para um repositório. Sem `--profile`, detecta as stacks e aplica o que vale para todos mais o das stacks; com `--profile`, aplica só o perfil. Entrega também os itens do grupo `github` no `target` do catálogo, dentro de `.github/`. Registra o que instalou em `.claude/claude-kit.lock.json` e só atualiza ou remove arquivo instalado e sem alterações; `--force` sobrescreve os arquivos em conflito que o catálogo entrega. `--format` instala a regra de estilo de código (stack `format`, sem detecção) e guarda a escolha em `options` no registro; `--no-format` a desliga. |
 
 ## O time
 

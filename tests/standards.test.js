@@ -449,3 +449,77 @@ test('trocar o perfil frontend pelo backend remove o conteúdo de React sem alte
   assert.equal(h.read(target, '.claude/rules/style-standard.md'), 'editada\n')
   for (const skill of reactSkills) assert.ok(!skillsOf(target).includes(skill), skill)
 })
+
+const FORMAT_RULE = 'format-standard'
+
+test('projeto sem stack com --format recebe o padrão de estilo de código', () => {
+  const target = h.makeTarget()
+  sync(target, '--format')
+
+  assert.deepEqual(rulesOf(target), [...general, FORMAT_RULE].sort())
+})
+
+test('projeto sem --format não recebe o padrão de estilo de código', () => {
+  const target = h.makeTarget()
+  sync(target)
+
+  assert.ok(!rulesOf(target).includes(FORMAT_RULE))
+})
+
+test('projeto React com --format recebe os padrões de React e o de estilo de código', () => {
+  const target = h.makeTarget(projects.react)
+  const output = sync(target, '--format')
+
+  assert.deepEqual(rulesOf(target), [...general, ...stackRules.react, FORMAT_RULE].sort())
+  assert.match(output, /Stacks detectadas: react$/m)
+})
+
+for (const profile of ['default', 'frontend', 'backend', 'tooling']) {
+  test(`o perfil ${profile} só recebe o padrão de estilo de código com --format`, () => {
+    const without = h.makeTarget()
+    sync(without, '--profile', profile)
+    const withFormat = h.makeTarget()
+    sync(withFormat, '--profile', profile, '--format')
+
+    assert.ok(!rulesOf(without).includes(FORMAT_RULE))
+    assert.ok(rulesOf(withFormat).includes(FORMAT_RULE))
+  })
+}
+
+test('a stack format não tem detecção e a descrição cita --format', () => {
+  assert.equal(catalog.stacks.format.detect, undefined)
+  assert.match(catalog.stacks.format.description, /--format/)
+  assert.deepEqual(catalog.rules[FORMAT_RULE].applies, ['format'])
+})
+
+const formatRuleText = () => fs.readFileSync(path.join(h.repoRoot, catalog.rules[FORMAT_RULE].path), 'utf8')
+
+test('a regra de estilo de código traz o padrão pedido', () => {
+  const required = [
+    'inglês', 'export default', 'um único símbolo exportado por arquivo', 'import type', '@/', 'import * as',
+    'Sem ponto e vírgula', 'aspas duplas', '4 espaços', '2 no `package.json`', '100 caracteres',
+    'noUnusedLocals', 'noUnusedParameters', 'noImplicitReturns', 'noFallthroughCasesInSwitch',
+    'noImplicitOverride', 'noUncheckedIndexedAccess', 'await', 'Prettier', 'oxlint',
+    'valem só os itens gerais', 'Código novo', 'comentários'
+  ]
+  const text = formatRuleText()
+
+  for (const item of required) assert.ok(text.includes(item), item)
+})
+
+test('a regra de estilo de código vale só para JavaScript, TypeScript e o package.json', () => {
+  const header = formatRuleText().match(/^---\n([\s\S]*?)\n---\n/)[1]
+  const paths = [...header.matchAll(/^\s+- "(.+)"$/gm)].map((match) => match[1])
+
+  assert.deepEqual(paths, ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs', '**/package.json'])
+})
+
+test('a regra de estilo de código diz quem vence em cada conflito e o que vale para código novo e antigo', () => {
+  const text = formatRuleText()
+  const lines = text.split('\n')
+
+  assert.ok(text.includes('vence a configuração de estilo do projeto nos itens que cobre'))
+  assert.ok(text.includes('segue o estilo do arquivo'))
+  assert.ok(text.includes('arquivo antigo não é reformatado'))
+  assert.ok(lines.some((line) => /convenção da stack/.test(line) && /\bvence\b/.test(line) && /framework/.test(line)))
+})

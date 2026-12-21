@@ -30,6 +30,7 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 | `--force` | Reinstala também os arquivos em conflito, sobrescrevendo-os. |
 | `--check` | Confere se o catálogo e os perfis estão consistentes. |
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
+| `--format` / `--no-format` | Liga ou desliga a regra de padrão de estilo de código (veja abaixo). |
 
 Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
 
@@ -68,6 +69,14 @@ Por padrão o time roda com subagentes. O time de agentes é opcional e experime
 - Se o Claude Code negar o commit dos agentes, libere-o no `.claude/settings.local.json`: `{ "permissions": { "allow": ["Bash(git commit *)"] } }`.
 - Para um repositório que proíbe a coautoria do Claude, use `"attribution": { "commit": "", "pr": "" }` no `.claude/settings.json`.
 - Os agentes podem ler e copiar o `.env`, mas nunca imprimem os valores nem o commitam.
+
+### Padrão de estilo de código
+
+`npx ai-sync --format` instala a regra `format-standard`, que traz o estilo de código obrigatório para JavaScript e TypeScript: identificadores em inglês, exports no final do arquivo com um símbolo por arquivo, tipos em arquivos próprios, imports pelo apelido `@/`, formatação (sem ponto e vírgula, aspas duplas, recuo de 4 espaços e linhas de até 100 caracteres) e as opções extras do TypeScript. Os devs, o executor e o dev-doc (nos exemplos de código) seguem a regra e o revisor a cobra.
+
+Ela instala só a regra, nunca arquivos de configuração do Prettier, do oxlint nem do TypeScript: a regra descreve a configuração esperada. O gancho de formatação do kit só usa o Prettier se o projeto tiver configuração dele. Funciona com `--profile` e com as demais opções.
+
+A escolha fica guardada em `.claude/claude-kit.lock.json` e vale nas próximas sincronizações sem repetir a opção. Só `--no-format` a desliga: retira a regra se você não a editou e, se editou, mantém a regra com um aviso. Apagar o `.claude/claude-kit.lock.json` faz perder a escolha guardada. O padrão só vale para JavaScript e TypeScript: em outro tipo de projeto a regra é instalada, mas não tem efeito.
 
 ### Gancho de formatação
 
