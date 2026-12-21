@@ -221,7 +221,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: conteúdo com `node --test`. Deve falhar primeiro "devs que escrevem código, executor e reviewer citam a regra format-standard quando instalada".
 - Gate: `node --test tests/agents.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: em-andamento (em correção: o reviewer bloqueou porque o teste não cobre a obrigação de seguir e cobrar a regra, CA-21 e CA-22; commit anterior a4085d9)
+- Status: feita (commits a4085d9 e 19cba4b; a correção do bloqueio do reviewer faz o teste exigir também seguir e cobrar a regra; com as mutações do reviewer o teste 16 falha e os outros 17 passam; lint ok; suíte 906 passando e 0 falhando; aprovação final com o reviewer)
 
 ### T6 [P] Nota de mudança minor
 
