@@ -207,7 +207,7 @@ O projeto não tem typecheck, build nem formatador (JavaScript sem compilação)
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit fe8094e; lint ok; suíte 884 passando e 0 falhando; o README segue o contrato da T7 e será conferido com a saída final depois do commit da T7)
 
 ### T5 [P] Agentes que escrevem e revisam código seguem e cobram a regra de estilo
 
