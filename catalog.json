@@ -85,6 +85,9 @@
       "detect": {
         "dependencies": ["@reduxjs/toolkit"]
       }
+    },
+    "format": {
+      "description": "Padrão de estilo de código, ligado só pela opção --format (nunca detectado)."
     }
   },
   "agents": {
@@ -179,6 +182,11 @@
       "path": "rules/review-standard.md",
       "applies": ["all"],
       "description": "Como preparar e fazer revisão de código."
+    },
+    "format-standard": {
+      "path": "rules/format-standard.md",
+      "applies": ["format"],
+      "description": "Padrão de estilo de código para JavaScript e TypeScript, instalado só pela opção --format."
     },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
