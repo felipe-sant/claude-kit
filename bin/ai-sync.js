@@ -10,15 +10,17 @@ let target = process.cwd()
 let check = false
 let force = false
 let teams = null
+let format = false
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código (nomes em inglês, exports, imports e formatação), sem gravar arquivos de configuração.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
   else if (args[i] === '--no-teams') teams = false
+  else if (args[i] === '--format') format = true
   else if (args[i] === '--force') force = true
   else target = path.resolve(args[i])
 }
@@ -157,12 +159,25 @@ function detectStacks() {
     .map(([name]) => name)
 }
 
+const FORMAT_STACK = 'format'
+
 function autoConfig(stacks) {
   const result = {}
   for (const group of groups) {
     result[group] = Object.entries(catalog[group] || {})
       .filter(([, item]) => item.applies.includes('all') || item.applies.some((a) => stacks.includes(a)))
       .map(([name]) => name)
+  }
+  return result
+}
+
+function withFormatItems(base) {
+  const result = { ...base }
+  for (const group of groups) {
+    const names = Object.entries(catalog[group] || {})
+      .filter(([, item]) => item.applies.includes(FORMAT_STACK))
+      .map(([name]) => name)
+    result[group] = [...new Set([...(base[group] || []), ...names])]
   }
   return result
 }
@@ -177,9 +192,10 @@ if (profile) {
     process.exit(1)
   }
   config = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
+  if (format) config = withFormatItems(config)
 } else {
   detected = detectStacks()
-  config = autoConfig(detected)
+  config = autoConfig(format ? [...detected, FORMAT_STACK] : detected)
 }
 
 const crypto = require('crypto')
@@ -732,11 +748,12 @@ allowWorktrees()
 if (teams !== null) setTeams(teams)
 excludeLocalFiles()
 
+if (format) console.log('\nPadrão de estilo de código ligado (--format).')
 if (profile) {
   console.log(`\nPerfil "${profile}" aplicado em ${target} (sem detecção de stack)`)
 } else {
   console.log(`\nStacks detectadas: ${detected.length ? detected.join(', ') : 'nenhuma'}`)
-  if (detected.length === 0) console.log('Nenhuma stack reconhecida: foi aplicado só o que vale para qualquer projeto.')
+  if (detected.length === 0 && !format) console.log('Nenhuma stack reconhecida: foi aplicado só o que vale para qualquer projeto.')
   console.log(`Aplicado em ${target}`)
 }
 console.log('Para montar o time, abra o Claude e rode /team-setup')
