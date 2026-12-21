@@ -10,7 +10,8 @@ Vale sempre que mais de um agente ou sessão usa a mesma worktree. Eles comparti
 - Exceção, só ao fechar uma mesclagem em andamento (por exemplo, ao atualizar a branch com a principal e resolver conflitos): o git não aceita `git commit` com caminhos durante a mesclagem. Antes, confira com `git status` que a mesclagem está em andamento e com `git diff --cached --name-status` que só há conteúdo dela, sem arquivo de outro agente. Então commite sem informar caminhos (`git commit --no-edit` ou `git commit -m "<mensagem>"`) e confira o resultado com `git show --stat --name-status HEAD`. Se houver qualquer outra coisa preparada, peça ao dono que commite antes. Isso não libera `git add .`, `git add -A`, `git add -N`, `git add -u` nem `git commit -a`. Quando houver outros agentes na mesma pasta, prefira fazer a mesclagem em uma worktree própria da tarefa.
 - Antes de commitar, rode `git status --short`. Depois, `git show --stat --name-status HEAD` e confirme que só os seus arquivos entraram.
 - Se um arquivo de outro agente entrou no commit, não reescreva o histórico sozinho: avise o dev responsável e a orchestrator.
-- Nunca rode `git reset`, `git restore`, `git checkout -- .`, `git stash` nem `git clean` sem caminhos: isso mexe nos arquivos dos outros.
+- Nunca descarte nem guarde alterações da pasta inteira ou de arquivos de outros agentes: não rode `git reset`, `git restore`, `git checkout -- .`, `git stash` nem `git clean` sem caminhos, nem com o ponto (`.`) ou uma pasta como caminho. Isso mexe nos arquivos dos outros.
+- Permitido: desfazer a alteração não commitada de um arquivo seu pelo caminho exato, como `git restore caminho/arquivo.ts`. Antes, confira com `git status --short` que o arquivo é seu e não tem alteração de outro agente.
 
 ## Arquivo compartilhado
 
