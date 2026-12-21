@@ -191,6 +191,8 @@ test('devs que escrevem código, executor e reviewer citam a regra format-standa
   for (const name of tddCiters) {
     const text = body(name)
     assert.match(text, /`format-standard`/, `${name} deve citar a regra format-standard`)
+    const obligation = name === 'reviewer' ? /`format-standard`[^\n]*cobre-a/ : /`format-standard`[^\n]*siga-a/
+    assert.match(text, obligation, `${name} deve mandar ${name === 'reviewer' ? 'cobrar' : 'seguir'} a regra quando instalada`)
     assert.match(text, /`format-standard`[^\n]*\.claude\/rules\/[^\n]*(não a exija|não a cobre)/, `${name} deve dizer que sem a regra instalada ela não é exigida`)
   }
 })

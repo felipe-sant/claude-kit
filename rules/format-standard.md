@@ -38,5 +38,5 @@ Em arquivos JavaScript sem TypeScript valem só os itens gerais: inglês, format
 
 - Código novo: arquivo novo segue o padrão; código novo em arquivo antigo de outro estilo segue o estilo do arquivo; arquivo antigo não é reformatado. Continua proibido escrever comentários.
 - Instalada, esta regra vence a configuração de estilo do projeto nos itens que cobre, exceção ao `code-standard`; no resto vale a convenção do projeto.
-- A convenção exigida pelo framework vence, como o export nomeado em classes do NestJS e do AdonisJS.
+- A convenção da stack, exigida pelo framework, vence, como o export nomeado em classes do NestJS e do AdonisJS.
 - Complementa `react-organization-standard`, `typescript-standard`, `nestjs-standard`, `adonisjs-standard` e `code-standard`.
