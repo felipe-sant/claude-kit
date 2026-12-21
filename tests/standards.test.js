@@ -492,15 +492,34 @@ test('a stack format não tem detecção e a descrição cita --format', () => {
   assert.deepEqual(catalog.rules[FORMAT_RULE].applies, ['format'])
 })
 
+const formatRuleText = () => fs.readFileSync(path.join(h.repoRoot, catalog.rules[FORMAT_RULE].path), 'utf8')
+
 test('a regra de estilo de código traz o padrão pedido', () => {
-  const text = fs.readFileSync(path.join(h.repoRoot, catalog.rules[FORMAT_RULE].path), 'utf8')
   const required = [
     'inglês', 'export default', 'um único símbolo exportado por arquivo', 'import type', '@/', 'import * as',
     'Sem ponto e vírgula', 'aspas duplas', '4 espaços', '2 no `package.json`', '100 caracteres',
     'noUnusedLocals', 'noUnusedParameters', 'noImplicitReturns', 'noFallthroughCasesInSwitch',
     'noImplicitOverride', 'noUncheckedIndexedAccess', 'await', 'Prettier', 'oxlint',
-    'framework', 'vence', 'valem só os itens gerais', 'Código novo', 'comentários'
+    'valem só os itens gerais', 'Código novo', 'comentários'
   ]
+  const text = formatRuleText()
 
   for (const item of required) assert.ok(text.includes(item), item)
+})
+
+test('a regra de estilo de código vale só para JavaScript, TypeScript e o package.json', () => {
+  const header = formatRuleText().match(/^---\n([\s\S]*?)\n---\n/)[1]
+  const paths = [...header.matchAll(/^\s+- "(.+)"$/gm)].map((match) => match[1])
+
+  assert.deepEqual(paths, ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs', '**/package.json'])
+})
+
+test('a regra de estilo de código diz quem vence em cada conflito e o que vale para código novo e antigo', () => {
+  const text = formatRuleText()
+  const lines = text.split('\n')
+
+  assert.ok(text.includes('vence a configuração de estilo do projeto nos itens que cobre'))
+  assert.ok(text.includes('segue o estilo do arquivo'))
+  assert.ok(text.includes('arquivo antigo não é reformatado'))
+  assert.ok(lines.some((line) => /convenção da stack/.test(line) && /\bvence\b/.test(line) && /framework/.test(line)))
 })
