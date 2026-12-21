@@ -1,6 +1,6 @@
 # Opção para instalar um padrão de estilo de código obrigatório na sincronização
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/210-padrao-de-estilo-de-codigo
