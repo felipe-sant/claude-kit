@@ -634,3 +634,7 @@ test('os agentes citam as skills de backend, cada uma se estiver instalada', () 
 test('o reviewer não usa a auditoria de segurança no lugar da revisão da mudança', () => {
   assert.match(body('reviewer'), /`backend-security-audit`, se estiver instalada.*auditoria.*não para revisar uma mudança/)
 })
+
+test('o reviewer relata os testes da revisão de logs antes de descartar a worktree descartável', () => {
+  assert.match(body('reviewer'), /`log-error-review`.*Relate no relatório os testes que escreveu e só então descarte essa worktree.*exceção/)
+})
