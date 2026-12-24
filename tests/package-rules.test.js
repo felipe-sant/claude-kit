@@ -252,3 +252,45 @@ for (const [name, { paths, points, headline }] of Object.entries(CONTRACT)) {
     })
   }
 }
+
+const RECOGNITION = /Em pacote publicado \(alguma regra `package-\*-standard` instalada em `\.claude\/rules\/`\)/
+const REVIEW_TEXTS = { 'a skill de revisão': 'skills/code-review/SKILL.md', 'o revisor': 'agents/reviewer.md' }
+const DOCUMENTATION_SKILL = 'skills/documentation/SKILL.md'
+const REVIEW_THEMES = ['conteúdo publicado', 'dependências', 'proteção contra publicação acidental', 'versionamento', 'interface pública', 'tipos e formato de entrega', 'arquivos de terceiros', 'publicação']
+const BLOCKING = [
+  'mudança que quebra quem usa sem subir o número certo da versão ou sem aviso de obsoleto',
+  'ferramenta de desenvolvimento como dependência do consumidor',
+  'arquivo de terceiro sem licença',
+  'configuração interna ou segredo indo para o pacote',
+  'segredo de publicação no repositório'
+]
+const DOCUMENTED = ['como instalar', 'o que é exportado', 'as dependências de pares e as versões aceitas', 'o formato entregue', 'o histórico de mudanças', 'os avisos do que vai sair']
+
+function packageStep(file) {
+  const lines = fs.readFileSync(path.join(h.repoRoot, file), 'utf8').split('\n').filter((line) => RECOGNITION.test(line))
+  assert.equal(lines.length, 1, `${file} deve ter um passo de pacote publicado`)
+  return lines[0]
+}
+
+for (const [who, file] of Object.entries(REVIEW_TEXTS)) {
+  test(`${who} confere as regras de pacote só quando estão instaladas`, () => {
+    const step = packageStep(file)
+
+    assert.ok(step.includes(`confira a mudança contra as regras de pacote instaladas: ${REVIEW_THEMES.slice(0, -1).join(', ')} e ${REVIEW_THEMES.at(-1)}.`), step)
+    assert.match(step, /Sem essas regras, não as exija nem bloqueie por elas\./)
+  })
+
+  test(`${who} diz o que bloqueia nas regras de pacote`, () => {
+    const step = packageStep(file)
+    const blocking = step.slice(step.indexOf('Bloqueiam:'), step.indexOf('o resto segue a gravidade do achado'))
+
+    for (const item of BLOCKING) assert.ok(blocking.includes(item), item)
+  })
+}
+
+test('a skill de documentação pede os itens do pacote só quando as regras estão instaladas', () => {
+  const step = packageStep(DOCUMENTATION_SKILL)
+
+  for (const item of DOCUMENTED) assert.ok(step.includes(item), item)
+  assert.match(step, /Sem essas regras, o passo não vale\./)
+})
