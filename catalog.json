@@ -388,6 +388,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Domínio completo com acesso a banco: contrato, falso, real, testes de contrato e de acesso, módulo e documentação."
     },
+    "log-error-review": {
+      "path": "skills/log-error-review",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Revisão de logs e respostas de erro, provando por teste com valores marcados que nada sensível aparece."
+    },
     "nestjs-module": {
       "path": "stacks/nestjs/skills/nestjs-module",
       "applies": ["nestjs"],

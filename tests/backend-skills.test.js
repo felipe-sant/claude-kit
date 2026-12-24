@@ -23,6 +23,10 @@ const skills = {
   'database-domain': {
     cites: ['database-access-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'testing-standard'],
     says: [/contrato abstrato/, /mesma bateria/, /falsa e contra a real/, /sem login/, /outro dono/, /skill `schema-migration`/, /skill `nestjs-module`/]
+  },
+  'log-error-review': {
+    cites: ['observability-standard', 'api-standard', 'database-access-standard', 'security-standard'],
+    says: [/## O que nunca pode aparecer/, /senha/i, /token/i, /documento/i, /endereço do banco/, /pilha/, /sucesso/, /erro do cliente/, /erro inesperado/, /valores marcados/, /só se quem chamou pedir/]
   }
 }
 const names = Object.keys(skills)
