@@ -107,7 +107,7 @@ Comum a T1 até T5:
 - Depende de: T2 (commit) e pull request #238 mesclado
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-06, CA-12
 - Pronto quando: as etapas estão na ordem da tabela, a `nestjs-module` aponta para a skill nova e o gate passa.
-- Status: pendente
+- Status: feita (commit 508683f; vermelho antes: 16 falhas de 111; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ### T4: Skill de revisão de logs e erros
 
@@ -115,7 +115,7 @@ Comum a T1 até T5:
 - Depende de: T3 (commit)
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-05, CA-08, CA-12
 - Pronto quando: cada item da lista tem como provar por teste e o gate passa.
-- Status: pendente
+- Status: feita (commit ae7ec4c; vermelho antes: 14 falhas de 116; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ### T5: Skill de auditoria de segurança
 
@@ -123,7 +123,7 @@ Comum a T1 até T5:
 - Depende de: T4 (commit)
 - Atende: RN-01 a RN-04, RN-06, RN-07; CA-01 a CA-03, CA-05, CA-10 a CA-12
 - Pronto quando: as seis áreas, a verificação e o formato do achado estão na skill e o gate passa.
-- Status: pendente
+- Status: feita (commit d7a887f; vermelho antes: 14 falhas de 121; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ### T6: README e guia do repositório [P]
 
@@ -137,7 +137,7 @@ Comum a T1 até T5:
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit c474638; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ### T7: Nota de mudança [P]
 
@@ -151,7 +151,7 @@ Comum a T1 até T5:
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 27cb5e4; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ## Dúvidas
 
