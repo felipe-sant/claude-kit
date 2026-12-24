@@ -215,7 +215,7 @@ function isAutomaticRequest(requested) {
 }
 
 function automaticChoice(issues, branches, specPulls, openNumbers) {
-  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isNewClassification(issue) && isBuildReady(issue, specPulls)).sort(byOldest)
+  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isBuildReady(issue, specPulls)).sort(byOldest)
   if (build.length > 0) return choiceFor(build[0], specPulls)
   const queued = issues
     .filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls))

@@ -504,9 +504,10 @@ test('M classificada pelo agente antes desta entrega, sem a marca nova, fica par
   assert.equal(select([oldClassified], { requested: String(oldClassified.number) }).stage, 'spec')
 })
 
-test('M aprovada sem a marca nova não é retomada sozinha, mas o pedido manual a retoma', () => {
+test('M aprovada pelo dono é retomada sozinha mesmo sem a marca de classificação nova', () => {
   const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
-  const pulls = [specPull(approved.number)]
-  assert.equal(select([approved], { pulls }).prIssue, '')
-  assert.equal(select([approved], { requested: String(approved.number), pulls }).stage, 'build')
+  const result = select([approved], { pulls: [specPull(approved.number)] })
+  assert.equal(result.prIssue, approved.number)
+  assert.equal(result.stage, 'build')
+  assert.equal(select([approved], { requested: String(approved.number), pulls: [specPull(approved.number)] }).stage, 'build')
 })
