@@ -24,7 +24,8 @@
     "react-organization-standard",
     "style-standard",
     "frontend-testing-standard",
-    "accessibility-standard"
+    "accessibility-standard",
+    "web-guidance-standard"
   ],
   "skills": [
     "team-setup",
@@ -42,7 +43,8 @@
   ],
   "settings": [
     "base",
-    "hooks"
+    "hooks",
+    "web-guidance"
   ],
   "github": [
     "contributing",

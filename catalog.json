@@ -9,6 +9,12 @@
         "dependencies": ["react"]
       }
     },
+    "web": {
+      "description": "Projetos com telas para navegador (react-dom ou next).",
+      "detect": {
+        "dependencies": ["react-dom", "next"]
+      }
+    },
     "nestjs": {
       "description": "APIs NestJS.",
       "detect": {
@@ -271,6 +277,11 @@
       "applies": ["react"],
       "description": "Padrão de acessibilidade para telas."
     },
+    "web-guidance-standard": {
+      "path": "stacks/web/rules/web-guidance-standard.md",
+      "applies": ["web"],
+      "description": "Como usar os guias de tela do plugin Modern Web Guidance sem passar por cima do projeto."
+    },
     "nestjs-standard": {
       "path": "stacks/nestjs/rules/nestjs-standard.md",
       "applies": ["nestjs"],
@@ -482,6 +493,11 @@
     }
   },
   "settings": {
+    "web-guidance": {
+      "path": "templates/settings.web-guidance.json",
+      "applies": ["web"],
+      "description": "Plugin de guias de tela do Chrome, com a skill de extensões bloqueada."
+    },
     "base": {
       "path": "templates/settings.base.json",
       "applies": ["all"],

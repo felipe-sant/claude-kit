@@ -22,6 +22,16 @@ test('o .claude deste repositório está sincronizado com o perfil tooling', () 
   }
 })
 
+test('o repositório do kit não recebe plugin, bloqueio, arquivo de envio nem regra dos guias de tela', () => {
+  const settings = JSON.parse(h.read(h.repoRoot, '.claude/settings.json'))
+
+  assert.equal(settings.enabledPlugins, undefined)
+  assert.equal(settings.extraKnownMarketplaces, undefined)
+  assert.equal(settings.permissions?.deny, undefined)
+  assert.ok(!h.exists(h.repoRoot, '.mwgrc'))
+  assert.ok(!h.exists(h.repoRoot, '.claude/rules/web-guidance-standard.md'))
+})
+
 test('o hook de pre-commit roda o sync e adiciona o .claude ao commit', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'package.json'), 'utf8'))
   const hook = fs.readFileSync(path.join(h.repoRoot, '.githooks', 'pre-commit'), 'utf8')
