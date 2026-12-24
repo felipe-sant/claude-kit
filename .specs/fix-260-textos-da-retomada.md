@@ -1,6 +1,6 @@
 # Textos imprecisos e testes que faltam na retomada do agente de issues
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/260-textos-da-retomada
@@ -172,8 +172,8 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 
 Para o product-owner: nenhuma.
 
-Para o usuário (nenhuma impede a aprovação; sem resposta, vale a recomendação):
+Para o usuário: nenhuma em aberto. Ele aprovou a especificação em 2026-12-24, com todas as recomendações:
 
-- D-01: nos Textos 2 e 3, usar a frase condicional ou ler as etiquetas da issue para só falar de bloqueio quando ele existe? Recomendado: a condicional. Ela não precisa de dado novo e já é usada no caso do pull request fechado.
-- D-02: quando o próprio agente para por um bloqueio, o comentário já lista as etiquetas que precisam sair, e a frase condicional vem depois, repetindo o aviso. Aceitar a repetição? Recomendado: sim, é inofensiva e mantém um texto só.
-- D-03: no Texto 3, se a automação tentou retirar a aprovação e não conseguiu, o comentário usa outro texto, que também não fala de bloqueio. A issue não cita esse caso. Recomendado: deixar como está.
+- D-01: nos Textos 2 e 3, usar a frase condicional ou ler as etiquetas da issue para só falar de bloqueio quando ele existe? Recomendado: a condicional. Ela não precisa de dado novo e já é usada no caso do pull request fechado. Resposta: usar a frase condicional.
+- D-02: quando o próprio agente para por um bloqueio, o comentário já lista as etiquetas que precisam sair, e a frase condicional vem depois, repetindo o aviso. Aceitar a repetição? Recomendado: sim, é inofensiva e mantém um texto só. Resposta: aceitar a repetição.
+- D-03: no Texto 3, se a automação tentou retirar a aprovação e não conseguiu, o comentário usa outro texto, que também não fala de bloqueio. A issue não cita esse caso. Recomendado: deixar como está. Resposta: não mexer.
