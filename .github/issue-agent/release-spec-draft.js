@@ -1,6 +1,6 @@
-const { request, fetchAllPages, normalizePull, specPullsOf, sizeOf } = require('./select-issues')
+const { request, fetchAllPages, normalizePull, specPullsOf, confirmApproval, sizeOf } = require('./select-issues')
 const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
-const { SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL } = require('./issue-vocabulary')
+const { SPEC_ONLY_LABEL } = require('./issue-vocabulary')
 const { specFileOf, NOTE_FILE_PATTERN, SPEC_TITLE_SUFFIX, SPEC_NOTICE_OPENING, SPEC_GROUP_SIZE_LABEL } = require('./open-pull-request')
 
 const API_URL = 'https://api.github.com'
@@ -40,11 +40,15 @@ async function markReadyOrRestoreLabel({ repository, number, token, appToken, no
 
 async function releaseSpecDraft({ repository, number, token, appToken }) {
   const pull = await request(token, `${API_URL}/repos/${repository}/pulls/${number}`)
-  const [specPull] = specPullsOf([normalizePull(pull, repository)])
+  const normalized = normalizePull(pull, repository)
+  const [specPull] = specPullsOf([normalized])
   if (pull.state !== 'open' || !specPull) return 'O pull request não é um pull request de especificação aberto neste repositório.'
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${specPull.issueNumber}`)
   const labels = issue.labels.map((label) => label.name)
-  if (sizeOf({ labels }) !== SPEC_GROUP_SIZE_LABEL || !labels.includes(SPEC_APPROVED_LABEL)) return `A issue ${specPull.issueNumber} não é uma G com a especificação aprovada.`
+  const notApproved = `A issue ${specPull.issueNumber} não é uma G com a especificação aprovada.`
+  if (sizeOf({ labels }) !== SPEC_GROUP_SIZE_LABEL) return notApproved
+  const [confirmed] = specPullsOf([await confirmApproval(token, repository, normalized)])
+  if (!confirmed.approved) return notApproved
   const files = await fetchAllPages(token, `${API_URL}/repos/${repository}/pulls/${number}/files`)
   if (!files.some((file) => isDevelopment(file, specFileOf(specPull.branch)))) return 'O pull request ainda é só a especificação.'
   await updatePullRequest(appToken, repository, number, { title: pull.title.replace(SPEC_TITLE_SUFFIX, ''), body: removeSpecNotice(pull.body || '') })
