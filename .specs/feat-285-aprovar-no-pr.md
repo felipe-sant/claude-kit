@@ -1,6 +1,6 @@
 # Aprovar a especificação pela etiqueta no pull request, e não na issue
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/285-aprovar-no-pr
@@ -87,7 +87,7 @@ O prazo não muda: aprovada de novo no mesmo dia, a retomada sozinha só acontec
 | A issue perdeu a etiqueta "Spec Aprovada": o pull request não foi atualizado. | O pull request perdeu a etiqueta "Spec Aprovada": ele não foi atualizado. |
 | A issue N tem pull request de especificação aberto e está sem a etiqueta "Spec Aprovada". Se o código ainda não foi enviado a ele, aprove com a etiqueta; | A issue N tem pull request de especificação aberto, sem a etiqueta "Spec Aprovada" posta por uma pessoa. Se o código ainda não foi enviado a ele, aprove com a etiqueta no pull request; |
 
-**Guia do repositório (`.claude/CLAUDE.md`)**: editado à mão, só com a autorização do usuário (D-07).
+**Guia do repositório (`.claude/CLAUDE.md`)**: editado à mão, com a autorização do usuário (D-07).
 
 - Atual 1: `quando uma pessoa põe "Spec Aprovada" ou tira um bloqueio`
 - Proposto 1: `quando uma pessoa põe "Spec Aprovada" no pull request da especificação (com conflito, fica para o horário diário) ou tira um bloqueio da issue`
@@ -245,7 +245,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 
 ### T6: Guia do repositório e nota de mudança
 
-- O quê: aplicar os dois trechos do guia, se autorizados (D-07), e criar a nota vazia, como na #267 e na #274, porque nada disso vai no pacote.
+- O quê: aplicar os dois trechos do guia, autorizados na D-07, e criar a nota vazia, como na #267 e na #274, porque nada disso vai no pacote.
 - Onde: `.claude/CLAUDE.md`, `.changeset/feat-285-aprovar-no-pr.md`.
 - Depende de: T5.
 - Atende: critério de documentação da issue #285.
@@ -258,12 +258,12 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 
 Para o product-owner: nenhuma.
 
-Para o usuário:
+Do usuário: nenhuma em aberto. Ele aprovou a especificação em 24/12/2026 e aceitou as sete recomendações, conforme relatado pela orchestrator.
 
-- D-01: qual gatilho usar? **Recomendado: `pull_request`**, que já funciona aqui. A alternativa roda mesmo com conflito, mas exige você liberar um evento que o GitHub bloqueia por segurança em repositório público.
-- D-02: a etiqueta posta por robô deve ser ignorada também quando a fila é lida? Hoje o robô só não acorda a fila, mas a etiqueta dele valeria na conferência seguinte. **Recomendado: sim**, porque a issue diz que não conta. Custa uma chamada por pull request aprovado. Sem isso, saem o CA-06 e a parte de autoria da T1 e da T4.
-- D-03: a especificação mudada depois de aprovada deve perder a aprovação? **Recomendado: não**, manter o aviso de hoje. Retirar a cada envio atrapalharia o seu próprio ajuste e o trabalho do time na G.
-- D-04: a aprovação deve sair também do pull request fechado quando o Jerry para, e valer de novo se um pull request for reaberto com ela? **Recomendado: sim para as duas.** A primeira evita que uma tentativa que falhou volte aprovada; a segunda respeita quem reabriu.
-- D-05: na transição, reaprovar à mão ou criar um aviso automático? **Recomendado: à mão.** Em 24/12 não havia aprovação pendente.
-- D-06: na #284, se você pedir ao Jerry um ajuste em uma especificação já aprovada, a aprovação sai? **Recomendado: sim**, porque o texto novo é dele e você ainda não o leu. Se aceito, a regra entra na especificação da #284, não aqui.
-- D-07: autoriza os dois trechos propostos para o `.claude/CLAUDE.md`? **Recomendado: sim.** Sem eles, o guia continua sem dizer onde pôr a etiqueta.
+- D-01: qual gatilho usar? **Recomendado: `pull_request`**, que já funciona aqui. A alternativa roda mesmo com conflito, mas exige você liberar um evento que o GitHub bloqueia por segurança em repositório público. **Resposta: `pull_request`.**
+- D-02: a etiqueta posta por robô deve ser ignorada também quando a fila é lida? Hoje o robô só não acorda a fila, mas a etiqueta dele valeria na conferência seguinte. **Recomendado: sim**, porque a issue diz que não conta. Custa uma chamada por pull request aprovado. Sem isso, saem o CA-06 e a parte de autoria da T1 e da T4. **Resposta: sim, ignorar também na leitura da fila.**
+- D-03: a especificação mudada depois de aprovada deve perder a aprovação? **Recomendado: não**, manter o aviso de hoje. Retirar a cada envio atrapalharia o seu próprio ajuste e o trabalho do time na G. **Resposta: não perde a aprovação; fica o aviso de hoje.**
+- D-04: a aprovação deve sair também do pull request fechado quando o Jerry para, e valer de novo se um pull request for reaberto com ela? **Recomendado: sim para as duas.** A primeira evita que uma tentativa que falhou volte aprovada; a segunda respeita quem reabriu. **Resposta: sim para as duas.**
+- D-05: na transição, reaprovar à mão ou criar um aviso automático? **Recomendado: à mão.** Em 24/12 não havia aprovação pendente. **Resposta: à mão.**
+- D-06: na #284, se você pedir ao Jerry um ajuste em uma especificação já aprovada, a aprovação sai? **Recomendado: sim**, porque o texto novo é dele e você ainda não o leu. Se aceito, a regra entra na especificação da #284, não aqui. **Resposta: sim; a regra entra na especificação da #284.**
+- D-07: autoriza os dois trechos propostos para o `.claude/CLAUDE.md`? **Recomendado: sim.** Sem eles, o guia continua sem dizer onde pôr a etiqueta. **Resposta: sim, os dois trechos estão autorizados.**
