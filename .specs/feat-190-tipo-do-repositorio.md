@@ -1,6 +1,6 @@
 # Identificar o tipo do repositório, como pacote publicado
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/190-tipo-do-repositorio
