@@ -277,6 +277,14 @@ test('comentário da automação sem a marca de falha não é editado', () => {
   assert.equal(runEndWithPull({ comments: [old] }).edits.length, 0)
 })
 
+test('o aviso de falha antigo do Jerry também é resolvido quando sai um pull request', () => {
+  const jerry = failureComment(11, { user: { login: 'jerry-the-helper[bot]' } })
+  const { edits } = runEndWithPull({ comments: [jerry] })
+  assert.equal(edits.length, 1)
+  assert.equal(edits[0].url, 'https://api.github.com/repos/o/r/issues/comments/11')
+  assert.ok(edits[0].body.includes(RESOLVED_MARK))
+})
+
 test('os avisos de falha das páginas seguintes também são resolvidos', () => {
   const filler = Array.from({ length: 100 }, (_, index) => ({ id: 1000 + index, user: { login: 'alguem' }, body: 'oi' }))
   const { edits } = runEndWithPull({ comments: [...filler, failureComment(11)] })

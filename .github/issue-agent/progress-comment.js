@@ -1,7 +1,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
-const { fetchWithRetry } = require('./fetch-with-retry')
+const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
+const { RECOGNIZED_AUTHORS } = require('./issue-vocabulary')
 
 const API_URL = 'https://api.github.com'
 const COMMENT_ID_FILE = 'progress-comment-id'
@@ -9,7 +10,6 @@ const AGENT_COMMENTED_FILE = 'agent-commented'
 const REPORT_DATA_FILE = 'report-data.json'
 const FAILURE_MARK = '<!-- issue-agent-falha -->'
 const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
-const AUTOMATION_AUTHOR = 'github-actions[bot]'
 const PAGE_SIZE = 100
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
@@ -66,7 +66,7 @@ function shouldDeleteProgress(state) {
 
 function isUnresolvedFailure(comment) {
   const body = comment.body || ''
-  return comment.user?.login === AUTOMATION_AUTHOR && body.includes(FAILURE_MARK) && !body.includes(RESOLVED_MARK)
+  return RECOGNIZED_AUTHORS.includes(comment.user?.login) && body.includes(FAILURE_MARK) && !body.includes(RESOLVED_MARK)
 }
 
 function buildResolvedBody(body, pullRequestUrl) {
@@ -83,32 +83,20 @@ async function listComments(url) {
 }
 
 async function resolveEarlierFailures(pullRequestUrl) {
-  const issueCommentsUrl = `${commentsUrl()}/${process.env.PR_ISSUE}/comments`
   let comments
   try {
-    comments = await listComments(issueCommentsUrl)
+    comments = await listComments(`${commentsUrl()}/${process.env.PR_ISSUE}/comments`)
   } catch (error) {
     console.log(`::warning::${error.message}`)
     return
   }
   for (const comment of comments.filter(isUnresolvedFailure)) {
     try {
-      await request(process.env.GITHUB_TOKEN, `${commentsUrl()}/comments/${comment.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ body: buildResolvedBody(comment.body, pullRequestUrl) })
-      })
+      await updateIssueComment(comment.id, buildResolvedBody(comment.body, pullRequestUrl))
     } catch (error) {
       console.log(`::warning::${error.message}`)
     }
   }
-}
-
-async function deleteComment(url) {
-  const response = await fetchWithRetry(url, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' }
-  })
-  if (!response.ok) throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.`)
 }
 
 function readFileOr(file, fallback) {
@@ -133,10 +121,8 @@ function commentsUrl() {
 }
 
 async function start() {
-  const created = await request(process.env.GITHUB_TOKEN, `${commentsUrl()}/${process.env.PR_ISSUE}/comments`, {
-    method: 'POST',
-    body: JSON.stringify({ body: buildStartMessage(runUrlFromEnv()) })
-  })
+  const created = await createIssueComment(process.env.PR_ISSUE, buildStartMessage(runUrlFromEnv()))
+  fs.mkdirSync(process.env.CHECK_DIR, { recursive: true })
   fs.writeFileSync(path.join(process.env.CHECK_DIR, COMMENT_ID_FILE), String(created.id))
 }
 
@@ -155,12 +141,9 @@ async function end() {
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
     ...readReportData(process.env.REPORT_DIR)
   }
-  const commentUrl = `${commentsUrl()}/comments/${fs.readFileSync(idFile, 'utf8').trim()}`
-  if (shouldDeleteProgress(state)) return deleteComment(commentUrl)
-  await request(process.env.GITHUB_TOKEN, commentUrl, {
-    method: 'PATCH',
-    body: JSON.stringify({ body: buildEndMessage(state) })
-  })
+  const commentId = fs.readFileSync(idFile, 'utf8').trim()
+  if (shouldDeleteProgress(state)) return deleteIssueComment(commentId)
+  await updateIssueComment(commentId, buildEndMessage(state))
   if (state.pullRequestUrl) await resolveEarlierFailures(state.pullRequestUrl)
 }
 

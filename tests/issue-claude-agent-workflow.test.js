@@ -50,7 +50,7 @@ test('a seleção roda no modo agent e expõe pr_issue e reason, sem a ação do
 
 test('o agente só roda quando há issue P para tratar', () => {
   const block = job('agent')
-  assert.match(block, /needs: select/)
+  assert.match(block, /needs: \[select, announce\]/)
   assert.match(block, /if: needs\.select\.outputs\.pr_issue != ''/)
 })
 
@@ -241,11 +241,12 @@ test('o token do aplicativo usa a ação oficial fixada por commit e só as perm
   assert.deepEqual(step.match(/permission-[a-z-]+/g).sort(), ['permission-contents', 'permission-pull-requests'])
 })
 
-test('o segredo do aplicativo não aparece fora do passo que gera o token', () => {
+test('o segredo do aplicativo não aparece fora dos passos que geram o token', () => {
   const block = job('publish')
-  const outside = block.replace(stepOf(block, 'Token do aplicativo'), '')
+  const outside = block.replace(stepOf(block, 'Token do aplicativo'), '').replace(stepOf(block, 'Token de issues'), '')
   assert.doesNotMatch(outside, /APP_PRIVATE_KEY|secrets\.APP_ID/)
   for (const name of ['select', 'agent']) assert.doesNotMatch(job(name), /APP_PRIVATE_KEY|secrets\.APP_ID|PR_OPEN_TOKEN/)
+  assert.doesNotMatch(job('announce').replace(stepOf(job('announce'), 'Token de issues'), ''), /APP_PRIVATE_KEY|secrets\.APP_ID/)
 })
 
 test('o agente nunca recebe a leitura de arquivo para publicar e o passo de abertura não interpola texto', () => {
@@ -350,14 +351,44 @@ test('só a saída redigida é publicada como artefato, por 7 dias, e a saída c
   assert.doesNotMatch(text, /show_full_output/)
 })
 
-test('o acompanhamento começa depois da foto de antes e antes da ação, pelo token do workflow', () => {
-  const block = job('agent')
+test('o acompanhamento começa no anúncio, antes do agente, pelo token de issues e pelo token do workflow', () => {
+  const block = job('announce')
   const step = stepOf(block, 'Início do acompanhamento')
-  assert.ok(block.indexOf('name: Foto de antes') < block.indexOf('name: Início do acompanhamento'))
-  assert.ok(block.indexOf('name: Início do acompanhamento') < block.indexOf('id: claude'))
+  assert.match(block, /needs: select/)
+  assert.doesNotMatch(job('agent'), /Início do acompanhamento/)
   assert.match(step, /node \.github\/issue-agent\/progress-comment\.js start$/m)
   assert.match(step, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
+  assert.match(step, /ISSUE_COMMENT_TOKEN: \$\{\{ steps\.issues-token\.outputs\.token \}\}/)
   assert.match(step, /CHECK_DIR: \$\{\{ runner\.temp \}\}\/issue-check/)
+})
+
+test('o anúncio gera o token de issues em passo próprio, tolerante a falha, só com permissão de issues', () => {
+  const block = job('announce')
+  const step = stepOf(block, 'Token de issues')
+  assert.match(block, /permissions:\n\s+contents: read\n\s+issues: write\n/)
+  assert.match(step, /uses: actions\/create-github-app-token@[0-9a-f]{40}$/m)
+  assert.match(step, /continue-on-error: true/)
+  assert.deepEqual(step.match(/permission-[a-z-]+/g), ['permission-issues'])
+  assert.ok(block.indexOf('id: issues-token') < block.indexOf('id: progress'))
+})
+
+test('a chave do aplicativo fica só no anúncio e na publicação, nunca no agente', () => {
+  assert.doesNotMatch(job('agent'), /APP_PRIVATE_KEY|secrets\.APP_ID|ISSUE_COMMENT_TOKEN/)
+  assert.match(job('announce'), /private-key: \$\{\{ secrets\.APP_PRIVATE_KEY \}\}/)
+})
+
+test('o agente roda mesmo que o anúncio falhe, só não quando cancelado', () => {
+  const block = job('agent')
+  assert.match(block, /if: needs\.select\.outputs\.pr_issue != '' && !cancelled\(\)/)
+})
+
+test('o token de issues da publicação roda sempre, tolerante a falha, só com permissão de issues', () => {
+  const block = job('publish')
+  const step = stepOf(block, 'Token de issues')
+  assert.match(step, /if: always\(\)/)
+  assert.match(step, /continue-on-error: true/)
+  assert.deepEqual(step.match(/permission-[a-z-]+/g), ['permission-issues'])
+  assert.match(stepOf(block, 'Fim do acompanhamento'), /ISSUE_COMMENT_TOKEN: \$\{\{ steps\.issues-token\.outputs\.token \}\}/)
 })
 
 test('o acompanhamento termina no último passo, sempre, atualizando o mesmo comentário com o resultado da execução', () => {
@@ -399,7 +430,7 @@ const agentHeader = () => job('agent').slice(0, job('agent').indexOf('    steps:
 
 test('a etapa de publicação depende do agente e roda mesmo quando ele falha', () => {
   const block = job('publish')
-  assert.match(block, /^\s+needs: \[select, agent\]$/m)
+  assert.match(block, /^\s+needs: \[select, announce, agent\]$/m)
   assert.match(block, /^\s+if: always\(\) && needs\.select\.outputs\.pr_issue != ''$/m)
 })
 
@@ -419,10 +450,10 @@ test('os fatos de antes saem de passos anteriores ao agente', () => {
   for (const output of ['main', 'labels', 'marks', 'agent_comments', 'agent_pulls', 'branches']) {
     assert.ok(header.includes(`${output}: \${{ steps.before.outputs.${output} }}`), output)
   }
-  assert.ok(header.includes('progress_comment_id: ${{ steps.progress.outputs.comment_id }}'))
   assert.ok(header.includes('outcome: ${{ steps.claude.outcome }}'))
+  assert.ok(job('announce').includes('progress_comment_id: ${{ steps.progress.outputs.comment_id }}'))
   const block = job('agent')
-  for (const id of ['id: before', 'id: progress']) assert.ok(block.indexOf(id) !== -1 && block.indexOf(id) < block.indexOf('id: claude'), id)
+  assert.ok(block.indexOf('id: before') !== -1 && block.indexOf('id: before') < block.indexOf('id: claude'), 'id: before')
 })
 
 test('o agente empacota o trabalho depois de rodar e o guarda por um dia', () => {

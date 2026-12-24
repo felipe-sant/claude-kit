@@ -41,10 +41,49 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REQUESTED_ISSUE: ${{ inputs.issue }}
 
-  agent:
-    name: Agente
+  announce:
+    name: Anúncio
     needs: select
     if: needs.select.outputs.pr_issue != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      progress_comment_id: ${{ steps.progress.outputs.comment_id }}
+    env:
+      PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Token de issues
+        id: issues-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Início do acompanhamento
+        id: progress
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_COMMENT_TOKEN: ${{ steps.issues-token.outputs.token }}
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+        run: |
+          node .github/issue-agent/progress-comment.js start
+          if [ -f "$CHECK_DIR/progress-comment-id" ]; then
+            echo "comment_id=$(cat "$CHECK_DIR/progress-comment-id")" >> "$GITHUB_OUTPUT"
+          fi
+
+  agent:
+    name: Agente
+    needs: [select, announce]
+    if: needs.select.outputs.pr_issue != '' && !cancelled()
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,7 +97,6 @@ jobs:
       agent_comments: ${{ steps.before.outputs.agent_comments }}
       agent_pulls: ${{ steps.before.outputs.agent_pulls }}
       branches: ${{ steps.before.outputs.branches }}
-      progress_comment_id: ${{ steps.progress.outputs.comment_id }}
       outcome: ${{ steps.claude.outcome }}
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
@@ -101,16 +139,6 @@ jobs:
             cat "$CHECK_DIR/branches-$PR_ISSUE"
             echo "BRANCHES_END"
           } >> "$GITHUB_OUTPUT"
-      - name: Início do acompanhamento
-        id: progress
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CHECK_DIR: ${{ runner.temp }}/issue-check
-        run: |
-          node .github/issue-agent/progress-comment.js start
-          if [ -f "$CHECK_DIR/progress-comment-id" ]; then
-            echo "comment_id=$(cat "$CHECK_DIR/progress-comment-id")" >> "$GITHUB_OUTPUT"
-          fi
       - name: Contexto filtrado da issue
         run: node .github/issue-agent/issue-context.js "$CONTEXT_DIR" "$PR_ISSUE"
         env:
@@ -183,7 +211,7 @@ jobs:
 
   publish:
     name: Publicação
-    needs: [select, agent]
+    needs: [select, announce, agent]
     if: always() && needs.select.outputs.pr_issue != ''
     runs-on: ubuntu-latest
     permissions:
@@ -203,6 +231,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Id do acompanhamento
+        if: always()
+        env:
+          PROGRESS_COMMENT_ID: ${{ needs.announce.outputs.progress_comment_id }}
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+        run: |
+          mkdir -p "$CHECK_DIR"
+          if [ -n "$PROGRESS_COMMENT_ID" ]; then
+            printf '%s' "$PROGRESS_COMMENT_ID" > "$CHECK_DIR/progress-comment-id"
+          fi
       - name: Fatos de antes
         if: needs.agent.outputs.main != ''
         env:
@@ -212,7 +250,6 @@ jobs:
           BEFORE_AGENT_COMMENTS: ${{ needs.agent.outputs.agent_comments }}
           BEFORE_AGENT_PULLS: ${{ needs.agent.outputs.agent_pulls }}
           BEFORE_BRANCHES: ${{ needs.agent.outputs.branches }}
-          PROGRESS_COMMENT_ID: ${{ needs.agent.outputs.progress_comment_id }}
           CHECK_DIR: ${{ runner.temp }}/issue-check
         run: |
           mkdir -p "$CHECK_DIR"
@@ -222,15 +259,21 @@ jobs:
           printf '%s\n' "$BEFORE_AGENT_COMMENTS" > "$CHECK_DIR/agent-comments"
           printf '%s\n' "$BEFORE_AGENT_PULLS" > "$CHECK_DIR/agent-pulls"
           printf '%s\n' "$BEFORE_BRANCHES" | sed '/^$/d' > "$CHECK_DIR/branches-$PR_ISSUE"
-          if [ -n "$PROGRESS_COMMENT_ID" ]; then
-            printf '%s' "$PROGRESS_COMMENT_ID" > "$CHECK_DIR/progress-comment-id"
-          fi
       - name: Pacote do agente
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: pacote-do-agente
           path: ${{ runner.temp }}/issue-publish
+      - name: Token de issues
+        id: issues-token
+        if: always()
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-issues: write
       - name: Token do aplicativo
         id: app-token
         if: needs.agent.outputs.outcome == 'success'
@@ -336,6 +379,7 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_COMMENT_TOKEN: ${{ steps.issues-token.outputs.token }}
           CHECK_DIR: ${{ runner.temp }}/issue-check
           REPORT_DIR: ${{ runner.temp }}/issue-publish
           AGENT_OUTCOME: ${{ needs.agent.outputs.outcome }}
