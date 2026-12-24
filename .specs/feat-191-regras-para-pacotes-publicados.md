@@ -1,6 +1,6 @@
 # Regras para repositórios que são pacotes publicados
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/191-regras-para-pacotes-publicados
