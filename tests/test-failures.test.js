@@ -7,7 +7,7 @@ const h = require('./helpers')
 
 afterEach(h.cleanup)
 
-const OUTPUT_LIMIT = 30000
+const OUTPUT_LIMIT = 10000
 const script = path.join(h.repoRoot, 'scripts', 'test-failures.js')
 
 const passing = (name) => `require('node:test').test('${name}', () => {})\n`
@@ -107,6 +107,13 @@ test('arquivo que quebra ao carregar aparece como falha com o erro', () => {
   assert.match(stdout, /SyntaxError/)
 })
 
+test('arquivo que pede um módulo que ainda não existe aparece como falha com o nome dele', () => {
+  const root = project({ 'tests/a.test.js': "const soma = require('../lib/soma-que-nao-existe')\n" })
+  const { status, stdout } = runFailures(root, ['tests/a.test.js'])
+  assert.equal(status, 1)
+  assert.match(stdout, /Cannot find module '\.\.\/lib\/soma-que-nao-existe'/)
+})
+
 const WITHOUT_TESTS = {
   vazio: 'const x = 1\n',
   'sai antes de registrar': 'process.exit(0)\n',
@@ -176,7 +183,9 @@ for (let index = 0; index < 200; index += 1) {
   assert.equal(status, 1)
   assert.ok(output.length < OUTPUT_LIMIT, `saída com ${output.length} caracteres`)
   assert.match(output, /0 passaram, 200 falharam/)
-  assert.match(output, /Mais 185 falhas não mostradas/)
+  const shown = output.match(/^\d+\. caso /gm).length
+  assert.ok(shown >= 5, `só ${shown} falhas mostradas`)
+  assert.match(output, new RegExp(`Mais ${200 - shown} falhas não mostradas`))
 })
 
 test('mensagens com muitas linhas também cabem no limite e a sobra é contada', () => {

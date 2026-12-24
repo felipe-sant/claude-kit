@@ -4,10 +4,10 @@ const util = require('node:util')
 const { run } = require('node:test')
 
 const MAX_FAILURES = 15
-const OUTPUT_BUDGET = 24000
+const OUTPUT_BUDGET = 8000
 const NAME_LIMIT = 200
-const MESSAGE_LIMIT = 700
-const VALUE_LIMIT = 250
+const MESSAGE_LIMIT = 500
+const VALUE_LIMIT = 200
 const STDERR_LIMIT = 4000
 const NO_TESTS = 'O arquivo não rodou nenhum teste até o fim: está vazio, só tem testes pulados ou encerrou o processo antes da hora.'
 
