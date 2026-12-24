@@ -13,7 +13,7 @@ Vale para toda ação de backend que grava dados, dispara avisos ou chama outros
 
 **Simultaneidade**
 - "Verificar e depois gravar" precisa ser seguro quando duas requisições, ou duas cópias da aplicação, fazem o mesmo ao mesmo tempo. Garanta isso no banco (restrição de unicidade, atualização condicional, trava de linha, versão do registro), nunca só com uma conferência no código antes de gravar.
-- A conferência e a gravação ficam na mesma transação, e a falha por conflito vira uma resposta clara (por exemplo, 409), não um erro interno.
+- A conferência e a gravação ficam na mesma transação ou numa única operação atômica, e a falha por conflito vira uma resposta clara (por exemplo, 409), não um erro interno.
 
 **Repetição**
 - Ação que pode ser repetida (duplo clique, nova tentativa do cliente, mensagem entregue duas vezes) não duplica o resultado. Use uma chave de idempotência enviada pelo cliente ou uma chave natural única, e devolva o resultado da primeira execução.
