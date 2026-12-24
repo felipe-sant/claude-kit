@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const h = require('./helpers')
 
-const { selectAgent, extractDependencies, normalizeIssue } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
+const { selectAgent, extractDependencies, normalizeIssue, ISSUES_QUERY } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
 
 let counter = 0
 function issue(overrides = {}) {
@@ -542,7 +542,7 @@ test('a marca nova vale pelo autor que o GraphQL devolve como app, e não por um
     authorAssociation: 'OWNER',
     assignees: { totalCount: 0 },
     labels: { nodes: [{ name: 'Size: M' }] },
-    closedByPullRequestsReferences: { totalCount: 0 },
+    closedByPullRequestsReferences: { totalCount: 0, nodes: [] },
     body: '',
     comments: { nodes: [{ body: newClassificationComment.body, author: { login: 'claude', resourcePath } }] }
   })
@@ -743,4 +743,69 @@ test('M aprovada com parada marcada é retomada depois das que ainda não foram 
   const untried = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   const result = select([failed, untried], { pulls: [specPull(failed.number), specPull(untried.number)] })
   assert.equal(result.prIssue, untried.number)
+})
+
+const SPEC_MARK = `<!-- jerry-spec-commit: ${'a'.repeat(40)} -->`
+
+function linkedNode(number, overrides = {}) {
+  return { merged: false, isCrossRepository: false, headRefName: `feat/${number}-especificacao`, body: `${SPEC_MARK}\nCloses #${number}`, labels: { nodes: [{ name: 'Spec' }] }, ...overrides }
+}
+
+function linkedIssue(labels, nodes, totalCount = nodes.length) {
+  const number = 190
+  return normalizeIssue({
+    number,
+    createdAt: '2025-01-01T00:00:00Z',
+    authorAssociation: 'OWNER',
+    assignees: { totalCount: 0 },
+    labels: { nodes: labels.map((name) => ({ name })) },
+    closedByPullRequestsReferences: { totalCount, nodes },
+    body: '',
+    comments: { nodes: [{ body: newClassificationComment.body, author: { login: 'claude', resourcePath: '/apps/claude' } }] }
+  })
+}
+
+const APPROVED_MEDIUM = ['Size: M', 'Spec Aprovada']
+
+const LINKS_OF_THE_SPEC = [
+  ['feita pela publicação', linkedNode(190)],
+  ['feita à mão em um pull request antigo', linkedNode(190, { body: `${SPEC_MARK}\nIssue: #190` })]
+]
+
+for (const [name, node] of LINKS_OF_THE_SPEC) {
+  test(`M aprovada é retomada com a ligação ${name}, na fila e no pedido manual`, () => {
+    const target = linkedIssue(APPROVED_MEDIUM, [node])
+    for (const requested of [null, '190']) {
+      const result = select([target], { pulls: [specPull(190)], requested })
+      assert.equal(result.stage, 'build', result.reason)
+      assert.equal(result.specPull, 1190)
+    }
+  })
+}
+
+test('especificação fechada sem merge não prende a issue: ela volta à fila', () => {
+  const result = select([linkedIssue(['Size: M'], [linkedNode(190)])])
+  assert.equal(result.stage, 'spec', result.reason)
+})
+
+const LINKS_THAT_STILL_COUNT = [
+  ['mesclado', { merged: true }],
+  ['de outro repositório', { isCrossRepository: true }],
+  ['de branch de outra issue', { headRefName: 'feat/1900-especificacao' }],
+  ['sem a etiqueta de especificação', { labels: { nodes: [] } }],
+  ['que já não é só a especificação', { body: 'Closes #190' }]
+]
+
+for (const [name, overrides] of LINKS_THAT_STILL_COUNT) {
+  test(`pull request ligado ${name} continua tirando a issue da fila`, () => {
+    assert.equal(linkedIssue(['Size: M'], [linkedNode(190, overrides)]).linkedPullRequests, 1)
+  })
+}
+
+test('ligação que não veio na lista continua contando', () => {
+  assert.equal(linkedIssue(['Size: M'], [linkedNode(190)], 3).linkedPullRequests, 2)
+})
+
+test('a consulta pede o que identifica o pull request da especificação ligado à issue', () => {
+  assert.match(ISSUES_QUERY, /closedByPullRequestsReferences\(first: 10, includeClosedPrs: true\) \{ totalCount nodes \{ merged isCrossRepository headRefName body labels\(first: 20\) \{ nodes \{ name \} \} \} \}/)
 })

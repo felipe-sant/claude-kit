@@ -128,8 +128,8 @@ test('recusa vínculo que fecha issue por URL completa ou por repositório', () 
   }
 })
 
-test('aceita GH-n depois de palavra de fechamento, que o GitHub não usa para fechar issue', () => {
-  assert.equal(validateDescription(`${validDescription}\nresolves GH-3`), '')
+test('recusa GH-n de outra issue depois de palavra de fechamento', () => {
+  assert.notEqual(validateDescription(`${validDescription}\nresolves GH-3`), '')
 })
 
 const { createPullRequest } = require(scriptPath)
@@ -387,15 +387,40 @@ test('na continuação, a linha do vínculo da própria issue é retirada e o co
   assert.equal(closingLines(JSON.parse(updates[0].body).body), 1)
 })
 
-test('na especificação, a linha do vínculo da própria issue é retirada e o corpo não leva vínculo', async () => {
+test('na especificação, a linha do vínculo da própria issue é retirada e o corpo leva um vínculo só', async () => {
   const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'], body: `${validDescription}\n\nCloses #95` })
   const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
   assert.equal(result.outcome, null)
-  assert.equal(closingLines(JSON.parse(result.created[0].body).body), 0)
+  assert.equal(closingLines(JSON.parse(result.created[0].body).body), 1)
 })
 
+const OWN_CLOSING_FORMS = [
+  ['com o nome do repositório', 'Closes dono/repo#95'],
+  ['com o endereço completo', 'Fixes https://github.com/dono/repo/issues/95'],
+  ['como item de lista', '- Closes #95'],
+  ['como item numerado', '1. Closes #95'],
+  ['em negrito', '**Closes #95**'],
+  ['com ponto final', 'Closes #95.'],
+  ['em negrito, com ponto final e item de lista', '* **Closes #95.**'],
+  ['na forma GH-N', 'Closes GH-95']
+]
+
+for (const [form, line] of OWN_CLOSING_FORMS) {
+  test(`o vínculo da própria issue ${form} é retirado e o pull request sai com um vínculo só`, async () => {
+    const result = await publish(buildPackage({ body: `${validDescription}\n\n${line}` }), {})
+    assert.equal(result.outcome, null)
+    const { body } = JSON.parse(result.created[0].body)
+    assert.equal(body.match(/\b(?:closes|fixes)\b/gi).length, 1)
+    assert.doesNotMatch(body, /GH-95|dono\/repo(?:#|\/issues\/)95/)
+  })
+}
+
 test('vínculo com outra issue ou no meio de uma frase continua recusado', async () => {
-  const refused = ['Closes #9', 'Closes #950', 'Closes #95\nCloses #1', 'Isto closes #95 de vez.', 'Closes #95.', '- Closes #95']
+  const refused = [
+    'Closes #9', 'Closes #950', 'Closes #95\nCloses #1', 'Isto closes #95 de vez.', '- Closes #9', '**Closes #1**', 'Closes #1.',
+    'Closes GH-240', 'Closes GH-950', 'Closes outro/repo#95', 'Closes dono/repo#96', 'Closes https://github.com/outro/repo/issues/95',
+    'Closes https://github.com/dono/repo/issues/950'
+  ]
   for (const text of refused) await assertRefused(buildPackage({ body: `${validDescription}\n${text}` }), /não pode fechar issue/)
 })
 
@@ -622,15 +647,15 @@ test('na fase de especificação aceita só M e G, e bloqueio recusa sempre', ()
   assert.notEqual(checkSize(['Size: M', 'Bloqueio: mudança que quebra'], 'spec'), '')
 })
 
-test('a especificação de uma M abre rascunho com etiqueta e sem fechar a issue', async () => {
+test('a especificação de uma M abre rascunho com etiqueta e ligado à issue', async () => {
   const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
   const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
   assert.equal(result.outcome, null)
   const payload = JSON.parse(result.created[0].body)
   assert.equal(payload.draft, true)
   assert.equal(payload.title, 'Feat :sparkles: [#95] Algo (só especificação)')
-  assert.doesNotMatch(payload.body, /Closes #95/)
-  assert.match(payload.body, /Issue: #95/)
+  assert.equal(payload.body.match(/^Closes #95$/gm).length, 1)
+  assert.doesNotMatch(payload.body, /Issue: #95/)
   const label = result.calls.find((call) => call.url.endsWith('/issues/1/labels'))
   assert.equal(label.method, 'POST')
   assert.deepEqual(JSON.parse(label.body), { labels: ['Spec'] })
@@ -644,6 +669,9 @@ test('o topo da especificação de uma M explica como aprovar, pedir ajuste e re
   assert.match(payload.body, /etiqueta "Spec Aprovada"/)
   assert.match(payload.body, /pedir ajuste/)
   assert.match(payload.body, /feche este pull request/)
+  assert.match(payload.body, /O agente de issues retoma a mudança/)
+  assert.match(payload.body, /mesclar só a especificação fecha a issue/)
+  assert.match(payload.body, /Só faça o merge depois que o código estiver neste pull request/)
   assert.doesNotMatch(payload.body, /segue com o time/)
 })
 
@@ -653,6 +681,8 @@ test('o topo da especificação de uma G também explica como o time continua e 
   const payload = JSON.parse(result.created[0].body)
   assert.match(payload.body, /segue com o time/)
   assert.match(payload.body, /tire este aviso do topo/)
+  assert.match(payload.body, /mesclar só a especificação fecha a issue/)
+  assert.doesNotMatch(payload.body, /O agente de issues retoma/)
 })
 
 test('a especificação não leva o aviso de sem revisão nem o de sem validação', async () => {
