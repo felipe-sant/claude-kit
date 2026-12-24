@@ -1,6 +1,6 @@
 # Padrões de API, contrato, observabilidade e segurança HTTP para backend, e testes de acesso em rota
 
-> Status: em-andamento
+> Status: implementada (aprovada pelo reviewer, sem achado em aberto)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/216-padrao-api-seguranca
@@ -172,7 +172,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Commit: `Feat :sparkles: [#227] Exige testes de quem não pode acessar em rota nova ou alterada`
 - Modelo: padrao
-- Status: feita (commit c81cae2, depois da atualização com a main no merge e346e9f, que trouxe o #230; teste de conteúdo escrito antes e visto falhar; gate: lint ok, 966 testes sem falha, check ok)
+- Status: feita (commit c81cae2, depois da atualização com a main no merge e346e9f, que trouxe o #230; testes escritos antes e vistos falhar: "o padrão de testes exige os testes de quem não pode acessar em rota nova ou alterada" e "as regras de observabilidade e de segurança HTTP apontam o como testar para as rotas só de teste..." falharam com `The input did not match the regular expression /## Rota nova ou alterada/`; gate: lint ok, 966 testes sem falha, check ok)
 
 ### T6 Catálogo e testes de instalação e conteúdo das regras novas
 
