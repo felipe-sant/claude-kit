@@ -12,9 +12,9 @@ const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json')
 const general = ['code-standard', 'testing-standard', 'security-standard', 'review-standard', 'commit-standard', 'git-standard', 'feedback-standard', 'pull-request-standard', 'issue-standard']
 const stackRules = {
   react: ['react-standard', 'style-standard', 'react-organization-standard', 'frontend-testing-standard', 'accessibility-standard'],
-  nestjs: ['nestjs-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard'],
-  laravel: ['laravel-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard'],
-  adonisjs: ['adonisjs-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard'],
+  nestjs: ['nestjs-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard'],
+  laravel: ['laravel-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard'],
+  adonisjs: ['adonisjs-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard'],
   typescript: ['typescript-standard'],
   'redux-toolkit': []
 }
@@ -73,7 +73,26 @@ test('projeto Laravel com pacote de idiomas recebe o padrão de tradução e o d
   const target = h.makeTarget({ 'composer.json': JSON.stringify({ require: { 'laravel/framework': '11', 'laravel-lang/lang': '15' } }) })
   sync(target)
 
-  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'i18n-standard'].sort())
+  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard', 'i18n-standard'].sort())
+})
+
+test('projeto com NestJS e Laravel recebe a regra de containers uma única vez', () => {
+  const target = h.makeTarget({
+    'api/package.json': projects.nestjs['package.json'],
+    'admin/composer.json': projects.laravel['composer.json']
+  })
+  sync(target)
+
+  const expected = [...new Set([...general, ...stackRules.nestjs, ...stackRules.laravel])].sort()
+  assert.deepEqual(rulesOf(target), expected)
+  assert.equal(rulesOf(target).filter((rule) => rule === 'container-standard').length, 1)
+})
+
+test('projeto React sem stack de backend não recebe a regra de containers', () => {
+  const target = h.makeTarget(projects.react)
+  sync(target)
+
+  assert.ok(!rulesOf(target).includes('container-standard'))
 })
 
 test('projeto sem biblioteca de tradução não recebe o padrão de tradução', () => {
@@ -522,4 +541,33 @@ test('a regra de estilo de código diz quem vence em cada conflito e o que vale 
   assert.ok(text.includes('segue o estilo do arquivo'))
   assert.ok(text.includes('arquivo antigo não é reformatado'))
   assert.ok(lines.some((line) => /convenção da stack/.test(line) && /\bvence\b/.test(line) && /framework/.test(line)))
+})
+
+const CONTAINER_RULE_PATH = 'rules/container-standard.md'
+
+const containerRuleText = () => fs.readFileSync(path.join(h.repoRoot, CONTAINER_RULE_PATH), 'utf8')
+
+test('a regra de containers traz o padrão pedido', () => {
+  const required = [
+    'várias etapas', 'versão fixada', 'sem privilégios', 'tamanho', 'antes e depois',
+    '--ignore-scripts', '--omit=dev', '--omit=optional', 'overrides', 'audit',
+    'service_completed_successfully', 'service_healthy', '127.0.0.1', 'curl', 'PID 1', 'if: always()',
+    'docker', 'docker-compose', 'labels: []', 'commit-message.prefix', 'update-types',
+    'alertas', 'volume nomeado', 'segura para URL', 'pelo nome'
+  ]
+  const text = containerRuleText()
+
+  for (const item of required) assert.ok(text.includes(item), item)
+})
+
+test('a regra de containers lista os arquivos a que se aplica, tem até 60 linhas e não traz blocos de código', () => {
+  const text = containerRuleText()
+  const header = text.match(/^---\n([\s\S]*?)\n---\n/)[1]
+
+  assert.match(header, /Dockerfile/)
+  assert.match(header, /compose/)
+  assert.match(header, /dependabot\.yml/)
+  assert.match(header, /workflows/)
+  assert.ok(text.split('\n').length <= 60)
+  assert.doesNotMatch(text, /```/)
 })

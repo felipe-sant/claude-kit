@@ -251,6 +251,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Ações repetidas, simultâneas e com efeito em outros serviços: gravação segura, idempotência, estado, avisos depois da gravação, filas e datas."
     },
+    "container-standard": {
+      "path": "rules/container-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Containers e entrega contínua para backend: imagem em etapas sem privilégios, compose com migração, CI que sobe o container e atualização automática de dependências."
+    },
     "typescript-standard": {
       "path": "stacks/typescript/rules/typescript-standard.md",
       "applies": ["typescript"],
