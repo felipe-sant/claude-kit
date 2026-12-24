@@ -303,6 +303,10 @@ function touchesWorkflows(files) {
   return files.some((file) => [file.filename, file.previousFilename].some((name) => name && name.startsWith(WORKFLOW_FOLDER)))
 }
 
+function markWorkflowRefusal() {
+  fs.writeFileSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE), 'yes\n')
+}
+
 function checkWorkflowFiles(files, runUrl) {
   if (!touchesWorkflows(files)) return ''
   return `A mudança mexe nas automações do GitHub, que a automação não consegue enviar. O trabalho está guardado no artefato ${ARTIFACT_NAME} da execução ${runUrl}, por ${ARTIFACT_DAYS} dias.`
@@ -561,7 +565,10 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
-  if (workflowProblem) throw new Refusal(workflowProblem)
+  if (workflowProblem) {
+    markWorkflowRefusal()
+    throw new Refusal(workflowProblem)
+  }
   const risks = branchRisks(changedFiles, imported)
   const pushedByApp = pushResumedBranch(token, imported, branch)
   const reviewed = wasReviewed(packageDir)
@@ -617,7 +624,7 @@ async function main() {
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
   if (workflowProblem) {
-    fs.writeFileSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE), 'yes\n')
+    markWorkflowRefusal()
     throw new Refusal(workflowProblem)
   }
   const risks = branchRisks(changedFiles, imported)

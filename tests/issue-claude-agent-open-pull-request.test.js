@@ -1305,3 +1305,31 @@ test('na especificação, menção e marca escritas na descrição saem neutrali
   assert.ok(!body.includes(forged))
   assert.equal(body.match(/<!-- jerry-spec-commit: [0-9a-f]{40} -->/g).length, 1)
 })
+
+test('na retomada recusada por mexer nas automações, a issue recebe o bloqueio de segurança e o mesmo comentário', async () => {
+  const context = continuationPackage({ work: { '.github/workflows/novo.yml': 'name: novo\n' } })
+  const before = remoteHead(context)
+  const result = await resume(context)
+  assert.match(result.outcome.message, /mexe nas automações do GitHub/)
+  assert.equal(remoteHead(context), before)
+  const { publishWorkflowRefusal } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
+  const posted = []
+  const fetchBefore = globalThis.fetch
+  const tokenBefore = process.env.ISSUE_COMMENT_TOKEN
+  globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'POST') posted.push({ url, body: JSON.parse(options.body) })
+    return { ok: true, status: options.method === 'POST' ? 201 : 200, json: async () => ({ id: 1, labels: APPROVED_LABELS.map((name) => ({ name })) }) }
+  }
+  try {
+    process.env.ISSUE_COMMENT_TOKEN = 'token-de-issues'
+    const published = await publishWorkflowRefusal({ issueNumber: 95, repository: 'dono/repo', token: 'token', link: 'https://github.com/dono/repo/actions/runs/42', checkDir: context.checkDir })
+    assert.equal(published, true)
+  } finally {
+    globalThis.fetch = fetchBefore
+    if (tokenBefore === undefined) delete process.env.ISSUE_COMMENT_TOKEN
+    else process.env.ISSUE_COMMENT_TOKEN = tokenBefore
+  }
+  assert.deepEqual(posted.find((call) => call.url.endsWith('/labels')).body, { labels: ['Bloqueio: segurança ou automação'] })
+  const comment = posted.find((call) => call.url.endsWith('/comments')).body.body
+  assert.match(comment, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
+})
