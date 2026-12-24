@@ -337,3 +337,17 @@ test('o passo do fim avisa sem revisão a partir do relatório do pacote', () =>
   assert.match(endBody('{"reviewed":false}'), /sem revisão/)
   assert.doesNotMatch(endBody('{"reviewed":true}'), /sem revisão/)
 })
+
+test('comando barrado que não é texto é ignorado e o acompanhamento é atualizado', () => {
+  const fs = require('node:fs')
+  const { readReportData } = require(scriptPath)
+  const dir = h.tempDir('relatorio')
+  fs.writeFileSync(path.join(dir, 'report-data.json'), JSON.stringify({ denied: [1, null, { a: 1 }, ['x'], 'Bash: git push'], limitReached: false }))
+  const data = readReportData(dir)
+  assert.deepEqual(data.denied, ['Bash: git push'])
+  const message = buildEndMessage({ ...base, agentOutcome: 'success', ...data })
+  assert.match(message, /1 comando foi barrado: `Bash: git push`/)
+  fs.writeFileSync(path.join(dir, 'report-data.json'), '{"denied":[1]}')
+  assert.match(buildEndMessage({ ...base, ...readReportData(dir) }), /terminou sem fazer nada/)
+  h.cleanup()
+})

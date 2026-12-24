@@ -283,7 +283,7 @@ test('a limpeza roda sempre depois da conferência e só apaga branch nova da is
   assert.match(step, /if: always\(\) && needs\.agent\.outputs\.main != ''/)
   assert.match(step, /branches-\$PR_ISSUE/)
   assert.match(step, /pulls\?state=open/)
-  assert.match(step, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/git\/refs\/heads\/\$branch"/)
+  assert.match(step, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/git\/refs\/heads\/\$encoded"/)
 })
 
 test('a foto das branches grava a saída da API antes de filtrar, para a falha da API derrubar o passo', () => {
@@ -386,9 +386,9 @@ test('o passo de abertura do pull request tem o id open e a conferência registr
 test('o registro do comentário do agente tem passo próprio, sempre, antes da conferência final', () => {
   const block = job('publish')
   const step = stepOf(block, 'Registro do comentário do agente')
-  assert.ok(block.indexOf('name: Abertura do pull request') < block.indexOf('name: Registro do comentário do agente'))
-  assert.ok(block.indexOf('name: Registro do comentário do agente') < block.indexOf('name: Conferência final'))
+  assert.ok(block.indexOf('name: Registro do comentário do agente') < block.indexOf('name: Abertura do pull request'))
   assert.match(step, /if: always\(\)/)
+  assert.match(step, /continue-on-error: true/)
   assert.match(step, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
   assert.match(step, /CHECK_DIR: \$\{\{ runner\.temp \}\}\/issue-check/)
   assert.match(step, /select\(\.user\.login == "claude\[bot\]"\)/)
@@ -457,7 +457,7 @@ test('sem os fatos de antes a limpeza não apaga branch nenhuma', () => {
 
 test('os passos da publicação seguem a ordem', () => {
   const block = job('publish')
-  const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Abertura do pull request', 'Registro do comentário do agente', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
+  const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Registro do comentário do agente', 'Abertura do pull request', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
   const positions = names.map((name) => block.indexOf(`- name: ${name}`))
   assert.ok(positions.every((position, index) => position > (positions[index - 1] ?? -1)), String(positions))
 })
@@ -470,4 +470,36 @@ test('o passo do agente desliga as tarefas em segundo plano, para esperar o revi
   const block = job('agent')
   const step = block.slice(block.indexOf('id: claude'), block.indexOf('name: Aviso de falha do agente'))
   assert.match(step, /env:\n\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"/)
+})
+
+test('a limpeza apaga a branch com o nome codificado e a barra preservada', () => {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const path = require('node:path')
+  const { spawnSync } = require('node:child_process')
+  const step = stepOf(job('publish'), 'Limpeza')
+  const script = step
+    .slice(step.indexOf('run: |\n') + 'run: |\n'.length)
+    .split('\n')
+    .map((line) => line.slice(10))
+    .join('\n')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'limpeza-'))
+  const log = path.join(dir, 'apagadas')
+  const gh = [
+    '#!/bin/sh',
+    'case "$*" in',
+    `  *"-X DELETE"*) echo "$4" >> "${log}" ;;`,
+    '  *pulls*) echo fix/95-aberta ;;',
+    "  *) printf 'main\\nfix/95-aberta\\nfix/95-a#b\\nfix/95-correção\\n' ;;",
+    'esac'
+  ].join('\n')
+  fs.writeFileSync(path.join(dir, 'gh'), gh, { mode: 0o755 })
+  fs.writeFileSync(path.join(dir, 'branches-95'), 'main\n')
+  const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHECK_DIR: dir, PR_ISSUE: '95', GITHUB_REPOSITORY: 'dono/repo' }
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['repos/dono/repo/git/refs/heads/fix/95-a%23b', 'repos/dono/repo/git/refs/heads/fix/95-corre%C3%A7%C3%A3o'])
+  fs.rmSync(dir, { recursive: true })
 })
