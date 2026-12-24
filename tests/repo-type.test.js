@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
+const PACKAGE_RULES = require('./package-rule-names')
 
 afterEach(h.cleanup)
 
@@ -614,16 +615,18 @@ test('o registro do próprio kit guarda o tipo pacote publicado', () => {
   assert.equal(realLock().options?.type, 'package')
 })
 
-test('com o catálogo real os três tipos instalam os mesmos arquivos e só o tipo guardado muda', () => {
-  const targets = ['app', 'package', 'service'].map((type) => {
+test('com o catálogo real só o pacote publicado instala as regras de pacote além do que os outros tipos recebem', () => {
+  const [app, published, service] = ['app', 'package', 'service'].map((type) => {
     const target = h.makeTarget()
     sync(h.repoRoot, target, '--type', type)
     assert.equal(lock(target).options.type, type)
     return lock(target).files
   })
+  const packageRuleFiles = PACKAGE_RULES.map((name) => `.claude/rules/${name}.md`)
 
-  assert.deepEqual(targets[1], targets[0])
-  assert.deepEqual(targets[2], targets[0])
+  assert.deepEqual(service, app)
+  assert.deepEqual(Object.keys(published).sort(), [...Object.keys(app), ...packageRuleFiles].sort())
+  for (const [file, entry] of Object.entries(app)) assert.deepEqual(published[file], entry, file)
 })
 
 test('com o catálogo real uma aplicação sem terminal não guarda opção nenhuma', () => {

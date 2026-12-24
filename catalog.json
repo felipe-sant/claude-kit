@@ -206,6 +206,46 @@
       "applies": ["format"],
       "description": "Padrão de estilo de código para JavaScript e TypeScript, instalado só pela opção --format."
     },
+    "package-content-standard": {
+      "path": "rules/package-content-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: lista explícita do que vai no pacote, nada de configuração interna e conferência antes de publicar."
+    },
+    "package-dependency-standard": {
+      "path": "rules/package-dependency-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: ferramentas de desenvolvimento fora do que o consumidor instala e dependências de pares com faixa de versões."
+    },
+    "package-publish-guard-standard": {
+      "path": "rules/package-publish-guard-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: marca que recusa a publicação enquanto o pacote não está pronto e quem pode tirá-la."
+    },
+    "package-versioning-standard": {
+      "path": "rules/package-versioning-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: o que conta como mudança que quebra, quando subir cada número da versão e como registrar o histórico."
+    },
+    "package-public-api-standard": {
+      "path": "rules/package-public-api-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: o que é exportado, como mudar sem quebrar e como avisar sobre o que vai sair."
+    },
+    "package-types-standard": {
+      "path": "rules/package-types-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: tipos gerados do código e formato do código publicado declarado em cada ponto de entrada."
+    },
+    "package-third-party-standard": {
+      "path": "rules/package-third-party-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: arquivo de terceiro só entra com a licença junto e compatível com a do pacote."
+    },
+    "package-release-standard": {
+      "path": "rules/package-release-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: quem publica, de onde, com qual verificação e sem segredo de publicação no repositório."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],

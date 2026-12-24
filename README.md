@@ -56,6 +56,8 @@ Regras (9 gerais e as de cada stack, incluindo a `i18n-standard`, de textos de i
 
 Projetos NestJS, Laravel e AdonisJS também recebem cinco regras de banco e de backend: `database-access-standard` (acesso por contrato, testes de contrato e banco em memória, migrações, conexão e erros sem dado vazado), `schema-migration-standard` (mudança de esquema em etapas, sem derrubar o sistema), `query-standard` (consultas seguras e previsíveis), `concurrency-standard` (ações repetidas, simultâneas e com efeito em outros serviços) e `container-standard` (imagem, migração, ambiente local, CI e atualização automática). Projetos sem essas stacks e os perfis escolhidos à mão não as recebem.
 
+Repositórios do tipo pacote publicado recebem também oito regras: `package-content-standard`, `package-dependency-standard`, `package-publish-guard-standard`, `package-versioning-standard`, `package-public-api-standard`, `package-types-standard`, `package-third-party-standard` e `package-release-standard` (veja [Tipo do repositório](#tipo-do-repositório)).
+
 Projetos de backend (NestJS, Laravel e AdonisJS) recebem também quatro regras para o código de servidor: `api-standard` (configuração validada, validação de entrada, formato único de erro, prefixo e versão das rotas e documentação), `api-contract-standard` (contrato REST: recursos, paginação, repetição segura e compatibilidade), `observability-standard` (log de requisição em JSON sem dado sensível e desligamento ordenado) e `http-security-standard` (cabeçalhos de segurança e CORS). Projetos de frontend, sem stack reconhecida e os perfis manuais não as recebem. Cada regra diz o que é obrigatório e o que é escolha do projeto, e como testar. O `testing-standard` passa a exigir, em toda rota nova ou alterada, os testes de quem não pode acessar: sem login, sem a permissão e com login de outro dono.
 
 Esses projetos recebem também cinco skills, que dizem em que ordem fazer e como provar: `schema-migration` (migração de banco em etapas, conferida no banco), `container-setup` (imagem, etapa de migração e ambiente local com banco), `database-domain` (domínio com banco, do contrato à documentação), `log-error-review` (revisão de logs e respostas de erro por teste) e `backend-security-audit` (auditoria de segurança somente leitura, só com achados verificados). Projetos sem essas stacks e os perfis escolhidos à mão não as recebem.
@@ -99,8 +101,10 @@ Além das tecnologias (as stacks), o `ai-sync` guarda o que o repositório é. C
 | Tipo | O que é | O que liga hoje |
 | --- | --- | --- |
 | `app` | Aplicação. É o padrão. | Nada. |
-| `package` | Pacote publicado. | Nada. As regras de pacote publicado virão depois. |
+| `package` | Pacote publicado. | `package-content-standard` (conteúdo publicado), `package-dependency-standard` (dependências), `package-publish-guard-standard` (proteção contra publicação acidental), `package-versioning-standard` (versionamento), `package-public-api-standard` (interface pública), `package-types-standard` (tipos e formato de entrega), `package-third-party-standard` (arquivos de terceiros) e `package-release-standard` (publicação). |
 | `service` | Serviço. | Nada. |
+
+Só o tipo `package` recebe essas oito regras, e nele a revisão de código e a skill de documentação as conferem. Pacote marcado como privado não é descoberto: informe o tipo com `--type package`. Para desligar as regras de pacote, rode com `--type app`: a regra que você editou é mantida e continua sendo cobrada até ser apagada.
 
 Agentes, regras e skills podem ser registrados para um tipo. Um item registrado só para tipos entra apenas nos repositórios desses tipos, mesmo que o perfil escolhido o liste. Um item registrado para uma stack e para um tipo entra quando qualquer um dos dois vale; com `--profile`, em que não há detecção de stack, ele também entra quando o perfil o lista.
 
