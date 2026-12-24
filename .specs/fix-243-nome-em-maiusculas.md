@@ -1,6 +1,6 @@
 # O sincronizador cria um segundo arquivo quando o existente só difere em maiúsculas
 
-> Status: em-revisao
+> Status: em-andamento (aprovada pelo usuário em 2026-12-24, com todas as recomendações)
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/243-nome-em-maiusculas
@@ -41,15 +41,13 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 
 ## Regras
 
-As marcadas com (*) dependem de uma decisão em "Dúvidas" e trazem a opção recomendada.
-
 - RN-01 (issue; pedido): uma variante única, sem o arquivo de nome exato, segue as mesmas regras do arquivo de nome igual, no nome real dela: igual ao do kit, passa a ser acompanhada; intacta desde a instalação, é atualizada; diferente, é preservada com aviso. O kit nunca cria o segundo arquivo nem muda o nome do existente.
 - RN-02 (pedido): vale para todos os arquivos que o kit entrega, do GitHub e do Claude.
 - RN-03 (pedido): o aviso cita o nome real do arquivo e o nome usado pelo kit. As listas do resultado mostram o nome real.
-- RN-04 (*) (usuário, a confirmar): com a opção de forçar, a variante única recebe o conteúdo do kit e mantém o próprio nome.
+- RN-04 (usuário, 2026-12-24): com a opção de forçar, a variante única recebe o conteúdo do kit e mantém o próprio nome.
 - RN-05 (pedido): com mais de uma variante e sem o nome exato, o kit não cria, não escolhe e não altera nenhuma, mesmo ao forçar. Avisa listando todas.
-- RN-06 (*) (usuário, a confirmar): com o nome exato e variantes juntos, o de nome exato segue como hoje e as variantes nunca são tocadas, mesmo ao forçar. A cada sincronização, um aviso diz que há dois, qual é o do kit e que o usuário deve ficar com um só.
-- RN-07 (*) (usuário, a confirmar): quando uma pasta do caminho é variante, o kit não cria a pasta paralela nem grava, altera ou remove nada dentro dela, mesmo ao forçar. Mostra um único aviso por pasta, pedindo para renomeá-la, e mantém o que já estava registrado. Se a pasta de nome exato também existir, ela segue como hoje, com o aviso de que há duas.
+- RN-06 (usuário, 2026-12-24): com o nome exato e variantes juntos, o de nome exato segue como hoje e as variantes nunca são tocadas, mesmo ao forçar. A cada sincronização, um aviso diz que há dois, qual é o do kit e que o usuário deve ficar com um só.
+- RN-07 (usuário, 2026-12-24): quando uma pasta do caminho é variante, o kit não cria a pasta paralela nem grava, altera ou remove nada dentro dela, mesmo ao forçar. Mostra um único aviso por pasta, pedindo para renomeá-la, e mantém o que já estava registrado. Se a pasta de nome exato também existir, ela segue como hoje, com o aviso de que há duas.
 - RN-08 (pedido): variante que é link para fora do projeto ou quebrado recebe o aviso de link de hoje e nada é gravado. Link para dentro segue as regras do arquivo.
 - RN-09 (pedido): item que saiu do catálogo só é removido se estiver igual ao que foi instalado, no nome real. Havendo o nome exato, só ele pode ser removido.
 - RN-10 (esta especificação): se o kit mudar só a caixa do nome de um item, o arquivo instalado continua acompanhado e não é removido como se tivesse saído do catálogo.
@@ -83,8 +81,10 @@ As marcadas com (*) dependem de uma decisão em "Dúvidas" e trazem a opção re
 
 - Fase 1 (paralelo): T1 [P] e T2 [P], do mesmo dev.
 - Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e uma sincronização em pasta temporária. O projeto não tem typecheck nem formatador.
-- **Encontro com a #242** (PR #271, ainda em revisão e sujeita a mudança). Recomendação: a #242 entra primeiro e esta branch é rebaseada nela, com o gate de fase rodado de novo. Pontos de contato:
-  - Decisão em `syncFiles`: primeiro resolver o nome real, depois comparar (exato ou ignorando a formatação). Variante só reformatada segue as RN-05 e RN-06 da #242; acrescentar um teste disso no rebase.
+- **Encontro com a #242** (PR #271): por junção, sem rebase. Esta branch já juntou a da #242 em d069a18 (commit de junção 0dff16b) e juntará de novo quando sair a correção da comparação de formatação, com o gate de fase rodado outra vez. O PR da #243 só abre depois do merge do #271.
+- Antes do merge da #243: conferência manual em uma pasta do Windows pelo WSL (decisão 4).
+- Pontos de contato com a #242:
+  - Decisão em `syncFiles`: primeiro resolver o nome real, depois comparar (exato ou ignorando a formatação). Variante só reformatada segue as RN-05 e RN-06 da #242; acrescentar um teste disso em T1.
   - Registro: a #242 acrescenta um campo à entrada; a #243 não muda o formato.
   - Laço de remoção: mudado pelas duas.
   - README: a #242 mexe em "Atualizar"; a #243, nos parágrafos dos arquivos do GitHub.
@@ -96,7 +96,7 @@ As marcadas com (*) dependem de uma decisão em "Dúvidas" e trazem a opção re
 - O quê: resolver o nome real de cada destino e usá-lo em toda decisão da sincronização.
 - Onde: `bin/ai-sync.js` (`syncFiles`, `leavesSyncedRoot`); novos `tests/name-case.test.js` e `tests/case-insensitive-fs.js`.
 - Dev: Dev Back.
-- Depende de: nada (o rebase na #242 está no plano).
+- Depende de: nada (a #242 já está nesta branch).
 - Reaproveita: `install`, `report`, `leavesSyncedRoot`, `LINK_WARNING`, `pruneEmptyDirs`; `tests/helpers.js`; `symlinksAllowed` de `tests/symlinks.test.js` como modelo de `skip`.
 - Detalhe técnico:
   - Uma função única lista cada pasta e resolve segmento a segmento, preferindo o nome exato. Em `.claude/...` começa depois de `.claude`; em `.github/...`, no próprio `.github`. Devolve o caminho real ou o impedimento (várias variantes, pasta variante, tipo trocado) e as variantes ao lado do nome exato.
@@ -124,16 +124,15 @@ As marcadas com (*) dependem de uma decisão em "Dúvidas" e trazem a opção re
 - Modelo: economico.
 - Status: pendente.
 
+## Decisões do usuário
+
+Aprovadas em 2026-12-24:
+
+1. Forçar com uma variante única: troca o conteúdo e mantém o nome (RN-04).
+2. Projeto que já tem os dois arquivos: o kit só avisa (RN-06).
+3. Pasta com outra caixa: o kit não grava nela e pede para renomear (RN-07).
+4. Conferência manual em uma pasta do Windows pelo WSL, antes do merge. A simulação dos testes não prova o comportamento do macOS.
+
 ## Dúvidas
 
-Product-owner: nenhuma.
-
-Usuário:
-
-1. **Forçar com uma variante única (RN-04).** Em A e B, perde-se o conteúdo do usuário, como o forçar já faz hoje com nome igual.
-   - A (recomendada): troca o conteúdo e mantém o nome. Não apaga nem renomeia, e já é o que ocorre em sistema que não diferencia.
-   - B: troca o nome e o conteúdo, removendo o arquivo antigo. É a leitura literal de "substituir o antigo" na issue e o motivo da etiqueta "Bloqueio: apagar arquivo".
-   - C: nunca toca na variante, só avisa.
-2. **Projeto que já tem os dois arquivos (RN-06).** Recomendado: só avisar. Alternativa: o kit retira sozinho a própria cópia, quando registrada e intacta; é uma remoção automática.
-3. **Pasta com outra caixa (RN-07).** Recomendado: não gravar e pedir para renomear. Alternativa: gravar dentro da pasta existente. Não foi verificado se o GitHub lê a pasta dele com outra caixa.
-4. **Conferência em sistema real que não diferencia maiúsculas.** A simulação não prova o comportamento do macOS. Opcionais, fora dos requisitos: conferência manual em uma pasta do Windows pelo WSL ou uma etapa com macOS no CI. Recomendado: a conferência manual, uma vez, antes da mesclagem.
+Nenhuma.
