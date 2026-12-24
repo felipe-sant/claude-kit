@@ -55,9 +55,15 @@ function makeCore({ items = [], stacks = {}, types, profiles = {}, version = '1.
 
   const catalog = { stacks, ...(types ? { types } : {}), agents: {}, rules: {}, skills: {}, settings: {}, github: {} }
   for (const item of items) {
-    const { group, name, applies = ['all'], target } = item
+    const { group, name, applies = ['all'], target, alternatives } = item
     const itemPath = itemPathFor(item)
-    catalog[group][name] = { path: itemPath, applies, description: `${name} de teste`, ...(target === undefined ? {} : { target }) }
+    catalog[group][name] = {
+      path: itemPath,
+      applies,
+      description: `${name} de teste`,
+      ...(target === undefined ? {} : { target }),
+      ...(alternatives === undefined ? {} : { alternatives })
+    }
     writeItemSource(core, item, itemPath)
   }
   write(path.join(core, 'catalog.json'), JSON.stringify(catalog, null, 2))
