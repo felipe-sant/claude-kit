@@ -49,6 +49,9 @@ const SPEC_NOTICE = [
 const SPEC_GROUP_NOTICE = '> Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "só especificação" e o "(só especificação)" do título, e marque como pronto para revisão.'
 const SPEC_STATUS_PATTERN = /^> Status: em-revisao\s*$/m
 const EMPTY_NOTE = '---\n---'
+const SPEC_COMMIT_PATTERN = /<!-- jerry-spec-commit: ([0-9a-f]{40}) -->/
+const SPEC_CHANGED_WARNING = '> **Atenção:** A especificação mudou depois de publicada para aprovação: confira se o que foi aprovado é o que está nela.'
+const SPEC_UNKNOWN_WARNING = '> **Atenção:** Não foi possível conferir se a especificação mudou depois de publicada para aprovação.'
 const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
 const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
@@ -288,17 +291,17 @@ function buildPullRequestBody(description, issueNumber, reviewed, risks) {
   return body
 }
 
-function buildSpecBody(text, issueNumber, isGroup) {
+function buildSpecBody(text, issueNumber, isGroup, specCommit) {
   const trimmed = text.trim()
   const split = sectionPositions(trimmed)[1]
   const head = trimmed.slice(0, split).trimEnd()
   const tail = trimmed.slice(split).trimEnd()
   const notice = (isGroup ? [...SPEC_NOTICE, SPEC_GROUP_NOTICE] : SPEC_NOTICE).join('\n>\n')
-  return `${notice}\n\n${head}\n\nIssue: #${issueNumber}\n\n${tail}\n\n${PULL_REQUEST_LINE}`
+  return `${notice}\n\n${head}\n\n<!-- jerry-spec-commit: ${specCommit} -->\nIssue: #${issueNumber}\n\n${tail}\n\n${PULL_REQUEST_LINE}`
 }
 
-function buildSpecPullRequestBody(description, issueNumber, isGroup, risks) {
-  const body = buildSpecBody(description, issueNumber, isGroup)
+function buildSpecPullRequestBody(description, issueNumber, isGroup, risks, specCommit) {
+  const body = buildSpecBody(description, issueNumber, isGroup, specCommit)
   return risks.length > 0 ? `${riskWarning(risks)}\n\n${body}` : body
 }
 
@@ -307,14 +310,14 @@ function buildPullRequestTitle(title, reviewed, risks) {
 }
 
 function pullRequestFor(stage, context) {
-  const { branch, issueNumber, issueTitle, description, base, reviewed, risks, isGroup } = context
+  const { branch, issueNumber, issueTitle, description, base, reviewed, risks, isGroup, specCommit } = context
   const title = buildTitle(branch, issueNumber, issueTitle)
   if (stage === SPEC_STAGE) {
     return {
       title: `${title}${SPEC_TITLE_SUFFIX}`,
       head: branch,
       base,
-      body: buildSpecPullRequestBody(description, issueNumber, isGroup, risks),
+      body: buildSpecPullRequestBody(description, issueNumber, isGroup, risks, specCommit),
       draft: true
     }
   }
@@ -417,8 +420,19 @@ function resumedTitle(branch, issueNumber, issueTitle, reviewed, validated, risk
   return `${buildPullRequestTitle(buildTitle(branch, issueNumber, issueTitle), reviewed, risks)}${validated ? '' : UNVALIDATED_TITLE_SUFFIX}`
 }
 
-function resumedBody(description, issueNumber, reviewed, validated, risks) {
-  const body = buildPullRequestBody(description, issueNumber, reviewed, risks)
+function specApprovalWarning(publishedBody, approvedHead, branch) {
+  const published = SPEC_COMMIT_PATTERN.exec(publishedBody || '')
+  if (!published) return SPEC_UNKNOWN_WARNING
+  const specAt = (commit) => runGit(['rev-parse', '--verify', '--quiet', `${commit}:${specFileOf(branch)}`])
+  const before = specAt(published[1])
+  const approved = specAt(approvedHead)
+  if (before.status !== 0 || approved.status !== 0) return SPEC_UNKNOWN_WARNING
+  return before.stdout === approved.stdout ? '' : SPEC_CHANGED_WARNING
+}
+
+function resumedBody(description, issueNumber, reviewed, validated, risks, specWarning) {
+  const published = buildPullRequestBody(description, issueNumber, reviewed, risks)
+  const body = specWarning ? `${specWarning}\n\n${published}` : published
   return validated ? body : `${UNVALIDATED_WARNING}\n\n${body}`
 }
 
@@ -466,7 +480,9 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   const specPull = singleSpecPull(branch, openPulls, Number(process.env.SPEC_PULL))
   const imported = importBranch(packageDir, branch)
-  assertDescendsFrom(readRemoteHead(token, branch), imported, branch)
+  const approvedHead = readRemoteHead(token, branch)
+  assertDescendsFrom(approvedHead, imported, branch)
+  const specWarning = specApprovalWarning(specPull.body, approvedHead, branch)
   const changedFiles = branchFiles(base, imported)
   if (changedFiles.every((file) => file.filename === specFileOf(branch) || NOTE_FILE_PATTERN.test(file.filename))) {
     throw new Refusal('A retomada só traz a especificação e a nota de mudança, sem a mudança aprovada: o pull request não foi atualizado.')
@@ -480,7 +496,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const reviewed = wasReviewed(packageDir)
   const validated = wasValidated(packageDir)
   const title = resumedTitle(branch, issueNumber, issue.title, reviewed, validated, risks)
-  const body = resumedBody(description, issueNumber, reviewed, validated, risks)
+  const body = resumedBody(description, issueNumber, reviewed, validated, risks, specWarning)
   const notes = pushedByApp ? [] : [RESUMED_NOTE_CHECKS]
   const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, confirmed: reviewed && validated, notes })
   recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
@@ -544,7 +560,7 @@ async function main() {
     return
   }
 
-  const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, pullRequestFor(stage, { branch, issueNumber, issueTitle: issue.title, description, base, reviewed, risks, isGroup }))
+  const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, pullRequestFor(stage, { branch, issueNumber, issueTitle: issue.title, description, base, reviewed, risks, isGroup, specCommit: git('rev-parse', imported) }))
   console.log(`Pull request aberto: ${created.html_url}`)
   recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
   if (stage === SPEC_STAGE) await addLabel(token, `${API_URL}/repos/${repository}/issues/${created.number}/labels`, SPEC_ONLY_LABEL)

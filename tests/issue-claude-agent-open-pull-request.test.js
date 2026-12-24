@@ -707,13 +707,15 @@ function buildResponder({ patch = 200, labelRemoval = 200, graphql = { data: { m
   }
 }
 
-function continuationPackage({ body = validDescription, report = '{"reviewed":true,"validated":true}', work = { 'codigo.js': 'codigo\n' }, mainMovesAfterPackage = false } = {}) {
+function continuationPackage({ body = validDescription, report = '{"reviewed":true,"validated":true}', work = { 'codigo.js': 'codigo\n' }, mainMovesAfterPackage = false, ownerEdit = null } = {}) {
   const fs = require('node:fs')
   const setup = repo.makeRemote()
   const workspace = setup.clone('agente')
   repo.git(workspace, 'switch', '-q', '-c', CONTINUATION_BRANCH, 'origin/main')
   repo.commitFile(workspace, SPEC_FILE, SPEC_TEXT, 'Docs :bulb: [#95] Especificação')
   repo.commitFile(workspace, '.changeset/nota.md', '---\n---\n', 'Docs :bulb: [#95] Nota vazia')
+  const published = repo.git(workspace, 'rev-parse', 'HEAD')
+  if (ownerEdit) repo.commitFile(workspace, SPEC_FILE, ownerEdit, 'Docs :bulb: [#95] Ajusta a especificação')
   repo.git(workspace, 'push', '-q', 'origin', CONTINUATION_BRANCH)
   const mergedHead = repo.git(workspace, 'rev-parse', 'HEAD')
   for (const [file, content] of Object.entries(work)) repo.commitFile(workspace, file, content, `Feat :sparkles: [#95] ${file}`)
@@ -744,7 +746,7 @@ function continuationPackage({ body = validDescription, report = '{"reviewed":tr
     repo.git(setup.seed, 'push', '-q', 'origin', 'main')
   }
   const publisher = setup.clone('publicacao')
-  return { ...setup, workspace, checkDir, packageDir, publisher }
+  return { ...setup, workspace, checkDir, packageDir, publisher, published }
 }
 
 const remoteHead = (context) => repo.git(context.remote, 'rev-parse', `refs/heads/${CONTINUATION_BRANCH}`)
@@ -932,4 +934,40 @@ test('a retomada que só mexe na especificação e na nota é recusada sem envia
   assert.match(result.outcome?.message || '', /só traz a especificação/)
   assert.equal(remoteHead(context), before)
   assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
+
+const SPEC_CHANGED = /A especificação mudou depois de publicada para aprovação/
+const SPEC_UNKNOWN = /Não foi possível conferir se a especificação mudou/
+
+async function resumedBodyWith(context, pullBody) {
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest({ body: pullBody })], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  return JSON.parse(result.calls.find((call) => call.method === 'PATCH').body).body
+}
+
+const specMark = (context) => `<!-- jerry-spec-commit: ${context.published} -->`
+
+test('o rascunho de especificação guarda o commit publicado para aprovação', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
+  const commit = repo.git(context.remote, 'rev-parse', 'refs/heads/feat/95-algo')
+  assert.ok(JSON.parse(result.created[0].body).body.includes(`<!-- jerry-spec-commit: ${commit} -->`))
+})
+
+test('especificação igual à publicada não gera aviso na retomada', async () => {
+  const context = continuationPackage()
+  const body = await resumedBodyWith(context, specMark(context))
+  assert.doesNotMatch(body, SPEC_CHANGED)
+  assert.doesNotMatch(body, SPEC_UNKNOWN)
+})
+
+test('especificação alterada depois de publicada gera aviso no topo, sem bloquear', async () => {
+  const context = continuationPackage({ ownerEdit: `${SPEC_TEXT}Mais uma linha.\n` })
+  assert.match(await resumedBodyWith(context, specMark(context)), /^> \*\*Atenção:\*\* A especificação mudou depois de publicada para aprovação/)
+})
+
+test('sem o commit publicado, ou com um que não existe, a retomada avisa que não conferiu', async () => {
+  for (const body of ['', `<!-- jerry-spec-commit: ${'0'.repeat(40)} -->`]) {
+    assert.match(await resumedBodyWith(continuationPackage(), body), SPEC_UNKNOWN, body)
+  }
 })
