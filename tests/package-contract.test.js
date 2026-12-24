@@ -2,6 +2,7 @@ const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+require('./isolated-env')
 const { isValidChangesetNote, listChangesetNoteFiles } = require('../scripts/changeset-note')
 const h = require('./helpers')
 

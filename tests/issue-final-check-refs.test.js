@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+require('./isolated-env')
 const { readWorkflow, jobBlock } = require('./issue-workflow-helpers')
 
 const agentText = readWorkflow('issue-claude-agent.yml')

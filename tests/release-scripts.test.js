@@ -1,5 +1,6 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
+require('./isolated-env')
 const { resolveRelease } = require('../scripts/resolve-release')
 const { extractChangelogSection } = require('../scripts/extract-changelog-section')
 const { isVersionPublished, prepareRelease, formatOutputs } = require('../scripts/prepare-release')
