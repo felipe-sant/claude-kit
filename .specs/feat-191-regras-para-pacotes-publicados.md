@@ -313,6 +313,7 @@ Feitos depois das tarefas T1 a T11. Onde divergem do texto acima, vale o que est
 - D-6 na revisão: em projeto com ferramenta de notas de versão, a nota do tipo certo conta como subir o número certo. Dois testes novos protegem linhas da regra de tipos (0818ac4).
 - Gate em 86f2ebf, com a branch principal mesclada: npm test 2186 de 2186, lint e --check verdes.
 - Depois de 86f2ebf: acerto do texto do Composer sobre `* export-ignore` (d4848e1) e nova junção com a branch principal, já com a #275 (c361e7c). Gate em c361e7c: npm test 2223 de 2223, lint e --check verdes, pacote com as oito regras.
+- O teste da regra de pacote editada deixou de depender da frase exata do aviso, a pedido da orchestrator, por causa do PR #282 (issue #279); sem o aviso, o teste falha (54c176f). Gate em 54c176f: npm test 2223 de 2223, lint e --check verdes; os mesmos 2223 passaram em uma cópia descartável com a branch da #279 juntada.
 - Vereditos: reviewer-2 aprovou em 86f2ebf (2223 testes na junção com a branch principal); qa aprovou em dc20f7f, e os ajustes posteriores a esse commit foram conferidos só pelo reviewer-2.
 - A D-9 segue em aberto: a regra de tipos fica como aprovada, sem exceção, e uma mudança virá em commit próprio se o usuário aprovar.
 
