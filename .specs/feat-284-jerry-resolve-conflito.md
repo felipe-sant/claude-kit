@@ -1,6 +1,6 @@
 # Conversar com o Jerry em um pull request para pedir mudanças e resolver conflitos
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/284-jerry-resolve-conflito
@@ -14,7 +14,7 @@ Permitir que o dono marque o Jerry em um pull request aberto, escreva com as pr�
 
 ## Regras
 
-Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e só vale se o usuário aprovar.
+Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e passou a valer com a aprovação do usuário em 24/12/2026.
 
 - **RN-01** (issue): só o dono do repositório chama o Jerry. O que outras pessoas ou automações escrevem nunca vale como pedido, nem dentro de um comentário do dono editado por outra pessoa.
 - **RN-02** (issue): vale para pull requests do Jerry e do time neste repositório. Os que vêm de cópia ficam de fora, com aviso.
@@ -40,7 +40,7 @@ Fase 1: atualizar, resolver conflito e responder, pelo comentário geral.
 
 - **CA-01** (RN-01, RN-03): QUANDO o dono marca o Jerry em um pull request ENTÃO o sistema DEVE avisar ali que começou.
 - **CA-02** (RN-01): QUANDO outra pessoa ou uma automação marca o Jerry, ou alguém altera o comentário do dono, ENTÃO o sistema DEVE ignorar o texto, sem mudar nada.
-- **CA-03** (RN-02): QUANDO o pull request vem de uma cópia ENTÃO o sistema DEVE avisar que não atende e parar.
+- **CA-03** (RN-02, D17): QUANDO o pull request vem de uma cópia ENTÃO o sistema DEVE avisar que não atende e parar; em revisão, se não der para avisar, só para.
 - **CA-04** (RN-12): QUANDO o pull request está fechado, ou a branch é a principal ou a de versão, ENTÃO o sistema DEVE parar sem mudar nada e dizer o motivo.
 - **CA-05** (decisão): QUANDO o dono pede para atualizar e a branch está em dia ENTÃO o sistema DEVE responder que não há o que fazer.
 - **CA-06** (decisão): QUANDO o dono pede para atualizar e a branch só está atrasada ENTÃO o sistema DEVE atualizá-la, rodar as checagens e enviar.
@@ -61,7 +61,7 @@ Fase 1: atualizar, resolver conflito e responder, pelo comentário geral.
 - **CA-21** (RN-03): QUANDO o dono escreve livremente ENTÃO o sistema DEVE reconhecer os quatro sentidos da RN-03 e responder a cada ponto.
 - **CA-22** (RN-03): QUANDO o pedido é só pergunta ENTÃO o sistema DEVE responder e não enviar nada, mesmo com a branch atrasada.
 - **CA-23** (proposta, D15): QUANDO o dono só marca o Jerry, sem mais texto, ENTÃO o sistema DEVE entender como pedido de atualizar a branch.
-- **CA-24** (RN-05): QUANDO o pedido não está claro ENTÃO o sistema NÃO DEVE enviar nada e DEVE perguntar. QUANDO o dono responde marcando o Jerry ENTÃO ele DEVE considerar a própria pergunta anterior.
+- **CA-24** (RN-05, D18): QUANDO o pedido, ou um só dos seus pontos, não está claro ENTÃO o sistema NÃO DEVE enviar nada e DEVE perguntar. QUANDO o dono responde marcando o Jerry ENTÃO ele DEVE considerar a própria pergunta anterior.
 - **CA-25** (proposta): QUANDO, só com a fase 1 no ar, o pedido inclui mudança ENTÃO o sistema DEVE dizer que ainda não faz mudanças e atender o resto.
 - **CA-26** (RN-16): QUANDO o pedido inclui algo da RN-16 ENTÃO o sistema DEVE recusar esse ponto e dizer o motivo.
 
@@ -99,8 +99,8 @@ Fase 3: linha do código e revisão.
 | Permissão | O que libera | Sem ela | Risco |
 | --- | --- | --- | --- |
 | Indispensável: a etapa de publicação escreve na branch e o aplicativo comenta, como hoje | enviar o trabalho e responder | nada funciona | limitado à etapa que não roda o agente nem código da branch |
-| D2, recomendada: o aplicativo do Jerry escreve conteúdo | enviar em nome do Jerry, com as checagens rodando sozinhas | o envio sai pelo GitHub Actions e o dono clica em "Approve workflows to run" | a chave do aplicativo passa a poder escrever nas branches; segundo o levantamento, a principal segue protegida por exigir pull request e checagens |
-| D3, não recomendada de início: o aplicativo altera automações | enviar arquivos de automação, inclusive os que vêm da principal na junção | o GitHub pode recusar uma junção que traga automações (não provado), e o Jerry avisa | um agente desviado publicar automação que roda com segredos; a conferência da publicação reduz isso |
+| D2, aprovada: o aplicativo do Jerry escreve conteúdo | enviar em nome do Jerry, com as checagens rodando sozinhas | o envio sai pelo GitHub Actions e o dono clica em "Approve workflows to run" | a chave do aplicativo passa a poder escrever nas branches; segundo o levantamento, a principal segue protegida por exigir pull request e checagens |
+| D3, não concedida por enquanto: o aplicativo altera automações | enviar arquivos de automação, inclusive os que vêm da principal na junção | o GitHub pode recusar uma junção que traga automações (não provado), e o Jerry avisa | um agente desviado publicar automação que roda com segredos; a conferência da publicação reduz isso |
 
 ## Fora do escopo
 
@@ -114,7 +114,7 @@ Fase 3: linha do código e revisão.
 2. **Execução** (`workflow_dispatch`, na main; grupo `issue-agent`, `queue: max`): relê tudo pela API e confere sozinha autor (`id` igual a `repository_owner_id`, tipo `User`), última edição feita pelo dono, marcação, que o id pertence ao pull request, mesmo repositório, aberto e branch permitida. Registra os commits da ponta e da main.
 3. **Chave do pedido:** id do comentário ou da revisão, em marca oculta na resposta; só vale marca em comentário cujo autor é o próprio Jerry ou o GitHub Actions, pelo id. Chave já respondida encerra sem trabalho.
 4. **Preparo, sem agente e sem segredos** (`contents: read`): junta a main registrada. Conflito nos gerados (lista de `.githooks/check-sync.js`; `.claude/CLAUDE.md` não é gerado): `git checkout origin/main` neles e `npm run sync`. O levantamento ensaiou com o #271, sem push. Menção sem texto e sem conflito real dispensa o agente.
-5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções e configuração do Claude (`.claude/`, `CLAUDE.md`, `.mcp.json`) vindas da main. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite proposto: 45 minutos e 100 turnos (D14).
+5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções e configuração do Claude (`.claude/`, `CLAUDE.md`, `.mcp.json`) vindas da main. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
 6. **Conferência, sem agente e sem segredos** (proposta desta especificação): lint, testes e `ai-sync --check` sobre o pacote final, para não depender do relato do agente.
 7. **Publicação, só scripts da main:** a nova ponta descende da registrada e contém a main registrada; envio sem forçar. Recusa arquivo de `.github/workflows` diferente tanto da ponta anterior quanto da main. Com a etiqueta `Spec`, só envia se a diferença para a main for especificação e nota. Só pergunta, ou dúvida em aberto: não envia.
 8. **Contratos:** pedido (chave, texto, arquivo e linha de origem); resultado por ponto (`mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, com motivo); pacote (commits registrados, trabalho, conflitos e resolução). Resposta sem `@` e com tamanho limitado.
@@ -138,9 +138,9 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 - **T3 [P]. O quê:** preparo e conferência. **Onde:** script novo; `.githooks/check-sync.js`, para expor a lista de gerados, que hoje não é exportada. **Depende de:** T1. **Reaproveita:** essa lista. **Atende:** CA-05 a CA-07, CA-10. **Teste:** integração com repositório git temporário; falha primeiro o de conflito só em gerados. **Pronto quando:** em dia, atrasada, gerados e conflito real dão o resultado certo e o gancho de commit segue igual.
 - **T4 [P]. O quê:** publicação. **Onde:** script novo; `open-pull-request.js`, só para exportar `pushBranch`. **Depende de:** T1. **Reaproveita:** `pushBranch`, `package-work.js`. **Atende:** CA-11 a CA-13, CA-17, CA-18, CA-22. **Teste:** integração com remoto temporário, lendo de volta a ponta; falha primeiro o de envio de outra pessoa no meio; cobre também que a automação da G não tira do rascunho. **Pronto quando:** nenhuma recusa altera a branch remota.
 - **T5. O quê:** workflows do porteiro e da execução, e instruções do agente. **Onde:** arquivos novos em `.github/workflows/` e `.github/issue-agent/`. **Depende de:** T2, T3, T4. **Reaproveita:** passo do agente de `issue-claude-agent.yml`. **Atende:** CA-01, CA-08 a CA-10, CA-14, CA-16, CA-21, CA-22, CA-24 a CA-26. **Teste:** unitário do conteúdo; falha primeiro o das permissões de cada etapa. **Pronto quando:** o agente não tem `id-token: write`, nenhum texto do evento entra em `run` e não há cache nas etapas que rodam a branch.
-- **T6. O quê:** retomada da média usa o preparo e a mensagem nova. **Onde:** passo da junção em `issue-claude-agent.yml`. **Depende de:** T5 e D5. **Reaproveita:** T3. **Atende:** CA-19. **Teste:** unitário; falha primeiro o da mensagem. **Pronto quando:** os testes de retomada existentes passam.
-- **T7. O quê:** nota de mudança vazia e, se a D8 for sim, a linha das automações. **Onde:** `.changeset/`, `.claude/CLAUDE.md`. **Depende de:** T6. **Reaproveita:** `npm run changeset -- --empty`. **Atende:** regra do projeto. **Teste:** nenhum. **Pronto quando:** o gate de fase passa. **Modelo:** economico.
-- **T8. O quê:** prova real, com o dono, em pull request de teste. **Onde:** GitHub. **Depende de:** merge da fase, D2 e D3. **Reaproveita:** nada. **Atende:** critérios da fase que dependem do GitHub (item 10 do desenho). **Teste:** manual. **Gate:** execuções concluídas. **Pronto quando:** cada resultado foi relatado com o link.
+- **T6. O quê:** retomada da média usa o preparo e a mensagem nova. **Onde:** passo da junção em `issue-claude-agent.yml`. **Depende de:** T5. **Reaproveita:** T3. **Atende:** CA-19. **Teste:** unitário; falha primeiro o da mensagem. **Pronto quando:** os testes de retomada existentes passam.
+- **T7. O quê:** nota de mudança vazia e a linha das automações, com a frase mostrada ao usuário antes de aplicar (D8). **Onde:** `.changeset/`, `.claude/CLAUDE.md`. **Depende de:** T6. **Reaproveita:** `npm run changeset -- --empty`. **Atende:** regra do projeto. **Teste:** nenhum. **Pronto quando:** o gate de fase passa. **Modelo:** economico.
+- **T8. O quê:** prova real, com o dono, em pull request de teste. **Onde:** GitHub. **Depende de:** merge da fase e concessão da permissão da D2. **Reaproveita:** nada. **Atende:** critérios da fase que dependem do GitHub (item 10 do desenho). **Teste:** manual. **Gate:** execuções concluídas. **Pronto quando:** cada resultado foi relatado com o link.
 - **T9. O quê:** regras de publicação das mudanças: workflows, aviso de automação, pull request de especificação, revisão pendente e limite esgotado. **Onde:** scripts da T1 e da T4. **Depende de:** fase 1. **Reaproveita:** `NOTE_FILE_PATTERN` e `specFileOf` de `open-pull-request.js`. **Atende:** CA-28, CA-29, CA-32, CA-33. **Teste:** integração; falha primeiro o de workflow alterado. **Pronto quando:** cada recusa mantém a ponta remota.
 - **T10. O quê:** instruções e etapas para mudanças, contradição e confirmação, e nota vazia. **Onde:** instruções e workflow da T5, `.changeset/`. **Depende de:** T9. **Reaproveita:** `flow-small.md`, aprovação no pull request da #285. **Atende:** CA-27 a CA-32. **Teste:** unitário do conteúdo; falha primeiro o que tira o "ainda não faço". **Pronto quando:** a confirmação só vale do dono e o gate de fase passa.
 - **T11. O quê:** leitura de comentário de linha e de revisão como um pedido só. **Onde:** script da T2. **Depende de:** fase 2. **Reaproveita:** `fetchAllPages` de `select-issues.js`. **Atende:** CA-34 a CA-36. **Teste:** unitário; falha primeiro o de id de outro pull request. **Pronto quando:** comentário de outra pessoa na mesma revisão fica de fora.
@@ -148,22 +148,22 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 
 ## Dúvidas
 
-Do product-owner: nenhuma. Resolvidas em 24/12, segundo o dev-ops: D1 (conversa inteira), D4 (o dono responde no comentário) e D9 (sem frase fixa).
+Nenhuma em aberto. D1 (conversa inteira), D4 (o dono responde no comentário) e D9 (sem frase fixa) foram resolvidas antes da aprovação.
 
-Só o usuário responde:
+Respondidas pelo usuário em 24/12/2026:
 
-- **D2.** Conceder ao aplicativo escrita de conteúdo? Recomendação: sim (ver Permissões).
-- **D3.** Conceder ao aplicativo a alteração de automações? Recomendação: não de início.
-- **D5.** Na retomada da média, usar só o preparo sem agente e a mensagem nova? Recomendação: sim.
-- **D6.** Aceitar o risco descrito em Segurança? Recomendação: sim, com as travas.
-- **D7.** Abrir depois uma issue para que o registro de instalação não conflite entre pull requests abertos quando sai uma versão nova? Nada foi aberto.
-- **D8.** Autorizar a atualização da linha das automações no guia do projeto? Recomendação: sim.
-- **D10.** Quando o pedido contraria a especificação aprovada, basta confirmar no pull request para mudar especificação e código juntos? Recomendação: sim.
-- **D11.** Um comentário do dono pode aprovar a especificação? Recomendação: não, só a etiqueta.
-- **D12.** Entregar em três fases, cada uma em um pull request, com a issue fechada só na última? Recomendação: sim.
-- **D13.** Permitir, a pedido, mudar as automações do próprio Jerry e a configuração do Claude, com aviso? Recomendação: sim; os fluxos do GitHub continuam proibidos.
-- **D14.** Limite de 45 minutos e 100 turnos por pedido? O agente de issues tem 120 e 300. Recomendação: sim.
-- **D15.** Marcar o Jerry sem texto significa atualizar a branch? Recomendação: sim.
-- **D16.** Responder também em cada linha comentada, na fase 3? Sem isso, a resposta única traz os links.
-- **D17.** Em revisão de pull request vindo de cópia, talvez não dê para avisar. Aceitar o silêncio nesse caso? O comentário geral continua avisando.
-- **D18.** Com vários pontos e só um pouco claro, enviar os claros ou nada? Recomendação: nada, como diz a issue.
+- **D2.** Conceder ao aplicativo do Jerry escrita de conteúdo? **Sim.**
+- **D3.** Conceder ao aplicativo a alteração de automações? **Não por enquanto.**
+- **D5.** Na retomada da média, usar só o preparo sem agente e a mensagem nova? **Sim.**
+- **D6.** Aceitar o risco descrito em Segurança? **Aceito, com as travas.**
+- **D7.** Abrir issue para o registro de instalação não conflitar quando sai uma versão nova? **Não abrir agora.**
+- **D8.** Atualizar a linha das automações no guia do projeto? **Sim, com a frase mostrada ao usuário antes de aplicar.**
+- **D10.** Basta a confirmação do dono no pull request para mudar especificação aprovada e código juntos? **Sim.**
+- **D11.** Um comentário do dono pode aprovar a especificação? **Não, só a etiqueta.**
+- **D12.** Entregar em três fases, cada uma em um pull request, com a issue fechada só na última? **Sim, três entregas.**
+- **D13.** Permitir, a pedido, mudar as automações do próprio Jerry e a configuração do Claude? **Sim, com aviso no começo da resposta; os fluxos do GitHub continuam proibidos.**
+- **D14.** Limite por pedido? **45 minutos e 100 turnos.**
+- **D15.** Marcar o Jerry sem texto significa atualizar a branch? **Sim.**
+- **D16.** Responder também em cada linha comentada? **Não, resposta única com links.**
+- **D17.** Em revisão de pull request vindo de cópia, aceitar o silêncio quando não der para avisar? **Sim.**
+- **D18.** Com vários pontos e só um pouco claro, enviar os claros ou nada? **Nada é enviado.**
