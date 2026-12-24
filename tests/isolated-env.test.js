@@ -24,7 +24,7 @@ test('todo arquivo de teste isola o ambiente antes de carregar qualquer código 
   const unisolated = files.filter((file) => {
     const source = fs.readFileSync(path.join(testsDir, file), 'utf8')
     const first = [...source.matchAll(/require\((?!'node:)([^)]*)\)/g)][0]
-    return !first || !/^'(?:\.\.?\/)+(?:helpers|isolated-env)'$/.test(first[1])
+    return !first || !/^'(?:\.\.?\/)+(?:helpers|isolated-env)'$/.test(first[1]) || !/(?:^|\n)(?:const \w+ = )?$/.test(source.slice(0, first.index))
   })
   assert.ok(files.length > 0)
   assert.deepEqual(unisolated, [])
