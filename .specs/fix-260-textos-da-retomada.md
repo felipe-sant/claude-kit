@@ -1,6 +1,6 @@
 # Textos imprecisos e testes que faltam na retomada do agente de issues
 
-> Status: em-andamento
+> Status: resolvida
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/260-textos-da-retomada
@@ -167,6 +167,8 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Teste: nenhum.
 - Modelo: economico
 - Status: feita. Commit 60266de. Nota vazia criada. `npx changeset status --since=origin/main` terminou sem erro após o merge 8fd93f9. Gate de fase: 2278 testes verdes e lint verde.
+
+Revisão: aprovada pelo reviewer em 2026-12-24, sem achado que bloqueia. Código conferido em f83c244, com 22 de 22 mutações percebidas pelos testes e 2278 testes verdes.
 
 ## Dúvidas
 
