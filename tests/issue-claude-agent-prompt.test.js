@@ -97,7 +97,7 @@ for (const [name, phrase] of Object.entries(guards)) {
 }
 
 const CLOSING_WARNING = 'Não escreva o vínculo `Closes`, que a automação acrescenta. Isso vale em todas as fases e vence o `pull-request-standard` e o modelo de descrição'
-const DENIED_TEXT_WARNINGS = ['`environ` em nome de arquivo nem de branch', '`$` e crase', '`/proc/`', '`--file`', '`--template`', 'corpo por arquivo do `gh`', '` -F`', '` -T `']
+const DENIED_TEXT_WARNINGS = ['`environ` em nome de arquivo nem de branch', '`$` e crase', '`/proc/`', '`--file`', '`--template`', '`--body-file`', '` -F`', '` -T `']
 
 for (const stage of ['spec', 'build', 'small']) {
   const stageText = () => `${readInstruction('agent-prompt.md')}\n${flowOf(stage)}`
@@ -140,7 +140,7 @@ test('as instruções não ensinam a escrever código com aspas ou negrito', () 
 })
 
 test('as instruções não mandam abrir o pull request nem usar arquivo no gh', () => {
-  assert.doesNotMatch(everyInstruction(), /gh pr create|--body-file/)
+  assert.doesNotMatch(everyInstruction(), /gh pr create|gh [^\n]*--body-file/)
 })
 
 test('as instruções não mandam escrever o vínculo na descrição', () => {

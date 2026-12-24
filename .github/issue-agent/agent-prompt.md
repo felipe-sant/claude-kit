@@ -34,7 +34,7 @@ Ao fim deste arquivo vêm os valores da execução:
 - Em lógica e comportamento, escreva o teste antes do código, em qualquer tamanho, e use TDD. Nunca pule nenhuma etapa por causa do gasto de tokens.
 - Para criar ou trocar de branch, use `git switch`, e nunca use `git checkout`.
 - Commite no padrão da regra `commit-standard`, com um commit atômico por mudança e os arquivos informados pelo caminho. Passe a mensagem do commit em um ou mais `-m`, sem `$(...)` nem heredoc. Nos textos de `--body` e `-m`, não use crase nem cifrão, porque esses comandos são negados.
-- Há regras de recusa que barram texto comum em qualquer comando. Não use `environ` em nome de arquivo nem de branch ("environment" também conta). Não use `$` e crase em comando nenhum, nem na mensagem de commit. Não ponha no comando caminho com `/proc/`, opção que comece por `--file` ou `--template`, a opção de corpo por arquivo do `gh`, nem ` -F` ou ` -T ` (maiúsculas, depois de espaço). Peça o mesmo aos subagentes que chamar.
+- Há regras de recusa que barram texto comum em qualquer comando. Não use `environ` em nome de arquivo nem de branch ("environment" também conta). Não use `$` e crase em comando nenhum, nem na mensagem de commit. Não ponha no comando caminho com `/proc/`, opção que comece por `--file` ou `--template`, a opção `--body-file`, nem ` -F` ou ` -T ` (maiúsculas, depois de espaço). Peça o mesmo aos subagentes que chamar.
 - Não escreva o vínculo `Closes`, que a automação acrescenta. Isso vale em todas as fases e vence o `pull-request-standard` e o modelo de descrição. Não escreva a linha fixa do agente, que a automação acrescenta.
 - No máximo um pull request por execução. A issue do pull request é a `pr_issue`.
 
