@@ -745,18 +745,50 @@ function isFolderInPlaceOfFile(rel) {
   return isDirectory(rel) && !leavesSyncedRoot(rel)
 }
 
-function realPathOf(rel) {
+const MAX_LINK_HOPS = 40
+
+const splitPath = (value) => value.split(/[\\/]/).filter((segment) => segment !== '' && segment !== '.')
+
+function readLinkAt(entry) {
   try {
-    return fs.realpathSync(path.join(target, rel))
+    return fs.lstatSync(entry).isSymbolicLink() ? fs.readlinkSync(entry) : null
   } catch {
-    return rel === '.' ? syncedRoot : path.join(realPathOf(path.dirname(rel)), path.basename(rel))
+    return null
   }
 }
 
+function traceLinks(rel) {
+  const own = []
+  const visited = []
+  const pending = splitPath(rel).map((name) => ({ name, isOwn: true }))
+  let current = syncedRoot
+  let hops = 0
+  while (pending.length > 0 && hops <= MAX_LINK_HOPS) {
+    const { name, isOwn } = pending.shift()
+    if (name === '..') {
+      current = path.dirname(current)
+      continue
+    }
+    const step = { dir: current, name }
+    visited.push(step)
+    if (isOwn) own.push(step)
+    const entry = path.join(current, name)
+    const link = readLinkAt(entry)
+    if (link === null) {
+      current = entry
+      continue
+    }
+    hops++
+    const { root: linkRoot } = path.parse(link)
+    if (linkRoot) current = linkRoot
+    pending.unshift(...splitPath(link.slice(linkRoot.length)).map((segment) => ({ name: segment, isOwn: false })))
+  }
+  return { own, visited }
+}
+
 function linksToTwin(rel) {
-  const real = realPathOf(rel)
-  const expected = path.join(syncedRoot, rel)
-  return real !== expected && sameIgnoringCase(real, expected)
+  const { own, visited } = traceLinks(rel)
+  return visited.some((step) => own.some((kit) => step.dir === kit.dir && step.name !== kit.name && sameIgnoringCase(step.name, kit.name)))
 }
 
 function resolveOnDisk(rel) {

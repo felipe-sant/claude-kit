@@ -517,3 +517,108 @@ test('com --force, continua gravando pelo nome exato que é link para dentro sem
   sync(core, target, '--force')
   assert.equal(h.read(target, 'docs/meu.md'), KIT)
 })
+
+const link = (target, rel, to) => fs.symlinkSync(to, path.join(target, rel))
+
+function writeAll(target, files) {
+  for (const [rel, content] of Object.entries(files)) h.write(path.join(target, rel), content)
+}
+
+const chains = [
+  ['arquivo com a variante também ligada', TEMPLATE, 'github/modelo', 'docs/meu.md', (target) => {
+    writeAll(target, { 'docs/meu.md': MINE, '.github/outro.md': MINE })
+    link(target, UPPER, '../docs/meu.md')
+    link(target, TEMPLATE, 'PULL_REQUEST_TEMPLATE.md')
+  }],
+  ['arquivo dentro de .github ligado a outra pasta', TEMPLATE, 'github/modelo', 'gh/PULL_REQUEST_TEMPLATE.md', (target) => {
+    writeAll(target, { 'gh/PULL_REQUEST_TEMPLATE.md': MINE })
+    link(target, '.github', 'gh')
+    link(target, 'gh/pull_request_template.md', 'PULL_REQUEST_TEMPLATE.md')
+  }],
+  ['pasta com a variante também ligada', '.claude/agents/qa.md', 'agents/qa', 'docs/qa.md', (target) => {
+    writeAll(target, { 'docs/qa.md': MINE, '.claude/meu.md': MINE })
+    link(target, '.claude/Agents', '../docs')
+    link(target, '.claude/agents', 'Agents')
+  }],
+  ['pasta dentro de .claude ligado a outra pasta', '.claude/agents/qa.md', 'agents/qa', 'cl/Agents/qa.md', (target) => {
+    writeAll(target, { 'cl/Agents/qa.md': MINE })
+    link(target, '.claude', 'cl')
+    link(target, 'cl/agents', 'Agents')
+  }],
+  ['link que passa por um segundo link até a variante', TEMPLATE, 'github/modelo', '.github/PULL_REQUEST_TEMPLATE.md', (target) => {
+    writeAll(target, { [UPPER]: MINE })
+    link(target, '.github/atalho.md', 'PULL_REQUEST_TEMPLATE.md')
+    link(target, TEMPLATE, 'atalho.md')
+  }],
+  ['link que entra na pasta variante', '.claude/agents/qa.md', 'agents/qa', '.claude/Agents/qa.md', (target) => {
+    writeAll(target, { '.claude/Agents/qa.md': MINE, '.claude/agents/meu.md': MINE })
+    link(target, '.claude/agents/qa.md', '../Agents/qa.md')
+  }]
+]
+
+for (const [label, rel, item, userFile, prepare] of chains) {
+  test(`com --force, não grava em arquivo da variante: ${label}`, linkAndTwo, () => {
+    const core = makeKit()
+    const target = h.makeTarget()
+    prepare(target)
+    const result = sync(core, target, '--force')
+    mentions(result.output, rel, 'link para um nome que só difere em maiúsculas')
+    assert.equal(h.read(target, userFile), MINE)
+    assert.equal(recorded(target)[rel], undefined)
+    const [group, name] = item.split('/')
+    h.removeItem(core, group, name)
+    sync(core, target, '--force')
+    assert.equal(h.read(target, userFile), MINE)
+  })
+}
+
+test('mantém o registro no conflito de link para a variante', linkAndTwo, () => {
+  const core = makeKit()
+  const target = h.makeTarget()
+  sync(core, target)
+  const before = recorded(target)[TEMPLATE]
+  fs.rmSync(path.join(target, TEMPLATE))
+  writeAll(target, { [UPPER]: MINE })
+  link(target, TEMPLATE, 'PULL_REQUEST_TEMPLATE.md')
+  h.setContent(core, 'github/modelo.md', 'modelo novo\n')
+  mentions(sync(core, target, '--force').output, TEMPLATE, 'link para um nome')
+  assert.deepEqual(recorded(target)[TEMPLATE], before)
+  assert.equal(h.read(target, UPPER), MINE)
+})
+
+test('sem --force, o link para a variante continua com o aviso de arquivo seu', linkAndTwo, () => {
+  const core = makeKit()
+  const target = h.makeTarget({ [UPPER]: MINE })
+  link(target, TEMPLATE, 'PULL_REQUEST_TEMPLATE.md')
+  const result = sync(core, target)
+  mentions(result.output, TEMPLATE, 'já existe um arquivo seu com esse nome')
+  assert.doesNotMatch(result.output, /link para um nome/)
+  assert.equal(h.read(target, UPPER), MINE)
+})
+
+test('com --force, um link circular não trava a sincronização', linkAndTwo, () => {
+  const core = makeKit()
+  const target = h.makeTarget({ '.github/meu.md': MINE })
+  link(target, TEMPLATE, 'PULL_REQUEST_TEMPLATE.md')
+  link(target, UPPER, 'pull_request_template.md')
+  const result = sync(core, target, '--force')
+  mentions(result.output, TEMPLATE, 'link simbólico')
+  assert.equal(h.read(target, '.claude/agents/qa.md'), 'agente qa\n')
+})
+
+test('com --force, continua gravando por uma pasta ligada a outra do projeto sem variante', links, () => {
+  const core = makeKit()
+  const target = h.makeTarget({ 'gh/pull_request_template.md': MINE })
+  link(target, '.github', 'gh')
+  sync(core, target, '--force')
+  assert.equal(h.read(target, 'gh/pull_request_template.md'), KIT)
+})
+
+test('com --force, grava por links que trocam de caixa fora do caminho do kit', linkAndTwo, () => {
+  const core = makeKit()
+  const target = h.makeTarget({ 'docs/A.md': MINE, '.github/meu.md': MINE })
+  link(target, 'docs/a.md', 'A.md')
+  link(target, TEMPLATE, '../docs/a.md')
+  sync(core, target, '--force')
+  assert.equal(h.read(target, 'docs/A.md'), KIT)
+})
