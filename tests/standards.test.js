@@ -12,9 +12,9 @@ const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json')
 const general = ['code-standard', 'testing-standard', 'security-standard', 'review-standard', 'commit-standard', 'git-standard', 'feedback-standard', 'pull-request-standard', 'issue-standard']
 const stackRules = {
   react: ['react-standard', 'style-standard', 'react-organization-standard', 'frontend-testing-standard', 'accessibility-standard'],
-  nestjs: ['nestjs-standard', 'container-standard'],
-  laravel: ['laravel-standard', 'container-standard'],
-  adonisjs: ['adonisjs-standard', 'container-standard'],
+  nestjs: ['nestjs-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard'],
+  laravel: ['laravel-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard'],
+  adonisjs: ['adonisjs-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard'],
   typescript: ['typescript-standard'],
   'redux-toolkit': []
 }
@@ -73,7 +73,7 @@ test('projeto Laravel com pacote de idiomas recebe o padrão de tradução e o d
   const target = h.makeTarget({ 'composer.json': JSON.stringify({ require: { 'laravel/framework': '11', 'laravel-lang/lang': '15' } }) })
   sync(target)
 
-  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'container-standard', 'i18n-standard'].sort())
+  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'database-access-standard', 'concurrency-standard', 'query-standard', 'schema-migration-standard', 'container-standard', 'i18n-standard'].sort())
 })
 
 test('projeto com NestJS e Laravel recebe a regra de containers uma única vez', () => {
@@ -83,7 +83,9 @@ test('projeto com NestJS e Laravel recebe a regra de containers uma única vez',
   })
   sync(target)
 
-  assert.deepEqual(rulesOf(target), [...general, 'nestjs-standard', 'laravel-standard', 'container-standard'].sort())
+  const expected = [...new Set([...general, ...stackRules.nestjs, ...stackRules.laravel])].sort()
+  assert.deepEqual(rulesOf(target), expected)
+  assert.equal(rulesOf(target).filter((rule) => rule === 'container-standard').length, 1)
 })
 
 test('projeto React sem stack de backend não recebe a regra de containers', () => {
