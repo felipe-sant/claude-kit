@@ -330,3 +330,34 @@ test('só o rodapé do retorno não conta como relatório, com ou sem moldura', 
   assert.equal(countsAs(reviewReturn({ text: framed('sem achados', '') + `\n${trailer}` })), true)
   assert.equal(countsAs(reviewReturn({ text: framed('o campo agentId: abc e a marca <usage> são lidos') })), true)
 })
+
+const trailerOnly = 'agentId: abc (use SendMessage to continue this agent)\n<usage>subagent_tokens: 10</usage>'
+const sharedCases = [
+  ['retorno sem conteúdo', {}, withContent(undefined), false],
+  ['lista vazia', {}, withContent([]), false],
+  ['texto vazio', {}, reviewReturn({ text: '  \n ' }), false],
+  ['chamada com erro', {}, reviewReturn({ isError: true }), false],
+  ['segundo plano sem estado', { background: true }, reviewReturn({ status: null }), false],
+  ['segundo plano que voltou concluído', { background: true }, reviewReturn(), true],
+  ['estado de lançamento remoto', {}, reviewReturn({ status: 'remote_launched' }), false],
+  ['estado de colega criado', {}, reviewReturn({ status: 'teammate_spawned' }), false],
+  ['aviso de agente lançado', {}, reviewReturn({ status: null, text: 'Async agent launched successfully.' }), false],
+  ['fim sem relatório', {}, reviewReturn({ text: 'The subagent ended without delivering a report through SubagentHandback.' }), false],
+  ['erro de API antes do fim', {}, reviewReturn({ text: framed('achado parcial', `${API_ERROR}\n\n`) }), false],
+  ['erro de API como retorno', {}, reviewReturn({ text: 'API Error: 529 overloaded' }), false],
+  ['sem saída na moldura', {}, reviewReturn({ text: `${HAND_BACK}\n  ${NO_OUTPUT}\nagentId: abc` }), false],
+  ['limite de turnos', {}, reviewReturn({ text: framed('achado parcial', `${TURN_LIMIT}\n\n`) }), false],
+  ['moldura sem relatório', {}, reviewReturn({ text: `${HAND_BACK}\n` }), false],
+  ['só o rodapé', {}, reviewReturn({ text: `${HAND_BACK}\n\n${trailerOnly}` }), false],
+  ['relatório na moldura', {}, reviewReturn({ text: framed('sem achados') }), true],
+  ['relatório que cita avisos de falha', {}, reviewReturn({ text: framed('O código trata API Error: e Async agent launched.\nAgent terminated early due to an API error também.') }), true]
+]
+
+for (const [agent, field] of [['reviewer', 'reviewed'], ['qa', 'validated']]) {
+  test(`o ${agent} só conta quando terminou e entregou o relatório`, () => {
+    const { buildReportData } = require(scriptPath)
+    for (const [name, call, result, expected] of sharedCases) {
+      assert.equal(buildReportData([reviewCall({ type: agent, ...call }), result])[field], expected, name)
+    }
+  })
+}
