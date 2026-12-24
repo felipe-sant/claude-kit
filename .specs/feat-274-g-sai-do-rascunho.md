@@ -123,7 +123,9 @@ Fase 1 (sequencial): T1 → T2 → T3. Não há `[P]`: a T2 usa o script da T1, 
 - **cf0db34**: mescla da `origin/main` (com #267 e #190), sem conflito.
 - **b1a3d89** (T1, RN-12): a G aprovada deixa de contar no limite de 3. Vermelho (3 falhas em 145, `AssertionError` de igualdade estrita): "a G aprovada em desenvolvimento não ocupa vaga no limite de três, mesmo sem a etiqueta de especificação", "limite de três: G aprovada em desenvolvimento não conta" e "limite de três: especificação aprovada de issue com mais de um tamanho conta".
 
-**Gate completo sobre cf0db34**: `npm test` com 2070 testes, 0 falhas; lint, `node bin/ai-sync.js --check` e actionlint 1.7.12 sem erro. O gate completo sobre b1a3d89 ainda não rodou.
+**Gate completo sobre cf0db34**: `npm test` com 2070 testes, 0 falhas; lint, `node bin/ai-sync.js --check` e actionlint 1.7.12 sem erro.
+
+**Gate completo sobre 0dc9ed6** (inclui b1a3d89): `npm test` com 2077 testes, 0 falhas; lint, `node bin/ai-sync.js --check` e actionlint 1.7.12 sem erro.
 
 ## Dúvidas
 
