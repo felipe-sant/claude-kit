@@ -8,7 +8,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `security-standard`.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Obrigatório**
 - Enquanto o pacote não estiver pronto para publicar, ele é marcado de forma que a publicação seja recusada. No npm é `"private": true` no `package.json`: o npm recusa publicar.

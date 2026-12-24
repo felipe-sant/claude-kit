@@ -53,35 +53,35 @@
       "version": "2.0.0"
     },
     ".claude/rules/package-content-standard.md": {
-      "hash": "b99605f66b88acfacc4fa945b35fbec5862728a358ba3b06130ec530040826a4",
+      "hash": "9a8e0472fdfd7b48deb9dafe9722c044346fef4c0b0bad39bf416b3542c791d8",
       "version": "2.0.0"
     },
     ".claude/rules/package-dependency-standard.md": {
-      "hash": "98273d2cdd4fcf789f2409715e937e4e1f1234111139546fbfe393563b6b90ed",
+      "hash": "dd1953ca77726b99786b485f869acb7a765ca84eaa353f5721d246b51b5cdb34",
       "version": "2.0.0"
     },
     ".claude/rules/package-public-api-standard.md": {
-      "hash": "9c730b280491cb568df4c2914f016403a463988c9ed91e15dbee263bc29dad37",
+      "hash": "2593951556946a84700d0cae28248f847e1a2c2955149ebbc01cfed83cbfc28c",
       "version": "2.0.0"
     },
     ".claude/rules/package-publish-guard-standard.md": {
-      "hash": "f16c0706f9e954284491d565153b65c1051ddc70b0909adbe340c396fbdc29be",
+      "hash": "aee8968f632a1ecf9491c1452674c8dafb740dc7331e123f9362da359ac32cb3",
       "version": "2.0.0"
     },
     ".claude/rules/package-release-standard.md": {
-      "hash": "07f820193a099efd338f493b608c22798ed9fc0a615371f4cce12a8d3523668f",
+      "hash": "93b69f6d107128003d6dc51567e27af8bbc586f64512bc3cb77e1305e57d5006",
       "version": "2.0.0"
     },
     ".claude/rules/package-third-party-standard.md": {
-      "hash": "d20114c95829de6d5c31776b5c4c7ea96cf0283627a5e245bc1c9145776a950d",
+      "hash": "7ae4bf327616ce754688021a6aaa47c9993ae372fe708350d87ee7dffb239839",
       "version": "2.0.0"
     },
     ".claude/rules/package-types-standard.md": {
-      "hash": "d239e3f0fcf7fdd0abdbfbe93990e6748f76a80389a9074266f2158487a9946e",
+      "hash": "63f6bca9eb3560362fd1b0d89f544f3d0cce0339291fced14c74bbd55228b95f",
       "version": "2.0.0"
     },
     ".claude/rules/package-versioning-standard.md": {
-      "hash": "858906a6d630e62ab3e1e5c59fd88a47c30b5253189e2db007cffffa6b0dbfd7",
+      "hash": "ae8a98921a3bb63fd4118e976e78aa9b2ac7bfc74e11b67e826b763896fadca5",
       "version": "2.0.0"
     },
     ".claude/rules/pull-request-standard.md": {

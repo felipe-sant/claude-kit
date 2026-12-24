@@ -18,7 +18,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `security-standard`.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Obrigatório**
 - Todo arquivo de terceiro publicado (fonte, imagem, ícone, som, trecho de código copiado) vai com a licença dele junto, no próprio pacote.

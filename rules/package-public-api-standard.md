@@ -12,7 +12,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `code-standard`.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Obrigatório**
 - O pacote declara explicitamente o que exporta: no npm, no campo `exports` do `package.json` (comandos, em `bin`); no Composer, a documentação lista as classes e funções públicas.

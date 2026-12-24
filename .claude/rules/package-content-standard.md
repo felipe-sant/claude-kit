@@ -10,7 +10,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `security-standard`.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Obrigatório**
 - O que é publicado está declarado em uma lista de inclusão, nunca de exclusão. No npm é o campo `files`. O Composer não tem essa lista: no `.gitattributes`, marque com `export-ignore` tudo o que está na raiz e reinclua, um a um, o que vai.

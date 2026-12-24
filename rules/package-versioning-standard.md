@@ -10,7 +10,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `commit-standard`.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Mudança que quebra quem usa**
 - Remover ou renomear algo exportado, ou mudar assinatura, tipo, retorno ou comportamento com que alguém podia contar.

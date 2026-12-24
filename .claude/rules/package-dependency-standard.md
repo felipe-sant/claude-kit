@@ -8,7 +8,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `security-standard`.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Obrigatório**
 - Ferramenta de desenvolvimento (teste, lint, formatador, build, compilador e tipos usados só no desenvolvimento) nunca é dependência que o consumidor instala: no npm vai em `devDependencies`; no Composer, em `require-dev`.

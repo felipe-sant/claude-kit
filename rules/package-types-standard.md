@@ -10,7 +10,7 @@ paths:
 
 Esta regra vale para repositórios do tipo pacote publicado. Complementa o `typescript-standard`, quando instalado.
 
-Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do projeto decide como cumpri-los e o que é escolha.
 
 **Obrigatório**
 - Os arquivos de tipos publicados são gerados do próprio código, no build, e nunca escritos à mão em paralelo.
