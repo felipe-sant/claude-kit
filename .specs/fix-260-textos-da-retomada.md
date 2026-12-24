@@ -128,7 +128,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: os textos saem como propostos, na posição indicada; o caso do pull request fechado ou duplicado não muda; gate verde.
 - Teste: unitário e matriz. Falham primeiro: branch apagada com tamanho trocado e sem bloqueio; conferência que falhou com a aprovação `kept`, `released` e `absent`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit d9f6aba. Falharam primeiro os 4 testes novos do comentário de andamento e 50 casos da matriz. Gate das tarefas T2 a T5: 475 testes verdes em 3 arquivos e lint verde.
 
 ### T3: Testes da publicação na retomada
 
@@ -141,7 +141,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: cada teste cai com o seu defeito e volta a passar sem ele. CA-07: inverter a recusa do pacote com a do pull request. CA-08: ler só a primeira página. CA-09: trocar o motivo pelo de "não tem um único pull request". Gate verde.
 - Teste: integração. Já nascem passando, por isso a prova é por mutação.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit 2f0d8d5. Os testes nasceram passando; na prova por mutação, os defeitos derrubaram 3, 2 e 2 testes. Gate das tarefas T2 a T5: 475 testes verdes em 3 arquivos e lint verde.
 
 ### T4: A matriz percebe erro inesperado
 
@@ -155,7 +155,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: a matriz cai com um erro lançado em cada um dos três passos, um por vez, inclusive depois de o comentário já ter sido gravado, e com uma mensagem diferente em um passo que já deveria falhar; gate verde com a matriz, `tests/issue-claude-agent-resume-endings.test.js` e `tests/issue-claude-agent-open-pull-request.test.js`.
 - Teste: a própria matriz, com prova por mutação.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit cb5dc3e. Na prova por mutação, a matriz falhou com um erro em cada um dos três passos e com a mensagem trocada. Gate das tarefas T2 a T5: 475 testes verdes em 3 arquivos e lint verde.
 
 ### T5: Nota de mudança
 
@@ -166,7 +166,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: `npx changeset status --since=origin/main` termina sem erro; gate de fase verde.
 - Teste: nenhum.
 - Modelo: economico
-- Status: pendente
+- Status: feita. Commit 60266de. Nota vazia criada. Gate das tarefas T2 a T5: 475 testes verdes em 3 arquivos e lint verde.
 
 ## Dúvidas
 
