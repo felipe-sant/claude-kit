@@ -236,13 +236,16 @@ after(h2.cleanup)
 
 const NOTE = { '.changeset/nota.md': '---\n---\n' }
 
-function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, report = '{"reviewed":true}' } = {}) {
+function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, report = '{"reviewed":true}', baseFiles = {}, prepare = null } = {}) {
   const fs = require('node:fs')
   const setup = repo.makeRemote()
+  for (const [file, content] of Object.entries(baseFiles)) repo.commitFile(setup.seed, file, content, `base ${file}`)
+  if (Object.keys(baseFiles).length > 0) repo.git(setup.seed, 'push', '-q', 'origin', 'main')
   const workspace = setup.clone('agente')
   for (const name of branches) {
     repo.git(workspace, 'switch', '-q', '-c', name, 'origin/main')
     for (const [file, content] of Object.entries(files)) repo.commitFile(workspace, file, content, `muda ${file}`)
+    if (prepare) prepare(workspace)
   }
   const contextDir = path.join(setup.root, 'contexto')
   const checkDir = path.join(setup.root, 'conferencia')
@@ -276,7 +279,7 @@ async function publish(context, { openToken, labels = ['Size: P'], openPulls = [
   const fs = require('node:fs')
   const { main } = require(scriptPath)
   const output = path.join(context.root, 'saida')
-  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken }
+  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken }
   const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]))
   const setEnv = (entries) => {
     for (const [name, value] of Object.entries(entries)) {
@@ -472,4 +475,100 @@ test('sem resultado de parada, a mesma branch com issue PP abre o pull request',
 
 test('bloqueio posto pelo dono durante o trabalho impede o pull request e o envio da branch', async () => {
   await assertRefused(buildPackage(), /tem etiqueta de bloqueio/, { labels: ['Size: P', 'aguardando resposta'] })
+})
+
+const SYNC_CHANGE = { ...NOTE, 'bin/ai-sync.js': 'x\n' }
+
+test('mudança no sincronizador abre o pull request como rascunho com aviso', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE }))
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.draft, true)
+  assert.equal(payload.title, 'Fix :bug: [#95] Algo (mudança de risco)')
+  assert.match(payload.body, /^> \*\*Mudança de risco:\*\* .*sincronizador/)
+  assert.ok(payload.body.includes(buildBody(validDescription, 95)))
+})
+
+test('renomear um arquivo para fora da área sensível, ou para dentro dela, abre rascunho pelo motivo da área', async () => {
+  const outside = await publish(buildPackage({
+    baseFiles: { 'bin/a.js': 'a\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, 'docs'))
+      repo.git(workspace, 'mv', 'bin/a.js', 'docs/a.js')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia para fora')
+    }
+  }))
+  const outsidePayload = JSON.parse(outside.created[0].body)
+  assert.equal(outsidePayload.draft, true)
+  assert.match(outsidePayload.body, /sincronizador/)
+  assert.match(outsidePayload.body, /renomeia um arquivo/)
+
+  const inside = await publish(buildPackage({
+    baseFiles: { 'docs/b.md': 'b\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, 'templates'))
+      repo.git(workspace, 'mv', 'docs/b.md', 'templates/b.md')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia para dentro')
+    }
+  }))
+  const insidePayload = JSON.parse(inside.created[0].body)
+  assert.equal(insidePayload.draft, true)
+  assert.match(insidePayload.body, /modelos de configuração/)
+})
+
+test('mudança de risco sem revisão mostra os dois avisos, com o de risco no topo', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE, report: '{}' }))
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.title, 'Fix :bug: [#95] Algo (sem revisão) (mudança de risco)')
+  assert.match(payload.body, /^> \*\*Mudança de risco:\*\*/)
+  assert.ok(payload.body.indexOf('Mudança de risco') < payload.body.indexOf('Sem revisão'))
+  assert.ok(payload.body.includes(buildBody(validDescription, 95)))
+})
+
+test('mudança em arquivo de automação do GitHub não é enviada e diz onde o trabalho está guardado', async () => {
+  await assertRefused(buildPackage({ files: { ...NOTE, '.github/workflows/outro.yml': 'name: x\n' } }), /artefato pacote-do-agente.*7 dias/)
+  const result = await publish(buildPackage({ files: { ...NOTE, '.github/workflows/outro.yml': 'name: x\n' } }))
+  assert.match(result.outcome.message, /https:\/\/github\.com\/dono\/repo\/actions\/runs\/42/)
+})
+
+test('com pull request já aberto, a saída ainda traz o risco da branch', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE }), { openPulls: [{ html_url: 'https://github.com/dono/repo/pull/7' }] })
+  assert.equal(result.outcome, null)
+  assert.match(result.output, /risk_reasons=.*sincronizador/)
+})
+
+test('mudança comum traz a saída do risco vazia e o pull request sem rascunho', async () => {
+  const result = await publish(buildPackage())
+  assert.match(result.output, /risk_reasons=\n/)
+  assert.equal(JSON.parse(result.created[0].body).draft, undefined)
+})
+
+test('se o GitHub recusar o rascunho, falha com motivo claro e tenta uma única vez', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE }), { createStatus: 422 })
+  assert.match(result.outcome.message, /rascunho/)
+  assert.equal(result.created.length, 1)
+})
+
+test('com duas notas, uma patch e uma major, o pull request sai como rascunho', async () => {
+  const files = {
+    '.changeset/a-ajuste.md': '---\n"@felipe-sant/claude-kit": patch\n---\n\nAjuste.\n',
+    '.changeset/b-quebra.md': '---\n"@felipe-sant/claude-kit": major\n---\n\nQuebra.\n'
+  }
+  const result = await publish(buildPackage({ files }))
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.draft, true)
+  assert.match(payload.body, /nota de mudança é major/)
+})
+
+test('renomear um arquivo de automação para fora da pasta de automações também não é enviado', async () => {
+  require('node:fs')
+  await assertRefused(buildPackage({
+    baseFiles: { '.github/workflows/x.yml': 'name: x\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, 'docs'))
+      repo.git(workspace, 'mv', '.github/workflows/x.yml', 'docs/x.yml')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia automação')
+    }
+  }), /artefato pacote-do-agente/)
 })

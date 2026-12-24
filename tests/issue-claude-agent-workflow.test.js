@@ -470,7 +470,7 @@ test('os fatos de antes saem de passos anteriores ao agente', () => {
   assert.ok(block.indexOf('id: before') !== -1 && block.indexOf('id: before') < block.indexOf('id: claude'), 'id: before')
 })
 
-test('o agente empacota o trabalho depois de rodar e o guarda por um dia', () => {
+test('o agente empacota o trabalho depois de rodar e o guarda por sete dias', () => {
   const block = job('agent')
   const pack = stepOf(block, 'Pacote do trabalho')
   const upload = stepOf(block, 'Envio do pacote')
@@ -479,7 +479,12 @@ test('o agente empacota o trabalho depois de rodar e o guarda por um dia', () =>
   assert.match(pack, /run: node \.github\/issue-agent\/package-work\.js "\$PACKAGE_DIR" "\$PR_ISSUE" "\$CONTEXT_DIR" "\$REPORT_DIR"/)
   assert.match(upload, /uses: actions\/upload-artifact@v4/)
   assert.match(upload, /name: pacote-do-agente/)
-  assert.match(upload, /retention-days: 1/)
+  assert.match(upload, /retention-days: 7/)
+})
+
+test('o fim do acompanhamento recebe o motivo do rascunho da abertura do pull request', () => {
+  const step = stepOf(job('publish'), 'Fim do acompanhamento')
+  assert.match(step, /RISK_REASONS: \$\{\{ steps\.open\.outputs\.risk_reasons \}\}/)
 })
 
 test('a publicação baixa o pacote sem falhar quando ele não existe', () => {

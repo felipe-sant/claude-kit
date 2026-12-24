@@ -191,7 +191,7 @@ function failureComment(id, extra = {}) {
   return { id, user: { login: AUTOMATION }, body: `O agente de issues falhou durante a execução.\n\n${FAILURE_MARK}`, ...extra }
 }
 
-function runEndWithPull({ comments, failListing = false, failEditId = 0, pullRequestUrl = PULL_URL, report = null }) {
+function runEndWithPull({ comments, failListing = false, failEditId = 0, pullRequestUrl = PULL_URL, report = null, riskReasons = '' }) {
   const fs = require('node:fs')
   const os = require('node:os')
   const { spawnSync } = require('node:child_process')
@@ -235,7 +235,8 @@ function runEndWithPull({ comments, failListing = false, failEditId = 0, pullReq
       PR_ISSUE: '5',
       AGENT_OUTCOME: 'success',
       OPEN_OUTCOME: 'success',
-      PULL_REQUEST_URL: pullRequestUrl
+      PULL_REQUEST_URL: pullRequestUrl,
+      RISK_REASONS: riskReasons
     }
   })
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
@@ -344,4 +345,26 @@ test('o passo do fim avisa sem revisão a partir do relatório do pacote', () =>
   assert.match(endBody(null), /sem revisão/)
   assert.match(endBody('{"reviewed":false}'), /sem revisão/)
   assert.doesNotMatch(endBody('{"reviewed":true}'), /sem revisão/)
+})
+
+test('pull request de mudança de risco avisa no fim que saiu como rascunho e por quê, sem ser falha', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: true, riskReasons: 'mexe no sincronizador' })
+  assert.match(message, /rascunho/)
+  assert.match(message, /mexe no sincronizador/)
+  assert.ok(!message.includes(FAILURE_MARK))
+})
+
+test('sem mudança de risco o fim não fala em rascunho', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: true, riskReasons: '' }), /rascunho/)
+})
+
+test('com risco e sem revisão o fim traz os dois avisos', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false, riskReasons: 'apaga um arquivo' })
+  assert.match(message, /rascunho/)
+  assert.match(message, /sem revisão/)
+})
+
+test('o passo do fim recebe o motivo do risco da abertura do pull request', () => {
+  const { calls } = runEndWithPull({ comments: [], riskReasons: 'mexe no sincronizador' })
+  assert.match(calls.find((call) => call.method === 'PATCH' && call.url.endsWith('/777')).body, /rascunho.*mexe no sincronizador/)
 })

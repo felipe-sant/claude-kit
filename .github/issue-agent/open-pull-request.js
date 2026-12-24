@@ -5,6 +5,7 @@ const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
+const { riskReasons, noteTypeOf } = require('./risk-check')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -18,6 +19,16 @@ const REPORT_DATA_FILE = 'report-data.json'
 const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
 const UNREVIEWED_WARNING = '> **Sem revisão:** a automação não confirmou que o revisor foi chamado nesta execução. Revise com mais atenção.'
 const UNREADABLE_PACKAGE = 'O pacote do agente não chegou ou não pode ser lido.'
+const RISK_SUFFIX = ' (mudança de risco)'
+const RISK_WARNING_PREFIX = '> **Mudança de risco:** '
+const RISK_WARNING_SUFFIX = '. Revise antes de marcar como pronto.'
+const RISK_SEPARATOR = '; '
+const WORKFLOW_FOLDER = '.github/workflows/'
+const ARTIFACT_NAME = 'pacote-do-agente'
+const ARTIFACT_DAYS = 7
+const UNPROCESSABLE_STATUS = 422
+const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
+const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
 const SECTIONS = ['O que muda', 'Como foi verificado', 'Observações']
@@ -117,6 +128,7 @@ async function createPullRequest(token, url, payload) {
   }
   if (response.ok) return response.json()
   const apiMessage = await readApiMessage(response)
+  if (response.status === UNPROCESSABLE_STATUS && payload.draft) throw new Refusal(`${DRAFT_REFUSAL}${apiMessage ? ` Mensagem da API: ${apiMessage}` : ''}`)
   const detail = apiMessage ? ` Mensagem da API: ${apiMessage}` : ''
   const hint = response.status === FORBIDDEN_STATUS ? ` ${PERMISSION_HINT}` : ''
   throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.${detail}${hint}`)
@@ -184,14 +196,61 @@ function importBranch(packageDir, branch) {
   return imported
 }
 
+function parseNameStatus(output) {
+  const fields = output.split('\0')
+  const files = []
+  let index = 0
+  while (index < fields.length && fields[index] !== '') {
+    const status = fields[index][0]
+    if (status === 'R') {
+      files.push({ status: DIFF_STATUSES.R, previousFilename: fields[index + 1], filename: fields[index + 2] })
+      index += 3
+    } else {
+      files.push({ status: DIFF_STATUSES[status] || 'modified', filename: fields[index + 1] })
+      index += 2
+    }
+  }
+  return files
+}
+
 function branchFiles(base, imported) {
-  return git('diff', '--name-status', '-M', `origin/${base}...${imported}`)
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [status, ...names] = line.split('\t')
-      return { status: DIFF_STATUSES[status[0]] || 'modified', filename: names[names.length - 1] }
-    })
+  const result = runGit(['diff', '--name-status', '-z', '-M', `origin/${base}...${imported}`])
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE)
+  return parseNameStatus(result.stdout)
+}
+
+function touchesWorkflows(files) {
+  return files.some((file) => [file.filename, file.previousFilename].some((name) => name && name.startsWith(WORKFLOW_FOLDER)))
+}
+
+function checkWorkflowFiles(files, runUrl) {
+  if (!touchesWorkflows(files)) return ''
+  return `A mudança mexe nas automações do GitHub, que a automação não consegue enviar. O trabalho está guardado no artefato ${ARTIFACT_NAME} da execução ${runUrl}, por ${ARTIFACT_DAYS} dias.`
+}
+
+function noteTypeIn(files, imported) {
+  const notes = files.filter((file) => file.status !== 'removed' && NOTE_FILE_PATTERN.test(file.filename))
+  const types = notes.map((file) => noteTypeOf(git('show', `${imported}:${file.filename}`)))
+  return types.includes('major') ? 'major' : ''
+}
+
+function riskWarning(reasons) {
+  return `${RISK_WARNING_PREFIX}${reasons.join(RISK_SEPARATOR)}${RISK_WARNING_SUFFIX}`
+}
+
+function buildPullRequestBody(description, issueNumber, reviewed, risks) {
+  let body = buildBody(description, issueNumber)
+  if (!reviewed) body = `${UNREVIEWED_WARNING}\n\n${body}`
+  if (risks.length > 0) body = `${riskWarning(risks)}\n\n${body}`
+  return body
+}
+
+function buildPullRequestTitle(title, reviewed, risks) {
+  return `${title}${reviewed ? '' : UNREVIEWED_TITLE_SUFFIX}${risks.length > 0 ? RISK_SUFFIX : ''}`
+}
+
+function runUrlOf(repository) {
+  return `${process.env.GITHUB_SERVER_URL || SERVER_URL}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`
 }
 
 function pushEnvironment(token) {
@@ -239,8 +298,12 @@ async function main() {
   const imported = importBranch(packageDir, branch)
   if (Number(git('rev-list', '--count', `origin/${base}..${imported}`)) < 1) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
 
-  const changesetProblem = checkChangesetNote(branchFiles(base, imported), branch)
+  const changedFiles = branchFiles(base, imported)
+  const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
+  const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
+  if (workflowProblem) throw new Refusal(workflowProblem)
+  const risks = riskReasons(changedFiles, noteTypeIn(changedFiles, imported))
 
   pushBranch(token, imported, branch)
 
@@ -249,18 +312,19 @@ async function main() {
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${branch}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url })
+    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
     return
   }
 
   const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, {
-    title: `${buildTitle(branch, issueNumber, issue.title)}${reviewed ? '' : UNREVIEWED_TITLE_SUFFIX}`,
+    title: buildPullRequestTitle(buildTitle(branch, issueNumber, issue.title), reviewed, risks),
     head: branch,
     base,
-    body: reviewed ? buildBody(description, issueNumber) : `${UNREVIEWED_WARNING}\n\n${buildBody(description, issueNumber)}`
+    body: buildPullRequestBody(description, issueNumber, reviewed, risks),
+    ...(risks.length > 0 ? { draft: true } : {})
   })
   console.log(`Pull request aberto: ${created.html_url}`)
-  recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url })
+  recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
 }
 
 if (require.main === module) {

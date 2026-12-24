@@ -32,8 +32,9 @@ function buildStartMessage(runUrl) {
 
 function describeOutcome(state) {
   if (state.pullRequestUrl) {
+    const draft = state.riskReasons ? ` Ele saiu como rascunho por mudança de risco: ${state.riskReasons}.` : ''
     const warning = state.reviewed === false ? ' Ele está sem revisão: não foi confirmado que o revisor foi chamado.' : ''
-    return `O agente de issues abriu o pull request: ${state.pullRequestUrl}${warning}`
+    return `O agente de issues abriu o pull request: ${state.pullRequestUrl}${draft}${warning}`
   }
   if (state.agentOutcome !== 'success') {
     if (state.limitReached) return 'O agente de issues parou porque o limite de uso do Claude foi atingido.'
@@ -139,6 +140,7 @@ async function end() {
     openOutcome: process.env.OPEN_OUTCOME,
     failureReason: process.env.FAILURE_REASON || '',
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
+    riskReasons: process.env.RISK_REASONS || '',
     ...readReportData(process.env.REPORT_DIR)
   }
   const commentId = fs.readFileSync(idFile, 'utf8').trim()
