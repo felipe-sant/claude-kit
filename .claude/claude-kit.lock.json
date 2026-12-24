@@ -1,23 +1,23 @@
 {
   "files": {
     ".claude/agents/dev-backend.md": {
-      "hash": "f101691a6b27c82e0c34906c5c02ea7a162b80e4b515cf34c192e7fe8defa8d2",
-      "normalizedHash": "9bdd5400eec6a76ddf13e6bbe647a81309342948c720d1a63335ad6e33b15302",
+      "hash": "d3aefd108bc1ba437d7bf4b5b91b709dee29c1596406220a7dc96c737b17a00c",
+      "normalizedHash": "3a996b54b0d0a220933bbbabb1ca9ac6f9da18e5ff864eb51ac1f679f49e8342",
       "version": "2.0.0"
     },
     ".claude/agents/dev-devops.md": {
-      "hash": "3c65e20a442fd74762314f2360241f93dc9ae7da17d1602dda717947a46d02ca",
-      "normalizedHash": "5d69782390efb9314d3bdfc863c3845472a567f1aa8cf0b0be926395e38d93b8",
+      "hash": "a71d4a6ddbe17b295b8752691f1452dd5f067f5b4a3d74642280a84192a301e9",
+      "normalizedHash": "8512139d6c06640c4e65153e36f839d3a4cff67c92f9315eccaccc6aaf5f0c6c",
       "version": "2.0.0"
     },
     ".claude/agents/dev-doc.md": {
-      "hash": "ba07917de23a3851825ece55f3cbc2459e99ba3e22238663724f257da9461335",
-      "normalizedHash": "e5999116d1e42bda7c507248b24a9fc0a76b45aabfe482113803bd9548639b9f",
+      "hash": "fd7566e0a5a181c573e879b81af443eaeb81e65f95cdcfe096d9ee240e0a09ee",
+      "normalizedHash": "6e12cbcb1f9e07130f1cafdbc342ce35e607fc00368329671f4b701d786da032",
       "version": "2.0.0"
     },
     ".claude/agents/executor.md": {
-      "hash": "133fa54054a6f3b4f4e06d5054b04c372085c684d2dd8e9d577070b3d91f1673",
-      "normalizedHash": "d6334170376e352ab8dcc577e1796a727dc506778421b9a7cb8f59fb6ce45d8b",
+      "hash": "1ba6eec665c381d2be6bb599c7a6bbea5b0edfb4a1dcd4100e57742565c88cb8",
+      "normalizedHash": "00f09c9285f5649aaf3911956060548e4a14dd10e94449b544220d37f798553b",
       "version": "2.0.0"
     },
     ".claude/agents/product-owner.md": {
@@ -36,8 +36,8 @@
       "version": "2.0.0"
     },
     ".claude/agents/sdd.md": {
-      "hash": "81a5f504604e8262eea3ffb9692cdd122d3a00ce3c0f25ce7d8ca4b26f4f8f5e",
-      "normalizedHash": "6989eada02a34ecc052e2d7892745f8e62c5451556c6dd42387c254db76f21be",
+      "hash": "a226cd6cd5ccb1812c04f02c05ad008119fa20cb1f8b5d474af6edd93c37c37c",
+      "normalizedHash": "4a1ccf1d8a407027c87df4ae99423fb2b5be4590c20743c4c824a82b3d0c578e",
       "version": "2.0.0"
     },
     ".claude/rules/code-standard.md": {
@@ -166,8 +166,8 @@
       "version": "2.0.0"
     },
     ".claude/skills/team-setup/SKILL.md": {
-      "hash": "ba4e9abb54172069527fe5b8b464f425db96ec3fc21b691928fee0032b7f6a8b",
-      "normalizedHash": "b6dfeb9f2785adf8cd3fe42dcd21e8d24280b2c8a7b0efe639229e59b859703a",
+      "hash": "8b6a3b612fdd62fd0d67369c6523b181f94170107e16a006c9503a58b327bf46",
+      "normalizedHash": "4270d1fd230f49df0bf0ea184247f955ad211cad51c755206eb73aa0d416be65",
       "version": "2.0.0"
     },
     ".github/CONTRIBUTING.md": {
