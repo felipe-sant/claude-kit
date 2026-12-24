@@ -23,11 +23,11 @@ Esta regra vale para o código de servidor (API) e pode ser ignorada em arquivos
 - O nível vem da configuração, com valor padrão definido e valor inválido recusado na subida. Nível mais baixo inclui os mais altos.
 - Resposta 4xx é registrada em nível de aviso e 5xx em nível de erro; o resto, em nível informativo.
 - Erro inesperado registra a pilha no log, e só lá, nunca na resposta.
-- Como testar: com um nível mais alto configurado, confira que o log informativo some e o erro continua. Provoque um 404 e um 500 e confira o nível de cada linha.
+- Como testar: com um nível mais alto configurado, confira que o log informativo some e o erro continua. Provoque um 404 e um 500 e confira o nível de cada linha; o 500 vem de uma das rotas só de teste do `testing-standard`.
 
 ## Desligamento ordenado
 
 - Ao receber o sinal de desligamento, a aplicação para de aceitar novas conexões, espera as requisições em andamento terminarem e fecha as conexões abertas (banco, filas).
 - O tempo máximo de espera vem da configuração, com valor padrão. Passado o prazo, a saída é forçada com código de erro.
-- Como testar: dentro do teste, simule o desligamento com uma requisição lenta em andamento e confira que ela termina e que uma nova conexão é recusada. Simule o prazo estourado e confira a saída forçada.
+- Como testar: dentro do teste, simule o desligamento com uma requisição lenta em andamento e confira que ela termina e que uma nova conexão é recusada. Simule o prazo estourado e confira a saída forçada. A requisição lenta também vem de uma rota só de teste do `testing-standard`.
 - O sinal real do sistema (`SIGTERM`) não entra na suíte automática: quem valida confere à mão, subindo a aplicação e enviando o sinal.

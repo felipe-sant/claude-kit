@@ -15,7 +15,7 @@ Esta regra vale para o código de servidor (API) e pode ser ignorada em arquivos
 
 - Toda resposta leva os cabeçalhos de segurança do conjunto padrão da biblioteca escolhida (política de conteúdo, `X-Content-Type-Options`, `Strict-Transport-Security`, remoção de `X-Powered-By`), inclusive resposta de erro, 404 e resposta de pré-requisição.
 - A política de conteúdo só é relaxada em rotas que precisam, como a página de documentação, nunca no resto.
-- Como testar: confira os cabeçalhos em uma resposta de sucesso, em um erro de validação, em um 404 e em um 500.
+- Como testar: confira os cabeçalhos em uma resposta de sucesso, em um erro de validação, em um 404 e em um 500, usando para o 500 uma das rotas só de teste do `testing-standard`.
 
 ## CORS
 
