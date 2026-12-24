@@ -1,6 +1,6 @@
 # Adicionar a skill que guia a criação de uma página completa
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/172-skill-criar-pagina
@@ -17,7 +17,7 @@ Criar uma skill que guia, do teste ao registro da rota, a criação de uma pági
 - RN-01: Existe uma skill nova de criação de página, registrada no catálogo e aplicada sozinha nos projetos com a stack React, sem entrar em perfil manual. Fonte: issue #172 e sugestão do dono. Nome: `react-page`.
 - RN-02: Os passos de rota e de tradução valem só quando o projeto tem rota ou tradução. Em projeto em que a rota nasce do próprio arquivo (como o Next.js), o passo de registro da rota não se aplica. Fonte: comentário do dono.
 - RN-03: O passo a passo cobre, nesta ordem: seguir uma página existente (a convenção do projeto vence a skill); definir o que a pessoa vê e faz, com carregando, erro e vazio; escrever primeiro o teste da tela pelo texto visível e vê-lo falhar; criar a página, com estado, efeitos e busca de dados em um hook próprio que devolve estado e não texto (página só de apresentação dispensa o hook); criar o estilo e conferir que toda classe usada existe; criar os textos em todos os idiomas e registrar o grupo novo; registrar a rota mantendo a de página não encontrada por último e seguindo o carregamento sob demanda do projeto; definir título e descrição pelo recurso do projeto; testar que o endereço leva à página certa; rodar lint, testes, checagem de tipos e build e pedir para conferir no navegador. Fonte: comentário do dono.
-- RN-04: Antes de criar a página, se ela tiver um comportamento que o projeto ainda não resolve (diálogo, menu, animação, aviso de erro em formulário), a skill manda seguir a orientação da issue #248. A skill não depende da #248 e não cita o plugin como obrigatório. Fonte: segundo comentário do dono.
+- RN-04: Antes de criar a página, se ela tiver um comportamento que o projeto ainda não resolve (diálogo, menu, animação, aviso de erro em formulário), a skill orienta a procurar primeiro a solução recomendada pela plataforma web e pelas regras já instaladas no projeto, antes de criar uma própria. A skill é entregue em outros projetos, por isso não cita número de issue nenhum nem torna obrigatório um plugin específico. Fonte: comentário do dono aprovando a especificação.
 - RN-05: A skill termina com uma lista de conferência das peças (página, hook, estilo, textos, rota, título, testes) e diz que, ao renomear ou remover uma página, todas essas peças mudam ou saem juntas. Fonte: comentário do dono.
 - RN-06: A skill respeita as regras de organização, estilo, acessibilidade, tradução e testes de tela já instaladas, apontando para elas sem repeti-las nem contradizê-las. Fonte: issue #172.
 - RN-07: A skill não traz caminhos, nomes de pasta nem convenções de um projeto específico, e não escreve comentários no código nem nos exemplos. Fonte: issue #172 e regra do repositório.
@@ -31,8 +31,8 @@ Criar uma skill que guia, do teste ao registro da rota, a criação de uma pági
 - CA-03: QUANDO um projeto sem React é sincronizado ENTÃO ele NÃO DEVE receber a skill. (RN-09)
 - CA-04: QUANDO alguém lê a skill ENTÃO ela DEVE trazer os passos da RN-03 na ordem, dizer quando usar e o que entrega. (RN-03, RN-08)
 - CA-05: QUANDO o projeto não tem rota, tradução ou tem rota pelo arquivo ENTÃO a skill DEVE dizer que o passo correspondente não se aplica. (RN-02)
-- CA-06: QUANDO alguém lê a skill ENTÃO ela DEVE ter o ponto do comportamento novo apontando para a #248 e a lista de conferência final, com o aviso de renomear e remover. (RN-04, RN-05)
-- CA-07: QUANDO alguém lê a skill ENTÃO ela NÃO DEVE citar caminho de arquivo nem convenção de projeto, DEVE dizer que a convenção do projeto vence e NÃO DEVE ter comentário em código. (RN-07)
+- CA-06: QUANDO alguém lê a skill ENTÃO ela DEVE ter o ponto do comportamento novo, orientando a procurar primeiro a solução recomendada pela plataforma web e pelas regras já instaladas no projeto antes de criar uma própria, sem citar número de issue, e a lista de conferência final, com o aviso de renomear e remover. (RN-04, RN-05)
+- CA-07: QUANDO alguém lê a skill ENTÃO ela NÃO DEVE citar caminho de arquivo, convenção de projeto nem número de issue, DEVE dizer que a convenção do projeto vence e NÃO DEVE ter comentário em código. (RN-07)
 - CA-08: QUANDO a checagem de formato, o `--check` e os testes rodam ENTÃO DEVEM passar com a skill nova. (RN-08)
 - CA-09: QUANDO a pessoa já editou a skill no projeto e sincroniza de novo ENTÃO a edição NÃO DEVE ser sobrescrita. (RN-01)
 
@@ -43,7 +43,7 @@ Criar uma skill que guia, do teste ao registro da rota, a criação de uma pági
 
 ## Fora do escopo
 
-- Depender da #248 ou do plugin Modern Web Guidance.
+- Citar número de issue na skill ou torná-la dependente de um plugin específico, porque ela é entregue em outros projetos.
 - Regra nova de organização, estilo ou acessibilidade.
 - Skill para páginas de outras stacks (mobile, Vue, Angular).
 - Fazer `dev-frontend`, `dev-fullstack` ou perfis manuais citarem a skill: ver Dúvidas.
