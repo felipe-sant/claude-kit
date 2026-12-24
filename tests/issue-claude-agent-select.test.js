@@ -204,6 +204,13 @@ test('com 3 esperando e a M aprovada bloqueada, o motivo cita o bloqueio junto d
   assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number} (a issue ${approved.number} tem etiqueta de bloqueio: Aguardando Resposta, Bloqueio: apagar arquivo).`)
 })
 
+test('a G aprovada em desenvolvimento não ocupa vaga no limite de três, mesmo sem a etiqueta de especificação', () => {
+  const large = issue({ labels: ['Size: G', 'Spec Aprovada'] })
+  const developing = { ...jerrySpecPull(large.number), labels: [] }
+  const result = select([large, issue()], { pulls: [...waitingThree(), developing] })
+  assert.equal(result.reason, WAITING_REASON)
+})
+
 test('o bloqueio de uma especificação ainda não aprovada não entra na lista de pull requests', () => {
   const waiting = issue({ labels: ['Size: M', 'Aguardando Resposta'] })
   const result = select([waiting], { pulls: [jerryPull(901), jerryPull(902), jerrySpecPull(waiting.number)] })
@@ -251,7 +258,14 @@ const SPEC_WAITING = [
   ['especificação de G aprovada não conta', ['Size: G', 'Spec Aprovada'], ['Spec'], false],
   ['G aprovada com etiqueta de bloqueio não conta', ['Size: G', 'Spec Aprovada', 'Aguardando Resposta'], ['Spec'], false],
   ['M aprovada com etiqueta de bloqueio conta', ['Size: M', 'Spec Aprovada', 'Aguardando Resposta'], ['Spec'], true],
-  ['depois de entregue o código, volta a contar', ['Size: M', 'Spec Aprovada'], [], true]
+  ['depois de entregue o código, volta a contar', ['Size: M', 'Spec Aprovada'], [], true],
+  ['G aprovada em desenvolvimento não conta', ['Size: G', 'Spec Aprovada'], [], false],
+  ['especificação de G sem aprovação conta', ['Size: G'], ['Spec'], true],
+  ['código de G sem aprovação conta', ['Size: G'], [], true],
+  ['código de PP conta', ['Size: PP', 'Spec Aprovada'], [], true],
+  ['código de P conta', ['Size: P', 'Spec Aprovada'], [], true],
+  ['código de issue com G e outro tamanho conta', ['Size: G', 'Size: M', 'Spec Aprovada'], [], true],
+  ['especificação aprovada de issue com mais de um tamanho conta', ['Size: G', 'Size: M', 'Spec Aprovada'], ['Spec'], true]
 ]
 
 for (const [name, issueLabels, pullLabels, counts] of SPEC_WAITING) {

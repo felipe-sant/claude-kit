@@ -244,10 +244,11 @@ function isJerryPull(pull) {
 }
 
 function isWaitingOwner(pull, issues) {
-  if (!pull.labels.includes(SPEC_ONLY_LABEL)) return true
   const number = Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
   const issue = issues.find((candidate) => candidate.number === number)
-  if (!issue || !isApproved(issue)) return true
+  if (!issue || !isApproved(issue) || sizeLabelsOf(issue).length > 1) return true
+  if (sizeOf(issue) === LARGE_SIZE) return false
+  if (!pull.labels.includes(SPEC_ONLY_LABEL)) return true
   return sizeOf(issue) === MEDIUM_SIZE && blocksOf(issue).length > 0
 }
 
@@ -595,6 +596,7 @@ module.exports = {
   normalizePull,
   specPullsOf,
   specPullsFor,
+  sizeOf,
   isBuildReady,
   runSelection,
   assertRequiredLabels,

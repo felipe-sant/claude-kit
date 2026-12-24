@@ -50,11 +50,12 @@ const RESUMED_NOTE_UNCONFIRMED_READY = 'O pull request já não é rascunho, mas
 const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request: tire-a à mão.`
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
+const SPEC_NOTICE_OPENING = '> **Só especificação:**'
 const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue.`
 const SPEC_AGENT_RESUMES = 'O agente de issues retoma a mudança nesta mesma branch e neste pull request.'
-const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "${SPEC_ONLY_LABEL}" e o "(só especificação)" do título, e marque como pronto para revisão.`
+const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" na issue, o pull request sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título. Se o código foi enviado antes da aprovação, o pull request sai do rascunho no envio seguinte.`
 const specNotice = (isGroup) => [
-  '> **Só especificação:** este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.',
+  `${SPEC_NOTICE_OPENING} este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.`,
   `${SPEC_APPROVAL} ${isGroup ? SPEC_TEAM_CONTINUES : SPEC_AGENT_RESUMES}`,
   '> Para **pedir ajuste**, edite o arquivo da especificação nesta branch, ou comente na issue, antes de aprovar. Comentário feito neste pull request não é lido pelo agente.',
   '> Para **recusar**, feche este pull request e apague a branch. A issue volta à fila.',
@@ -734,4 +735,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE, specFileOf, NOTE_FILE_PATTERN, SPEC_TITLE_SUFFIX, SPEC_NOTICE_OPENING, SPEC_GROUP_SIZE_LABEL }
