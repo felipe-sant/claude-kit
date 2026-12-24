@@ -20,6 +20,16 @@ const CONTRACT = {
       'conferência antes de publicar': /Antes de publicar, confira a lista do que vai no pacote/,
       'como conferir no npm': /`npm pack --dry-run`/
     }
+  },
+  'package-dependency-standard': {
+    paths: ['package.json', 'composer.json'],
+    headline: ['a regra de dependências exige dependência de pares com faixa de versões', /faixa de versões aceitas/],
+    points: {
+      'ferramenta de desenvolvimento fora das dependências do consumidor': /nunca é dependência que o consumidor instala/,
+      'dependência de pares': /entra como dependência de pares/,
+      'faixa de versões': /Toda dependência de pares declara a faixa de versões aceitas/,
+      'tipos usados pelos arquivos publicados': /arquivos de tipos publicados usam os tipos de outro pacote/
+    }
   }
 }
 
@@ -152,7 +162,7 @@ test('o contrato cobre exatamente as regras de pacote do catálogo', () => {
   assert.deepEqual(Object.keys(CONTRACT).sort(), everyRule)
 })
 
-for (const [name, { paths, points }] of Object.entries(CONTRACT)) {
+for (const [name, { paths, points, headline }] of Object.entries(CONTRACT)) {
   const bodyLines = () => ruleText(name).split('\n---\n')[1].replace(OPENING, '').split('\n')
 
   test(`${name} é curta, vale só para pacote publicado e não traz código nem caminho de pasta`, () => {
@@ -169,6 +179,10 @@ for (const [name, { paths, points }] of Object.entries(CONTRACT)) {
     assert.doesNotMatch(text, /```/)
     assert.doesNotMatch(text, /(^|[\s`(])(\/home\/|\/Users\/|[A-Za-z]:\\|src\/|\.\.\/)/)
   })
+
+  if (headline) {
+    test(headline[0], () => assert.match(bodyLines().join('\n'), headline[1]))
+  }
 
   for (const [point, pattern] of Object.entries(points)) {
     test(`${name} traz o ponto obrigatório: ${point}`, () => {

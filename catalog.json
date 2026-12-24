@@ -211,6 +211,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: lista explícita do que vai no pacote, nada de configuração interna e conferência antes de publicar."
     },
+    "package-dependency-standard": {
+      "path": "rules/package-dependency-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: ferramentas de desenvolvimento fora do que o consumidor instala e dependências de pares com faixa de versões."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],
