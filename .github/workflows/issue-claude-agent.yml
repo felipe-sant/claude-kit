@@ -326,7 +326,8 @@ jobs:
           for branch in $new_branches; do
             if ! grep -qxF -- "$branch" "$CHECK_DIR/open-heads"; then
               echo "Apagando a branch $branch, enviada sem pull request."
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+              encoded=$(jq -rn --arg branch "$branch" '$branch | split("/") | map(@uri) | join("/")')
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$encoded"
             fi
           done
       - name: Fim do acompanhamento

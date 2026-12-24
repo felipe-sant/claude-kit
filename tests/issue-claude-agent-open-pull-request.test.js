@@ -416,3 +416,35 @@ test('sem o token do dono, ou com ele vazio, a criação usa o token padrão', a
     assert.equal(calls.find((call) => call.method === 'POST').authorization, 'Bearer token')
   }
 })
+
+const rawName = (context, name) => require('node:fs').writeFileSync(path.join(context.packageDir, 'branches.json'), JSON.stringify([name]))
+
+test('nome com caractere fora do permitido é recusado sem ser repetido no motivo', async () => {
+  for (const suffix of ['a#b', 'a&b', 'a\nsegunda linha', '[clique](https://exemplo.test)', '<img src=x>', 'a b', 'a%2e']) {
+    const context = buildPackage()
+    rawName(context, `fix/95-${suffix}`)
+    const result = await publish(context)
+    assert.match(result.outcome.message, /nome de branch/, suffix)
+    assert.ok(!result.outcome.message.includes(suffix), suffix)
+    assert.equal(result.calls.length, 0, suffix)
+    assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
+  }
+})
+
+test('branch real com nome fora do permitido é listada pelo empacotador e recusada na publicação', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage({ branches: ['fix/95-a#b'] })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(context.packageDir, 'branches.json'), 'utf8')), ['fix/95-a#b'])
+  await assertRefused(context, /nome de branch/)
+})
+
+test('branch com letra acentuada é publicada e vai codificada na busca de pull request aberto', async () => {
+  for (const name of ['fix/95-correção_v1.2/ajuste', 'fix/95-correção'.normalize('NFD')]) {
+    const context = buildPackage({ branches: [name] })
+    const result = await publish(context)
+    assert.equal(result.outcome, null, name)
+    assert.ok(repo.remoteBranches(context.remote).includes(name), name)
+    const search = result.calls.find((call) => call.url.includes('/pulls?state=open'))
+    assert.ok(search.url.endsWith(`head=dono:${encodeURIComponent(name)}`), search.url)
+  }
+})
