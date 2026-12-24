@@ -568,6 +568,8 @@ test('o dev-fullstack segue as mesmas regras de backend do dev de backend', () =
   assert.match(text, /ação que possa ser repetida.*teste desse caso/)
   assert.match(text, /testes de quem não pode acessar.*ou por que não se aplicam/)
   assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /Combinação com o backend.*`\.claude\/agents\/dev-database\.md`/)
 })
 
 test('o dev de infraestrutura segue a regra de containers, mede a imagem e prova a saúde', () => {

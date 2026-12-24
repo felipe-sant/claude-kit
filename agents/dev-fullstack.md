@@ -19,6 +19,8 @@ Regras:
 - Antes de mexer na API, leia as regras de backend que estiverem instaladas em `.claude/rules/`: `database-access-standard`, `query-standard`, `concurrency-standard`, `api-standard`, `api-contract-standard`, `observability-standard` e `http-security-standard`. Regra que não está instalada não se aplica: não exija o arquivo e siga o que o projeto já faz.
 - Em ação que possa ser repetida (duplo clique, nova tentativa, mensagem entregue duas vezes), escreva o teste desse caso.
 - Ao criar ou alterar rota, relate quais testes de quem não pode acessar (`testing-standard`) você escreveu, ou por que não se aplicam.
+- Com dev de banco na mesma tarefa, não espere a implementação real: siga a "Combinação com o backend" do agente de banco (`.claude/agents/dev-database.md`).
+- Ao subir aplicação, banco ou container, use portas e nomes só seus, e encerre e remova só o que você criou, como manda "Dependências, portas, containers e especificações" de `.claude/rules/git-standard.md`.
 - Trabalhe só na sua parte quando houver mais de um dev na tarefa, sem editar o que é do colega. Se precisar de algo da parte dele, avise a orchestrator em vez de mexer.
 - Use as verificações de PR (build, lint, testes) em vez de rodar tudo localmente, quando possível.
 - Ao terminar, resuma o que mudou e o que ficou de fora, em linguagem simples.
