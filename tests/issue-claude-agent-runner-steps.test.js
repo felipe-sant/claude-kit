@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
+const repo = require('./publication-repo')
 const { readWorkflow, jobBlock } = require('./issue-workflow-helpers')
 
 after(h.cleanup)
@@ -46,5 +47,36 @@ test('os passos que rodam a partir da cópia da automação conseguem carregar o
     assert.ok(fs.existsSync(file), file)
     const loaded = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(file)})`], { cwd: runnerTemp, encoding: 'utf8' })
     assert.equal(loaded.status, 0, loaded.stderr)
+  }
+})
+
+function packagingRun(stage) {
+  const runnerTemp = copiedAutomation()
+  const { seed, clone } = repo.makeRemote()
+  repo.git(seed, 'switch', '-q', '-c', 'feat/95-algo')
+  repo.commitFile(seed, 'especificacao.md', 'texto\n', 'Docs :bulb: [#95] Especificação')
+  if (stage === 'build') repo.git(seed, 'push', '-q', 'origin', 'feat/95-algo')
+  const workspace = clone('agente')
+  if (stage === 'build') repo.git(workspace, 'switch', '-q', 'feat/95-algo')
+  else repo.git(workspace, 'switch', '-q', '-c', 'feat/95-algo', 'origin/main')
+  repo.commitFile(workspace, 'codigo.txt', 'código\n', 'Feat :sparkles: [#95] Código')
+  const directories = { CHECK_DIR: path.join(runnerTemp, 'conferencia'), CONTEXT_DIR: path.join(runnerTemp, 'contexto'), REPORT_DIR: path.join(runnerTemp, 'relatorio'), PACKAGE_DIR: path.join(runnerTemp, 'pacote') }
+  h.write(path.join(directories.CHECK_DIR, 'branches-95'), stage === 'build' ? 'feat/95-algo\n' : '')
+  h.write(path.join(directories.CONTEXT_DIR, 'pull-request-body.md'), 'descrição\n')
+  h.write(path.join(directories.REPORT_DIR, 'report-data.json'), '{}')
+  const command = stepBlock('Pacote do trabalho').find((line) => line.trim().startsWith('run: ')).trim().slice('run: '.length)
+  const result = spawnSync('bash', ['-eo', 'pipefail', '-c', command], {
+    cwd: workspace,
+    encoding: 'utf8',
+    env: { ...process.env, ...directories, AUTOMATION_DIR: automationDirOf('Pacote do trabalho', runnerTemp), PR_ISSUE: '95', STAGE: stage, SPEC_BRANCH: stage === 'build' ? 'feat/95-algo' : '' }
+  })
+  return { result, packageDir: directories.PACKAGE_DIR }
+}
+
+test('o empacotador roda a partir da pasta copiada, como no workflow, e monta o pacote', () => {
+  for (const stage of ['small', 'build']) {
+    const { result, packageDir } = packagingRun(stage)
+    assert.equal(result.status, 0, `${stage}: ${result.stdout}${result.stderr}`)
+    assert.deepEqual(fs.readdirSync(packageDir).sort(), ['branches.json', 'pull-request-body.md', 'report-data.json', 'work.bundle'], stage)
   }
 })
