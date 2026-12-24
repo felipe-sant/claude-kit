@@ -7,7 +7,7 @@ const h = require('./helpers')
 afterEach(h.cleanup)
 
 test('o .claude deste repositório está sincronizado com o perfil tooling', () => {
-  const target = h.makeTarget()
+  const target = h.makeTarget({ 'package.json': h.read(h.repoRoot, 'package.json') })
   const result = h.run(h.repoRoot, target, '--profile', 'tooling')
   assert.equal(result.status, 0, result.output)
 
@@ -134,6 +134,7 @@ function headIsInSync(repo) {
   const archive = spawnSync('sh', ['-c', `git archive HEAD | tar -x -C "${exported}"`], { cwd: repo, env: gitEnv() })
   assert.equal(archive.status, 0)
   const fresh = h.tempDir('fresh')
+  h.write(path.join(fresh, 'package.json'), h.read(exported, 'package.json'))
   const synced = h.run(exported, fresh, '--profile', 'tooling')
   assert.equal(synced.status, 0, synced.output)
   return generatedPaths.every((rel) => {
@@ -480,5 +481,46 @@ test('commit por caminhos sem o modelo de issue atualizado é recusado', () => {
 
   assert.notEqual(result.status, 0, result.output)
   assert.match(result.output, /\.github\/ISSUE_TEMPLATE\/bug\.md/)
+  assert.equal(head(repo), before)
+})
+
+function removeTypesFromRepo(repo) {
+  const catalogFile = path.join(repo, 'catalog.json')
+  const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'))
+  delete catalog.types
+  fs.writeFileSync(catalogFile, JSON.stringify(catalog, null, 2))
+  fs.rmSync(path.join(repo, '.claude', 'claude-kit.lock.json'))
+  const synced = spawnSync('npm', ['run', 'sync'], { cwd: repo, encoding: 'utf8', env: gitEnv() })
+  assert.equal(synced.status, 0, synced.stderr)
+}
+
+test('o commit que traz os tipos passa quando o commit anterior ainda não os tem', () => {
+  const repo = makeHookedRepo()
+  const catalog = h.read(repo, 'catalog.json')
+  removeTypesFromRepo(repo)
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-q', '--no-verify', '-m', 'sem tipos')
+  h.write(path.join(repo, 'catalog.json'), catalog)
+  git(repo, 'add', 'catalog.json')
+
+  const result = git(repo, 'commit', '-m', 'Adiciona os tipos')
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(JSON.parse(h.read(repo, '.claude/claude-kit.lock.json')).options.type, 'package')
+  assert.ok(headIsInSync(repo))
+})
+
+test('commit com o tipo do registro desatualizado é recusado', () => {
+  const repo = makeHookedRepo()
+  const lockFile = '.claude/claude-kit.lock.json'
+  const lock = JSON.parse(h.read(repo, lockFile))
+  h.write(path.join(repo, lockFile), `${JSON.stringify({ ...lock, options: { type: 'app' } }, null, 2)}\n`)
+  git(repo, 'add', lockFile)
+  const before = head(repo)
+
+  const result = git(repo, 'commit', '-m', 'Troca o tipo à mão')
+
+  assert.notEqual(result.status, 0, result.output)
+  assert.match(result.output, /claude-kit\.lock\.json/)
   assert.equal(head(repo), before)
 })

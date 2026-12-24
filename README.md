@@ -32,6 +32,7 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
 | `--format` / `--no-format` | Liga ou desliga a regra de padrão de estilo de código (veja abaixo). |
 | `--test-filter` / `--no-test-filter` | Liga ou desliga o gancho que mostra só as falhas dos testes (veja abaixo). |
+| `--type app\|package\|service` | Informa o tipo do repositório e guarda a escolha (veja abaixo). |
 
 Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
 
@@ -54,6 +55,8 @@ Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-ki
 Regras (9 gerais e as de cada stack, incluindo a `i18n-standard`, de textos de interface e tradução, aplicada quando o projeto usa uma biblioteca de tradução), copiadas para `.claude/rules/`: `commit-standard`, `code-standard`, `testing-standard`, `security-standard`, `review-standard`, `git-standard`, `feedback-standard`, `pull-request-standard` e `issue-standard`. A `pull-request-standard` define a descrição do pull request com "O que muda", "Como foi verificado" e "Observações". Problema nas instruções do próprio time vira issue no `felipe-sant/claude-kit`, pelo `feedback-standard`.
 
 Projetos NestJS, Laravel e AdonisJS também recebem cinco regras de banco e de backend: `database-access-standard` (acesso por contrato, testes de contrato e banco em memória, migrações, conexão e erros sem dado vazado), `schema-migration-standard` (mudança de esquema em etapas, sem derrubar o sistema), `query-standard` (consultas seguras e previsíveis), `concurrency-standard` (ações repetidas, simultâneas e com efeito em outros serviços) e `container-standard` (imagem, migração, ambiente local, CI e atualização automática). Projetos sem essas stacks e os perfis escolhidos à mão não as recebem.
+
+Repositórios do tipo pacote publicado recebem também oito regras: `package-content-standard`, `package-dependency-standard`, `package-publish-guard-standard`, `package-versioning-standard`, `package-public-api-standard`, `package-types-standard`, `package-third-party-standard` e `package-release-standard` (veja [Tipo do repositório](#tipo-do-repositório)).
 
 Projetos de backend (NestJS, Laravel e AdonisJS) recebem também quatro regras para o código de servidor: `api-standard` (configuração validada, validação de entrada, formato único de erro, prefixo e versão das rotas e documentação), `api-contract-standard` (contrato REST: recursos, paginação, repetição segura e compatibilidade), `observability-standard` (log de requisição em JSON sem dado sensível e desligamento ordenado) e `http-security-standard` (cabeçalhos de segurança e CORS). Projetos de frontend, sem stack reconhecida e os perfis manuais não as recebem. Cada regra diz o que é obrigatório e o que é escolha do projeto, e como testar. O `testing-standard` passa a exigir, em toda rota nova ou alterada, os testes de quem não pode acessar: sem login, sem a permissão e com login de outro dono.
 
@@ -90,6 +93,27 @@ A escolha fica guardada em `.claude/claude-kit.lock.json` e vale nas próximas s
 O `ai-sync` acrescenta ao `.claude/settings.json` do projeto um gancho, sem alterar os que o projeto já tem: depois de cada edição de arquivo, formata com o `prettier` (só se o projeto tem configuração dele) e confere com o `oxlint`, usando o que o projeto já tem instalado. Se a conferência achar problemas, o agente é avisado e a edição é mantida.
 
 O gancho não depende de arquivos do projeto. Para desligá-lo sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`. Em quem ainda tem o gancho de proteção antigo, a mesma variável desliga os dois.
+
+### Tipo do repositório
+
+Além das tecnologias (as stacks), o `ai-sync` guarda o que o repositório é. Cada repositório tem um só tipo:
+
+| Tipo | O que é | O que liga hoje |
+| --- | --- | --- |
+| `app` | Aplicação. É o padrão. | Nada. |
+| `package` | Pacote publicado. | `package-content-standard` (conteúdo publicado), `package-dependency-standard` (dependências), `package-publish-guard-standard` (proteção contra publicação acidental), `package-versioning-standard` (versionamento), `package-public-api-standard` (interface pública), `package-types-standard` (tipos e formato de entrega), `package-third-party-standard` (arquivos de terceiros) e `package-release-standard` (publicação). |
+| `service` | Serviço. | Nada. |
+
+Só o tipo `package` recebe essas oito regras, e nele a revisão de código e a skill de documentação as conferem. Pacote marcado como privado não é descoberto: informe o tipo com `--type package`. Para desligar as regras de pacote, rode com `--type app`: a regra que você editou é mantida e continua sendo cobrada até ser apagada.
+
+Agentes, regras e skills podem ser registrados para um tipo. Um item registrado só para tipos entra apenas nos repositórios desses tipos, mesmo que o perfil escolhido o liste. Um item registrado para uma stack e para um tipo entra quando qualquer um dos dois vale; com `--profile`, em que não há detecção de stack, ele também entra quando o perfil o lista.
+
+O tipo é decidido nesta ordem: a opção `--type` da rodada; o tipo já guardado; a descoberta; a pergunta; e, por fim, o padrão.
+
+- **Descoberta:** só o pacote publicado é descoberto, e só no npm: o `package.json` da raiz tem `name` e `version`, não tem `"private": true` e traz pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Pacote em subpasta, Composer, outros gerenciadores e repositório com vários pacotes (`workspaces` no `package.json` ou a chave `packages` no `pnpm-workspace.yaml`; o arquivo só com ajustes não conta) não são descobertos: informe o tipo com `--type`.
+- **Pergunta:** só quando há uma pessoa no terminal (entrada e saída em terminal). Enter aceita o padrão. Sem terminal, como em ganchos, ou com a variável `CI` definida (e diferente de vazio, `0` e `false`), o `ai-sync` não pergunta: usa `app` e mostra como escolher outro.
+- **Onde fica:** em `.claude/claude-kit.lock.json`, em `options.type`, e vale nas próximas sincronizações. O padrão usado sem pergunta, em automação, não é guardado, para a próxima sincronização em terminal ainda perguntar. Registro sem tipo quer dizer aplicação.
+- **Como mudar:** rode de novo com outro `--type`. Na mesma rodada entra o que vale para o tipo novo e sai o que valia só para o antigo; o que você editou é mantido, com aviso. Um tipo descoberto continua guardado mesmo que o repositório deixe de ser publicável.
 
 ### Gancho de testes (opcional)
 
