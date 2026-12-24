@@ -406,10 +406,24 @@ if (repoType && storedType !== undefined && !typeNames.includes(storedType)) {
 
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
-const MARKDOWN_BOLD_UNDERSCORE = /(^|[^\w])__(?=\S)(.+?)(?<=\S)__(?!\w)/g
-const MARKDOWN_EMPHASIS_UNDERSCORE = /(^|[^\w_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g
+const MARKDOWN_BOLD_UNDERSCORE = /(^|[^\p{L}\p{M}\p{N}_])__(?=\S)(.+?)(?<=\S)__(?![\p{L}\p{M}\p{N}_])/gu
+const MARKDOWN_EMPHASIS_UNDERSCORE = /(^|[^\p{L}\p{M}\p{N}_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\p{L}\p{M}\p{N}_])/gu
 const MARKDOWN_BULLET = /^(\s*)[*+]\s/
 const TABLE_SEPARATOR_CELL = /^(:?)-+(:?)$/
+const MARKDOWN_QUOTE_PREFIX = /^(?: {0,3}> ?)*/
+const MARKDOWN_FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
+const MARKDOWN_FENCE_CLOSE = /^(`{3,}|~{3,})$/
+const MARKDOWN_LIST_ITEM = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/
+const MARKDOWN_OWN_BLOCK = /^(#|\||<)/
+const MARKDOWN_BLOCK_START = /^(#|```|~~~|<|---|\*\*\*|___)/
+const MARKDOWN_PARAGRAPH_BREAKER = /^([-*+]|1[.)])$/
+const MARKDOWN_HTML_CODE = /<(pre|code|script|style|textarea)\b/i
+const FRONTMATTER_EDGE = '---'
+const TAB_STOP = 4
+const CODE_INDENT = 4
+const MAX_FENCE_INDENT = 3
+const CODE_MARK = '\uE000'
+const CODE_PLACEHOLDER = /\uE000(\d+)\uE000/g
 
 function normalizeTableLine(line) {
   const cells = line.trim().split('|').map((cell) => cell.trim())
@@ -425,9 +439,162 @@ function normalizeMarkdownLine(line) {
     .replace(MARKDOWN_EMPHASIS_UNDERSCORE, '$1*$2*')
 }
 
+function indentWidth(line) {
+  let width = 0
+  for (const char of line) {
+    if (char === ' ') width += 1
+    else if (char === '\t') width += TAB_STOP - (width % TAB_STOP)
+    else break
+  }
+  return width
+}
+
+function splitQuote(line) {
+  const prefix = MARKDOWN_QUOTE_PREFIX.exec(line)[0]
+  return { depth: prefix.split('>').length - 1, rest: line.slice(prefix.length) }
+}
+
+function closesFence(fence, { depth, rest }) {
+  const match = MARKDOWN_FENCE_CLOSE.exec(rest.trim())
+  return Boolean(match) && depth === fence.depth && match[1][0] === fence.marker[0] && match[1].length >= fence.marker.length && indentWidth(rest) <= fence.column + MAX_FENCE_INDENT
+}
+
+function leavesFenceContainer(fence, { depth, rest }) {
+  if (depth < fence.depth) return true
+  return rest.trim() !== '' && indentWidth(rest) < fence.container
+}
+
+function openedFence(content, column, container, depth) {
+  const match = MARKDOWN_FENCE_OPEN.exec(content)
+  if (!match || (match[1][0] === '`' && match[2].includes('`'))) return null
+  return { marker: match[1], column, container, depth }
+}
+
+function frontmatterLength(source) {
+  if (source[0] !== FRONTMATTER_EDGE) return 0
+  return source.indexOf(FRONTMATTER_EDGE, 1) + 1
+}
+
+function classifyMarkdown(source) {
+  const header = frontmatterLength(source)
+  const classified = source.slice(0, header).map((text) => ({ text, code: true }))
+  let fence = null
+  let columns = []
+  let depth = 0
+  let afterBlank = true
+  for (const text of source.slice(header)) {
+    const quote = splitQuote(text)
+    if (fence) {
+      if (!leavesFenceContainer(fence, quote)) {
+        classified.push({ text, code: true })
+        if (closesFence(fence, quote)) fence = null
+        continue
+      }
+      fence = null
+    }
+    if (quote.depth !== depth) columns = []
+    depth = quote.depth
+    if (quote.rest.trim() === '') {
+      classified.push({ text, code: false, blank: true })
+      afterBlank = true
+      continue
+    }
+    const indent = indentWidth(quote.rest)
+    const trimmed = quote.rest.trimStart()
+    const found = MARKDOWN_LIST_ITEM.exec(trimmed)
+    const marker = found && (afterBlank || columns.length > 0 || MARKDOWN_PARAGRAPH_BREAKER.test(found[1])) ? found : null
+    if (marker || afterBlank || MARKDOWN_BLOCK_START.test(trimmed)) columns = columns.filter((column) => column <= indent)
+    const container = columns.length ? columns[columns.length - 1] : 0
+    afterBlank = false
+    if (indent - container >= CODE_INDENT) {
+      classified.push({ text, code: true })
+      continue
+    }
+    let content = trimmed
+    let column = indent
+    let inside = container
+    let deepItem = false
+    if (marker) {
+      const spaces = marker[2].length
+      deepItem = spaces > CODE_INDENT
+      column = indent + marker[1].length + (deepItem ? 1 : spaces)
+      inside = column
+      columns.push(column)
+      content = content.slice(marker[0].length)
+    }
+    fence = openedFence(content, column, inside, depth)
+    const startsBlock = Boolean(marker) || MARKDOWN_OWN_BLOCK.test(content)
+    classified.push({ text, code: deepItem || Boolean(fence), startsBlock, depth })
+  }
+  return classified
+}
+
+function maskCodeSpans(block) {
+  if (block.includes(CODE_MARK)) return null
+  const spans = []
+  let masked = ''
+  let position = 0
+  const mask = (length) => {
+    masked += `${CODE_MARK}${spans.length}${CODE_MARK}`
+    spans.push(block.slice(position, position + length))
+    position += length
+  }
+  while (position < block.length) {
+    if (block[position] === '\\' && position + 1 < block.length) {
+      mask(2)
+      continue
+    }
+    if (block[position] !== '`') {
+      masked += block[position]
+      position += 1
+      continue
+    }
+    const run = /^`+/.exec(block.slice(position))[0]
+    const closing = new RegExp(`(?<!\`)${run}(?!\`)`).exec(block.slice(position + run.length))
+    if (!closing) return null
+    mask(run.length + closing.index + run.length)
+  }
+  return { masked, spans }
+}
+
+function normalizeBlock(block) {
+  const code = maskCodeSpans(block)
+  if (!code) return { text: block, html: MARKDOWN_HTML_CODE.test(block) }
+  if (MARKDOWN_HTML_CODE.test(code.masked)) return { text: block, html: true }
+  const normalized = code.masked.split('\n').map(normalizeMarkdownLine).join('\n')
+  return { text: normalized.replace(CODE_PLACEHOLDER, (placeholder, index) => code.spans[Number(index)]) }
+}
+
+function normalizeMarkdown(text) {
+  const output = []
+  let block = []
+  let depth = 0
+  let htmlCode = false
+  const flush = () => {
+    if (!block.length) return
+    const source = block.join('\n')
+    const result = htmlCode ? { text: source } : normalizeBlock(source)
+    htmlCode = htmlCode || Boolean(result.html)
+    output.push(result.text)
+    block = []
+  }
+  for (const line of classifyMarkdown(text.split('\n'))) {
+    if (line.code || line.blank) {
+      flush()
+      output.push(line.text)
+      continue
+    }
+    if (line.startsBlock || line.depth !== depth) flush()
+    depth = line.depth
+    block.push(line.text)
+  }
+  flush()
+  return output.join('\n')
+}
+
 function normalizeText(text, markdown) {
-  const unified = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
-  const prepared = markdown ? unified.split('\n').map(normalizeMarkdownLine).join('\n') : unified
+  const unified = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const prepared = markdown ? normalizeMarkdown(unified) : unified
   return prepared.replace(/\s+/g, ' ').trim()
 }
 

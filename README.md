@@ -32,7 +32,7 @@ Se o seu projeto formata os arquivos a cada commit, isso não conta como ediçã
 - o sinal dos marcadores de lista sem número (traço, asterisco ou mais);
 - o estilo de ênfase e de negrito (asterisco ou sublinhado).
 
-Qualquer outra diferença, como mudar uma palavra, trocar aspas, acrescentar ponto e vírgula ou mudar a numeração de uma lista, conta como edição e o arquivo é preservado, com o aviso de sempre. Uma edição sua que mexe só na formatação também é tratada como não editada e pode ser substituída por uma versão nova do kit.
+Qualquer outra diferença, como mudar uma palavra, trocar aspas, acrescentar ponto e vírgula ou mudar a numeração de uma lista, conta como edição e o arquivo é preservado, com o aviso de sempre. Um sinal trocado dentro de código, ou dentro de palavra com acento, também conta como edição. O script de gancho reformatado com ponto e vírgula ou aspas trocadas conta como edição. Uma edição sua que mexe só na formatação também é tratada como não editada e pode ser substituída por uma versão nova do kit.
 
 Se preferir, configure o formatador do projeto para ignorar os arquivos do kit (a pasta `.claude/` e os arquivos entregues em `.github/`). É opcional.
 
