@@ -221,7 +221,7 @@ after(h2.cleanup)
 
 const NOTE = { '.changeset/nota.md': '---\n---\n' }
 
-function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false } = {}) {
+function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, report = '{"reviewed":true}' } = {}) {
   const fs = require('node:fs')
   const setup = repo.makeRemote()
   const workspace = setup.clone('agente')
@@ -236,6 +236,7 @@ function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDe
   for (const dir of [contextDir, checkDir, reportDir]) fs.mkdirSync(dir)
   fs.writeFileSync(path.join(checkDir, 'branches-95'), 'main\n')
   if (body !== null) fs.writeFileSync(path.join(contextDir, 'pull-request-body.md'), body)
+  if (report !== null) fs.writeFileSync(path.join(reportDir, 'report-data.json'), report)
   const cwd = process.cwd()
   const savedCheck = process.env.CHECK_DIR
   process.env.CHECK_DIR = checkDir
@@ -415,4 +416,31 @@ test('sem o token do dono, ou com ele vazio, a criação usa o token padrão', a
     assert.equal(outcome, null)
     assert.equal(calls.find((call) => call.method === 'POST').authorization, 'Bearer token')
   }
+})
+
+const WARNING = '> **Sem revisão:** a automação não confirmou que o revisor foi chamado nesta execução. Revise com mais atenção.'
+
+async function publishedPayload(report) {
+  const result = await publish(buildPackage({ report }))
+  assert.equal(result.outcome, null)
+  return JSON.parse(result.created[0].body)
+}
+
+test('sem dado de revisão no pacote, o pull request sai marcado como sem revisão', async () => {
+  for (const report of [null, '{"reviewed":false}', '{"reviewed":"sim"}', 'lixo', '{}']) {
+    const payload = await publishedPayload(report)
+    assert.equal(payload.title, 'Fix :bug: [#95] Algo (sem revisão)', String(report))
+    assert.equal(payload.body, `${WARNING}\n\n${buildBody(validDescription, 95)}`, String(report))
+  }
+})
+
+test('o pull request marcado mantém o vínculo com a issue e a linha fixa do fim', async () => {
+  const { body } = await publishedPayload(null)
+  assert.match(body, /\nCloses #95\n/)
+  assert.ok(body.endsWith('Aberto pelo agente de issues.'))
+})
+
+test('com o pull request aberto, a saída do passo diz se houve revisão', async () => {
+  assert.match((await publish(buildPackage({ report: null }))).output, /^reviewed=false$/m)
+  assert.match((await publish(buildPackage())).output, /^reviewed=true$/m)
 })

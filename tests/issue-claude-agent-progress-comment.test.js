@@ -300,3 +300,31 @@ test('sem pull request aberto nenhum comentário é listado', () => {
   const { calls } = runEndWithPull({ comments: [failureComment(11)], pullRequestUrl: '' })
   assert.ok(!calls.some((call) => call.method === 'GET'))
 })
+
+const PULL = 'https://github.com/o/r/pull/3'
+
+test('pull request sem revisão confirmada é avisado no fim, sem ser tratado como falha', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false })
+  assert.ok(message.includes(PULL))
+  assert.match(message, /sem revisão/)
+  assert.ok(!message.includes(FAILURE_MARK))
+})
+
+test('com revisão confirmada o fim não fala em revisão', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: true }), /revisão/)
+})
+
+test('sem pull request o fim não fala em revisão', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, reviewed: false }), /revisão/)
+})
+
+test('o dado de revisão é lido do relatório e só o verdadeiro exato conta', () => {
+  const fs = require('node:fs')
+  const { readReportData } = require(scriptPath)
+  const dir = h.tempDir('relatorio')
+  for (const [content, expected] of [['{"reviewed":true}', true], ['{"reviewed":"true"}', false], ['{}', false], ['lixo', false]]) {
+    fs.writeFileSync(path.join(dir, 'report-data.json'), content)
+    assert.equal(readReportData(dir).reviewed, expected, content)
+  }
+  h.cleanup()
+})
