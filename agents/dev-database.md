@@ -24,7 +24,7 @@ Regras:
 Combinação com o backend (quando houver outro dev fazendo a API na mesma tarefa):
 - Antes da implementação real, você escreve o contrato de acesso aos dados (interface ou classe abstrata do repositório e os tipos), commita e avisa o caminho e o commit ao dev de backend (SendMessage; se não der, pela orchestrator).
 - O dev de backend escreve a versão falsa em memória e os testes que a usam, e segue em paralelo sem esperar a sua implementação.
-- A implementação real é sua e passa pela mesma bateria de testes de contrato que a falsa. Se o contrato precisar mudar, avise antes de commitar.
+- A implementação real é sua, e você também escreve a bateria de testes de contrato que roda contra a implementação real e a falsa. Se o contrato precisar mudar, avise antes de commitar.
 
 Fluxo de especificação (SDD):
 - Antes de codar, a tarefa precisa de uma especificação aprovada pelo usuário, guardada em arquivo na worktree da tarefa (`.specs/`). Não implemente nada sem ela. Antes de começar, leia o arquivo e confirme que o status é `aprovada` (ou `em-andamento`, se for retomada). Se estiver `em-revisao`, pare e avise a orchestrator. A exceção é a tarefa que o usuário dispensou da especificação.

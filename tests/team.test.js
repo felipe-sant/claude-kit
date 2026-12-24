@@ -542,6 +542,7 @@ test('o dev de banco segue as regras de banco, diz a etapa do esquema e entrega 
   assert.match(text, /etapa da entrega, a ordem de publicação.*como desfazer, ou que não dá para desfazer/)
   assert.match(text, /Combinação com o backend.*contrato de acesso aos dados.*commita.*avisa o caminho/s)
   assert.match(text, /O dev de backend escreve a versão falsa/)
+  assert.match(text, /você também escreve a bateria de testes de contrato que roda contra a implementação real e a falsa/)
   assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
   assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
 })
