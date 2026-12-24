@@ -570,3 +570,13 @@ test('as instruções recebem o caminho do arquivo do aviso de bloqueio em abert
 test('o fim do acompanhamento sabe se o pull request já aberto é rascunho', () => {
   assert.match(stepOf(job('publish'), 'Fim do acompanhamento'), /PULL_REQUEST_DRAFT: \$\{\{ steps\.open\.outputs\.pull_request_draft \}\}/)
 })
+
+test('todo trabalho com a chave do aplicativo parte da principal', () => {
+  for (const file of ['issue-claude-agent.yml', 'issue-size-set.yml']) {
+    const workflow = readWorkflow(file)
+    const names = [...workflow.slice(workflow.indexOf('\njobs:')).matchAll(/^ {2}([a-z-]+):$/gm)].map((match) => match[1])
+    const keyed = names.filter((name) => jobBlock(workflow, name).includes('APP_PRIVATE_KEY'))
+    assert.notDeepEqual(keyed, [], file)
+    for (const name of keyed) assert.match(jobBlock(workflow, name), /uses: actions\/checkout@v7\n {8}with:\n {10}ref: main\n/, `${file} ${name}`)
+  }
+})

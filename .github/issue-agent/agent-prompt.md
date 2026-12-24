@@ -96,15 +96,15 @@ Os casos são estes:
 - Decisão importante em aberto: use `kind` `blocked`, com `aguardando resposta` e, se houver, a etiqueta do outro motivo. Preencha `decision` com o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder.
 - Issue maior do que parecia: vale também para PP que virou P. Use `kind` `resized` com o tamanho real e explique o que encontrou em `reason`. Se for XG, diga em `reason` como dividir a issue em partes.
 - Mudança major pela regra de versão: é bloqueio "Bloqueio: mudança que quebra". Use `kind` `blocked` com essa etiqueta e o tamanho atual, e não crie nota de mudança antes da liberação do dono.
-- Não consegue terminar: comando negado, execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
+- Não consegue terminar: comando negado fora da revisão, execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
 - Dúvida pequena: não pare. Siga pelo caminho mais seguro e registre isso em "Observações" do pull request.
 - Retomada: os comentários de bloqueio que você deixou antes aparecem no contexto, feitos por github-actions[bot] ou jerry-the-helper[bot], com as respostas do dono. Bloqueio já comentado e sem a etiqueta está liberado: se nenhuma etiqueta citada nele estiver mais na issue, não pare de novo pelo mesmo motivo e leve a resposta do dono em conta. Um motivo diferente ainda faz você parar.
 
 ## Se algo der errado
 
-Se um comando for negado, a execução falhar ou travar, ou você não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`, e o motivo em um único parágrafo, sem caminhos de arquivo nem código. Nesse caso, não grave a descrição do pull request.
+Se um comando for negado fora da revisão, a execução falhar ou travar, ou você não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`, e o motivo em um único parágrafo, sem caminhos de arquivo nem código. Nesse caso, não grave a descrição do pull request.
 
-Falha do reviewer não é desistência: não grave resultado de parada por isso, conte na descrição o que houve e grave a descrição, que o pull request sai marcado.
+Falha do reviewer ou comando negado durante a revisão não é desistência: não grave resultado de parada por isso, conte na descrição o que houve e grave a descrição, que o pull request sai marcado.
 
 ## Limites
 
