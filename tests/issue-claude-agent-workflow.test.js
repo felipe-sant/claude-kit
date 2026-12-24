@@ -137,6 +137,16 @@ test('as ferramentas liberadas cobrem leitura, edição, subagentes, skills, npm
   assert.ok(!allowed.includes('gh pr create'), 'o agente não pode abrir pull request')
 })
 
+test('o agente roda um arquivo de teste só pelo script de falhas, sem liberar node nem npm com opções livres', () => {
+  const allowed = allowedOf(job('agent'))
+  const rules = allowed.match(/Bash\([^)]*\)/g)
+  assert.deepEqual(rules.filter((rule) => rule.includes('test-failures')), ['Bash(node scripts/test-failures.js:*)'])
+  for (const open of ['Bash(node:*)', 'Bash(node *)', 'Bash(node scripts/:*)', 'Bash(node --test:*)', 'Bash(npm:*)', 'Bash(npm test:*)', 'Bash(npm run:*)']) {
+    assert.ok(!rules.includes(open), `não pode liberar: ${open}`)
+  }
+  assert.ok(!rules.some((rule) => rule.includes('--test')))
+})
+
 test('o agente ganha só a chamada exata do script que grava o guia do Claude', () => {
   const allowed = allowedOf(job('agent'))
   assert.ok(allowed.includes('Bash(node .github/issue-agent/apply-claude-guide.js)'))
