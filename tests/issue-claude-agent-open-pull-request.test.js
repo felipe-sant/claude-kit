@@ -1579,3 +1579,21 @@ test('quando o agente falha e a branch foi apagada, a conferência informa que n
   const result = await specStateOnly(context, [])
   assert.equal(outputValue(result, 'spec_pull_state'), 'gone')
 })
+
+const { resumeEnding } = require('./resume-ending-helpers')
+const blockedStop = { kind: 'blocked', reason: 'Falta apagar um arquivo.', blocks: [{ label: 'Bloqueio: apagar arquivo', reason: 'Motivo.' }], size: 'Size: M' }
+
+for (const [name, prepare, pull, expected] of [
+  ['o pull request fechado', () => {}, null, /Não há pull request de especificação aberto para esta issue/],
+  ['a branch apagada', (context) => repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`), undefined, /não existe mais no GitHub: não há o que retomar/]
+]) {
+  test(`em sequência, da publicação ao comentário, a parada bloqueada com ${name} não promete retomada`, async () => {
+    const context = stopPackage()
+    prepare(context)
+    const looked = await resumeWith(context, { pull })
+    const done = resumeEnding({ result: blockedStop, env: { SPEC_PULL_STATE: outputValue(looked, 'spec_pull_state') } })
+    const comments = done.comments.join('\n')
+    assert.match(comments, expected)
+    assert.doesNotMatch(comments, /Para o Jerry retomar|o agente de issues retoma|Para tentar de novo, ponha/)
+  })
+}

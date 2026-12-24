@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, DEAD_END_STATES, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
 const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
@@ -103,11 +103,9 @@ function classificationMarkOf(result) {
   return result.kind === 'resized' ? [NEW_CLASSIFICATION_MARK] : []
 }
 
-const DEAD_END_STATES = ['closed', 'duplicated', 'gone', 'unknown']
-
 function blockedText(blocks, size, specPullState) {
   if (!DEAD_END_STATES.includes(specPullState)) return removalText(blocks, size)
-  return `Além disso, estas etiquetas de bloqueio precisam sair: ${blocks.join(', ')}.`
+  return `Estas etiquetas de bloqueio precisam sair: ${blocks.join(', ')}.`
 }
 
 function commentBody({ result, currentSize, repeated, link, savedWork, stage, specPullState }) {

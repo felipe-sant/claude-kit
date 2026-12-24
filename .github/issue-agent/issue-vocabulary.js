@@ -28,6 +28,7 @@ const SPEC_PULL_SENTENCES = {
   gone: 'A branch da especificação não existe mais no GitHub: não há o que retomar.',
   unknown: 'Não foi possível conferir o pull request da especificação.'
 }
+const DEAD_END_STATES = ['closed', 'duplicated', 'gone', 'unknown']
 const resumeStateOf = (env) => (env.RESUME_END === 'gone' ? 'gone' : env.SPEC_PULL_STATE || '')
 const PACKAGE_RECOVERY = 'O trabalho está guardado no artefato pacote-do-agente desta execução por 7 dias. Para recuperar, baixe o artefato na página da execução e traga a branch do arquivo work.bundle com git fetch.'
 
@@ -49,5 +50,6 @@ module.exports = {
   AGENT_COMMENT_FILE,
   SPEC_PULL_SENTENCES,
   resumeStateOf,
+  DEAD_END_STATES,
   PACKAGE_RECOVERY
 }

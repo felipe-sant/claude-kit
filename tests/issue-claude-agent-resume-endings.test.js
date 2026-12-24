@@ -173,7 +173,7 @@ test('com a branch apagada, o comentário não manda repor a aprovação', () =>
 
 test('com a branch apagada e a aprovação que ficou por bloqueio, o comentário manda tirar a etiqueta', () => {
   const root = resumeEnding({ result: blockedResult, env: { RESUME_END: 'gone', SPEC_PULL_STATE: '' } })
-  assert.match(root.comments[0], /tire a etiqueta "especificação aprovada" e rode o agente de issues nesta issue de novo/)
+  assert.match(root.comments[0], /tire a etiqueta "especificação aprovada", e rode o agente de issues nesta issue de novo/)
   assert.doesNotMatch(root.comments[0], /antes de tentar de novo|retoma a mudança/)
 })
 

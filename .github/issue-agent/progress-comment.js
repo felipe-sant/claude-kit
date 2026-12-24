@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
 const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
-const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
+const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, DEAD_END_STATES, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { decisionProblems } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -86,6 +86,7 @@ function describeOutcome(state) {
   }
   if (state.openOutcome === 'failure') {
     const recovery = state.savedWork ? ` ${PACKAGE_RECOVERY}` : ''
+    if (state.specPullState === 'gone') return `${undeliveredHeadline(state)}.${recovery}`
     return `${undeliveredHeadline(state)}: ${state.failureReason || 'motivo não informado'}${recovery}`
   }
   if (state.agentCommented) return 'O agente de issues terminou sem abrir pull request e explicou o motivo em um comentário nesta issue.'
@@ -106,13 +107,6 @@ function deliveredApprovalNote(state) {
   return ''
 }
 
-const REOPEN_WAY = 'Para continuar, deixe um único pull request de especificação aberto e então ponha a etiqueta "especificação aprovada" na issue. Se a issue tiver etiquetas de bloqueio, elas também precisam sair. Para recomeçar, feche o pull request, apague a branch e tire a etiqueta "especificação aprovada".'
-const WAYS_OUT = {
-  closed: REOPEN_WAY,
-  duplicated: REOPEN_WAY,
-  gone: 'Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, tire a etiqueta "especificação aprovada" e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.',
-  unknown: 'Para tentar de novo, confira que há um único pull request de especificação aberto e que a branch existe, e só então ponha a etiqueta "especificação aprovada".'
-}
 const RELEASE_FAILED = 'Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
 const APPROVAL_FACTS = {
   released: 'A aprovação foi retirada da issue.',
@@ -121,9 +115,35 @@ const APPROVAL_FACTS = {
   absent: 'A issue já está sem a etiqueta "especificação aprovada".'
 }
 
-function deadEndApprovalText(approval, cause) {
+function reopenWay(kept, ending) {
+  const one = 'deixe um único pull request de especificação aberto'
+  const restart = kept ? 'Para recomeçar, feche o pull request, apague a branch e tire a etiqueta "especificação aprovada".' : 'Para recomeçar, feche o pull request e apague a branch.'
+  if (!kept) return `Para continuar, ${one} e então ponha a etiqueta "especificação aprovada" na issue. ${restart}`
+  const blocks = ending === 'blocked' ? '' : ' Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
+  return `Para continuar, ${one}.${blocks} ${restart}`
+}
+
+function restartWay(kept) {
+  const release = kept ? ' tire a etiqueta "especificação aprovada",' : ''
+  return `Para recomeçar, feche o pull request de especificação, se ainda estiver aberto,${release} e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`
+}
+
+function unknownWay(kept) {
+  const check = 'confira que há um único pull request de especificação aberto e que a branch existe'
+  if (kept) return `Antes de tentar de novo, ${check}.`
+  return `Para tentar de novo, ${check}, e só então ponha a etiqueta "especificação aprovada".`
+}
+
+function wayOut(cause, approval, ending) {
+  const kept = approval === 'kept'
+  if (cause === 'gone') return restartWay(kept)
+  if (cause === 'unknown') return unknownWay(kept)
+  return reopenWay(kept, ending)
+}
+
+function deadEndApprovalText(approval, cause, ending) {
   const mayResume = cause === 'unknown' && approval === 'failed' ? 'Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho.' : ''
-  return [APPROVAL_FACTS[approval], mayResume, WAYS_OUT[cause]].filter(Boolean).join(' ')
+  return [APPROVAL_FACTS[approval], mayResume, wayOut(cause, approval, ending)].filter(Boolean).join(' ')
 }
 
 function keptApprovalText(cause, ending) {
@@ -146,7 +166,7 @@ function failedApprovalText(cause) {
 }
 
 function undeliveredApprovalText(approval, cause, ending) {
-  if (WAYS_OUT[cause]) return deadEndApprovalText(approval, cause)
+  if (DEAD_END_STATES.includes(cause)) return deadEndApprovalText(approval, cause, ending)
   if (approval === 'released') return releasedApprovalText(cause)
   if (approval === 'failed') return failedApprovalText(cause)
   if (approval === 'kept') return keptApprovalText(cause, ending)
@@ -286,7 +306,7 @@ function causeOf(env) {
   if (fs.existsSync(path.join(env.CHECK_DIR, WORKFLOW_REFUSED_FILE))) return 'refused'
   if (env.RESUME_END === 'team') return 'team'
   const state = resumeStateOf(env)
-  return WAYS_OUT[state] ? state : ''
+  return DEAD_END_STATES.includes(state) ? state : ''
 }
 
 async function end() {

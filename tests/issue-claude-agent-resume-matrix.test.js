@@ -50,7 +50,7 @@ for (const [ending, scenario] of Object.entries(ENDINGS)) {
           test(`fim da retomada: ${name}`, () => {
             const { result, refused, endEnv } = scenario(blocked)
             const env = { SPEC_PULL_STATE: gone ? 'gone' : state, ...(failRelease ? { FAIL_LABEL_DELETE: '1' } : {}) }
-            const labels = ['Size: M', APPROVED, ...(blocked && !result ? [BLOCK] : [])]
+            const labels = ['Size: M', APPROVED, ...(blocked && ending !== 'parada' ? [BLOCK] : [])]
             const done = resumeEnding({ result, refused, env, endEnv, labels })
             const comments = done.comments.join('\n')
             if (!selectionWouldPick(done.labels, pulls, gone)) assert.doesNotMatch(comments, PROMISE, comments)
@@ -59,14 +59,21 @@ for (const [ending, scenario] of Object.entries(ENDINGS)) {
             if (gone) {
               assert.match(comments, GONE)
               assert.doesNotMatch(comments, /resolva o conflito|continua aberto|quando as etiquetas de bloqueio/)
-              if (ending !== 'automação') assert.match(comments, RESTART)
+              if (ending !== 'automação') {
+                assert.match(comments, RESTART)
+                assert.equal(/tire a etiqueta "especificação aprovada", e rode/.test(comments), done.approval === 'kept')
+              }
+              assert.equal(comments.match(/não existe mais no GitHub/g).length, 1)
               return
             }
             if (!(ending === 'automação' && state === 'unknown')) assert.match(comments, pulls.sentence)
             assert.doesNotMatch(comments, GONE)
             if (['closed', 'duplicated'].includes(state) && ending !== 'automação') {
-              assert.match(comments, /deixe um único pull request de especificação aberto e então ponha a etiqueta "especificação aprovada"/)
-              assert.match(comments, /Para recomeçar, feche o pull request, apague a branch e tire a etiqueta/)
+              const kept = done.approval === 'kept'
+              assert.match(comments, /deixe um único pull request de especificação aberto/)
+              assert.match(comments, /Para recomeçar, feche o pull request(,| e) apague a branch/)
+              assert.equal(/então ponha a etiqueta/.test(comments), !kept)
+              assert.equal(/apague a branch e tire a etiqueta/.test(comments), kept)
               if (done.labels.includes(BLOCK)) assert.match(comments, /etiquetas de bloqueio[^.]*sair/)
             }
             if (state === 'unknown') assert.doesNotMatch(comments, /continua aberto|foi fechado|mais de um pull request de especificação aberto para/)

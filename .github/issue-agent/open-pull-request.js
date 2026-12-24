@@ -526,7 +526,7 @@ async function findSpecPull(token, repository, branch, issueNumber) {
 function specPullRefusal(found, branch) {
   if (found.state === 'gone') return `A branch ${branch} não existe mais no GitHub: o pull request não foi atualizado.`
   if (found.state === 'draft' || found.state === 'ready') return 'O pull request de especificação desta issue não é mais o que foi retomado: o pull request não foi atualizado.'
-  return 'A branch não tem um único pull request de especificação aberto: o pull request não foi atualizado.'
+  return 'A issue não tem um único pull request de especificação aberto: o pull request não foi atualizado.'
 }
 
 async function reportSpecPullState(token, repository, issueNumber) {
