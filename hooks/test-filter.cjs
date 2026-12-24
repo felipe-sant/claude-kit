@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { spawn } = require('node:child_process')
+const { execFileSync, spawn } = require('node:child_process')
 const { stripVTControlCharacters } = require('node:util')
 
 const SAFE_WORD = /^[A-Za-z0-9_./:@=,+-]+$/
@@ -40,6 +40,7 @@ const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
 const NOT_A_TEST_COMMAND = 2
 const COMMAND_NOT_FOUND = 127
 const SIGNAL_EXIT_BASE = 128
+const GIT_TIMEOUT_MS = 5000
 const EVERY_COMMAND = ['*', 'Bash']
 const BASH_RULE = /^Bash\((.*)\)$/
 const OPEN_ENDING = /(:\*| \*)$/
@@ -98,13 +99,20 @@ function restrictingRules(file, required) {
   return rules.flat()
 }
 
+function mainCheckoutLocalSettings(projectRoot) {
+  const options = { cwd: projectRoot, encoding: 'utf8', timeout: GIT_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'ignore'] }
+  const commonDir = path.resolve(projectRoot, execFileSync('git', ['rev-parse', '--git-common-dir'], options).trim())
+  return path.basename(commonDir) === '.git' ? [path.join(path.dirname(commonDir), '.claude', 'settings.local.json')] : []
+}
+
 function isRestrictedByUser(command) {
   const projectFolder = path.resolve(__dirname, '..')
   const userFolder = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
   const rules = [
     ...restrictingRules(path.join(userFolder, 'settings.json'), false),
     ...restrictingRules(path.join(projectFolder, 'settings.json'), true),
-    ...restrictingRules(path.join(projectFolder, 'settings.local.json'), false)
+    ...restrictingRules(path.join(projectFolder, 'settings.local.json'), false),
+    ...mainCheckoutLocalSettings(path.dirname(projectFolder)).flatMap((file) => restrictingRules(file, false))
   ]
   return rules.some((rule) => ruleMatches(rule, command))
 }

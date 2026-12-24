@@ -22,8 +22,18 @@ const filterEntries = (target) => bashEntries(target).filter(isFilterEntry)
 const idOf = (value) => crypto.createHash('sha1').update(JSON.stringify(value)).digest('hex').slice(0, 10)
 const oldGuard = { matcher: 'Bash', hooks: [{ type: 'command', command: 'guarda antiga', timeout: 10 }] }
 
+function git(folder, ...args) {
+  const result = spawnSync('git', ['-c', 'user.name=teste', '-c', 'user.email=teste@example.com', ...args], {
+    cwd: folder,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: folder }
+  })
+  assert.equal(result.status, 0, result.stderr)
+}
+
 function enabledTarget() {
   const target = h.makeTarget()
+  git(target, 'init', '--quiet')
   const result = sync(target, '--test-filter')
   assert.equal(result.status, 0, result.output)
   return target
@@ -364,6 +374,7 @@ test('executor que não existe termina com o código 127', () => {
 
 test('o filtro roda em projeto que usa módulos ES', () => {
   const target = h.makeTarget({ 'package.json': '{ "type": "module" }' })
+  git(target, 'init', '--quiet')
   sync(target, '--test-filter')
 
   assert.match(rewrite(target, 'npm test').updatedInput.command, /npm test$/)
@@ -470,4 +481,36 @@ test('configuração ilegível ou em formato inesperado faz o gancho não agir',
   for (const source of Object.keys(SOURCES)) {
     for (const content of broken) assert.equal(hookWithRules(source, content), '', `${source} ${JSON.stringify(content)}`)
   }
+})
+
+function worktreeHook(mainLocalSettings) {
+  const main = h.makeTarget()
+  git(main, 'init', '--quiet')
+  git(main, 'commit', '--quiet', '--allow-empty', '-m', 'inicial')
+  const worktree = path.join(h.tempDir('copias'), 'tarefa')
+  git(main, 'worktree', 'add', '--quiet', worktree)
+  assert.equal(sync(worktree, '--test-filter').status, 0)
+  if (mainLocalSettings !== null) h.write(path.join(main, '.claude', 'settings.local.json'), mainLocalSettings)
+  return runHook(worktree, { command: 'npm test' })
+}
+
+for (const list of ['deny', 'ask']) {
+  test(`numa worktree a regra ${list} local da cópia principal impede a reescrita`, () => {
+    assert.equal(worktreeHook(JSON.stringify({ permissions: { [list]: ['Bash(npm test)'] } })), '')
+  })
+}
+
+test('numa worktree a configuração local ilegível da cópia principal faz o gancho não agir', () => {
+  assert.equal(worktreeHook('{ ruim'), '')
+})
+
+test('numa worktree sem regra local na cópia principal o gancho age', () => {
+  assert.match(worktreeHook(null), /"permissionDecision":"allow"/)
+})
+
+test('quando o git falha o gancho não age', () => {
+  const target = enabledTarget()
+  fs.rmSync(path.join(target, '.git'), { recursive: true, force: true })
+
+  assert.equal(runHook(target, { command: 'npm test' }), '')
 })
