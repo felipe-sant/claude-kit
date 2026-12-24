@@ -351,7 +351,7 @@ test('problema no próprio time vira issue no claude-kit, sem dado do projeto', 
   assert.match(rule, /felipe-sant\/claude-kit/)
   assert.match(rule, /é público/)
   assert.match(rule, /gh issue list --repo felipe-sant\/claude-kit --state all --search/)
-  assert.match(rule, /gh issue create --repo felipe-sant\/claude-kit --label bug/)
+  assert.match(rule, /gh issue create --repo felipe-sant\/claude-kit --label Bug/)
   assert.match(rule, /sem pedir confirmação/)
   assert.match(rule, /Nunca coloque na issue/)
   assert.match(rule, /`issue-standard`/)
