@@ -371,3 +371,21 @@ test('o registro da execução diz qual bloqueio ficou de fora, o motivo atual e
   const { result } = await run([item({ blocks })], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
   assert.deepEqual(result.released, [`Issue 5: ${BLOCK_DELETE} ficou de fora porque o dono já o tinha liberado. Motivo atual: Outro motivo. ::error::falso Para repor, ponha a etiqueta de volta.`])
 })
+
+test('pergunta com linha em branco no meio é reconhecida como repetida', async () => {
+  const question = 'Qual forma seguir?\n\nA primeira ou a segunda?'
+  const first = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question } })])
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: commentCallsOf(first.calls, 5)[0].body.body }]
+  const again = item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question } })
+  const { calls } = await run([again], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: M'])
+  assert.doesNotMatch(commentCallsOf(calls, 5)[0].body.body, /Decisão necessária/)
+})
+
+test('pergunta que só começa como a anterior continua sendo nova', async () => {
+  const first = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question: 'Qual forma seguir?\n\nA primeira?' } })])
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: commentCallsOf(first.calls, 5)[0].body.body }]
+  const again = item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question: 'Qual forma seguir?' } })
+  const { calls } = await run([again], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: M', WAITING])
+})

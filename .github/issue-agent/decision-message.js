@@ -5,7 +5,7 @@ const MAX_OPTIONS = 5
 const MAX_COMMENT_LENGTH = 65536
 const MENTION_PATTERN = /@(?=[A-Za-z0-9])/g
 const UNLINKED_AT = '@\u200b'
-const QUESTION_SECTION_PATTERN = /### Decisão necessária\n\n([^]*?)(?:\n\n|$)/g
+const QUESTION_SECTION_PATTERN = /### Decisão necessária\n\n([^]*?)(?=\n\n### Opções\n|$)/g
 const BLOCK_MARK_PATTERN = /<!-- jerry-bloqueio: ([^]*?) -->/g
 const BLOCK_SEPARATOR = '; '
 const TEXT_FIELDS = ['understood', 'found', 'question', 'recommendation', 'answer']
