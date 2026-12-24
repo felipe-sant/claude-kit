@@ -29,7 +29,7 @@ Palavras usadas aqui:
 
 ## Regras
 
-As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-33 e CA-29 a CA-51 vieram dos ajustes pedidos depois da revisão.
+As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-36 e CA-29 a CA-59 vieram dos ajustes pedidos depois da revisão.
 
 Etapas por tamanho:
 
@@ -58,7 +58,7 @@ Especificação:
 Retomada:
 
 - RN-12: Na M aprovada, o Jerry continua na mesma branch e no mesmo pull request. Fonte: issue #254.
-- RN-13: Ao terminar, o pull request perde o aviso e a etiqueta "só especificação" e passa a fechar a issue. Só sai de rascunho com revisão e validação confirmadas, sem mudança de risco e sem bloqueio em aberto; senão, continua rascunho com o aviso do motivo. Fonte: decisão do team-lead (D-02).
+- RN-13: Ao terminar, o pull request perde o aviso e a etiqueta "só especificação" e passa a fechar a issue. Só sai de rascunho com revisão e validação confirmadas, sem mudança de risco e sem bloqueio em aberto; senão, continua rascunho com o aviso do motivo. Se já estava marcado como pronto, vale RN-34. Fonte: decisão do team-lead (D-02).
 - RN-14: Na G aprovada, o time continua na mesma branch e no mesmo pull request. O Jerry não a retoma. Fonte: issue #254.
 - RN-15: Se a retomada falha por motivo técnico ou a publicação é recusada, a automação retira "especificação aprovada" e explica como tentar de novo. Sem isso, a mesma M falharia todo dia e, por ter prioridade, pararia a fila. A recusa de RN-32 também retira a aprovação, com o comentário próprio dela. Com outros bloqueios ou com o tamanho corrigido, a aprovação continua. Fonte: proposta desta especificação (D-03).
 - RN-16: Mudança nos arquivos de automação que a trava da #253 não envia continua sem ser enviada, também na M. A especificação avisa isso ao dono antes da aprovação. Fonte: regra da #253; o aviso é proposta desta especificação.
@@ -83,15 +83,20 @@ Ajustes depois da revisão:
 - RN-29: Menção a pessoas na descrição não notifica ninguém, em nenhum pull request do Jerry, inclusive o de especificação. Fonte: regra da #253, estendida ao de especificação.
 - RN-30: Quando o Jerry para e deixa trabalho guardado, o comentário avisa o prazo de 7 dias. A frase que diz como ele retoma vale para PP, P, M e G, não para XG. Na G, ela diz que ele retoma para entregar a especificação, sem prometer código. Fonte: regra da #253, estendida às M e G.
 - RN-31: A correção pedida pelo qa volta ao revisor antes da publicação. Fonte: ajuste pedido depois da revisão.
-- RN-32: Na retomada, a recusa por mexer nas automações do GitHub põe "Bloqueio: segurança ou automação" na issue. O comentário diz o motivo, que o pull request da especificação continua aberto, em rascunho, que o código não foi publicado, onde está o trabalho guardado, que o time precisa fazer a mudança e que tirar o bloqueio não resolve. A aprovação é retirada. Fonte: decisão da orchestrator (D-07), no modelo da D-12 da #253, para o usuário conferir.
+- RN-32: Na retomada, a recusa por mexer nas automações do GitHub põe "Bloqueio: segurança ou automação" na issue. O comentário diz o motivo, o estado do pull request da especificação (RN-34), que o código não foi publicado, onde está o trabalho guardado, que o time precisa fazer a mudança e que tirar o bloqueio não resolve. A aprovação é retirada. Fonte: decisão da orchestrator (D-07), no modelo da D-12 da #253, para o usuário conferir.
 - RN-33: Quando o Jerry para com explicação na retomada, o próprio comentário da parada, que continua único, diz em que estado a issue ficou, conforme a tabela abaixo. Ele só diz que a aprovação saiu quando ela saiu de fato. Fonte: ajuste pedido na segunda rodada de revisão.
 
 | Como a retomada parou | Aprovação | O que o comentário diz |
 | --- | --- | --- |
-| Parada explicada, sem bloqueio | Retirada | O pull request da especificação continua aberto, em rascunho, o código não foi publicado e como tentar de novo. |
-| Bloqueio ou decisão pendente | Continua | O pull request continua aberto, em rascunho, o código não foi publicado e o Jerry retoma quando as etiquetas de bloqueio saírem. |
-| Issue maior (G ou XG) | Continua | O pull request continua aberto, em rascunho, o código não foi publicado e o Jerry não retoma, porque ela deixou de ser M: segue com o time. |
-| Recusa por mexer nas automações | Retirada | O que diz RN-32: o time precisa fazer a mudança. |
+| Parada explicada, sem bloqueio | Retirada | O código não foi publicado, o estado do pull request da especificação e como tentar de novo. |
+| Bloqueio ou decisão pendente | Continua | O código não foi publicado, o estado do pull request da especificação e que o Jerry retoma quando as etiquetas de bloqueio saírem. |
+| Issue maior (G ou XG) | Continua | O código não foi publicado, o estado do pull request da especificação e que o Jerry não retoma, porque ela deixou de ser M: segue com o time. |
+| Recusa por mexer nas automações | Retirada | O que diz RN-32: o time precisa fazer a mudança, sem convidar a aprovar de novo. |
+| Branch apagada | Retirada | Não há o que retomar e como recomeçar, sem mandar repor a aprovação. |
+
+- RN-34: O comentário só diz que o pull request da especificação continua aberto quando há um único aberto e a branch existe. Ele diz o estado real: em rascunho ou já marcado como pronto. O Jerry não devolve a rascunho o que já estava pronto. Fonte: ajuste pedido na última rodada de revisão.
+- RN-35: Quando a aprovação não pôde ser retirada, o aviso manda tirá-la à mão e não convida a pô-la de novo. Se a retomada ainda é possível, avisa que o Jerry pode retomar sozinho enquanto ela estiver na issue. Fonte: ajuste pedido na última rodada de revisão.
+- RN-36: Quando o texto do pull request não atualiza, o comentário lista tudo o que ficou pendente: bloqueio, mudança de risco, sem revisão, sem validação e especificação alterada ou não conferida. Só manda marcar como pronto quando não há pendência. Fonte: ajuste pedido na última rodada de revisão.
 
 ### Issues antigas entre o merge e a reclassificação
 
@@ -119,20 +124,20 @@ Especificação:
 - CA-06: QUANDO o Jerry pega uma M ou G sem especificação ENTÃO o sistema DEVE abrir um único rascunho, com a etiqueta "só especificação", o aviso no título e, no topo, como aprovar, pedir ajuste ou recusar. Cobre RN-07, RN-11.
 - CA-07: QUANDO esse pull request é aberto ENTÃO o sistema NÃO DEVE incluir vínculo que feche a issue. Cobre RN-09.
 - CA-08: QUANDO a entrega traz qualquer coisa além da especificação e da nota vazia, ou não traz a especificação ENTÃO o sistema NÃO DEVE enviar nada e DEVE dizer o motivo na issue. Cobre RN-07, RN-08.
-- CA-09: QUANDO a issue espera a aprovação ENTÃO o sistema NÃO DEVE pegá-la, nem com pedido manual, e DEVE dizer que falta a aprovação. Cobre RN-09.
+- CA-09: QUANDO a issue espera a aprovação ENTÃO o sistema NÃO DEVE pegá-la, nem com pedido manual, e DEVE dizer que falta a aprovação. O aviso DEVE orientar a aprovar só se o código ainda não foi enviado ao pull request; se já foi, a terminar o pull request à mão. Cobre RN-09.
 - CA-10: QUANDO o pull request é aberto, mas a etiqueta não entra ENTÃO a execução DEVE terminar com falha visível e dizer ao dono que ponha a etiqueta. Cobre RN-07.
 
 Retomada:
 
 - CA-11: QUANDO uma M sem bloqueio tem "especificação aprovada" e exatamente um pull request de especificação aberto ENTÃO o sistema DEVE retomá-la antes de qualquer outra issue, na mesma branch e no mesmo pull request. Cobre RN-12, RN-18.
 - CA-12: QUANDO a issue está aprovada, mas não há pull request de especificação aberto, ou há mais de um ENTÃO o sistema NÃO DEVE retomá-la e, no pedido manual, DEVE dizer o motivo. Cobre RN-12.
-- CA-13: QUANDO a retomada termina bem ENTÃO o sistema DEVE atualizar título e descrição, fechar a issue pelo pull request, retirar "só especificação" e tirá-lo de rascunho. Sem revisão ou validação confirmada, com mudança de risco ou com bloqueio em aberto, DEVE mantê-lo como rascunho, com o aviso. Cobre RN-13.
+- CA-13: QUANDO a retomada termina bem ENTÃO o sistema DEVE atualizar título e descrição, fechar a issue pelo pull request, retirar "só especificação" e tirá-lo de rascunho. Sem revisão ou validação confirmada, com mudança de risco ou com bloqueio em aberto, DEVE mantê-lo como rascunho, com o aviso. Se ele já estava marcado como pronto, vale CA-55. Cobre RN-13.
 - CA-14: QUANDO o GitHub recusa tirar o pull request de rascunho ENTÃO o sistema DEVE manter a entrega e avisar na issue que falta marcar como pronto. Cobre RN-13.
 - CA-15: QUANDO a M já foi entregue ENTÃO o sistema NÃO DEVE retomá-la, mesmo com "especificação aprovada" na issue. Se "só especificação" não puder ser retirada do pull request, DEVE retirar a aprovação da issue e avisar. Cobre RN-12.
 - CA-16: QUANDO a G é aprovada ENTÃO o sistema NÃO DEVE retomá-la e, no pedido manual, DEVE dizer que ela segue com o time. Cobre RN-14.
 - CA-17: QUANDO alguém altera a branch enquanto o Jerry trabalha ENTÃO o sistema NÃO DEVE sobrescrever a alteração, NÃO DEVE mudar o pull request e DEVE dizer o motivo. Cobre RN-12, RN-15.
 - CA-18: QUANDO a aprovação é retirada, o tamanho muda ou um bloqueio é posto durante o trabalho ENTÃO o sistema NÃO DEVE publicar. Cobre RN-10, RN-12.
-- CA-19: QUANDO a retomada falha por motivo técnico, atinge o limite de uso ou é recusada na publicação ENTÃO o sistema DEVE retirar "especificação aprovada" e explicar como tentar de novo. Bloqueio, menos o de CA-45, e tamanho corrigido não retiram a aprovação. Cobre RN-15.
+- CA-19: QUANDO a retomada falha por motivo técnico, atinge o limite de uso ou é recusada na publicação ENTÃO o sistema DEVE retirar "especificação aprovada" e explicar como tentar de novo. Bloqueio, menos o de CA-45, e tamanho corrigido não retiram a aprovação. Na recusa de CA-45 e com a branch apagada, NÃO DEVE convidar a aprovar de novo. Cobre RN-15.
 - CA-20: QUANDO a retomada para sem entregar ENTÃO o sistema DEVE manter a branch e o pull request de especificação como estavam. Cobre RN-12, RN-15.
 - CA-21: QUANDO o código é enviado ao pull request que já existia ENTÃO o sistema DEVE enviá-lo pelo aplicativo do Jerry, se ele tiver a permissão opcional, para as checagens rodarem. Sem ela, DEVE enviar pela automação do GitHub e pedir na issue que o dono escolha "Approve workflows to run" no pull request. Cobre RN-13.
 
@@ -155,7 +160,7 @@ Ajustes depois da revisão:
 - CA-33: QUANDO o revisor ou o qa foi chamado, mas não terminou ou não entregou o relatório ENTÃO o sistema NÃO DEVE contá-lo como feito. Cobre RN-06, RN-24.
 - CA-34: QUANDO o nome da branch tem acento e segue o padrão da issue ENTÃO o sistema DEVE aceitá-lo na especificação e na retomada. Cobre RN-25.
 - CA-35: QUANDO o nome da branch é recusado na retomada ENTÃO o motivo DEVE aparecer no comentário da issue. Cobre RN-25.
-- CA-36: QUANDO a revisão da M retomada termina com bloqueio em aberto ENTÃO o sistema DEVE manter o rascunho, com aviso no topo da descrição e o motivo no comentário. Cobre RN-13.
+- CA-36: QUANDO a revisão da M retomada termina com bloqueio em aberto ENTÃO o sistema DEVE manter o rascunho, se ele ainda for rascunho, com aviso no topo da descrição e o motivo no comentário. Cobre RN-13.
 - CA-37: QUANDO uma M ou G falhou na última tentativa ENTÃO o sistema DEVE pegar antes as que não falharam. O mesmo vale entre as M aprovadas. Cobre RN-26.
 - CA-38: QUANDO surge uma pergunta diferente da já respondida, inclusive na retomada ENTÃO o sistema DEVE publicá-la e pôr "aguardando resposta" de novo. Cobre RN-27.
 - CA-39: QUANDO a pergunta já respondida se repete, mesmo com linha em branco no meio ENTÃO o sistema DEVE reconhecê-la como repetida. Pergunta que só começa igual conta como nova. Cobre RN-27.
@@ -166,11 +171,19 @@ Ajustes depois da revisão:
 - CA-44: QUANDO o qa reprova algo e o Jerry corrige ENTÃO as instruções DEVEM mandar a correção de volta ao revisor antes de publicar. Cobre RN-31.
 - CA-45: QUANDO a retomada é recusada por mexer nas automações do GitHub ENTÃO o sistema DEVE pôr "Bloqueio: segurança ou automação" na issue, com o comentário de RN-32, sem dizer que o pull request não foi aberto, NÃO DEVE enviar nada e DEVE retirar a aprovação. Cobre RN-15, RN-32.
 - CA-46: QUANDO o Jerry para com explicação na retomada ENTÃO o sistema DEVE deixar um único comentário da parada, com o estado da issue conforme a tabela de RN-33. Cobre RN-15, RN-33.
-- CA-47: QUANDO a etiqueta de aprovação não pôde ser retirada ENTÃO o comentário NÃO DEVE dizer que ela saiu e DEVE pedir que o dono a tire. Cobre RN-33.
+- CA-47: QUANDO a etiqueta de aprovação não pôde ser retirada ENTÃO o comentário NÃO DEVE dizer que ela saiu e DEVE seguir RN-35. Vale também quando o comentário da parada não é publicado. Cobre RN-33, RN-35.
 - CA-48: QUANDO o comentário da parada não pode ser editado ENTÃO o sistema DEVE manter o comentário de acompanhamento, com o estado da issue. Cobre RN-33.
 - CA-49: QUANDO a retomada termina sem revisão confirmada ENTÃO o comentário final DEVE dizer que a revisão automática não foi confirmada. Cobre RN-13.
-- CA-50: QUANDO o título e a descrição do pull request não atualizam e há bloqueio em aberto na revisão ENTÃO o aviso DEVE mandar marcar como pronto só depois de resolver o bloqueio. Cobre RN-13.
+- CA-50: QUANDO o título e a descrição do pull request não atualizam ENTÃO o comentário DEVE listar todas as pendências de RN-36 e só DEVE mandar marcar como pronto quando não há nenhuma. Cobre RN-13, RN-36.
 - CA-51: QUANDO a seleção roda ENTÃO ela DEVE ler as especificações que já estão na principal. Cobre RN-23.
+- CA-52: QUANDO a retomada para, é bloqueada ou a issue se mostra maior ENTÃO o comentário DEVE dizer que o código não foi publicado e NÃO DEVE dizer que não abriu pull request. Cobre RN-33.
+- CA-53: QUANDO o tamanho virou G ou XG durante a retomada ENTÃO o sistema NÃO DEVE publicar e DEVE dizer que a tarefa segue com o time. Cobre RN-33.
+- CA-54: QUANDO a branch da especificação foi apagada ENTÃO o sistema DEVE dizer que não há o que retomar e como recomeçar, e NÃO DEVE mandar repor a aprovação. Cobre RN-33.
+- CA-55: QUANDO o pull request já estava marcado como pronto antes da retomada ENTÃO o sistema NÃO DEVE devolvê-lo a rascunho e o comentário DEVE dizer o estado real, com o que ficou em aberto. Cobre RN-34.
+- CA-56: QUANDO não há um único pull request de especificação aberto, ou a branch não existe ENTÃO o comentário NÃO DEVE dizer que ele continua aberto. Cobre RN-34.
+- CA-57: QUANDO a retomada é recusada por mexer nas automações e a etiqueta de bloqueio ou o comentário falha ENTÃO o sistema NÃO DEVE convidar a aprovar de novo. Se a aprovação também não pôde ser retirada, DEVE dizer que ela ficou na issue. Cobre RN-32, RN-35.
+- CA-58: QUANDO há mais de um motivo de recusa na retomada ENTÃO o sistema DEVE conferir a branch e o pull request de especificação antes das etiquetas. Com o pull request fechado e um bloqueio, vale a recusa do pull request. Cobre RN-34.
+- CA-59: QUANDO a aprovação não pôde ser retirada e a retomada ainda é possível ENTÃO o aviso DEVE dizer que o Jerry pode retomar sozinho enquanto ela estiver na issue. Cobre RN-35.
 
 ## Critérios de sucesso
 
@@ -225,6 +238,11 @@ Contratos entre as partes:
 - **Nome da branch**: `specBranchProblem` é a única conferência na retomada, usada antes do Claude e na publicação, com a mesma regra da fase `spec`.
 - **Cópia da automação**: leva também o script de `scripts/` de que a automação depende.
 - **Recusa por automação em `build`**: põe "Bloqueio: segurança ou automação", com o comentário próprio da retomada (RN-32), e retira a aprovação (D-07). Com outros bloqueios, a aprovação continua.
+- **Ordem das recusas em `build`**: a branch e o pull request de especificação são conferidos antes das etiquetas da issue.
+- **Limites conhecidos**:
+  - o aviso de que a aprovação não pôde ser retirada chega como edição de comentário, que não notifica ninguém;
+  - quando a junção com a principal falha por conflito, o comentário não diz o estado do pull request da especificação;
+  - o comentário pode repetir um ponto nos avisos de risco ou revisão e na lista de pendências.
 
 ## Plano de execução
 
@@ -233,7 +251,7 @@ Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase tod
 - Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5
 - Fase 2 (sequencial, ajustes depois da revisão): T6
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
-- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok.
+- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Para de77d34 e 402c502, o resultado do gate não foi relatado.
 
 A automação só fica coerente com as seis tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
 
@@ -362,12 +380,14 @@ A automação só fica coerente com as seis tarefas juntas e só vale a partir d
   - Segunda rodada, aviso de revisão não confirmada no fim da retomada: 29a1d29.
   - Segunda rodada, bloqueio em aberto citado quando o texto do pull request não atualiza: e7b0c32.
   - Segunda rodada, teste de que a seleção lê as especificações da principal: 18802af.
-- Atende: RN-06, RN-13, RN-15, RN-21 a RN-33, CA-13, CA-19, CA-21, CA-29 a CA-51
+  - Última rodada, pedido manual de issue com especificação sem aprovação: de77d34.
+  - Última rodada, fim da retomada com o estado real do pull request, da aprovação e das pendências: 402c502.
+- Atende: RN-06, RN-09, RN-13, RN-15, RN-21 a RN-36, CA-09, CA-13, CA-19, CA-21, CA-29 a CA-59
 - Pronto quando: cada entrega tem teste e o gate passa.
 - Teste: unitário e integração, com repositório local e API simulada.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Sem typecheck no projeto.
+- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Para de77d34 e 402c502, o resultado do gate não foi relatado. Sem typecheck no projeto.
 
 ## Passos do dono
 
