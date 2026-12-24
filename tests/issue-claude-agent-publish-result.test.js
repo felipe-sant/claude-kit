@@ -467,3 +467,27 @@ test('na G, a frase de retomada promete só a especificação', async () => {
     assert.match(commentBodies(calls)[0], expected, size)
   }
 })
+
+function refusalComment(stage) {
+  const checkDir = h.tempDir('recusa-fase')
+  h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
+  const { result, body } = runScriptMain('publish-agent-result.js', [path.join(checkDir, 'sem-resultado.json'), String(ISSUE)], { CHECK_DIR: checkDir, STAGE: stage }, ['Size: M'])
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  return body
+}
+
+test('na retomada recusada por automação, o comentário diz que o pull request da especificação continua aberto e o código não foi publicado', () => {
+  const body = refusalComment('build')
+  assert.doesNotMatch(body, /pull request não foi aberto/)
+  assert.match(body, /o código não foi publicado/)
+  assert.match(body, /O pull request da especificação continua aberto, em rascunho/)
+  assert.match(body, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
+  assert.match(body, /artefato pacote-do-agente desta execução por 7 dias/)
+  assert.match(body, /<!-- jerry-bloqueio: Bloqueio: segurança ou automação -->/)
+})
+
+test('fora da retomada, a recusa por automação continua dizendo que o pull request não foi aberto', () => {
+  const body = refusalComment('small')
+  assert.match(body, /o pull request não foi aberto/)
+  assert.doesNotMatch(body, /especificação/)
+})

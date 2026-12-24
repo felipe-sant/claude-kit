@@ -13,8 +13,10 @@ const AGENT_COMMENTED_FILE = 'agent-commented'
 const KINDS = ['blocked', 'resized', 'stopped']
 const WAITING_LABEL = 'aguardando resposta'
 const SECURITY_LABEL = 'Bloqueio: segurança ou automação'
+const REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o pull request não foi aberto.'
+const RESUMED_REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o código não foi publicado. O pull request da especificação continua aberto, em rascunho.'
+const BUILD_STAGE = 'build'
 const REFUSAL_PARTS = [
-  'O agente de issues terminou o trabalho, mas o pull request não foi aberto.',
   'Motivo: a mudança mexe nas automações do GitHub, que a automação não consegue enviar.',
   blockMark([SECURITY_LABEL]),
   'O time precisa fazer essa mudança. Tirar o bloqueio não resolve.',
@@ -144,12 +146,12 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
   fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
 }
 
-async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir }) {
+async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir, stage }) {
   if (!fs.existsSync(path.join(checkDir, WORKFLOW_REFUSED_FILE))) return false
   const url = issueUrl(repository, issueNumber)
   const issue = await githubRequest(token, url, 'GET')
   if (!issue.labels.some((label) => label.name === SECURITY_LABEL)) await githubRequest(token, `${url}/labels`, 'POST', { labels: [SECURITY_LABEL] })
-  await createIssueComment(issueNumber, [...REFUSAL_PARTS, `Acompanhe a execução: ${link}`].join('\n\n'))
+  await createIssueComment(issueNumber, [stage === BUILD_STAGE ? RESUMED_REFUSAL_HEADLINE : REFUSAL_HEADLINE, ...REFUSAL_PARTS, `Acompanhe a execução: ${link}`].join('\n\n'))
   fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
   return true
 }
@@ -165,7 +167,7 @@ async function main() {
   const refused = Boolean(process.env.CHECK_DIR) && fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE))
   if (!hasResult && !refused) return
   const issueNumber = parseIssueNumber(issueArgument)
-  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR }
+  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR, stage: process.env.STAGE }
   if (refused) await publishWorkflowRefusal(context)
   else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8'), savedWork: hasSavedWork(resultFile) })
   console.log(`Resultado do agente publicado na issue ${issueNumber}.`)
