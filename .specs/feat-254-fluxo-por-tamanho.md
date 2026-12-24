@@ -261,7 +261,7 @@ Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase tod
 - Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5
 - Fase 2 (sequencial, ajustes depois da revisão): T6
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
-- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Em b0fba35, já com todas as rodadas: 1816 testes sem falhas e as mesmas checagens ok.
+- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Em b909054, já com todas as rodadas: 1817 testes sem falhas e as mesmas checagens ok.
 
 A automação só fica coerente com as seis tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
 
@@ -396,12 +396,13 @@ A automação só fica coerente com as seis tarefas juntas e só vale a partir d
   - Testes dos finais da retomada: 6511b05.
   - Rodada final, aprovada pelo usuário, sem prometer retomada quando o pull request ou a branch não permitem: ba56eb3.
   - Rodada final, caminho de saída conforme o estado da aprovação e teste da sequência completa: b0fba35.
+  - Rodada final, dois testes pedidos pela prova por mutação: b909054.
 - Atende: RN-06, RN-09, RN-13, RN-15, RN-21 a RN-36, CA-09, CA-13, CA-19, CA-21, CA-29 a CA-67
 - Pronto quando: cada entrega tem teste e o gate passa.
 - Teste: unitário e integração, com repositório local e API simulada.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Em b0fba35, já com todas as rodadas: 1816 testes sem falhas e as mesmas checagens ok. Sem typecheck no projeto.
+- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Em b909054, já com todas as rodadas: 1817 testes sem falhas e as mesmas checagens ok. Sem typecheck no projeto.
 
 ## Passos do dono
 
