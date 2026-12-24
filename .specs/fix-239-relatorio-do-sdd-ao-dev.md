@@ -23,7 +23,7 @@ Num time de agentes, o dev chama o agente de especificação ou o executor e nã
 
 Feito em 2026-12-24, no Claude Code 2.1.358, só em time de agentes. O modo com subagentes não foi testado, e esta especificação não promete nada sobre ele.
 
-1. A chamada de um ajudante volta na própria vez do dev sem o relatório. A plataforma recusa a entrega com o aviso "the agent that spawned you is no longer running", mesmo com o dev parado esperando a chamada. O texto final dessa primeira execução não chegou nem à orchestrator (4 de 4 tentativas).
+1. A chamada de um ajudante volta na própria vez do dev sem o relatório. A plataforma recusa a entrega com o aviso "the agent that spawned you is no longer running", mesmo com o dev parado esperando a chamada. O texto final dessa primeira execução não chegou nem à orchestrator (4 de 4 palavras de controle se perderam).
 2. A mensagem do ajudante ao nome do dev chega, também na primeira execução, mas só quando o dev encerra a vez.
 3. O texto final de um ajudante retomado por mensagem vai à orchestrator, mesmo com o dev ativo.
 4. O ajudante não sabe quem o chamou se o nome não for passado.
