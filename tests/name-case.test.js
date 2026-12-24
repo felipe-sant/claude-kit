@@ -378,3 +378,11 @@ test('atualiza o arquivo do kit que teve a caixa trocada e foi só reformatado',
   assert.deepEqual(sections(sync(core, target).output, 'Atualizados'), [UPPER])
   assert.equal(h.read(target, UPPER), 'modelo novo\n')
 })
+
+test('não pede para renomear um arquivo que está no lugar da pasta', () => {
+  const core = makeKit()
+  const target = h.makeTarget({ '.github/issue_template': MINE })
+  const [warning] = linesWith(sync(core, target).output, '.github/issue_template')
+  mentions(warning, '.github/issue_template', 'é um arquivo', '.github/ISSUE_TEMPLATE', 'Mova ou apague')
+  assert.doesNotMatch(warning, /Renomeie/)
+})

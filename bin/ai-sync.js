@@ -611,6 +611,10 @@ function warnAboutTwins(rel, { twins = [], twinFolders = [] }) {
 
 function reportBlocked(rel, { blocked, found, expected }) {
   if (blocked === 'folder') {
+    if (!found.every(isDirectory)) {
+      warnOnce(`${found.join(' e ')}: é um arquivo onde o claude-kit tem a pasta ${expected}; não mexi nele e não criei a pasta. Mova ou apague o arquivo para recebê-la.`)
+      return
+    }
     warnOnce(`${found.join(' e ')}: a pasta só difere em maiúsculas de ${expected}; não criei, alterei nem removi nada dentro dela. Renomeie para ${expected}.`)
     return
   }
