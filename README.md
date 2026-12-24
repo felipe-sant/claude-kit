@@ -32,6 +32,7 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
 | `--format` / `--no-format` | Liga ou desliga a regra de padrão de estilo de código (veja abaixo). |
 | `--test-filter` / `--no-test-filter` | Liga ou desliga o gancho que mostra só as falhas dos testes (veja abaixo). |
+| `--type app\|package\|service` | Informa o tipo do repositório e guarda a escolha (veja abaixo). |
 
 Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
 
@@ -90,6 +91,25 @@ A escolha fica guardada em `.claude/claude-kit.lock.json` e vale nas próximas s
 O `ai-sync` acrescenta ao `.claude/settings.json` do projeto um gancho, sem alterar os que o projeto já tem: depois de cada edição de arquivo, formata com o `prettier` (só se o projeto tem configuração dele) e confere com o `oxlint`, usando o que o projeto já tem instalado. Se a conferência achar problemas, o agente é avisado e a edição é mantida.
 
 O gancho não depende de arquivos do projeto. Para desligá-lo sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`. Em quem ainda tem o gancho de proteção antigo, a mesma variável desliga os dois.
+
+### Tipo do repositório
+
+Além das tecnologias (as stacks), o `ai-sync` guarda o que o repositório é. Cada repositório tem um só tipo:
+
+| Tipo | O que é | O que liga hoje |
+| --- | --- | --- |
+| `app` | Aplicação. É o padrão. | Nada. |
+| `package` | Pacote publicado. | Nada. As regras de pacote publicado virão depois. |
+| `service` | Serviço. | Nada. |
+
+Agentes, regras e skills podem ser registrados para um tipo. Um item registrado só para tipos entra apenas nos repositórios desses tipos, mesmo que o perfil escolhido o liste. Um item registrado para uma stack e para um tipo entra quando qualquer um dos dois vale; com `--profile`, em que não há detecção de stack, ele também entra quando o perfil o lista.
+
+O tipo é decidido nesta ordem: a opção `--type` da rodada; o tipo já guardado; a descoberta; a pergunta; e, por fim, o padrão.
+
+- **Descoberta:** só o pacote publicado é descoberto, e só no npm: o `package.json` da raiz tem `name` e `version`, não tem `"private": true` e traz pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Pacote em subpasta, Composer, outros gerenciadores e repositório com vários pacotes (`workspaces` no `package.json` ou a chave `packages` no `pnpm-workspace.yaml`; o arquivo só com ajustes não conta) não são descobertos: informe o tipo com `--type`.
+- **Pergunta:** só quando há uma pessoa no terminal (entrada e saída em terminal). Enter aceita o padrão. Sem terminal, como em ganchos, ou com a variável `CI` definida (e diferente de vazio, `0` e `false`), o `ai-sync` não pergunta: usa `app` e mostra como escolher outro.
+- **Onde fica:** em `.claude/claude-kit.lock.json`, em `options.type`, e vale nas próximas sincronizações. O padrão usado sem pergunta, em automação, não é guardado, para a próxima sincronização em terminal ainda perguntar. Registro sem tipo quer dizer aplicação.
+- **Como mudar:** rode de novo com outro `--type`. Na mesma rodada entra o que vale para o tipo novo e sai o que valia só para o antigo; o que você editou é mantido, com aviso. Um tipo descoberto continua guardado mesmo que o repositório deixe de ser publicável.
 
 ### Gancho de testes (opcional)
 

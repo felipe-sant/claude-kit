@@ -47,13 +47,13 @@ function writeItemSource(core, item, itemPath) {
   }
 }
 
-function makeCore({ items = [], stacks = {}, profiles = {}, version = '1.0.0' } = {}) {
+function makeCore({ items = [], stacks = {}, types, profiles = {}, version = '1.0.0' } = {}) {
   const core = tempDir('core')
   fs.mkdirSync(path.join(core, 'bin'))
   fs.copyFileSync(path.join(repoRoot, 'bin', 'ai-sync.js'), path.join(core, 'bin', 'ai-sync.js'))
   write(path.join(core, 'package.json'), JSON.stringify({ name: 'fixture', version }))
 
-  const catalog = { stacks, agents: {}, rules: {}, skills: {}, settings: {}, github: {} }
+  const catalog = { stacks, ...(types ? { types } : {}), agents: {}, rules: {}, skills: {}, settings: {}, github: {} }
   for (const item of items) {
     const { group, name, applies = ['all'], target } = item
     const itemPath = itemPathFor(item)
