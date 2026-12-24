@@ -899,3 +899,14 @@ test('a principal que mexe em arquivo de automação depois do empacotamento nã
   assert.equal(result.outcome, null, result.outcome && result.outcome.message)
   assert.ok(result.calls.some((call) => call.method === 'PATCH'))
 })
+
+test('se o título e a descrição não atualizam, a etiqueta e o rascunho ficam como estavam e a issue diz o que fazer', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ patch: 422 }), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.equal(result.calls.filter((call) => call.method === 'DELETE').length, 0)
+  assert.equal(result.calls.filter((call) => call.url.endsWith('/graphql')).length, 0)
+  assert.match(result.output, /delivered=yes/)
+  assert.match(result.output, /release_approval=yes/)
+  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação.*pronto/)
+})

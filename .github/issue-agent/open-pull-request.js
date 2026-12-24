@@ -37,8 +37,7 @@ const UNVALIDATED_WARNING = '> **Sem validação:** a automação não confirmou
 const RESUMED_NOTE_PULL_REQUEST_READY = 'Falta marcar o pull request como pronto para revisão.'
 const RESUMED_NOTE_CHECKS = 'A branch foi enviada pela automação do GitHub: abra o pull request e escolha "Approve workflows to run" para rodar as checagens.'
 const RESUMED_NOTE_DRAFT = 'Ele continua rascunho porque a revisão ou a validação não foi confirmada.'
-const RESUMED_NOTE_TITLE = 'Não foi possível atualizar o título e a descrição do pull request.'
-const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request. Sem bloqueio na issue, a aprovação é retirada para a mudança não ser retomada de novo.`
+const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request: tire-a à mão.`
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
 const SPEC_NOTICE = [
@@ -431,9 +430,18 @@ async function attempt(notes, note, action) {
   }
 }
 
-async function finishResumedPullRequest({ token, repository, specPull, title, body, risks, confirmed, notes }) {
+function staleTextNote(issueNumber) {
+  return `O código foi enviado, mas não foi possível atualizar o título e a descrição do pull request, que continua rascunho. Atualize o texto à mão, com "Closes #${issueNumber}", tire a etiqueta "${SPEC_ONLY_LABEL}" e marque como pronto.`
+}
+
+async function finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, confirmed, notes }) {
   const pullToken = process.env.PR_OPEN_TOKEN || token
-  await attempt(notes, RESUMED_NOTE_TITLE, () => updatePullRequest(pullToken, repository, specPull.number, { title, body }))
+  try {
+    await updatePullRequest(pullToken, repository, specPull.number, { title, body })
+  } catch {
+    notes.push(staleTextNote(issueNumber))
+    return true
+  }
   let labelRemoved = true
   await attempt(notes, RESUMED_NOTE_LABEL, async () => {
     labelRemoved = false
@@ -471,7 +479,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const title = resumedTitle(branch, issueNumber, issue.title, reviewed, validated, risks)
   const body = resumedBody(description, issueNumber, reviewed, validated, risks)
   const notes = pushedByApp ? [] : [RESUMED_NOTE_CHECKS]
-  const releaseNeeded = await finishResumedPullRequest({ token, repository, specPull, title, body, risks, confirmed: reviewed && validated, notes })
+  const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, confirmed: reviewed && validated, notes })
   recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
   console.log(`Código enviado ao pull request ${specPull.html_url}.`)
 }

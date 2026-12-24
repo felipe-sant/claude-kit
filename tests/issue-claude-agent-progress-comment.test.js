@@ -424,3 +424,13 @@ test('sem retirada da aprovação o fim não fala dela', () => {
   assert.doesNotMatch(buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'absent' }), /aprovação/)
   assert.doesNotMatch(buildEndMessage({ ...base, agentOutcome: 'failure' }), /aprovação/)
 })
+
+const DELIVERED = { ...base, pullRequestUrl: PULL, stage: 'build', reviewed: true, validated: true }
+
+test('com o código já entregue, o fim nunca manda pôr a aprovação de novo', () => {
+  const released = buildEndMessage({ ...DELIVERED, approval: 'released' })
+  assert.match(released, /não a ponha de novo/)
+  assert.doesNotMatch(released, /outra vez/)
+  const failed = buildEndMessage({ ...DELIVERED, approval: 'failed' })
+  assert.match(failed, /tire a etiqueta "especificação aprovada" da issue à mão: a mudança já foi entregue/)
+})

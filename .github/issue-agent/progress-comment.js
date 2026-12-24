@@ -73,7 +73,14 @@ function isFailure(state) {
   return !state.pullRequestUrl && !state.agentCommented
 }
 
+function deliveredApprovalNote(state) {
+  if (state.approval === 'released') return ' A aprovação foi retirada da issue para a mudança entregue não ser retomada: não a ponha de novo.'
+  if (state.approval === 'failed') return ' Não foi possível retirar a aprovação: tire a etiqueta "especificação aprovada" da issue à mão: a mudança já foi entregue.'
+  return ''
+}
+
 function approvalNote(state) {
+  if (state.stage === 'build' && state.pullRequestUrl) return deliveredApprovalNote(state)
   if (state.approval === 'released') return ' A aprovação foi retirada da issue. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez.'
   if (state.approval === 'kept') return ' A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
   if (state.approval === 'failed') return ' Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
