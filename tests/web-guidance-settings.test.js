@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
@@ -39,8 +40,12 @@ function project(settings, extra = {}) {
 }
 
 function sync(source, target, ...args) {
-  const result = h.run(source, target, ...args)
-  assert.equal(result.status, 0, result.output)
+  const personal = h.makeTarget()
+  const result = spawnSync('node', [path.join(source, 'bin', 'ai-sync.js'), target, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: personal, CLAUDE_CONFIG_DIR: personal }
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
   return result.stdout
 }
 
