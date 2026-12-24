@@ -54,6 +54,35 @@ for (const profile of PROFILES) {
   })
 }
 
+test('o catálogo real não cria o arquivo de contribuição quando o projeto tem o seu na raiz', () => {
+  const target = h.makeTarget({ 'CONTRIBUTING.md': 'raiz\n' })
+  const result = h.run(h.repoRoot, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.exists(target, CONTRIBUTING), false)
+  assert.match(result.stdout, /CONTRIBUTING\.md: o projeto já tem este arquivo/)
+  assert.ok(h.exists(target, '.github/pull_request_template.md'))
+  assert.ok(h.exists(target, '.github/ISSUE_TEMPLATE/bug.md'))
+  assert.equal(h.read(target, 'CONTRIBUTING.md'), 'raiz\n')
+})
+
+test('o catálogo real reconhece os nomes sem extensão e em texto puro, sem diferenciar maiúsculas', () => {
+  for (const rel of ['docs/Contributing', 'CONTRIBUTING.txt', 'contributing.md']) {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    h.run(h.repoRoot, target)
+
+    assert.equal(h.exists(target, CONTRIBUTING), false, rel)
+  }
+})
+
+test('com --force o arquivo do kit é criado e o do projeto fica intacto', () => {
+  const target = h.makeTarget({ 'CONTRIBUTING.md': 'raiz\n' })
+  h.run(h.repoRoot, target, '--force')
+
+  assert.equal(h.read(target, CONTRIBUTING), h.read(target, RULE))
+  assert.equal(h.read(target, 'CONTRIBUTING.md'), 'raiz\n')
+})
+
 test('o catálogo e os perfis do claude-kit passam na checagem', () => {
   const result = h.run(h.repoRoot, null, '--check')
 

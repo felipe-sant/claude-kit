@@ -502,12 +502,14 @@
     "contributing": {
       "path": "rules/commit-standard.md",
       "target": ".github/CONTRIBUTING.md",
+      "alternatives": ["CONTRIBUTING.md", "CONTRIBUTING", "CONTRIBUTING.txt", "docs/CONTRIBUTING.md", "docs/CONTRIBUTING", "docs/CONTRIBUTING.txt"],
       "applies": ["all"],
       "description": "Arquivo de contribuição do GitHub com o padrão de branches e commits, da mesma fonte da regra de commit."
     },
     "pull-request-template": {
       "path": "templates/pull-request.md",
       "target": ".github/pull_request_template.md",
+      "alternatives": ["pull_request_template.md", "pull_request_template.txt", "docs/pull_request_template.md", "docs/pull_request_template.txt"],
       "applies": ["all"],
       "description": "Modelo de descrição de pull request do GitHub com as seções do padrão de pull request."
     },
