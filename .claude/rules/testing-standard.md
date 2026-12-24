@@ -15,3 +15,17 @@ Vale para toda lógica e todo comportamento novo ou alterado. Dispensa quem só 
 - Comportamento de infraestrutura (cabeçalhos, tratamento de erro, desligamento) pede rotas que a aplicação não tem: crie-as só dentro do teste, em uma instância de teste da aplicação, e nunca as registre na aplicação real.
 - Prova por mutação: para saber se o teste protege o comportamento, estrague-o de propósito (inverta uma condição, troque um limite, remova uma validação), rode os testes e confira que algum falha. Sem falha, falta teste.
 - Ao fim da prova, devolva o arquivo ao estado original, só o que você alterou: desfaça a sua edição ou rode `git restore caminho/arquivo` pelo caminho exato, depois de conferir com `git status --short` que o arquivo não tem alteração de outro agente. Nunca use `git stash`, `git checkout -- .` nem `git restore .`. Se o arquivo já tiver alteração de outro agente, faça a prova em uma worktree própria. Confira com `git diff` que nada da prova ficou.
+
+## Rota nova ou alterada
+
+Vale quando o projeto tem rotas. Toda rota nova ou alterada tem, além do caminho feliz, os testes de quem não pode: sem login, sem a permissão e com login de outro dono.
+
+- Sem login: a rota recusa quem não está autenticado.
+- Sem a permissão: quem está logado, mas sem o perfil exigido, é recusado.
+- Com login de outro dono: quem tenta chegar ao registro de outra pessoa pelo identificador é recusado.
+- Em escrita (criar, alterar, apagar), o teste lê de volta e confere que o registro não mudou.
+- Compare a proteção com a das rotas irmãs do mesmo recurso: alterar ou apagar nunca exige menos que ler.
+- Com o item pai bloqueado (aprovado, encerrado), criar, alterar e apagar os filhos também fica bloqueado.
+- Outros caminhos para a mesma ação, como tempo real e envio de arquivo, têm as mesmas checagens, e o arquivo não é guardado antes da autorização.
+- Inclua um perfil permitido como controle, para provar que a recusa vem da regra e não de a rota estar quebrada.
+- Quem relata a tarefa diz quais testes de acesso escreveu ou por que não se aplicam.
