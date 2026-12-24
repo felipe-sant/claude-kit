@@ -1,6 +1,6 @@
 # Skills de backend: domínio com banco, migração, logs e erros, containers e auditoria de segurança
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/222-skills-backend
@@ -90,7 +90,7 @@ Comum a T1 até T5:
 - Depende de: nada
 - Atende: RN-01 a RN-05, RN-07; CA-01 a CA-05, CA-07, CA-12
 - Pronto quando: a skill é instalada só nas três stacks, cobre a sua linha da tabela e o gate passa.
-- Status: pendente
+- Status: feita (commit 5abb64e; vermelho antes: 14 falhas de 99, entre elas instalação por stack e conteúdo da skill; depois, npm test com 982 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ### T2: Skill de containers
 
@@ -98,7 +98,7 @@ Comum a T1 até T5:
 - Depende de: T1 (commit)
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-05, CA-09, CA-12
 - Pronto quando: a skill cobre a sua linha da tabela e o gate passa.
-- Status: pendente
+- Status: feita (commit 71c8ed5; vermelho antes: 14 falhas de 104, entre elas instalação por stack e conteúdo da skill; depois, npm test com 982 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
 
 ### T3: Skill de domínio com banco
 
