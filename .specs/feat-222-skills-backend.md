@@ -31,7 +31,7 @@ Tarefas comuns de backend têm passos fixos e armadilhas conhecidas, mas o kit s
 
 ## Decisões desta especificação
 
-- **Local**: `skills/<nome>`, com `applies` `["nestjs", "laravel", "adonisjs"]`, como já é feito com as regras de backend. O sincronizador aceita a lista e entrega a skill uma única vez.
+- **Local**: na pasta de skills gerais, registradas só para as três tecnologias, como já é feito com as regras de backend. O sincronizador aceita a lista e entrega a skill uma única vez.
 - **Perfis**: não mudam. As regras de banco também não estão neles, e os perfis escolhidos à mão não as recebem.
 - **`nestjs-module`**: continua sendo o caminho para módulo sem banco. A `database-domain` cobre o domínio com banco e, em NestJS, remete a ela na etapa do módulo, se instalada.
 - **`code-review` e `non-functional-check`**: a primeira revisa uma mudança e a segunda confere os requisitos do projeto. A `backend-security-audit` examina o sistema ou uma área dele, a pedido, e a descrição deixa isso claro. Nada do #233 é alterado nem copiado.
@@ -76,6 +76,8 @@ As cinco skills chegam só aos projetos de backend, passam em todas as checagens
 Comum a T1 até T5:
 
 - Onde: `skills/<nome>/SKILL.md`, `catalog.json`, `tests/standards.test.js` (`stackSkills` das três stacks e a lista do teste "React e NestJS") e `tests/backend-skills.test.js` (criado na T1).
+- Registro: `applies` com `["nestjs", "laravel", "adonisjs"]` nas cinco.
+- Limites já cobrados: `name` igual ao nome da pasta e `description` em uma linha, com até 1024 caracteres (`lint/content.js`); "Use quando" ou "Use para" na `description` e `Entrega:` no corpo (`tests/standards.test.js`).
 - Dev: Dev Doc.
 - Reaproveita: o formato de `stacks/playwright/skills/playwright-e2e/SKILL.md` e os testes dela; o `applies` de `container-standard`; `conventionSentence` de `tests/standards.test.js`.
 - Teste: unitário. Primeiro falham a instalação por stack e o teste de conteúdo com o nome novo; depois a skill é escrita.
