@@ -41,7 +41,7 @@ function copiedAutomation() {
 
 test('os passos que rodam a partir da cópia da automação conseguem carregar os scripts', () => {
   const runnerTemp = copiedAutomation()
-  for (const [step, script] of [['Relatório da execução', 'execution-report.js'], ['Pacote do trabalho', 'package-work.js']]) {
+  for (const [step, script] of [['Troca para a branch da especificação', 'open-pull-request.js'], ['Relatório da execução', 'execution-report.js'], ['Pacote do trabalho', 'package-work.js']]) {
     const file = path.join(automationDirOf(step, runnerTemp), script)
     assert.ok(fs.existsSync(file), file)
     const loaded = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(file)})`], { cwd: runnerTemp, encoding: 'utf8' })
