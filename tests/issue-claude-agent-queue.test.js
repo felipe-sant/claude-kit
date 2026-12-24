@@ -111,7 +111,9 @@ test('arquivo de execução vazio ou ilegível não conta como relatório', () =
 })
 
 test('o nome que a automação dá ao anúncio é o que a seleção lê, em todas as fases', () => {
-  const template = job('announce').match(/^ {4}name: (.+)$/m)[1]
+  const value = job('announce').match(/^ {4}name: (.+)$/m)[1]
+  const template = value.match(/^"(.*)"$/)?.[1]
+  assert.ok(template, `sem aspas o YAML corta o nome no #: ${value}`)
   for (const stage of ['spec', 'build', 'small']) {
     const name = template.replace('${{ needs.select.outputs.pr_issue }}', '12').replace('${{ needs.select.outputs.stage }}', stage)
     assert.deepEqual(name.match(vocabulary.ANNOUNCE_JOB_PATTERN)?.slice(1), ['12', stage], name)

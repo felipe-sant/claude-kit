@@ -46,7 +46,7 @@ jobs:
           REQUESTED_ISSUE: ${{ inputs.issue }}
 
   announce:
-    name: Anúncio #${{ needs.select.outputs.pr_issue }} (${{ needs.select.outputs.stage }})
+    name: "Anúncio #${{ needs.select.outputs.pr_issue }} (${{ needs.select.outputs.stage }})"
     needs: select
     if: needs.select.outputs.pr_issue != ''
     runs-on: ubuntu-latest

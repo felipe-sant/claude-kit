@@ -288,6 +288,13 @@ test('falha ao ler o trabalho de uma execução encerra com erro', async () => {
   }
 })
 
+test('anúncio ou agente que terminou em falha ou cancelado continua contando como tentativa', async () => {
+  for (const conclusion of ['failure', 'cancelled']) {
+    assert.deepEqual((await triedWith([announceJob(12, 'small', { conclusion })])).pairs, ['12:small'], `anúncio ${conclusion}`)
+    assert.deepEqual((await triedWith([announceJob(12, 'small'), endedAgentJob('2026-12-24T11:00:00Z', { conclusion })])).pairs, ['12:small'], `agente ${conclusion}`)
+  }
+})
+
 test('o comentário da issue traz a data de atualização', () => {
   const node = issueNode(3, ['Size: P'], [{ body: 'x', updatedAt: '2026-12-24T12:00:00Z', author: null }])
   assert.equal(toIssue(node).comments[0].updatedAt, '2026-12-24T12:00:00Z')
