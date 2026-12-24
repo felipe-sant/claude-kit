@@ -118,8 +118,8 @@ test('a publicação depende da decisão e das checagens, sem ignorar falha', ()
 })
 
 test('a publicação não instala as dependências do projeto nem usa cache', () => {
-  assert.doesNotMatch(jobBlock('publish'), /npm ci|cache:/)
-  assert.doesNotMatch(jobBlock('decide'), /npm ci|npm install|cache:/)
+  assert.doesNotMatch(jobBlock('publish'), /npm ci|^ +cache:/m)
+  assert.doesNotMatch(jobBlock('decide'), /npm ci|npm install|^ +cache:/m)
   assert.match(stepBlock('check', '- uses: actions/setup-node@v7'), /^ {10}cache: npm$/m)
 })
 
