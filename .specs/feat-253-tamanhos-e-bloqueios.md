@@ -1,0 +1,322 @@
+# Dar ao agente de issues cinco tamanhos, bloqueios à parte e identidade própria nos comentários
+
+> Status: aprovada
+> O usuário aprovou antecipadamente, sem ter lido o texto (relatado na mensagem que pediu esta especificação).
+> Tipo: funcionalidade
+> Tamanho: grande
+> Branch: feat/253-tamanhos-e-bloqueios
+> Criada em: 2026-12-24
+
+Issue: #253 de felipe-sant/claude-kit. A branch parte de `fix/251-revisao-obrigatoria`, que vem depois de `feat/252-separar-publicacao`. A #254 é a etapa seguinte e fica fora.
+
+## Objetivo
+
+Hoje o tamanho da issue mistura o esforço com os motivos para o agente não resolver sozinho. Esta entrega separa os dois: o tamanho passa a dizer só quanto trabalho a issue dá, e os bloqueios ganham etiquetas próprias. Quando faltar uma decisão importante, o Jerry, o agente de issues, pergunta ao dono em um comentário completo e espera. Os comentários passam a sair com a identidade dele.
+
+Palavras usadas aqui:
+
+- **Classificação**: a rotina que lê a issue e define tamanho e bloqueios.
+- **Trabalho**: a rotina em que o Jerry pega uma issue e tenta resolvê-la.
+- **Etapa de publicação**: a parte da automação que roda depois do Jerry e publica o resultado.
+- **Mudança de risco**: mudança em partes sensíveis do projeto, listadas em RN-13.
+
+### Como é hoje
+
+- São três tamanhos (P, M e G). Mexer em automação ou quebrar algo leva a issue para M, mesmo com pouco esforço.
+- Tirar a etiqueta de tamanho não adianta: o comentário antigo impede nova classificação.
+- Não há limite por dia: cada issue nova pode disparar um trabalho. Em 24/12/2026 houve quatro execuções.
+- Os comentários saem por dois autores, o Claude e a automação do GitHub. Os pull requests já saem pelo Jerry.
+- O Jerry não lê os próprios comentários. Se perguntasse algo, leria depois "opção 2" sem saber quais eram as opções.
+
+## Regras
+
+As fontes "decisão do team-lead" e "proposta desta especificação" não estão na issue e ficam para o usuário conferir.
+
+Tamanhos:
+
+- RN-01: Os tamanhos PP, P, M, G e XG medem só o esforço. Fonte: issue #253.
+- RN-02: Mudança em mais de um repositório é sempre XG. Não contam como outro repositório a wiki do próprio projeto nem a mudança feita só no claude-kit que chega aos outros pelo sincronizador. Fonte: issue #253.
+- RN-03: Issue sem etiqueta de tamanho é classificada, mesmo que já tenha um comentário de classificação. Issue com etiqueta de tamanho nunca é reclassificada. Fonte: issue #253 e decisão do team-lead.
+- RN-04: Referência de esforço: PP é um ajuste pontual com um só resultado; P é pequena e clara, em uma parte do projeto; M mexe em várias partes ou pede um plano antes; G envolve o fluxo inteiro do projeto; XG não cabe em uma entrega e deve ser dividida. Na dúvida entre dois tamanhos, vale o maior. Fonte: proposta desta especificação (D-01).
+
+Bloqueios:
+
+- RN-05: Os bloqueios têm etiquetas próprias, separadas do tamanho. Fonte: issue #253; os nomes são proposta desta especificação.
+
+| Motivo | Etiqueta |
+| --- | --- |
+| Decisão importante em aberto | `aguardando resposta` |
+| Mudança que quebra algo que existe | `Bloqueio: mudança que quebra` |
+| Segurança ou automação | `Bloqueio: segurança ou automação` |
+| Apagar ou sobrescrever arquivo do usuário | `Bloqueio: apagar arquivo` |
+| Bug que não dá para reproduzir | `Bloqueio: não reproduz` |
+| Problema que voltou depois de corrigido | `Bloqueio: problema que voltou` |
+
+- RN-06: Qualquer bloqueio, inclusive "aguardando resposta", impede pegar a issue e abrir pull request. Fonte: issue #253 e decisão do team-lead.
+- RN-07: Apagar arquivo do próprio projeto também usa "Bloqueio: apagar arquivo", porque o Jerry não pode apagar. Fonte: proposta desta especificação; hoje isso leva a issue para M.
+- RN-08: Quando o bloqueio exige decisão importante do dono, o Jerry faz um comentário único com seis partes: o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder. Ele não abre pull request e põe "aguardando resposta", além da etiqueta do outro motivo, se houver. Fonte: issue #253 e decisão do team-lead.
+- RN-09: A automação só acrescenta etiquetas de bloqueio. Quem retira é o dono, e isso vale como liberação. O Jerry retoma quando não restar nenhuma, e o comentário diz quais retirar. Fonte: issue #253; a retirada de todas é proposta desta especificação (D-02).
+- RN-10: Ao retomar, o Jerry recebe a própria pergunta e a resposta do dono, e não para de novo pelo ponto já respondido. Fonte: proposta desta especificação, necessária para RN-08.
+- RN-11: Em dúvida pequena, o Jerry segue pelo caminho mais seguro e registra isso no pull request. Fonte: issue #253.
+
+Trava de mudança de risco:
+
+- RN-12: A etapa de publicação confere o que mudou. Se houver mudança de risco, o pull request sai como rascunho, com aviso no título e no topo da descrição, e o comentário na issue também avisa. Fonte: issue #253 e decisão do team-lead.
+- RN-13: É mudança de risco: mexer em automações, no sincronizador, nos ganchos, nos modelos de configuração, nos scripts de versão ou nas dependências; apagar ou renomear qualquer arquivo; ou trazer nota de mudança "major". Fonte: decisão do team-lead; a lista é proposta desta especificação.
+- RN-14: Mudança nos arquivos de automação que o GitHub não deixa a automação enviar não vira pull request. O motivo aparece na issue e o trabalho fica guardado na execução por 7 dias. Fonte: proposta desta especificação, para não descartar o trabalho em silêncio.
+
+O que o Jerry pega:
+
+- RN-15: Nesta etapa, o Jerry pega só PP e P sem bloqueio, uma por dia, da mais antiga para a mais nova. M e G só a partir da #254. Fonte: issue #253 e decisão do team-lead.
+- RN-16: O dia segue o horário de Brasília e conta qualquer trabalho começado, mesmo que falhe. O pedido manual do dono com o número da issue não é barrado pelo limite, mas conta para ele e respeita tamanho e bloqueios. Fonte: proposta desta especificação (D-03).
+- RN-17: O Jerry não pega XG. O comentário da classificação sugere como dividir a issue. Fonte: issue #253.
+- RN-18: Se descobrir no meio do trabalho que a issue é maior, inclusive de PP para P, o Jerry para, corrige o tamanho e avisa na issue. Fonte: issue #253.
+
+Identidade:
+
+- RN-19: Todo comentário da automação sai com a identidade do Jerry: classificação, começo e fim do trabalho, bloqueio, tamanho corrigido e aviso de problema. Fonte: issue #253.
+- RN-20: Se o aplicativo ainda não puder escrever em issues, o comentário sai pela automação do GitHub, e a publicação do pull request não falha por isso. Fonte: decisão do team-lead.
+- RN-21: Comentários e pull requests antigos, de qualquer um dos autores, continuam reconhecidos, sem reclassificar nem duplicar. Fonte: decisão do team-lead.
+- RN-22: Enquanto faltar alguma etiqueta, a automação para antes de começar e diz quais faltam. Ela nunca cria etiqueta. Fonte: decisão do team-lead.
+- RN-23: A revisão continua com uma rodada, e o pull request sem revisão continua marcado. Fonte: decisão do team-lead.
+
+## Critérios de aceite
+
+Tamanhos:
+
+- CA-01: QUANDO uma issue é classificada ENTÃO o sistema DEVE pôr uma única etiqueta de tamanho, entre PP, P, M, G e XG, escolhida só pelo esforço. Cobre RN-01, RN-04.
+- CA-02: QUANDO uma issue pequena mexe em automação ou quebra algo que existe ENTÃO o sistema DEVE manter o tamanho pequeno e pôr a etiqueta do bloqueio. Cobre RN-01, RN-05.
+- CA-03: QUANDO a mudança envolve mais de um repositório ENTÃO as instruções DEVEM mandar usar XG, com as duas exceções de RN-02. Cobre RN-02.
+- CA-04: QUANDO o dono tira a etiqueta de tamanho ENTÃO o sistema DEVE classificar a issue de novo na próxima rodada, com um novo comentário. Cobre RN-03.
+- CA-05: QUANDO a issue já tem etiqueta de tamanho ENTÃO o sistema NÃO DEVE classificá-la nem comentar, seja quem for o autor do comentário antigo. Cobre RN-03, RN-21.
+- CA-06: QUANDO a issue recebe XG ENTÃO o comentário DEVE sugerir uma divisão em partes. Cobre RN-17.
+
+Bloqueios:
+
+- CA-07: QUANDO a classificação ou o trabalho encontra um bloqueio ENTÃO o sistema DEVE pôr a etiqueta do motivo e explicar em um comentário. Cobre RN-05, RN-06.
+- CA-08: QUANDO o bloqueio exige decisão importante ENTÃO o sistema DEVE publicar um único comentário com as seis partes de RN-08, pôr "aguardando resposta" e NÃO DEVE abrir pull request. Na classificação, tamanho e decisão saem no mesmo comentário. Cobre RN-08.
+- CA-09: QUANDO a issue já espera resposta ENTÃO o sistema NÃO DEVE publicar outra pergunta. Cobre RN-08.
+- CA-10: QUANDO a issue tem qualquer etiqueta de bloqueio ENTÃO o sistema NÃO DEVE pegá-la, nem com pedido manual, e DEVE dizer o motivo da recusa. Cobre RN-06.
+- CA-11: QUANDO o dono responde e retira as etiquetas de bloqueio ENTÃO o sistema DEVE voltar a considerar a issue, e o Jerry DEVE receber a pergunta e a resposta. Cobre RN-09, RN-10.
+- CA-12: QUANDO um comentário de outra pessoa imita a pergunta do Jerry ENTÃO o sistema NÃO DEVE entregá-lo como se fosse dele. Cobre RN-10.
+- CA-13: QUANDO a dúvida é pequena ENTÃO as instruções DEVEM mandar seguir pelo caminho mais seguro e registrar isso em "Observações". Cobre RN-11.
+
+Trava de mudança de risco:
+
+- CA-14: QUANDO a mudança pronta inclui algo de RN-13 ENTÃO o sistema DEVE abrir o pull request como rascunho, com "mudança de risco" no título, os motivos no topo da descrição e o aviso no comentário da issue. Cobre RN-12, RN-13.
+- CA-15: QUANDO um arquivo sensível é renomeado para fora da área sensível, ou o contrário ENTÃO o sistema DEVE tratar como mudança de risco. Cobre RN-13.
+- CA-16: QUANDO o pull request também está sem revisão confirmada ENTÃO o sistema DEVE mostrar os dois avisos. Cobre RN-12, RN-23.
+- CA-17: QUANDO a mudança inclui arquivo que o GitHub não deixa a automação enviar ENTÃO o sistema NÃO DEVE tentar o envio e DEVE dizer na issue o motivo e onde o trabalho está guardado. Cobre RN-14.
+- CA-18: QUANDO não há mudança de risco ENTÃO o sistema DEVE abrir o pull request como hoje. Cobre RN-12.
+
+O que o Jerry pega:
+
+- CA-19: QUANDO há PP e P sem bloqueio na fila ENTÃO o sistema DEVE pegar só a mais antiga entre elas. Cobre RN-15.
+- CA-20: QUANDO já houve um trabalho no dia ENTÃO o sistema NÃO DEVE pegar outra issue sozinho e DEVE registrar esse motivo na execução. Cobre RN-15, RN-16.
+- CA-21: QUANDO o dono pede uma issue pelo número ENTÃO o sistema DEVE ignorar só o limite do dia. Cobre RN-16.
+- CA-22: QUANDO não dá para saber se já houve trabalho no dia ENTÃO o sistema NÃO DEVE pegar issue sozinho. Cobre RN-15.
+- CA-23: QUANDO o Jerry descobre que a issue é maior ENTÃO o sistema DEVE trocar o tamanho, avisar em um comentário e NÃO DEVE abrir pull request. Cobre RN-18.
+- CA-24: QUANDO o tamanho muda ou um bloqueio é posto durante o trabalho ENTÃO o sistema DEVE conferir de novo antes de publicar e NÃO DEVE abrir pull request. Cobre RN-06, RN-15.
+
+Identidade e falhas:
+
+- CA-25: QUANDO a automação comenta e o aplicativo tem permissão ENTÃO o autor DEVE ser o Jerry. Cobre RN-19.
+- CA-26: QUANDO o aplicativo não tem permissão ou recusa o comentário ENTÃO o sistema DEVE comentar uma única vez pela automação do GitHub e DEVE seguir com o pull request. Cobre RN-20.
+- CA-27: QUANDO o acompanhamento e a explicação saem pelo mesmo autor ENTÃO o sistema DEVE distinguir um do outro. O comentário de começo nunca conta como explicação. Cobre RN-19, RN-21.
+- CA-28: QUANDO um pull request sai depois de uma falha antiga ENTÃO o sistema DEVE marcar o aviso antigo como resolvido, seja da automação do GitHub ou do Jerry. Cobre RN-21.
+- CA-29: QUANDO falta alguma etiqueta no projeto ENTÃO o sistema DEVE parar antes de acionar o Claude, com uma mensagem que cita as que faltam, e NÃO DEVE criá-las. Cobre RN-22.
+- CA-30: QUANDO o resultado entregue pelo Jerry está ilegível ou incompleto ENTÃO o sistema NÃO DEVE abrir pull request nem mudar etiquetas com base nele, e DEVE avisar. Na classificação, as outras issues da rodada DEVEM seguir normalmente. Cobre RN-06, RN-22.
+- CA-31: QUANDO a etiqueta entra, mas o comentário não sai por nenhum autor ENTÃO a execução DEVE terminar com falha visível, sem repetir a publicação. Cobre RN-08, RN-20.
+
+## Critérios de sucesso
+
+- Antes do merge: as checagens passam, e testes provam a seleção, a leitura dos resultados, as etiquetas, a troca de autor em caso de recusa e a trava de risco.
+- **Não verificado antes do merge**: o funcionamento no GitHub Actions, a permissão do aplicativo em issues, a identidade real nos comentários e o encadeamento entre as etapas. O pull request deve dizer isso em "Como foi verificado".
+- Depois do merge, conferir em execuções reais uma classificação, um trabalho com pull request e uma pergunta ao dono seguida de retomada.
+
+## Fora do escopo
+
+- Fluxo por tamanho, segundo revisor, mais rodadas, especificação em issue e trabalho em M e G: são da #254.
+- Classificar de novo assim que a etiqueta de tamanho é retirada: a issue não pede imediatismo. Vale a próxima rodada, diária ou manual, com até 10 issues.
+- Mudar a identidade de comentários antigos.
+- Criar etiquetas ou mexer no aplicativo, em chaves ou em configurações: são passos do dono.
+- Dar ao Jerry acesso para editar a wiki: a issue só a cita na regra do XG.
+- Evitar nova tentativa no dia seguinte quando o trabalho falha por motivo técnico: continua como hoje.
+
+## Desenho
+
+O Jerry deixa de comentar e de mexer em etiquetas por conta própria. Ele grava o resultado em um arquivo, e uma etapa sem o Claude confere, comenta e põe as etiquetas. É a mesma separação criada na #252.
+
+```
+Classificação: seleção -> Claude grava classification.json -> publicação -> encadeamento
+Trabalho:      seleção -> início (comentário) -> Claude grava agent-result.json ou a descrição -> publicação
+```
+
+Contratos entre as partes:
+
+- **Vocabulário único**: um módulo com tamanhos, etiquetas de bloqueio, autores reconhecidos e marcas. Scripts e textos usam os mesmos nomes, com teste de igualdade onde os YAML precisarem repeti-los.
+- **Resultado da classificação** (`classification.json`): lista com `number`, `size`, `reason`, `blocks`, `division` (obrigatório em XG) e `decision` (opcional).
+- **Resultado do trabalho** (`agent-result.json`, só quando não há pull request a abrir): `kind` (`blocked`, `resized` ou `stopped`), `reason`, `blocks`, `size` e `decision`. Com esse arquivo no pacote, a descrição é ignorada.
+- **Decisão** (`decision`): `understood`, `found`, `question`, `options` (com `name`, `advantages` e `risks`), `recommendation` e `answer`. O script monta o texto, para as seis partes saírem sempre.
+- **Papel do comentário**: definido por marca ou identificador, nunca pelo autor.
+- **Autoria**: o token do aplicativo para issues é gerado em passo próprio, só com essa permissão e tolerante a falha, separado do token do pull request. Só há troca para o `GITHUB_TOKEN` quando não há token ou a API recusa com 401, 403 ou 404. Resposta incerta não troca, para não duplicar.
+- **Ordem de escrita**: reler a issue, pôr as etiquetas e só então comentar. Se a etapa cair no meio, a issue fica fora da fila em vez de receber outro comentário.
+- **Chave do aplicativo**: só em trabalhos que não rodam o Claude.
+
+## Plano de execução
+
+Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase todas mexem nas mesmas automações. Cada tarefa só começa depois do commit da anterior.
+
+- Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5 → T6
+- Gate de fase, uma vez ao fim e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
+
+A automação só fica coerente com as tarefas juntas. Como ela vale a partir da principal, os commits intermediários não afetam execuções reais. Os testes citados como alterados mudam porque a regra mudou, e não para passar. Nenhuma tarefa escreve comentário em código, cria etiqueta, dispara automação ou comenta em issue.
+
+## Tarefas
+
+### T1: Vocabulário único e nova seleção
+
+- O quê: criar o vocabulário de tamanhos, bloqueios e autores e aplicar as novas regras de escolha.
+- Onde: `.github/issue-agent/issue-vocabulary.js` (novo), `.github/issue-agent/select-issues.js`, `.github/workflows/issue-claude-agent.yml` e `.github/workflows/issue-size-set.yml` (permissões de `select` e `chain`), `tests/issue-size-set-select.test.js`, `tests/issue-claude-agent-select.test.js`, `tests/issue-agent-select.test.js` e os dois testes de workflow.
+- Dev: Dev Ops
+- Depende de: nada
+- Reaproveita: `isBaseEligible`, `openDependencies`, `refusalReason`, `fetchAllPages` e `request`.
+- Passos:
+  1. Criar o módulo com os cinco tamanhos, as seis etiquetas de RN-05, os autores `claude[bot]`, `github-actions[bot]` e `jerry-the-helper[bot]` e a marca de classificação.
+  2. Tirar de `selectSizeSet` o filtro pelo comentário antigo: só a etiqueta de tamanho impede nova classificação.
+  3. No modo `agent`, aceitar PP e P e recusar outro tamanho ou qualquer bloqueio, com motivo próprio para bloqueio, M ou G, e XG.
+  4. Aplicar o limite do dia só sem número informado: consultar as execuções de `issue-claude-agent.yml` do dia em Brasília, menos a atual, e contar as que têm o trabalho "Agente" não pulado. Falha na consulta encerra com erro. Dar `actions: read` ao `select` do agente; o `chain` já tem `actions: write`.
+  5. Nos dois modos, conferir antes as etiquetas do repositório. Faltando alguma, encerrar com erro que lista os nomes, sem gerar saída de issue.
+- Atende: RN-03, RN-06, RN-15, RN-16, RN-21, RN-22, CA-04, CA-05, CA-10, CA-19 a CA-22, CA-29
+- Pronto quando: há teste para cada critério citado, incluindo a virada do dia em Brasília, execução em andamento, execução com trabalho pulado e pedido manual com bloqueio.
+- Teste: unitário, com API simulada. Falha primeiro: "issue sem etiqueta de tamanho e com comentário de classificação antigo volta a ser classificada". Testes que mudam: "comentário de classificação do agente impede nova classificação" (RN-03), os que citam só P, M e G (RN-01, RN-15) e as permissões exatas de `select` (RN-15).
+- Gate: `node --test tests/issue-size-set-select.test.js tests/issue-claude-agent-select.test.js tests/issue-agent-select.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
+- Modelo: padrao
+- Status: pendente
+
+### T2: Comentar como Jerry, com troca de autor em caso de recusa
+
+- O quê: criar o envio de comentários com a identidade do Jerry e usá-lo no começo e no fim do trabalho.
+- Onde: `.github/issue-agent/issue-comment.js` (novo), `.github/issue-agent/progress-comment.js`, `.github/workflows/issue-claude-agent.yml`, `tests/issue-comment.test.js` (novo), `tests/issue-claude-agent-progress-comment.test.js` e `tests/issue-claude-agent-workflow.test.js`.
+- Dev: Dev Ops
+- Depende de: T1
+- Reaproveita: `fetchWithRetry`, `redact` de `execution-report.js` e a ação de token já fixada por commit.
+- Passos:
+  1. Criar criar, editar e apagar comentário, tentando `ISSUE_COMMENT_TOKEN` e trocando para `GITHUB_TOKEN` só nos casos do Desenho. O texto passa por `redact`.
+  2. Fazer `progress-comment.js` usar esse envio e reconhecer falhas antigas da automação do GitHub e do Jerry pela marca de falha.
+  3. Criar o trabalho `announce`, entre `select` e `agent`, que gera o token de issues e publica o começo. O identificador do comentário passa a sair dele, e `agent` roda mesmo que ele falhe.
+  4. Em `publish`, gerar o token de issues em passo próprio, com `permission-issues: write`, `continue-on-error` e condição que rode também quando o agente falha. O token do pull request não muda.
+  5. Tirar do `agent` o passo de começo e ajustar "Fatos de antes" e "Fim do acompanhamento".
+- Atende: RN-19, RN-20, RN-21, CA-25 a CA-28
+- Pronto quando: sem token e com 401, 403 e 404 o comentário sai uma vez pelo segundo autor; com falha incerta não há segunda tentativa por outro autor; a chave do aplicativo só aparece em `announce` e `publish`; nenhum token aparece em mensagem.
+- Teste: unitário com API simulada e texto da automação. Falha primeiro: "com o aplicativo recusado, o comentário sai uma única vez pelo token do workflow". Testes que mudam por RN-19: "o acompanhamento começa depois da foto de antes e antes da ação, pelo token do workflow", o do segredo fora do passo que gera o token, o das permissões exatas e o do último passo.
+- Gate: `node --test tests/issue-comment.test.js tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-workflow.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
+- Modelo: padrao
+- Status: pendente
+
+### T3: Classificar com cinco tamanhos e bloqueios
+
+- O quê: fazer o Claude só gravar a classificação e uma etapa separada publicar etiquetas e comentário.
+- Onde: `.github/issue-agent/size-set-prompt.md`, `.github/issue-agent/decision-message.js` (novo), `.github/issue-agent/publish-classification.js` (novo), `.github/workflows/issue-size-set.yml`, `tests/issue-size-set-publish.test.js` (novo), `tests/issue-size-set-prompt.test.js`, `tests/issue-size-set-workflow.test.js`, `tests/issue-final-check-refs.test.js` e `tests/issue-automations.test.js`.
+- Dev: Dev Ops
+- Depende de: T2
+- Reaproveita: o vocabulário de T1, o envio de T2 e a passagem por artefato da #252.
+- Passos:
+  1. Reescrever as instruções: esforço (RN-01, RN-02, RN-04), bloqueios à parte, divisão no XG, decisão nas partes do Desenho e gravação de `classification.json` com a ferramenta de escrita. Nada de comentar nem pôr etiqueta.
+  2. Criar `decision-message.js`, que valida `decision` e monta as seis partes, com a marca de decisão e a lista de etiquetas a retirar.
+  3. Criar `publish-classification.js`: valida item a item contra a lista pedida, relê a issue, pula a que já ganhou tamanho, põe tamanho e bloqueios e publica um comentário com a marca de classificação e o link. Se a issue já espera resposta, omite a pergunta.
+  4. No workflow, liberar ao Claude só leitura e escrita de arquivo, deixar `classify` com `issues: read` e criar `publish` com `contents: read`, `issues: write`, cópia limpa e token de issues. O `chain` passa a depender também de `publish`.
+  5. Dividir a conferência final: principal, branches e pull requests ficam em `classify`; etiquetas e comentários vão para `publish`, contra uma foto tirada ali, aceitando novos bloqueios e exatamente um comentário novo por issue publicada.
+- Atende: RN-01 a RN-09, RN-17, RN-19, RN-22, CA-01 a CA-09, CA-30, CA-31
+- Pronto quando: há teste para item inválido no meio da lista, issue fora da lista pedida, XG sem divisão, issue que já espera resposta, reclassificação com comentário antigo de cada autor e comentário que não sai; a lista de proibições continua igual nas duas automações.
+- Teste: unitário com API simulada e texto da automação. Falha primeiro: "issue pequena que mexe em automação recebe tamanho P e a etiqueta de bloqueio". Testes que mudam: as guardas "na dúvida entre P e M, M", "workflows e automações são sempre M", "apagar arquivo é M", "mudança major pela regra de versão é M" e "você só define o tamanho" (RN-01, RN-05); "a ferramenta liberada é exatamente a do contrato" e as permissões (RN-19); a conferência final (RN-03, RN-05).
+- Gate: `node --test tests/issue-size-set-publish.test.js tests/issue-size-set-prompt.test.js tests/issue-size-set-workflow.test.js tests/issue-final-check-refs.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
+- Modelo: padrao
+- Status: pendente
+
+### T4: Parar, perguntar e retomar durante o trabalho
+
+- O quê: fazer o Jerry entregar bloqueio, tamanho corrigido ou problema em arquivo, e a etapa de publicação aplicar o resultado.
+- Onde: `.github/issue-agent/agent-prompt.md`, `.github/issue-agent/package-work.js`, `.github/issue-agent/publish-agent-result.js` (novo), `.github/issue-agent/open-pull-request.js` (`checkSize` e resultado presente), `.github/issue-agent/issue-context.js`, `.github/workflows/issue-claude-agent.yml` e os testes `issue-claude-agent-prompt`, `-package-work`, `-publish-result` (novo), `-open-pull-request`, `-workflow` e `issue-agent-context`.
+- Dev: Dev Ops
+- Depende de: T3
+- Reaproveita: `decision-message.js`, o envio de T2, `copyRegularFile` e o arquivo `agent-commented`.
+- Passos:
+  1. Reescrever as instruções: PP e P, motivos de bloqueio, decisão importante ou dúvida pequena, issue maior e problema técnico. Os casos de parada gravam `agent-result.json`, sem comentar nem mexer em etiqueta. O ponto já respondido pelo dono não para de novo.
+  2. Levar `agent-result.json` no pacote e criar `publish-agent-result.js`, que valida, relê a issue, aplica etiquetas (no tamanho, põe o novo e depois tira o antigo), comenta uma vez e grava `agent-commented` só se o comentário saiu.
+  3. Fazer `open-pull-request.js` não abrir nada quando há resultado de parada, legível ou não, e aceitar só PP ou P sem bloqueio no momento de publicar.
+  4. Incluir no contexto filtrado os comentários com a marca de decisão feitos por autor reconhecido do tipo robô.
+  5. No workflow, tirar do Claude os comandos de comentar e etiquetar, deixar `agent` com `issues: read`, trocar "Registro do comentário do agente" pela publicação do resultado e ajustar a conferência final aos cinco tamanhos, aos bloqueios e à marca `agent-commented`.
+- Atende: RN-06 a RN-11, RN-18, RN-19, RN-23, CA-07 a CA-09, CA-11 a CA-13, CA-23, CA-24, CA-27, CA-30, CA-31
+- Pronto quando: há teste para cada `kind`, resultado ilegível, resultado junto com descrição, bloqueio posto pelo dono durante o trabalho, issue que já espera resposta e comentário imitado; a execução sem pull request e sem explicação continua reprovada; as instruções mantêm uma rodada de revisão.
+- Teste: integração na publicação, com repositório local e API simulada, e unitário no texto. Falha primeiro: "bloqueio com decisão gera um comentário com as seis partes, a etiqueta e nenhum pull request". Testes que mudam: as guardas que citam trocar P por M, "major nunca é P" e comentar na issue (RN-05, RN-18, RN-19); "a edição de issue só pode pôr e tirar etiquetas", a contagem de comentários por autor e a conferência "exige Size P ou M" (RN-01, RN-19).
+- Gate: `node --test "tests/issue-*.test.js"`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
+- Modelo: padrao
+- Status: pendente
+
+### T5: Trava de mudança de risco
+
+- O quê: abrir como rascunho, com avisos, o pull request que traz mudança de risco.
+- Onde: `.github/issue-agent/risk-check.js` (novo), `.github/issue-agent/open-pull-request.js`, `.github/issue-agent/progress-comment.js`, `.github/workflows/issue-claude-agent.yml` e os testes `issue-claude-agent-risk-check` (novo), `-open-pull-request`, `-progress-comment` e `-workflow`.
+- Dev: Dev Ops
+- Depende de: T4
+- Reaproveita: `branchFiles`, que hoje descarta a origem da renomeação e precisa devolvê-la, e o modelo do aviso "sem revisão".
+- Passos:
+  1. Criar `risk-check.js`, que recebe os arquivos mudados e o tipo da nota e devolve os motivos em linguagem simples. Áreas: `.github/`, `.githooks/`, `bin/`, `hooks/`, `templates/`, `scripts/`, `package.json`, `package-lock.json`, `.changeset/config.json` e `.claude/settings.json`; mais arquivo apagado ou renomeado e nota `major`.
+  2. Antes do envio, recusar mudança em `.github/workflows/`, com motivo claro e a indicação da execução, e guardar o pacote por 7 dias.
+  3. Com risco, criar com `draft: true`, " (mudança de risco)" no fim do título e o aviso no topo da descrição, junto do "sem revisão" quando houver.
+  4. Expor o risco como saída do passo de abertura, também quando o pull request já existia, e levá-la ao fim do acompanhamento.
+  5. Dizer no comentário final que o pull request saiu como rascunho e por quê, sem tratar como falha.
+- Atende: RN-12 a RN-14, RN-23, CA-14 a CA-18
+- Pronto quando: há teste para cada área, para renomeação nos dois sentidos, para os dois avisos juntos e para mudança comum, que sai como hoje; na recusa do passo 2 a branch não chega ao destino do teste; o vínculo com a issue e a linha fixa do fim continuam.
+- Teste: unitário na regra e integração na abertura. Falha primeiro: "mudança no sincronizador abre o pull request como rascunho com aviso". Testes que mudam: "o agente empacota o trabalho depois de rodar e o guarda por um dia" (RN-14) e, se preciso, os dados enviados na criação (RN-12).
+- Gate: `node --test tests/issue-claude-agent-risk-check.test.js tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-workflow.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
+- Modelo: padrao
+- Status: pendente
+
+### T6: Atualizar o guia e criar a nota de mudança
+
+- O quê: descrever o novo comportamento no guia do repositório e criar a nota de mudança vazia.
+- Onde: `.claude/CLAUDE.md` (linha das automações do agente de issues) e `.changeset/feat-253-tamanhos-e-bloqueios.md` (só as duas linhas de três hifens).
+- Dev: Dev Ops
+- Depende de: T5
+- Reaproveita: o formato de nota vazia do guia. A nota é vazia porque a mudança é só de automação e testes, e nada dela vai no pacote publicado.
+- Passos:
+  1. Trocar no guia "P, M, G" pelos cinco tamanhos, com bloqueios, limite de uma por dia, rascunho em mudança de risco e comentários como Jerry.
+  2. Trocar a frase "Mudança major nunca é P para o agente de issues" pela regra do bloqueio.
+  3. Criar a nota vazia.
+- Atende: RN-01, RN-05, RN-12, RN-15, RN-19
+- Pronto quando: o guia não cita mais a regra antiga e a nota existe.
+- Teste: nenhum, só texto.
+- Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
+- Modelo: economico
+- Status: pendente
+
+## Passos do dono
+
+Nenhum é feito pelo dev. O pull request deve repetir esta lista em "Observações".
+
+Antes do merge:
+
+1. Criar as etiquetas "Size: PP", "Size: XG", "aguardando resposta" e as cinco "Bloqueio: ..." da tabela de RN-05, com os nomes exatos. Sem elas, a classificação e o trabalho param com aviso.
+2. Atualizar as descrições de "Size: P", "Size: M" e "Size: G", que ainda falam de quem resolve, e não de esforço.
+3. Conferir se o aplicativo do Jerry tem a permissão "Issues: Read and write" e se ela foi aceita na instalação. Sem isso, os comentários saem pela automação do GitHub.
+
+Depois do merge:
+
+4. Acompanhar a primeira classificação e o primeiro trabalho e conferir o autor dos comentários.
+5. Para reclassificar tudo, no encerramento da #254: retirar a etiqueta de tamanho das issues abertas e deixar as rodadas diárias agirem, ou disparar a classificação à mão. São até 10 issues por rodada. Até lá, as antigas ficam com o tamanho atual.
+
+## Dúvidas
+
+Nenhuma impede o começo. Cada uma traz o que as tarefas adotam até haver resposta.
+
+Do product-owner:
+
+- D-01: A referência de esforço de RN-04 serve? A issue não define onde termina um tamanho e começa o outro.
+
+Só o usuário responde:
+
+- D-02 (muda o escopo): A issue fala em retirar "a etiqueta" para o Jerry retomar. Quando houver "aguardando resposta" e também "Bloqueio: ...", o dono precisa retirar as duas? As tarefas adotam que sim, e o comentário diz quais.
+- D-03 (muda o escopo): "Uma por dia" deve barrar também o pedido manual com o número da issue? As tarefas adotam que não: o pedido passa, mas conta no dia.
+- D-04: A lista de mudanças de risco de RN-13 está boa? Uma lista ampla gera mais rascunhos; uma curta deixa passar mais.
