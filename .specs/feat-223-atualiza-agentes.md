@@ -1,6 +1,6 @@
 # Atualizar os agentes de backend, banco, infraestrutura, revisão, QA e especificação
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/223-atualiza-agentes
@@ -87,7 +87,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01 a RN-05, RN-15, RN-16; CA-01, CA-02, CA-03, CA-13, CA-14
 - Pronto quando: o teste novo passa, a linha atual sobre migração que pode ser desfeita foi ampliada e não duplicada, e o gate passa.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit a907598; relatado pelo dev-doc: lint, 967 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`, "deve citar database-access-standard")
 
 ### T2 Dev de backend
 - O quê: citar `database-access-standard`, `query-standard`, `concurrency-standard`, `api-standard`, `api-contract-standard`, `observability-standard` e `http-security-standard`; pedir o teste de ação repetida e o relato dos testes de acesso; apontar para o contrato descrito na T1; portas, nomes e executor como na T1.
@@ -96,7 +96,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-05 a RN-07, RN-15, RN-16; CA-01, CA-03, CA-04, CA-05, CA-13, CA-14
 - Pronto quando: o teste novo passa, o passo a passo do contrato não se repete aqui e o gate passa.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit c410816; relatado pelo dev-doc: lint, 968 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
 
 ### T8 Dev fullstack (entre a T2 e a T3)
 - O quê: citar as mesmas sete regras de backend da T2, com o teste de ação repetida, o relato dos testes de acesso e as regras instaladas na chamada ao executor.
@@ -106,7 +106,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-16, RN-18; CA-01, CA-04, CA-05, CA-14
 - Pronto quando: o teste novo passa, as regras de frontend citadas hoje continuam lá e o gate passa.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 185a5bb; relatado pelo dev-doc: lint, 969 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
 
 ### T3 Dev de infraestrutura
 - O quê: citar `container-standard`; pedir tamanho medido e justificado e a prova de saúde no relato; portas, nomes e executor como na T1.
@@ -115,7 +115,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-08, RN-15, RN-16; CA-01, CA-06, CA-13, CA-14
 - Pronto quando: o teste novo passa e o gate passa.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 20a5e71; relatado pelo dev-doc: lint, 970 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`, "deve citar container-standard")
 
 ### T4 Revisor
 - O quê: conferir a mudança contra as nove regras citadas em T1 a T3, com atenção a logs, erros e configuração; os dois bloqueios novos; portas e nomes próprios ao rodar provas.
@@ -125,7 +125,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-09 a RN-11, RN-15; CA-01, CA-07, CA-08, CA-09, CA-13
 - Pronto quando: o teste novo passa, nada do #230 e do #233 foi repetido e o gate passa.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit f150580; relatado pelo dev-doc: lint, 971 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
 
 ### T5 QA
 - O quê: os três casos de acesso mais o perfil permitido; a lista de conferência manual, com o sinal real de desligamento e a aplicação de verdade contra o banco real e, com containers, a subida do zero; portas e nomes próprios.
@@ -134,7 +134,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-12, RN-13, RN-15; CA-01, CA-10, CA-11, CA-13
 - Pronto quando: o teste novo passa e o gate passa.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 87563d5; relatado pelo dev-doc: lint, 972 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
 
 ### T6 Agente de especificação
 - O quê: critérios de repetição e concorrência quando a tarefa grava dados ou dispara avisos, citando `concurrency-standard`.
@@ -143,7 +143,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-14; CA-01, CA-12
 - Pronto quando: o teste novo passa e o gate passa.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit ecc0ad5; relatado pelo dev-doc: lint, 973 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
 
 ### T7 Nota de mudança
 - O quê: criar a nota de mudança, do tipo minor, e rodar o gate de fase.
@@ -154,7 +154,7 @@ Vale para T1 a T6 e T8:
 - Teste: nenhum (só texto).
 - Gate: o gate de fase.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit da5ce7c; relatado pelo dev-doc: gate de fase com lint, 973 testes, check do catálogo e sync sem diferença; sem typecheck no projeto)
 
 ## Dúvidas
 
