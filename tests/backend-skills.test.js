@@ -27,6 +27,10 @@ const skills = {
   'log-error-review': {
     cites: ['observability-standard', 'api-standard', 'database-access-standard', 'security-standard'],
     says: [/## O que nunca pode aparecer/, /senha/i, /token/i, /documento/i, /endereço do banco/, /pilha/, /sucesso/, /erro do cliente/, /erro inesperado/, /valores marcados/, /só se quem chamou pedir/]
+  },
+  'backend-security-audit': {
+    cites: ['security-standard', 'http-security-standard', 'query-standard', 'testing-standard'],
+    says: [/Acesso por rota e por dono/, /injeção/i, /Segredos/, /sem exibir o valor/, /Envio de arquivo/, /endereços informados pelo usuário/, /falhas conhecidas/, /refutar/, /somente leitura/i, /cópia local e descartável/, /dados de teste/, /ambiente real/, /terceiros/, /pare e avise/, /Quem explora/, /Passos/, /Impacto/, /Evidência/, /Correção sugerida/]
   }
 }
 const names = Object.keys(skills)
