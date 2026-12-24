@@ -10,11 +10,12 @@ afterEach(h.cleanup)
 const script = path.join(h.repoRoot, 'bin', 'ai-sync.js')
 const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json'), 'utf8'))
 const general = ['code-standard', 'testing-standard', 'security-standard', 'review-standard', 'commit-standard', 'git-standard', 'feedback-standard', 'pull-request-standard', 'issue-standard']
+const backendRules = ['api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard']
 const stackRules = {
   react: ['react-standard', 'style-standard', 'react-organization-standard', 'frontend-testing-standard', 'accessibility-standard'],
-  nestjs: ['nestjs-standard'],
-  laravel: ['laravel-standard'],
-  adonisjs: ['adonisjs-standard'],
+  nestjs: ['nestjs-standard', ...backendRules],
+  laravel: ['laravel-standard', ...backendRules],
+  adonisjs: ['adonisjs-standard', ...backendRules],
   typescript: ['typescript-standard'],
   'redux-toolkit': []
 }
@@ -57,6 +58,7 @@ test('projeto com React e NestJS recebe os padrões das duas stacks e de mais ne
   sync(target)
 
   assert.deepEqual(rulesOf(target), [...general, ...stackRules.react, ...stackRules.nestjs].sort())
+  assert.equal(rulesOf(target).filter((name) => backendRules.includes(name)).length, backendRules.length)
 })
 
 for (const dependency of ['i18next', 'react-i18next', 'next-intl', 'vue-i18n']) {
@@ -73,7 +75,7 @@ test('projeto Laravel com pacote de idiomas recebe o padrão de tradução e o d
   const target = h.makeTarget({ 'composer.json': JSON.stringify({ require: { 'laravel/framework': '11', 'laravel-lang/lang': '15' } }) })
   sync(target)
 
-  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'i18n-standard'].sort())
+  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', ...backendRules, 'i18n-standard'].sort())
 })
 
 test('projeto sem biblioteca de tradução não recebe o padrão de tradução', () => {
@@ -110,6 +112,49 @@ test('padrão editado no projeto não é apagado nem sobrescrito pela próxima s
 
   assert.equal(fs.readFileSync(file, 'utf8'), edited)
   assert.match(output, /react-standard\.md: você editou este arquivo/)
+})
+
+test('projeto só React recebe nenhuma regra de backend', () => {
+  const target = h.makeTarget(projects.react)
+  sync(target)
+
+  for (const name of backendRules) assert.ok(!rulesOf(target).includes(name), name)
+})
+
+test('projeto sem stack reconhecida e todos os perfis manuais não recebem regras de backend', () => {
+  const profileArgs = fs.readdirSync(path.join(h.repoRoot, 'profiles')).map((file) => ['--profile', file.replace('.json', '')])
+  for (const args of [[], ...profileArgs]) {
+    const target = h.makeTarget()
+    sync(target, ...args)
+
+    for (const name of backendRules) assert.ok(!rulesOf(target).includes(name), `${args.join(' ')} ${name}`)
+  }
+})
+
+const backendRuleContent = {
+  'api-standard': [/Configuração/, /Validação de entrada/, /Formato de erro/, /Prefixo e versão/, /Documentação interativa/, /Escolha do projeto/, /Obrigatório/, /nunca o valor recebido/, /pilha/, /404/],
+  'api-contract-standard': [/Recursos e respostas/, /Listagem/, /tamanho máximo/, /idempot/, /ordem de publicação/, /Identificador inválido/, /nunca erro do servidor/],
+  'observability-standard': [/JSON/, /sem a parte da consulta/, /Nunca vai para o log/, /antes do CORS/, /nível de aviso/, /Desligamento ordenado/, /Como testar/, /\bSIGTERM\b/],
+  'http-security-standard': [/Cabeçalhos de segurança/, /inclusive resposta de erro/, /CORS/, /Curinga/, /Como testar/, /nenhuma origem é liberada/]
+}
+
+for (const [name, patterns] of Object.entries(backendRuleContent)) {
+  test(`${name} traz os pontos obrigatórios e diz que vale para código de servidor`, () => {
+    const text = fs.readFileSync(path.join(h.repoRoot, 'rules', `${name}.md`), 'utf8')
+    const body = text.split('\n---\n')[1].trim().split('\n')
+
+    assert.match(body[2], /vale para o código de servidor/)
+    for (const pattern of patterns) assert.match(text, pattern)
+  })
+}
+
+test('as regras de backend não têm bloco de código nem caminho de arquivo', () => {
+  for (const name of backendRules) {
+    const text = fs.readFileSync(path.join(h.repoRoot, 'rules', `${name}.md`), 'utf8')
+
+    assert.doesNotMatch(text, /```/, name)
+    assert.doesNotMatch(text, /(^|[\s`(])(\/home\/|\/Users\/|[A-Za-z]:\\|src\/|\.\.\/)/, name)
+  }
 })
 
 test('cada padrão de stack se limita aos arquivos da stack e todo padrão é curto', () => {

@@ -257,6 +257,26 @@
       "path": "rules/issue-standard.md",
       "applies": ["all"],
       "description": "Criação de issues do GitHub: título simples, seções de bug e de funcionalidade, etiquetas e sem tamanho nem prioridade."
+    },
+    "api-standard": {
+      "path": "rules/api-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Padrão de API para backend: configuração validada, validação de entrada, formato de erro, prefixo e versão e documentação."
+    },
+    "api-contract-standard": {
+      "path": "rules/api-contract-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Contrato REST: recursos, métodos e códigos, paginação, repetição segura, compatibilidade e identificador inválido."
+    },
+    "observability-standard": {
+      "path": "rules/observability-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Log de requisição em JSON sem dado sensível, nível de log e desligamento ordenado, com como testar cada ponto."
+    },
+    "http-security-standard": {
+      "path": "rules/http-security-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Cabeçalhos de segurança e CORS por lista na configuração, com como testar cada ponto."
     }
   },
   "skills": {
