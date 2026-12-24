@@ -1,6 +1,6 @@
 ---
 name: react-page
-description: Guia a criação de uma página React completa, do teste ao registro da rota, sem esquecer estilo, textos, título e testes. Use quando o usuário pedir uma página, tela de rota ou nova rota em um projeto React.
+description: Guia a criação de uma página React completa, com endereço próprio, do teste ao registro da rota, sem esquecer estilo, textos, título e testes. Use quando o usuário pedir uma página, tela de rota ou nova rota em um projeto React.
 ---
 
 # Página React
@@ -13,8 +13,8 @@ A convenção do projeto vence esta skill: estrutura, nomes e bibliotecas vêm d
 
 1. Olhe uma página existente e siga a estrutura, os nomes e as bibliotecas do projeto. Se a página tiver um comportamento que o projeto ainda não resolve (diálogo, menu, animação, aviso de erro em formulário), procure primeiro a solução recomendada pela plataforma web e pelas regras já instaladas, antes de criar uma própria.
 2. Defina o que a pessoa vê e faz, incluindo os estados de carregando, erro e vazio.
-3. Escreva primeiro o teste da tela, pelo texto que a pessoa vê, e veja-o falhar.
-4. Crie a página. Estado, efeitos e busca de dados ficam em um hook próprio dela, que devolve estado e não texto. Página só de apresentação dispensa o hook.
+3. Escreva primeiro o teste da tela, pelo texto que a pessoa vê, com a verificação de acessibilidade que a regra de testes de tela pede, e veja-o falhar.
+4. Crie a página. Estado, efeitos e busca de dados ficam em um hook próprio dela, que devolve estado e não texto e chama o serviço de dados do projeto. Página só de apresentação dispensa o hook.
 5. Crie o estilo da página e confira que toda classe usada existe nele.
 6. Se o projeto tem tradução, crie os textos em todos os idiomas e registre o grupo novo onde o projeto os registra. Sem tradução, este passo não se aplica.
 7. Registre a rota, mantendo por último a de página não encontrada, e siga o carregamento sob demanda do projeto, se houver. Sem biblioteca de rotas, ou quando a rota nasce do próprio arquivo, este passo não se aplica.
