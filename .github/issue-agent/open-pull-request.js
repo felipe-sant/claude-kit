@@ -468,6 +468,9 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const imported = importBranch(packageDir, branch)
   assertDescendsFrom(readRemoteHead(token, branch), imported, branch)
   const changedFiles = branchFiles(base, imported)
+  if (changedFiles.every((file) => file.filename === specFileOf(branch) || NOTE_FILE_PATTERN.test(file.filename))) {
+    throw new Refusal('A retomada só traz a especificação e a nota de mudança, sem a mudança aprovada: o pull request não foi atualizado.')
+  }
   const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))

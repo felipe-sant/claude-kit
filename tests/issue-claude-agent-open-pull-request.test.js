@@ -924,3 +924,12 @@ test('a especificação que só altera arquivo existente é recusada', async () 
   const context = buildPackage({ files: { [SPEC_FILE]: SPEC_TEXT, 'velho.md': 'novo\n' }, baseFiles: { 'velho.md': 'velho\n' }, branches: ['feat/95-algo'] })
   await assertRefused(context, /só criar arquivos novos/, { labels: ['Size: M'], stage: 'spec' })
 })
+
+test('a retomada que só mexe na especificação e na nota é recusada sem enviar nada', async () => {
+  const context = continuationPackage({ work: { [SPEC_FILE]: '# Algo\n\n> Status: aprovada\n' } })
+  const before = remoteHead(context)
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome?.message || '', /só traz a especificação/)
+  assert.equal(remoteHead(context), before)
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
