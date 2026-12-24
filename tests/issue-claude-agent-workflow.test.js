@@ -590,7 +590,7 @@ test('na M aprovada a branch da especificação é trocada e juntada com a princ
   const block = job('agent')
   const step = stepOf(block, 'Troca para a branch da especificação')
   assert.match(step, /if: needs\.select\.outputs\.stage == 'build'/)
-  assert.match(step, /grep -Eq/)
+  assert.match(step, /specBranchProblem/)
   assert.match(step, /git checkout -q -B "\$SPEC_BRANCH" "origin\/\$SPEC_BRANCH"/)
   assert.match(step, /git -c user\.name=.+ -c user\.email=.+ merge -q --no-edit origin\/main/)
   assert.match(step, /merge --abort/)

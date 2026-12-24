@@ -178,10 +178,13 @@ jobs:
         id: merge
         if: needs.select.outputs.stage == 'build'
         env:
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
           CHECK_DIR: ${{ runner.temp }}/issue-check
         run: |
-          if ! printf '%s' "$SPEC_BRANCH" | grep -Eq "^(fix|feat|hotfix|refactor|test|perf|style|docs|build|chore|revert)/$PR_ISSUE-[a-z0-9][a-z0-9._-]*$"; then
-            echo "::error::A branch da especificação não segue o padrão da issue $PR_ISSUE."
+          if ! refusal=$(node -e 'const { specBranchProblem } = require(process.env.AUTOMATION_DIR + "/open-pull-request.js"); const problem = specBranchProblem(process.env.SPEC_BRANCH, Number(process.env.PR_ISSUE)); if (problem) { console.log(problem); process.exit(1) }'); then
+            refusal=${refusal:-Não foi possível conferir o nome da branch da especificação.}
+            echo "merge_failure=$refusal" >> "$GITHUB_OUTPUT"
+            echo "::error::$refusal"
             exit 1
           fi
           git checkout -q -B "$SPEC_BRANCH" "origin/$SPEC_BRANCH"

@@ -433,10 +433,15 @@ function pushResumedBranch(token, imported, branch) {
   return true
 }
 
+function specBranchProblem(branch, issueNumber) {
+  if (findIssueBranch([branch], [], issueNumber).count === 1 && isAllowedBranchName(branch)) return ''
+  return `A branch da especificação não segue o padrão da issue ${issueNumber}: o pull request não foi atualizado.`
+}
+
 function specBranchFromEnv(issueNumber) {
   const branch = process.env.SPEC_BRANCH || ''
-  const pattern = new RegExp(`^(?:${Object.keys(COMMIT_TYPES).join('|')})/${issueNumber}-[a-z0-9][a-z0-9._-]*$`)
-  if (!pattern.test(branch)) throw new Refusal(`A branch da especificação não segue o padrão da issue ${issueNumber}: o pull request não foi atualizado.`)
+  const problem = specBranchProblem(branch, issueNumber)
+  if (problem) throw new Refusal(problem)
   return branch
 }
 
@@ -636,4 +641,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }

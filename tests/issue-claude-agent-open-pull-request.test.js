@@ -1254,3 +1254,19 @@ test('o corpo do pull request não notifica pessoas e o título fica como está'
   assert.doesNotMatch(payload.body, /@alguem/)
   assert.match(payload.body, /alguem/)
 })
+
+test('a retomada usa a mesma regra de nome de branch da fase da especificação', () => {
+  const { specBranchFromEnv } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'open-pull-request.js'))
+  const previous = process.env.SPEC_BRANCH
+  try {
+    process.env.SPEC_BRANCH = 'feat/95-ação-rápida'
+    assert.equal(specBranchFromEnv(95), 'feat/95-ação-rápida')
+    for (const refused of ['feat/95-a$b', 'feat/96-algo', 'wip/95-algo', 'feat/95-a b']) {
+      process.env.SPEC_BRANCH = refused
+      assert.throws(() => specBranchFromEnv(95), /não segue o padrão da issue 95/, refused)
+    }
+  } finally {
+    if (previous === undefined) delete process.env.SPEC_BRANCH
+    else process.env.SPEC_BRANCH = previous
+  }
+})

@@ -24,11 +24,11 @@ function switchScript() {
     .join('\n')
 }
 
-function scenario({ conflict = false, specBranch = SPEC_BRANCH } = {}) {
+function scenario({ conflict = false, specBranch = SPEC_BRANCH, remoteBranch = SPEC_BRANCH } = {}) {
   const { root, remote, seed, clone } = repo.makeRemote()
-  repo.git(seed, 'switch', '-q', '-c', SPEC_BRANCH)
+  repo.git(seed, 'switch', '-q', '-c', remoteBranch)
   repo.commitFile(seed, 'codigo.txt', 'da branch\n', 'Feat :sparkles: [#95] Código da branch')
-  repo.git(seed, 'push', '-q', 'origin', SPEC_BRANCH)
+  repo.git(seed, 'push', '-q', 'origin', remoteBranch)
   repo.git(seed, 'switch', '-q', 'main')
   repo.commitFile(seed, conflict ? 'codigo.txt' : 'outro.txt', conflict ? 'da principal\n' : 'outro\n', 'Docs :bulb: principal avançou')
   repo.git(seed, 'push', '-q', 'origin', 'main')
@@ -40,7 +40,7 @@ function scenario({ conflict = false, specBranch = SPEC_BRANCH } = {}) {
   const result = spawnSync('bash', ['-e', '-c', switchScript()], {
     cwd: workspace,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, ...CLEAN_ENV, PR_ISSUE: '95', SPEC_BRANCH: specBranch, CHECK_DIR: checkDir, GITHUB_OUTPUT: output }
+    env: { PATH: process.env.PATH, ...CLEAN_ENV, AUTOMATION_DIR: path.join(h.repoRoot, '.github', 'issue-agent'), PR_ISSUE: '95', SPEC_BRANCH: specBranch, CHECK_DIR: checkDir, GITHUB_OUTPUT: output }
   })
   return { root, remote, workspace, checkDir, result, output: () => fs.readFileSync(output, 'utf8') }
 }
@@ -68,4 +68,19 @@ test('um nome de branch fora do padrão da issue para antes de qualquer comando 
   assert.match(context.result.stdout + context.result.stderr, /não segue o padrão da issue 95/)
   assert.equal(fs.existsSync(path.join(context.workspace, 'pwned')), false)
   assert.equal(fs.existsSync(path.join(context.checkDir, 'merged-head')), false)
+})
+
+test('a troca para a branch da especificação aceita nome com acento', () => {
+  const branch = 'feat/95-ação-rápida'
+  const context = scenario({ specBranch: branch, remoteBranch: branch })
+  assert.equal(context.result.status, 0, context.result.stdout + context.result.stderr)
+  assert.equal(repo.git(context.workspace, 'rev-parse', '--abbrev-ref', 'HEAD'), branch)
+})
+
+test('a recusa do nome da branch deixa o motivo gravado para o comentário da issue', () => {
+  for (const specBranch of ['feat/95-a$b', 'feat/96-outra-issue', 'wip/95-algo']) {
+    const context = scenario({ specBranch })
+    assert.equal(context.result.status, 1, specBranch)
+    assert.match(context.output(), /^merge_failure=A branch da especificação não segue o padrão da issue 95/m, specBranch)
+  }
 })
