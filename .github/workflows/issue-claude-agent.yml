@@ -436,6 +436,7 @@ jobs:
         if: always() && needs.select.outputs.stage == 'build' && (steps.open.outputs.delivered != 'yes' || steps.open.outputs.release_approval == 'yes')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_DIR: ${{ runner.temp }}/issue-check
         run: node .github/issue-agent/release-approval.js "$PR_ISSUE"
       - name: Fim do acompanhamento
         if: always()

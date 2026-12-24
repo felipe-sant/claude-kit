@@ -630,6 +630,7 @@ test('a retirada da aprovação roda só na fase build, quando nada foi entregue
   assert.match(step, /id: release/)
   assert.match(step, /if: always\(\) && needs\.select\.outputs\.stage == 'build' && \(steps\.open\.outputs\.delivered != 'yes' \|\| steps\.open\.outputs\.release_approval == 'yes'\)/)
   assert.match(step, /run: node \.github\/issue-agent\/release-approval\.js "\$PR_ISSUE"/)
+  assert.match(step, /CHECK_DIR: \$\{\{ runner\.temp \}\}\/issue-check/)
   assert.ok(block.indexOf('name: Limpeza') < block.indexOf('name: Retirada da aprovação'))
   assert.ok(block.indexOf('name: Retirada da aprovação') < block.indexOf('name: Fim do acompanhamento'))
 })

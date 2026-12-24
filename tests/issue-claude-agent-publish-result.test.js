@@ -457,3 +457,13 @@ test('sem trabalho no pacote, o comentário da parada não fala em recuperar', (
   assert.doesNotMatch(body, /7 dias/)
   assert.match(body, /<!-- issue-agent-falha -->/)
 })
+
+test('na G, a frase de retomada promete só a especificação', async () => {
+  for (const [size, expected] of [['Size: G', /Para o Jerry retomar e entregar a especificação, retire/], ['Size: M', /Para o Jerry retomar, retire/]]) {
+    useTokens()
+    const calls = useStubbedGitHub([size])
+    const checkDir = h.tempDir('frase')
+    await publishAgentResult({ text: JSON.stringify(blocked({ size })), issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+    assert.match(commentBodies(calls)[0], expected, size)
+  }
+})

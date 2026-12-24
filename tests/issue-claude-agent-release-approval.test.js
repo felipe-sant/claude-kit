@@ -95,3 +95,34 @@ test('marcar como pronto manda a mutação com o identificador do pull request',
   assert.match(calls[0].body, /markPullRequestReadyForReview/)
   assert.match(calls[0].body, /"id":"PR_1"/)
 })
+
+function releaseRun({ refused }) {
+  const fs = require('node:fs')
+  const { spawnSync } = require('node:child_process')
+  const root = h.tempDir('retirada')
+  const removed = path.join(root, 'retirada')
+  const stub = path.join(root, 'api.js')
+  const output = path.join(root, 'saida')
+  if (refused) h.write(path.join(root, 'workflow-refused'), 'yes\n')
+  h.write(stub, `const fs = require('node:fs')
+globalThis.fetch = async (url, options = {}) => {
+  if (options.method === 'DELETE') fs.writeFileSync(${JSON.stringify(removed)}, url)
+  const labels = ['Size: M', 'especificação aprovada', 'Bloqueio: segurança ou automação']
+  return { ok: true, status: 200, json: async () => ({ labels: labels.map((name) => ({ name })) }) }
+}
+`)
+  const result = spawnSync(process.execPath, ['-r', stub, scriptPath, '95'], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'dono/repo', GITHUB_OUTPUT: output, CHECK_DIR: root }
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  return { output: fs.readFileSync(output, 'utf8'), removed: fs.existsSync(removed) }
+}
+
+test('retomada recusada por mexer nas automações tem a aprovação retirada, mesmo com o bloqueio na issue', () => {
+  assert.deepEqual(releaseRun({ refused: true }), { output: 'approval=released\n', removed: true })
+})
+
+test('com outro bloqueio, sem a recusa por automação, a aprovação continua na issue', () => {
+  assert.deepEqual(releaseRun({ refused: false }), { output: 'approval=kept\n', removed: false })
+})
