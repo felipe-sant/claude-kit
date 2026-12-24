@@ -511,3 +511,19 @@ test('M aprovada pelo dono é retomada sozinha mesmo sem a marca de classificaç
   assert.equal(result.stage, 'build')
   assert.equal(select([approved], { requested: String(approved.number), pulls: [specPull(approved.number)] }).stage, 'build')
 })
+
+const MERGED_REASON = /já tem especificação na principal/
+
+test('M com especificação já na principal não ganha outra especificação', () => {
+  const target = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  const specFiles = [`feat-${target.number}-especificacao.md`]
+  assert.equal(select([target], { specFiles }).prIssue, '')
+  assert.match(select([target], { specFiles, requested: String(target.number) }).reason, MERGED_REASON)
+})
+
+test('especificação de outra issue não tira a M da fila e P não depende disso', () => {
+  const medium = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  assert.equal(select([medium], { specFiles: [`feat-${medium.number}0-outra.md`] }).prIssue, medium.number)
+  const small = issue()
+  assert.equal(select([small], { specFiles: [`feat-${small.number}-algo.md`] }).prIssue, small.number)
+})

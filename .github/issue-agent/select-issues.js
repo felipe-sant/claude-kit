@@ -29,6 +29,7 @@ const DAY_USED_REASON = 'Já houve um trabalho hoje, no horário de Brasília: a
 const MEDIUM_SIZE = 'Size: M'
 const LARGE_SIZE = 'Size: G'
 const EXTRA_LARGE_SIZE = 'Size: XG'
+const SPECS_FOLDER = '.specs'
 const SPEC_BRANCH_PATTERN = /^[a-z]+\/([1-9][0-9]*)-/
 
 function hasSizeLabel(issue) {
@@ -123,8 +124,13 @@ function isBuildReady(issue, specPulls) {
   return isApproved(issue) && sizeOf(issue) === MEDIUM_SIZE && specPullsFor(issue.number, specPulls).length === 1
 }
 
-function isQueuedSpec(issue, branches, openNumbers, specPulls) {
+function hasMergedSpec(issue, specFiles) {
+  return specFiles.some((name) => new RegExp(`^[a-z]+-${issue.number}-`).test(name))
+}
+
+function isQueuedSpec(issue, branches, openNumbers, specPulls, specFiles) {
   return (
+    !hasMergedSpec(issue, specFiles) &&
     isBaseEligible(issue) &&
     isSpecSized(issue) &&
     !isApproved(issue) &&
@@ -190,14 +196,15 @@ function smallRefusal(number, issue, branches, openNumbers) {
   return dependencyReason(number, openDependencies(issue, openNumbers))
 }
 
-function specRefusal(number, issue, branches, openNumbers, specPulls) {
+function specRefusal(number, issue, branches, openNumbers, specPulls, specFiles) {
   const pullCount = specPullsFor(number, specPulls).length
   if (isApproved(issue)) return approvedRefusal(number, issue, pullCount)
   if (pullCount > 0) return `A issue ${number} espera a aprovação da especificação: ponha a etiqueta "especificação aprovada" na issue.`
+  if (hasMergedSpec(issue, specFiles)) return `A issue ${number} já tem especificação na principal: continue a partir dela, o agente de issues não escreve outra.`
   return smallRefusal(number, issue, branches, openNumbers)
 }
 
-function refusalReason(issue, number, branches, openNumbers, specPulls) {
+function refusalReason(issue, number, branches, openNumbers, specPulls, specFiles) {
   if (!issue || issue.isPullRequest) return `A issue ${number} não foi encontrada entre as issues abertas: ela não existe, está fechada ou é um pull request.`
   if (!COLLABORATOR_ASSOCIATIONS.includes(issue.authorAssociation)) return `A issue ${number} não foi aberta por dono, membro ou colaborador do repositório.`
   if (issue.assignees.length > 0) return `A issue ${number} tem responsável.`
@@ -206,7 +213,7 @@ function refusalReason(issue, number, branches, openNumbers, specPulls) {
   if (blockMessage !== '') return blockMessage
   const sizeMessage = sizeReason(number, issue)
   if (sizeMessage !== '') return sizeMessage
-  if (isSpecSized(issue)) return specRefusal(number, issue, branches, openNumbers, specPulls)
+  if (isSpecSized(issue)) return specRefusal(number, issue, branches, openNumbers, specPulls, specFiles)
   return smallRefusal(number, issue, branches, openNumbers)
 }
 
@@ -214,30 +221,30 @@ function isAutomaticRequest(requested) {
   return requested === null || requested.trim() === ''
 }
 
-function automaticChoice(issues, branches, specPulls, openNumbers) {
+function automaticChoice(issues, branches, specPulls, openNumbers, specFiles) {
   const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isBuildReady(issue, specPulls)).sort(byOldest)
   if (build.length > 0) return choiceFor(build[0], specPulls)
   const queued = issues
-    .filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls))
+    .filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls, specFiles))
     .sort(byOldest)
   if (queued.length === 0) return noChoice('Nenhuma issue P na fila.')
   return choiceFor(queued[0], specPulls)
 }
 
-function selectAgent({ issues, branches, requested, ranToday = false, pulls = [] }) {
+function selectAgent({ issues, branches, requested, ranToday = false, pulls = [], specFiles = [] }) {
   const requestedText = requested === null ? '' : requested.trim()
   const openNumbers = new Set(issues.filter((issue) => !issue.isPullRequest).map((issue) => issue.number))
   const specPulls = specPullsOf(pulls)
 
   if (isAutomaticRequest(requested)) {
     if (ranToday) return noChoice(DAY_USED_REASON)
-    return automaticChoice(issues, branches, specPulls, openNumbers)
+    return automaticChoice(issues, branches, specPulls, openNumbers, specFiles)
   }
 
   if (!REQUESTED_ISSUE_PATTERN.test(requestedText)) return noChoice('O número informado não é válido: use só dígitos, como 76.')
   const number = Number(requestedText)
   const target = issues.find((issue) => issue.number === number)
-  const reason = refusalReason(target, number, branches, openNumbers, specPulls)
+  const reason = refusalReason(target, number, branches, openNumbers, specPulls, specFiles)
   if (reason !== '') return noChoice(reason)
   return choiceFor(target, specPulls)
 }
@@ -399,7 +406,11 @@ async function hasAgentWorkToday(token, repository, currentRunId, now) {
   return false
 }
 
-async function runSelection({ mode, token, repository, requested = null, runId, now = new Date() }) {
+function readMergedSpecFiles() {
+  return fs.existsSync(SPECS_FOLDER) ? fs.readdirSync(SPECS_FOLDER) : []
+}
+
+async function runSelection({ mode, token, repository, requested = null, runId, now = new Date(), specFiles = [] }) {
   await assertRequiredLabels(token, repository)
   const issues = await fetchIssues(token, repository)
   if (mode === 'size-set') {
@@ -409,7 +420,7 @@ async function runSelection({ mode, token, repository, requested = null, runId, 
   const branches = await fetchBranches(token, repository)
   const pulls = await fetchOpenPulls(token, repository)
   const ranToday = isAutomaticRequest(requested) && (await hasAgentWorkToday(token, repository, runId, now))
-  const selection = selectAgent({ issues, branches, pulls, requested, ranToday })
+  const selection = selectAgent({ issues, branches, pulls, requested, ranToday, specFiles })
   const outputs = {
     pr_issue: selection.prIssue,
     reason: selection.reason,
@@ -433,7 +444,8 @@ async function main() {
     repository,
     requested: process.env.REQUESTED_ISSUE ?? null,
     runId: process.env.GITHUB_RUN_ID,
-    now: new Date()
+    now: new Date(),
+    specFiles: readMergedSpecFiles()
   })
   console.log(result.reason)
   if (process.env.GITHUB_OUTPUT) writeOutputs(process.env.GITHUB_OUTPUT, result.outputs)
