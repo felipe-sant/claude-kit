@@ -32,6 +32,8 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
 | `--format` / `--no-format` | Liga ou desliga a regra de padrão de estilo de código (veja abaixo). |
 | `--test-filter` / `--no-test-filter` | Liga ou desliga o gancho que mostra só as falhas dos testes (veja abaixo). |
+| `--web-guidance` / `--no-web-guidance` | Liga ou desliga o plugin Modern Web Guidance nos projetos web (veja [Guias de tela](#guias-de-tela)). |
+| `--chrome-extensions` / `--no-chrome-extensions` | Libera ou bloqueia a skill de extensões do Chrome nos projetos web (veja [Guias de tela](#guias-de-tela)). |
 | `--type app\|package\|service` | Informa o tipo do repositório e guarda a escolha (veja abaixo). |
 
 Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
@@ -129,6 +131,71 @@ O tipo é decidido nesta ordem: a opção `--type` da rodada; o tipo já guardad
 - `CLAUDE_KIT_HOOKS_OFF=1` desliga este gancho também.
 
 Versões anteriores do kit também instalavam um gancho de proteção, que barrava commit e envio direto em branch protegida, envio forçado e remoção recursiva. Ele foi removido do kit, mas o `ai-sync` nunca apaga o que já está no `.claude/settings.json` do projeto, então quem o recebeu continua com ele até removê-lo à mão: abra o `.claude/settings.json`, apague de `hooks.PreToolUse` a entrada com `"matcher": "Bash"` cujo comando começa com `[ "$CLAUDE_KIT_HOOKS_OFF" = 1 ]` e, se a lista de `hooks.PreToolUse` ficar vazia, apague também a chave. Em `.claude/claude-kit.lock.json`, se quiser, apague de `settings.applied` a linha que começa com `hooks.PreToolUse`.
+
+### Guias de tela
+
+Em projeto web (o que usa `react-dom` ou `next`), o `ai-sync` declara o plugin Modern Web Guidance, do Google Chrome, que traz guias atuais sobre partes da tela em que é fácil errar: diálogos, menus, foco, animações, avisos de erro e suporte dos navegadores. Ele também instala a regra `web-guidance-standard`, que diz quando o agente deve consultar esses guias. Projetos que não são web, como React Native sem `react-dom`, e os perfis `backend` e `tooling` não recebem nada disso.
+
+O kit define a ordem de consulta: primeiro o que o projeto já decide (componentes, variáveis de design e regras do projeto), depois os guias. A regra também proíbe o agente de pedir ou gravar liberação permanente dos comandos do plugin e de instalar, atualizar ou remover o plugin.
+
+**O que é acrescentado**
+
+- No `.claude/settings.json`: a origem `googlechrome` (repositório `GoogleChrome/modern-web-guidance`), o plugin `modern-web-guidance@googlechrome` ligado e o bloqueio da skill de extensões do Chrome (`Skill(modern-web-guidance:chrome-extensions)`).
+- Na pasta `.claude/rules/`: a regra `web-guidance-standard`.
+- Na raiz do projeto: o arquivo `.mwgrc`, com o envio de dados de uso desligado (veja abaixo).
+
+O kit só acrescenta o que falta. Nada que já estava no `.claude/settings.json` é alterado, e o que você pôs continua sendo seu.
+
+**Instalar o plugin (uma vez por pessoa)**
+
+O kit declara o plugin, mas não o instala e não roda nenhum comando dele. Cada pessoa precisa instalá-lo na própria máquina uma vez, por exemplo com `claude plugin install modern-web-guidance@googlechrome --scope user` (ou `--scope project`), e depois rodar `/reload-plugins` ou abrir uma sessão nova. Sem a instalação, o plugin fica declarado, mas os guias não aparecem.
+
+**Confiança na origem e na pasta**
+
+A origem e o plugin declarados no projeto só valem depois que você confia na pasta. Sem essa confiança, eles são ignorados sem aviso. Ao instalar o plugin, leia o aviso do Claude Code antes de confirmar, e instale só se você confia na origem `GoogleChrome/modern-web-guidance`.
+
+**Como desligar**
+
+- Para o projeto inteiro, rode `npx ai-sync --no-web-guidance`. Ele retira o plugin, a origem, o bloqueio e a regra, se você não a tiver editado. Não desinstala o plugin que você instalou para si, nem mexe no `.mwgrc`.
+- Só para você, sem mudar a configuração do projeto, ponha `"enabledPlugins": { "modern-web-guidance@googlechrome": false }` no `.claude/settings.local.json`. Ele vence a configuração do projeto, que liga o plugin para todos. Se você desligou o plugin só na sua configuração pessoal, o `ai-sync` avisa que o projeto o liga de novo e explica como desligá-lo só para você, sem alterar essa configuração.
+
+**Opções**
+
+- `--web-guidance`: liga o plugin de novo e repõe a origem e o bloqueio, inclusive o que você tiver apagado. Desfaz `--no-web-guidance`.
+- `--no-web-guidance`: retira o plugin, a origem, o bloqueio e a regra que o kit pôs, e guarda a escolha.
+- `--chrome-extensions`: libera a skill de extensões do Chrome, retirando o bloqueio que o kit pôs, e guarda a escolha.
+- `--no-chrome-extensions`: volta a bloquear a skill de extensões do Chrome, repondo o bloqueio mesmo que você o tenha apagado.
+
+As opções não trocam um valor que você definiu, como o plugin marcado como `false`. Em projeto sem telas, elas não fazem o plugin ser instalado, mas a escolha fica guardada para quando o projeto ganhar telas. Com opções contrárias na mesma linha, vale a última. As escolhas ficam em `.claude/claude-kit.lock.json`, em `options`, e valem nas próximas sincronizações.
+
+**Envio de dados de uso**
+
+O plugin envia ao autor instalações, nome do agente, identificadores dos guias e textos de busca. Ele não envia o prompt bruto. O kit cria o `.mwgrc` na raiz do projeto com `"telemetry": false`, o que desliga o envio. Sem a chave, o envio fica ligado, e um arquivo com `telemetry` `true` também o mantém ligado. Se você desligou o envio no seu arquivo pessoal (`~/.mwgrc`), ele continua desligado, porque basta um dos dois arquivos desligar.
+
+- O kit cria o `.mwgrc` só se ele não existir, e nunca o altera nem o sobrescreve, nem com `--force`. Se ele existir sem o envio desligado, o `ai-sync` avisa.
+- Você pode apagar o `.mwgrc` à mão. Se o plugin continuar ligado, a próxima sincronização o cria de novo, porque sem ele o envio volta a ficar ligado. Para manter o envio ligado, escreva `"telemetry": true` no próprio arquivo.
+- Commite o `.mwgrc` junto com o resto. Numa cópia de trabalho (worktree) sem ele, o envio fica ligado, a não ser que a pessoa o tenha desligado para si.
+
+**Riscos**
+
+O plugin roda com acesso a arquivos e terminal, e a Anthropic não verifica plugins de terceiros. A cada uso, o comando do plugin pode baixar e executar a versão mais recente publicada do pacote, com as suas permissões. Se a conta de um dos mantenedores do pacote for invadida, código malicioso pode rodar na sua máquina. Além disso, o texto dos guias entra na conversa do agente, e um guia adulterado poderia trazer instruções maliciosas.
+
+Medidas que reduzem o risco:
+
+- Não marque "sempre permitir" nem libere todos os comandos `npx`. Assim você vê e aprova cada uso.
+- Em projeto sensível, use `--no-web-guidance`. Ele não desinstala o plugin que você tenha instalado para si.
+- Rode o Claude em ambiente isolado (sandbox), se você puder configurá-lo.
+- Exigir idade mínima dos pacotes no npm (`min-release-age`) evita versões publicadas há pouco. Vale para todo o npm da máquina, e a versão do npm em que a opção entrou não foi confirmada.
+
+Fixar a versão do plugin não resolve, porque não fixa o pacote que ele executa. A regra pede que o agente não use os comandos de instalar, atualizar e remover o plugin, mas isso é só uma instrução, não um bloqueio. O comportamento em sessões na nuvem da Anthropic não foi testado.
+
+**Quem já usa o kit**
+
+Rode `npx ai-sync`. A saída lista o que foi acrescentado e como desligar. Depois, commite os arquivos que ela listar, incluindo o `.mwgrc`, para que o time receba a mesma configuração.
+
+**Apagar o registro**
+
+Se você apagar o `.claude/claude-kit.lock.json`, os itens que o kit pôs passam a contar como seus, e a escolha das opções se perde, como já acontece com `--format`. Por isso, a retirada passa a ser manual e o `ai-sync` avisa.
 
 ## Contribuir
 
