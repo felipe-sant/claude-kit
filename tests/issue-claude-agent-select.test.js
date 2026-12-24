@@ -181,6 +181,11 @@ test('com 3 esperando, a M aprovada é retomada', () => {
   assert.equal(result.stage, 'build')
 })
 
+test('pull request de especificação cuja issue já fechou continua contando no limite', () => {
+  const pulls = [jerryPull(901), jerryPull(902), jerrySpecPull(903)]
+  assert.equal(select([issue()], { pulls }).prIssue, '')
+})
+
 const NOT_FROM_JERRY = [
   ['de pessoa, sem a frase', { body: 'Correção.' }],
   ['de cópia de terceiros', { fromRepo: false }],
@@ -206,6 +211,7 @@ const SPEC_WAITING = [
   ['especificação esperando aprovação conta', ['Size: M'], ['só especificação'], true],
   ['especificação de M aprovada não conta', ['Size: M', 'especificação aprovada'], ['só especificação'], false],
   ['especificação de G aprovada não conta', ['Size: G', 'especificação aprovada'], ['só especificação'], false],
+  ['G aprovada com etiqueta de bloqueio não conta', ['Size: G', 'especificação aprovada', 'aguardando resposta'], ['só especificação'], false],
   ['M aprovada com etiqueta de bloqueio conta', ['Size: M', 'especificação aprovada', 'aguardando resposta'], ['só especificação'], true],
   ['depois de entregue o código, volta a contar', ['Size: M', 'especificação aprovada'], [], true]
 ]

@@ -427,3 +427,37 @@ test('a seleção automática pula a dupla tentada hoje e conta os pull requests
   assert.equal((await run([])).pr_issue, 8)
   assert.equal((await run([jerry(901), jerry(902), jerry(903)])).reason, 'Há 3 pull requests esperando você: #901, #902, #903.')
 })
+
+const HISTORY_RUNS = '/actions/workflows/issue-claude-agent.yml/runs'
+
+async function automaticSelection(routes) {
+  const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), BRANCHES_ROUTE, PULLS_ROUTE, ...routes])
+  try {
+    return (await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW })).outputs
+  } finally {
+    restore()
+  }
+}
+
+test('a seleção encerra com erro, sem escolher, quando as tentativas do dia não podem ser lidas', async () => {
+  const routes = [issuesRoute([issueNode(8, ['Size: P'])]), [HISTORY_RUNS, () => ({ status: 404, body: {} })]]
+  await assert.rejects(automaticSelection(routes), /respondeu 404/)
+})
+
+test('a seleção pula a tentativa que está na segunda página de execuções', async () => {
+  const recent = (id) => ({ id, created_at: '2026-12-24T10:00:00Z' })
+  const firstPage = Array.from({ length: 100 }, (_, index) => recent(index + 1))
+  const routes = [
+    issuesRoute([issueNode(7, ['Size: P']), issueNode(8, ['Size: P'])]),
+    [HISTORY_RUNS, (url) => ({ workflow_runs: url.endsWith('&page=1') ? firstPage : [recent(500)] })],
+    jobsRoute({ 500: [announceJob(7, 'small')] })
+  ]
+  assert.equal((await automaticSelection(routes)).pr_issue, 8)
+})
+
+test('a seleção pula a issue com falha comentada hoje e volta a ela se a falha é de ontem', async () => {
+  const failed = (updatedAt) => issueNode(7, ['Size: P'], [{ body: '<!-- issue-agent-falha -->', updatedAt, author: { login: 'claude', resourcePath: '/apps/claude' } }])
+  const select = (node) => automaticSelection([issuesRoute([node]), runsRoute([]), jobsRoute({})])
+  assert.equal((await select(failed('2026-12-24T12:00:00Z'))).pr_issue, '')
+  assert.equal((await select(failed('2026-12-23T12:00:00Z'))).pr_issue, 7)
+})
