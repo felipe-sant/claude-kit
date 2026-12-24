@@ -24,7 +24,7 @@ Palavras usadas aqui:
 
 - São três tamanhos (P, M e G). Mexer em automação ou quebrar algo leva a issue para M, mesmo com pouco esforço.
 - Tirar a etiqueta de tamanho não adianta: o comentário antigo impede nova classificação.
-- Não há limite por dia: cada issue nova pode disparar um trabalho. Em 24/12/2026 houve quatro execuções.
+- Não há limite por dia: cada issue nova pode disparar um trabalho. Entre 23 e 24/12/2026 a rotina de trabalho rodou quatro vezes em cerca de quatro horas.
 - Os comentários saem por dois autores, o Claude e a automação do GitHub. Os pull requests já saem pelo Jerry.
 - O Jerry não lê os próprios comentários. Se perguntasse algo, leria depois "opção 2" sem saber quais eram as opções.
 
@@ -202,7 +202,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Depende de: T1
 - Reaproveita: `fetchWithRetry`, `redact` de `execution-report.js` e a ação de token já fixada por commit.
 - Passos:
-  1. Criar criar, editar e apagar comentário, tentando `ISSUE_COMMENT_TOKEN` e trocando para `GITHUB_TOKEN` só nos casos do Desenho. O texto passa por `redact`.
+  1. Criar as funções de criar, editar e apagar comentário, tentando `ISSUE_COMMENT_TOKEN` e trocando para `GITHUB_TOKEN` só nos casos do Desenho. O texto passa por `redact`.
   2. Fazer `progress-comment.js` usar esse envio e reconhecer falhas antigas da automação do GitHub e do Jerry pela marca de falha.
   3. Criar o trabalho `announce`, entre `select` e `agent`, que gera o token de issues e publica o começo. O identificador do comentário passa a sair dele, e `agent` roda mesmo que ele falhe.
   4. Em `publish`, gerar o token de issues em passo próprio, com `permission-issues: write`, `continue-on-error` e condição que rode também quando o agente falha. O token do pull request não muda.
