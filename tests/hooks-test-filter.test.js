@@ -240,6 +240,17 @@ test('arquivo que não parece de teste não é reescrito nem aprovado', () => {
   for (const command of commands) assert.equal(runHook(target, { command }), '', command)
 })
 
+test('arquivo de teste dentro de node_modules ou .claude não é reescrito nem aprovado', () => {
+  const target = enabledTarget()
+  const commands = [
+    'node --test node_modules/pacote/a.test.js',
+    'npx vitest run ./node_modules/pacote/a.test.ts',
+    'npm test .claude/a.test.js',
+    'node --test app/.claude/hooks/a.test.js'
+  ]
+  for (const command of commands) assert.equal(runHook(target, { command }), '', command)
+})
+
 test('arquivos de teste continuam reconhecidos', () => {
   const target = enabledTarget()
   const commands = ['node --test tests/a.test.js', 'npx vitest run src/a.spec.tsx', 'vendor/bin/phpunit tests/SomaTest.php']

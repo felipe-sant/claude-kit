@@ -35,6 +35,7 @@ const TAP_PASS = /^\s*ok \d+\b/
 const TAP_KEPT_DIRECTIVE = /# (SKIP|TODO)/i
 const SUMMARY_LINE = /^\s*(Test Files |Tests[ :]|Test Suites:|Snapshots:|Time:|Duration |OK \(|# (tests|pass|fail|skipped|todo) |ℹ (tests|pass|fail|skipped|todo) |\d+ (passed|failed|flaky|skipped)\b)/
 const GREEN_TAIL = 20
+const FORBIDDEN_FOLDER = /(^|\/)(node_modules|\.claude)(\/|$)/i
 const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
 const NOT_A_TEST_COMMAND = 2
 const COMMAND_NOT_FOUND = 127
@@ -54,7 +55,7 @@ function commandLength(words) {
 
 function isSafeArgument(word, previous) {
   if (SAFE_OPTION.test(word) || (word === 'run' && previous === 'vitest')) return true
-  return RELATIVE_ARGUMENT.test(word) && TEST_FILE.test(word) && !PARENT_FOLDER.test(word)
+  return RELATIVE_ARGUMENT.test(word) && TEST_FILE.test(word) && !PARENT_FOLDER.test(word) && !FORBIDDEN_FOLDER.test(word)
 }
 
 function isTestCommand(words) {
