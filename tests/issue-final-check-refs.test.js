@@ -25,7 +25,7 @@ function runScript(step) {
     .join('\n')
 }
 
-const agentStep = finalCheckStep(jobBlock(agentText, 'agent'))
+const agentStep = finalCheckStep(jobBlock(agentText, 'publish'))
 const sizeSetStep = finalCheckStep(jobBlock(sizeSetText, 'classify'))
 
 const MAIN_BLOCK = /main_after=[\s\S]*?\n {10}esac\n/
