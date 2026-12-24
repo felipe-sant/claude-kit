@@ -1,6 +1,6 @@
 # O arquivo de contribuição do kit não passa mais na frente do que o projeto já tem
 
-> Status: em-andamento (voltou de implementada: a revisão achou 2 bloqueios, já corrigidos, e a revisão dessa diferença está pendente)
+> Status: implementada (reviewer-2 aprovou em 4d5a77b, depois de corrigidos os 2 bloqueios da primeira revisão; depois dela só entraram testes, em d06b04c, e texto do README, em d6e744a)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/286-contribuicao-do-kit-na-frente
@@ -67,6 +67,7 @@ Evidência do comportamento atual, lida no código e nos testes: o sincronizador
 - Uma opção nova só para pedir a criação mesmo assim: o dono escolheu a opção de forçar que já existe.
 - Mudar, mover ou apagar o arquivo do projeto, ou juntar o texto do kit ao do projeto.
 - Mudar o texto do arquivo de contribuição ou do modelo de pull request.
+- Atalho (link) da pasta de configuração do GitHub para um arquivo com outro nome ou em outra pasta, fora dos nomes reconhecidos: ao forçar, o sincronizador ainda o segue e grava no destino. A documentação avisa desse limite, e a mudança fica para outra issue.
 
 ## Plano de execução
 
@@ -78,6 +79,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Fase 4 (sequencial): T4
 - Gate de fase (ao fim de cada fase e antes do reviewer): `npm run lint` (oxlint e checagem de formato do conteúdo), `npm test` (suíte completa), `node bin/ai-sync.js --check` e `npm pack --dry-run`. Ao fim da fase 4, também `npm run sync` seguido de `git status --short` sem nenhuma mudança, e a sincronização em uma pasta temporária com um arquivo de contribuição na raiz, conferindo que o do kit não foi criado e que o aviso aparece.
 - Gate depois das correções da revisão (2949dab): 2462 de 2462 testes, lint, `--check`, `npm run sync` sem mudança, `npm pack` e sincronização em pasta temporária passando.
+- A branch juntou a #248 em 4d5a77b. Gate final: 2569 de 2569 testes, lint, `--check` e `npm run sync` sem mudança.
 - O projeto não tem typecheck, build nem formatador (JavaScript sem compilação): o gate é testes, lint e a checagem do catálogo.
 
 ## Tarefas
@@ -109,7 +111,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Gate: `node scripts/test-failures.js tests/github-files.test.js`, `node scripts/test-failures.js tests/ai-sync.test.js`, `node scripts/test-failures.js tests/symlinks.test.js` e `npm run lint`.
 - Modelo: padrao
 - Status: feita (commit d15eea2, junto com a T3 por dividirem o mesmo arquivo de teste, e ajuste do aviso ao adotar o arquivo do kit em 59f561b; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
-  - Depois da revisão: badd532 (mesmo arquivo; falharam antes 8 testes, por exemplo "com --force, não grava por cima do texto do projeto quando o caminho do kit é link para a raiz") e 2949dab (só testes; link para fora provado por mutação).
+  - Depois da revisão: badd532 (mesmo arquivo; falharam antes 8 testes, por exemplo "com --force, não grava por cima do texto do projeto quando o caminho do kit é link para a raiz") e 2949dab (só testes; link para fora provado por mutação). Depois da aprovação: d06b04c (dois testes provados por mutação: registro mantido e mesmo arquivo fora do início da lista).
 
 ### T3 Conferir a lista de lugares do GitHub na checagem do catálogo
 
@@ -154,7 +156,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Gate: `node scripts/test-failures.js tests/package-contract.test.js`, `node scripts/test-failures.js tests/changeset-check-workflow.test.js` e `npm run lint`.
 - Modelo: economico
 - Status: feita (commit 2739c1a; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
-  - Depois da revisão: os nomes novos entraram no README em 813cfa4 e ee031c3.
+  - Depois da revisão: os nomes novos entraram no README em 813cfa4 e ee031c3. Depois da aprovação: d6e744a (limite dos atalhos no README).
 
 ## Decisões
 
