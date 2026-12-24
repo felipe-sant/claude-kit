@@ -61,8 +61,9 @@ RN-01 a RN-05 vêm da issue #281. As demais são proposta da orchestrator, aprov
 
 Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteúdo sincronizado.
 
-- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P], T4 [P]. A T3 já está feita.
+- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P], T4 [P]. Todas feitas.
 - Gate de fase: `npm run lint`, `npm test`, `node bin/ai-sync.js --check`, `npm pack --dry-run` e o `actionlint` 1.7.12 com as opções do CI. O projeto não tem typecheck, build nem formatador.
+- Resultado do gate de fase, relatado pelo dev-devops: passou, com lint, 2235 testes, checagem do `ai-sync`, pacote com 89 arquivos e `actionlint` 1.7.12.
 
 ## Tarefas
 
@@ -82,7 +83,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
   - A concorrência não muda.
 - Teste: unitário, sobre o texto do workflow. Falham primeiro os testes novos de permissões por job, dependência entre jobs, condição de cada um, comandos das checagens e ausência de `npm ci` na publicação. As asserções atuais que fixam o job único mudam porque a estrutura mudou; as demais proteções ficam. CA-06 a CA-08 dependem do GitHub: aqui só se confere a estrutura e os testes já existentes da decisão.
 - Gate: `node --test tests/release-workflow.test.js tests/release-scripts.test.js tests/workflow-actions-version.test.js`, `npm run lint` e `actionlint`.
-- Status: em-andamento
+- Status: feita, no commit 7777cff. Antes da mudança, 17 de 21 testes falharam (ex.: "job não encontrado: decide"); 26 mutações, todas pegas. Gate de fase passou
 
 ### T2 [P] Dizer como se adaptar à 2.0.0
 
@@ -95,7 +96,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
 - Pronto quando: o texto está na entrada 2.0.0, nenhuma outra linha mudou e `extractChangelogSection` devolve a seção com ele.
 - Teste: nenhum, é texto. Conferir a extração por comando.
 - Gate: `node --test tests/release-scripts.test.js` e `npm run lint`.
-- Status: em-andamento
+- Status: feita, no commit c857ae8, com o bloco logo abaixo do título da 2.0.0. Gate de fase passou
 
 Texto aprovado:
 
@@ -134,7 +135,7 @@ Frase aprovada: "Na nota `major`, o corpo também diz como se adaptar: o que que
 - Pronto quando: a checagem de notas aceita o arquivo.
 - Teste: nenhum.
 - Gate: `npm run lint`.
-- Status: em-andamento
+- Status: feita, no commit 5bc18f8. Gate de fase passou
 
 ## Dúvidas
 
