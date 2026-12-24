@@ -74,7 +74,7 @@ Casos em que o pull request não é aberto:
 - CA-11c: QUANDO a branch já existe no GitHub com commits diferentes ENTÃO o sistema NÃO DEVE sobrescrevê-la. Cobre RN-07.
 - CA-11d: QUANDO a etapa do agente não consegue reunir os commits ENTÃO o sistema DEVE tratar o pacote como ausente ou ilegível (CA-10), e não mostrar outro motivo. Cobre RN-03, RN-14.
 
-Nos casos acima, quando o próprio agente também comentou na issue, fica só o comentário dele, como hoje. A execução só termina com sucesso no caso de CA-07a.
+Nos casos acima, quando o próprio agente também comentou na issue, fica só o comentário dele, como hoje. Com esse comentário, a execução termina com sucesso na desistência (CA-07a) e quando não há branch nova (CA-09); nos outros casos termina com falha.
 
 Acompanhamento e conferência:
 
