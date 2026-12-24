@@ -1,6 +1,6 @@
 # Padrões de API, contrato, observabilidade e segurança HTTP para backend, e testes de acesso em rota
 
-> Status: em-revisao
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/216-padrao-api-seguranca
@@ -77,7 +77,7 @@ Esta tarefa cria quatro regras novas de backend, instaladas só nos projetos Nes
 
 - Mudar os agentes de backend e o QA para seguirem e relatarem as regras (critérios das issues #216, #217 e #227 sobre agentes): fica para o pull request da #223.
 - Mudar o revisor e a skill de revisão para cobrarem as regras: fica para os pull requests da #228 e #229.
-- Instalar as regras novas pelos perfis manuais (`backend`, `default`): decisão do usuário (D-1), igual ao pull request da #218.
+- Instalar as regras novas pelos perfis manuais (`backend`, `default`): decisão do usuário (D-1).
 - Criar stack nova para frameworks de backend que o kit ainda não detecta (Express, Fastify e outros).
 
 ## Plano de execução
