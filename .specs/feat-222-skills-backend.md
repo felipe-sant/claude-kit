@@ -19,12 +19,12 @@ Tarefas comuns de backend têm passos fixos e armadilhas conhecidas, mas o kit s
 - RN-05: A skill de migração segue o padrão de mudança de esquema em etapas. Fonte: comentário do dono e issue #224.
 - RN-06: A auditoria é somente leitura, vale só para sistemas do próprio projeto e só relata achado verificado, com caminho concreto de exploração. Fonte: comentário do dono.
 - RN-07: As skills servem às três tecnologias: ferramenta aparece só como exemplo, sem nome de projeto ou empresa, caminho de projeto nem comentário em exemplo. Fonte: usuário (sem nomes e sem comentários); decisão desta especificação (o restante).
-- RN-08: Agentes, regras e skills existentes não mudam. Fonte: usuário (agentes, regras e revisão); decisão desta especificação (demais skills).
+- RN-08: Agentes, regras e skills existentes não mudam. Fonte: usuário (agentes, regras e revisão); restrição proposta por esta especificação, ainda não confirmada (demais skills). A `nestjs-module` depende da D-6.
 
 | Skill (nome proposto) | O que cobre | Regras em que se apoia |
 | --- | --- | --- |
-| `schema-migration` | Identificar a etapa da mudança; gerar e conferir a migração; provar em banco descartável; aplicar; conferir no banco que o objeto existe e está válido; dizer a ordem de publicação e como desfazer. Ambiente real só com pedido explícito. | `schema-migration-standard`, `database-access-standard` |
-| `container-setup` | Imagem da aplicação, etapa de migração e ambiente local com banco que sobe com um comando; prova real de saúde, usuário sem privilégios, desligamento e tamanho; remover só o que criou. | `container-standard` |
+| `schema-migration` | Identificar a etapa da mudança; gerar e conferir a migração; provar em banco descartável; aplicar; conferir no banco que o objeto existe e está válido; dizer a ordem de publicação e como desfazer. Ambiente real só com pedido explícito. | `schema-migration-standard`, `database-access-standard`, `git-standard` (portas e containers do banco descartável) |
+| `container-setup` | Imagem da aplicação, etapa de migração e ambiente local com banco que sobe com um comando; prova real de saúde, usuário sem privilégios, desligamento e tamanho; remover só o que criou. | `container-standard`, `git-standard` (portas, Compose e limpeza) |
 | `database-domain` | Nesta ordem: contrato, testes de contrato, acesso falso, acesso real, regra de negócio, módulo com rotas, testes de acesso e documentação. Remete à `schema-migration` quando o esquema muda. | `database-access-standard`, `query-standard`, `concurrency-standard`, `api-standard`, `api-contract-standard`, `testing-standard` |
 | `log-error-review` | Lista curta do que nunca pode aparecer em log e em resposta de erro; testes que enviam valores marcados (senha, token, documento, endereço do banco) e provam que eles não aparecem na saída. | `observability-standard`, `api-standard`, `database-access-standard`, `security-standard` |
 | `backend-security-audit` | Acesso por rota e por dono, entrada e injeção, segredos (sem exibir o valor), envio de arquivo, chamadas a endereços informados pelo usuário e dependências com falhas conhecidas. | `security-standard`, `http-security-standard`, `query-standard`, `testing-standard` |
@@ -32,7 +32,7 @@ Tarefas comuns de backend têm passos fixos e armadilhas conhecidas, mas o kit s
 ## Decisões desta especificação
 
 - **Local**: na pasta de skills gerais, registradas só para as três tecnologias, como já é feito com as regras de backend. O sincronizador aceita a lista e entrega a skill uma única vez.
-- **Perfis**: não mudam. As regras de banco também não estão neles, e os perfis escolhidos à mão não as recebem.
+- **Perfis**: não mudam. As regras de banco também não estão neles, e quem escolhe um perfil à mão, mesmo o `backend`, não recebe nem elas nem estas skills (ver D-7).
 - **`nestjs-module`**: continua sendo o caminho para módulo sem banco. A `database-domain` cobre o domínio com banco e, em NestJS, remete a ela na etapa do módulo, se instalada.
 - **`code-review` e `non-functional-check`**: a primeira revisa uma mudança e a segunda confere os requisitos do projeto. A `backend-security-audit` examina o sistema ou uma área dele, a pedido, e a descrição deixa isso claro. Nada do #233 é alterado nem copiado.
 - **Tamanho**: até 60 linhas por skill. Hoje não há limite geral nos testes, só para a skill de Playwright; adotamos o mesmo teto.
@@ -51,7 +51,7 @@ Tarefas comuns de backend têm passos fixos e armadilhas conhecidas, mas o kit s
 - CA-10: QUANDO a `backend-security-audit` encontra uma suspeita ENTÃO ela DEVE tentar refutá-la antes de relatar, e cada achado DEVE trazer local, quem explora, passos, impacto, evidência e correção sugerida; suspeita não confirmada NÃO DEVE aparecer como achado (RN-06).
 - CA-11: QUANDO a auditoria é pedida para um sistema de terceiros, ou exigiria alterar arquivos ou dados ENTÃO a skill DEVE mandar parar e avisar (RN-06).
 - CA-12: QUANDO se lê uma skill nova ENTÃO ela NÃO DEVE ter nome de projeto ou empresa, caminho de projeto nem comentário em exemplo (RN-07).
-- CA-13: QUANDO a tarefa termina ENTÃO agentes, regras, perfis e skills existentes DEVEM estar iguais, e o README e a nota de mudança (minor) DEVEM citar as cinco skills (RN-08).
+- CA-13: QUANDO a tarefa termina ENTÃO agentes, regras, perfis e skills existentes DEVEM estar iguais, salvo o que a D-6 e a D-7 autorizarem, e o README e a nota de mudança (minor) DEVEM citar as cinco skills (RN-08).
 
 ## Critérios de sucesso
 
@@ -78,7 +78,7 @@ Comum a T1 até T5:
 - Onde: `skills/<nome>/SKILL.md`, `catalog.json`, `tests/standards.test.js` (`stackSkills` das três stacks e a lista do teste "React e NestJS") e `tests/backend-skills.test.js` (criado na T1).
 - Registro: `applies` com `["nestjs", "laravel", "adonisjs"]` nas cinco.
 - Limites já cobrados: `name` igual ao nome da pasta e `description` em uma linha, com até 1024 caracteres (`lint/content.js`); "Use quando" ou "Use para" na `description` e `Entrega:` no corpo (`tests/standards.test.js`).
-- Dev: Dev Doc.
+- Dev: a definir na D-5 (o Dev Doc escreve o texto das skills; falta decidir quem altera os testes e o catálogo).
 - Reaproveita: o formato de `stacks/playwright/skills/playwright-e2e/SKILL.md` e os testes dela; o `applies` de `container-standard`; `conventionSentence` de `tests/standards.test.js`.
 - Teste: unitário. Primeiro falham a instalação por stack e o teste de conteúdo com o nome novo; depois a skill é escrita.
 - Gate: `node --test tests/standards.test.js tests/backend-skills.test.js`, `npm run lint` e `node bin/ai-sync.js --check` sem aviso.
@@ -87,7 +87,7 @@ Comum a T1 até T5:
 ### T1: Skill de migração e testes comuns
 
 - O quê: criar `schema-migration` e o arquivo de testes com as checagens que valem para todas (instalação, ausência em frontend e perfis, tamanho, citações existentes, texto neutro).
-- Depende de: nada
+- Depende de: respostas da D-1 e da D-5
 - Atende: RN-01 a RN-05, RN-07; CA-01 a CA-05, CA-07, CA-12
 - Pronto quando: a skill é instalada só nas três stacks, cobre a sua linha da tabela e o gate passa.
 - Status: pendente
@@ -103,7 +103,7 @@ Comum a T1 até T5:
 ### T3: Skill de domínio com banco
 
 - O quê: criar `database-domain`, com a remissão à `nestjs-module` e à `schema-migration`.
-- Depende de: T2 (commit) e pull request #238 mesclado
+- Depende de: T2 (commit), pull request #238 mesclado e resposta da D-6
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-06, CA-12
 - Pronto quando: as etapas estão na ordem da tabela e o gate passa.
 - Status: pendente
@@ -158,7 +158,10 @@ Do product-owner: nenhuma.
 
 Do usuário:
 
+- D-5: Quem altera os testes e o catálogo nas T1 a T5? O Dev Doc só mexe em documentação e não altera código. Opções: outro dev escreve essa parte, ou o usuário autoriza o Dev Doc nesta tarefa. Bloqueia a T1.
 - D-1: Os cinco nomes propostos estão bons? Trocar um nome depois de publicado exige versão major. Bloqueia a T1.
 - D-2: Ao achar um vazamento, a `log-error-review` só escreve o teste que o prova e relata, ou também corrige? Proposta: escreve o teste e relata; corrige só se for pedido.
 - D-3: A auditoria pode confirmar um achado fazendo requisições a uma cópia local e descartável do projeto, com dados de teste, ou só lendo o código e rodando os testes que já existem? Proposta: pode usar a cópia local, sem alterar arquivos do projeto e nunca em ambiente real.
 - D-4: Tudo bem a fase 2 esperar a mesclagem do #238? Proposta: sim, porque três das skills citam regras que só existem nele.
+- D-6: A descrição da `nestjs-module` a aciona em qualquer recurso novo na API, então ela pode ser usada no lugar da `database-domain`. Opções: pôr nela uma ressalva curta (domínio com banco usa a `database-domain`), o que abre exceção à RN-08, ou deixar a distinção só na descrição da `database-domain`. Bloqueia a T3.
+- D-7: Quem usa um perfil escolhido à mão, como o `backend`, não recebe as regras de backend nem estas skills, mesmo em projeto NestJS. Conferido por um dev: só chegam as nove regras gerais. Mantemos assim, como decidido para as regras de banco, ou os perfis mudam (nesta tarefa ou em outra)? Se mudarem aqui, a CA-02 e a CA-13 mudam junto.
