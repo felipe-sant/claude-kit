@@ -32,8 +32,12 @@ Ao fim deste arquivo vêm os valores da execução:
 ## Regras de todas as fases
 
 - Em lógica e comportamento, escreva o teste antes do código, em qualquer tamanho, e use TDD. Nunca pule nenhuma etapa por causa do gasto de tokens.
+- Para rodar um arquivo de teste sozinho, use `node scripts/test-failures.js tests/nome.test.js`, para ver o teste novo falhar antes de escrever o código e depois passar. Quando `npm test` falhar e a saída vier cortada, rode `node scripts/test-failures.js`, sem argumentos, que mostra só as falhas e o total. O comando aceita só arquivos de teste de `tests/`, sem opções, e `node --test` é negado. `npm test` continua sendo a checagem final obrigatória.
+- Passe os dois comandos aos ajudantes que chamar, inclusive a ordem de ver o teste falhar antes do código.
 - Para criar ou trocar de branch, use `git switch`, e nunca use `git checkout`.
 - Commite no padrão da regra `commit-standard`, com um commit atômico por mudança e os arquivos informados pelo caminho. Passe a mensagem do commit em um ou mais `-m`, sem `$(...)` nem heredoc. Nos textos de `--body` e `-m`, não use crase nem cifrão, porque esses comandos são negados.
+- Há regras de recusa que barram texto comum em qualquer comando. Não use `environ` em nome de arquivo nem de branch ("environment" também conta). Não use `$` e crase em comando nenhum, nem na mensagem de commit. Não ponha no comando caminho com `/proc/`, opção que comece por `--file` ou `--template`, a opção `--body-file`, nem ` -F` ou ` -T ` (maiúsculas, depois de espaço). Peça o mesmo aos subagentes que chamar.
+- Não escreva o vínculo `Closes`, que a automação acrescenta. Isso vale em todas as fases e vence o `pull-request-standard` e o modelo de descrição. Não escreva a linha fixa do agente, que a automação acrescenta.
 - No máximo um pull request por execução. A issue do pull request é a `pr_issue`.
 
 ## Nota de mudança
@@ -51,6 +55,14 @@ Grave a nota de mudança com a ferramenta de escrita no arquivo `.changeset/<nom
 - nota vazia para documentação, CI ou testes.
 
 Nas notas patch e minor, o arquivo começa com uma linha de três hifens, depois a linha `"@felipe-sant/claude-kit": patch` (ou `minor`), depois outra linha de três hifens, uma linha em branco e uma ou duas linhas em português simples, sem caminho de arquivo nem código, que dizem o que mudou para quem usa o time. Na nota vazia, o arquivo tem só as duas linhas de três hifens, uma em seguida da outra, sem nada entre elas. Inclua a nota de mudança no commit pelo caminho e nunca rode `npx changeset`.
+
+## Comando negado
+
+- Um comando negado não quer dizer que o terminal foi negado: em geral, só aquela forma é negada. Refaça na forma permitida, um comando por vez, sem crase, sem `$` (nem `$?`) e sem `git -C`, porque você já está na raiz do repositório. O código de saída já aparece no resultado, e para ler e procurar, use Read, Grep e Glob.
+- Quando a especificação ou o gate mandar `node --test <arquivo>`, use `node scripts/test-failures.js <arquivo>` no lugar.
+- Só pare por falta de terminal depois que um comando da lista permitida, como `git status`, sozinho e sem argumentos extras, também for negado. Nesse caso, cite no motivo quais comandos foram negados, sem caminhos de arquivo.
+- Esta seção vale só para a forma de escrever um comando permitido. Ação proibida nestas instruções, como mesclar, enviar a branch ou buscar a issue de outro jeito, e as demais proibições, não se tenta por outro caminho: se o comando foi negado, não faça a ação.
+- Copie as regras desta seção no pedido a cada ajudante, inclusive o sdd.
 
 ## Quando parar
 
@@ -85,13 +97,13 @@ Os casos são estes:
 - Decisão importante em aberto: use `kind` `blocked`, com `Aguardando Resposta` e, se houver, a etiqueta do outro motivo. Preencha `decision` com o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder.
 - Issue maior do que parecia: vale também para PP que virou P. Use `kind` `resized` com o tamanho real e explique o que encontrou em `reason`. Se for XG, diga em `reason` como dividir a issue em partes.
 - Mudança major pela regra de versão: é bloqueio "Bloqueio: mudança que quebra". Use `kind` `blocked` com essa etiqueta e o tamanho atual, e não crie nota de mudança antes da liberação do dono.
-- Não consegue terminar: comando negado fora da revisão, execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
+- Não consegue terminar: comando negado sem forma permitida fora da revisão (veja "Comando negado"), execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
 - Dúvida pequena: não pare. Siga pelo caminho mais seguro e registre isso em "Observações" do pull request.
 - Retomada: os comentários de bloqueio que você deixou antes aparecem no contexto, feitos por github-actions[bot] ou jerry-the-helper[bot], com as respostas do dono. Bloqueio já comentado e sem a etiqueta está liberado: se nenhuma etiqueta citada nele estiver mais na issue (compare os nomes sem diferenciar maiúsculas de minúsculas), não pare de novo pelo mesmo motivo e leve a resposta do dono em conta. Um motivo diferente ainda faz você parar.
 
 ## Se algo der errado
 
-Se um comando for negado fora da revisão, a execução falhar ou travar, ou você não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`, e o motivo em um único parágrafo, sem caminhos de arquivo nem código. Nesse caso, não grave a descrição do pull request.
+Se um comando for negado fora da revisão e não houver forma permitida de fazer o mesmo, se a execução falhar ou travar, ou se você não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`, e o motivo em um único parágrafo, sem caminhos de arquivo nem código, a não ser o nome dos comandos negados. Nesse caso, não grave a descrição do pull request.
 
 Falha do reviewer ou comando negado durante a revisão não é desistência: não grave resultado de parada por isso, conte na descrição o que houve e grave a descrição. O pull request só sai marcado como sem revisão quando o reviewer não respondeu.
 

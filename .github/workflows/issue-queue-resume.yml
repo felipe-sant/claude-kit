@@ -1,7 +1,7 @@
 name: Issue Queue Resume
 
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
   issues:
     types: [labeled, unlabeled]

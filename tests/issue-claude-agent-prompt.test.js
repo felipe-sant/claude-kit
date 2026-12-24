@@ -28,6 +28,20 @@ const guards = {
   'nunca force': 'nunca use `--force`',
   '.claude só pela fonte': 'Nunca edite o `.claude/` à mão',
   'sync depois da fonte': 'npm run sync',
+  'um arquivo de teste sozinho': 'node scripts/test-failures.js tests/nome.test.js',
+  'ver o teste novo falhar antes do código': 'para ver o teste novo falhar antes de escrever o código',
+  'só as falhas da suíte inteira': '`node scripts/test-failures.js`, sem argumentos',
+  'npm test segue sendo a checagem final': '`npm test` continua sendo a checagem final obrigatória',
+  'os dois comandos vão aos ajudantes': 'Passe os dois comandos aos ajudantes que chamar, inclusive a ordem de ver o teste falhar antes do código',
+  'comando negado não é terminal negado': 'Um comando negado não quer dizer que o terminal foi negado',
+  'refaz o comando na forma permitida': 'um comando por vez, sem crase, sem `$` (nem `$?`) e sem `git -C`',
+  'lê e procura pelas ferramentas': 'para ler e procurar, use Read, Grep e Glob',
+  'node --test da especificação vira o comando de falhas': 'Quando a especificação ou o gate mandar `node --test <arquivo>`, use `node scripts/test-failures.js <arquivo>` no lugar',
+  'só para sem terminal depois de um comando simples negado': 'Só pare por falta de terminal depois que um comando da lista permitida, como `git status`, sozinho e sem argumentos extras, também for negado',
+  'o motivo cita os comandos negados': 'cite no motivo quais comandos foram negados',
+  'as regras de comando negado vão aos ajudantes': 'Copie as regras desta seção no pedido a cada ajudante, inclusive o sdd',
+  'ação proibida não se tenta por outro caminho': 'Ação proibida nestas instruções, como mesclar, enviar a branch ou buscar a issue de outro jeito, e as demais proibições, não se tenta por outro caminho',
+  'refazer vale só para a forma de um comando permitido': 'Esta seção vale só para a forma de escrever um comando permitido',
   'parada: grava o resultado de parada, sem comentar': 'Grave o resultado de parada no arquivo indicado em "Valores desta execução"',
   'parada: o resultado é um JSON com os três tipos': '`kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.',
   'parada: as etiquetas de bloqueio listadas': '`Aguardando Resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`',
@@ -78,7 +92,7 @@ const guards = {
   'arquivo da descrição vem nos valores da execução': 'Arquivo da descrição do pull request',
   'grava a descrição com a ferramenta de escrita': 'Grave a descrição do pull request com a ferramenta de escrita',
   'nunca abre o pull request': 'Nunca abra o pull request: a automação o abre depois',
-  'não escreve o vínculo nem a linha fixa': 'Não escreva o vínculo `Closes` nem a linha fixa do agente, que a automação acrescenta',
+  'não escreve a linha fixa': 'Não escreva a linha fixa do agente, que a automação acrescenta',
   'o motivo da parada em um parágrafo, sem caminho nem código': 'o motivo em um único parágrafo, sem caminhos de arquivo nem código',
   'comenta quando um comando é negado': 'um comando for negado',
   'comenta quando a execução falha ou trava': 'a execução falhar ou travar',
@@ -93,6 +107,22 @@ const guards = {
 for (const [name, phrase] of Object.entries(guards)) {
   test(`as instruções trazem a guarda: ${name}`, () => {
     assert.ok(prompt().includes(phrase), `faltou: ${phrase}`)
+  })
+}
+
+const CLOSING_WARNING = 'Não escreva o vínculo `Closes`, que a automação acrescenta. Isso vale em todas as fases e vence o `pull-request-standard` e o modelo de descrição'
+const DENIED_TEXT_WARNINGS = ['`environ` em nome de arquivo nem de branch', '`$` e crase', '`/proc/`', '`--file`', '`--template`', '`--body-file`', '` -F`', '` -T `']
+
+for (const stage of ['spec', 'build', 'small']) {
+  const stageText = () => `${readInstruction('agent-prompt.md')}\n${flowOf(stage)}`
+
+  test(`a fase ${stage} avisa uma única vez que o vínculo não se escreve, acima do padrão de pull request`, () => {
+    assert.equal(stageText().split(CLOSING_WARNING).length - 1, 1)
+    assert.equal(stageText().match(/Não escreva o vínculo/g).length, 1)
+  })
+
+  test(`a fase ${stage} avisa do texto comum que as regras de recusa barram`, () => {
+    for (const warning of DENIED_TEXT_WARNINGS) assert.ok(stageText().includes(warning), `faltou: ${warning}`)
   })
 }
 
@@ -124,7 +154,7 @@ test('as instruções não ensinam a escrever código com aspas ou negrito', () 
 })
 
 test('as instruções não mandam abrir o pull request nem usar arquivo no gh', () => {
-  assert.doesNotMatch(everyInstruction(), /gh pr create|--body-file/)
+  assert.doesNotMatch(everyInstruction(), /gh pr create|gh [^\n]*--body-file/)
 })
 
 test('as instruções não mandam escrever o vínculo na descrição', () => {

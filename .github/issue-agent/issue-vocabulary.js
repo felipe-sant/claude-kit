@@ -12,6 +12,7 @@ const BLOCK_LABELS = [
 ]
 const SPEC_ONLY_LABEL = 'Spec'
 const SPEC_APPROVED_LABEL = 'Spec Aprovada'
+const SPEC_COMMIT_PATTERN = /<!-- jerry-spec-commit: ([0-9a-f]{40}) -->/
 const SPEC_LABELS = [SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL]
 const REQUIRED_LABELS = [...SIZE_LABELS, ...BLOCK_LABELS, ...SPEC_LABELS]
 const CLASSIFICATION_MARK = 'Tamanho definido pelo agente de issues'
@@ -42,7 +43,7 @@ module.exports = {
   WAITING_LABEL,
   BLOCK_LABELS,
   SPEC_ONLY_LABEL,
-  SPEC_APPROVED_LABEL,
+  SPEC_APPROVED_LABEL, SPEC_COMMIT_PATTERN,
   SPEC_LABELS,
   REQUIRED_LABELS,
   CLASSIFICATION_MARK,

@@ -1,8 +1,11 @@
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
+require('./isolated-env')
 const { readWorkflow, jobBlock, topLevel, REQUIRED_DISALLOWED } = require('./issue-workflow-helpers')
 const path = require('node:path')
 const h = require('./helpers')
+
+after(h.cleanup)
 const { SIZE_LABELS, BLOCK_LABELS } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'issue-vocabulary.js'))
 
 const text = readWorkflow('issue-claude-agent.yml')
@@ -132,6 +135,16 @@ test('as ferramentas liberadas cobrem leitura, edição, subagentes, skills, npm
     assert.ok(allowed.includes(rule), `faltou liberar: ${rule}`)
   }
   assert.ok(!allowed.includes('gh pr create'), 'o agente não pode abrir pull request')
+})
+
+test('o agente roda um arquivo de teste só pelo script de falhas, sem liberar node nem npm com opções livres', () => {
+  const allowed = allowedOf(job('agent'))
+  const rules = allowed.match(/Bash\([^)]*\)/g)
+  assert.deepEqual(rules.filter((rule) => rule.includes('test-failures')), ['Bash(node scripts/test-failures.js:*)'])
+  for (const open of ['Bash(node:*)', 'Bash(node *)', 'Bash(node scripts/:*)', 'Bash(node --test:*)', 'Bash(npm:*)', 'Bash(npm test:*)', 'Bash(npm run:*)']) {
+    assert.ok(!rules.includes(open), `não pode liberar: ${open}`)
+  }
+  assert.ok(!rules.some((rule) => rule.includes('--test')))
 })
 
 test('o agente ganha só a chamada exata do script que grava o guia do Claude', () => {
@@ -639,7 +652,6 @@ test('a retirada da aprovação roda só na fase build, quando nada foi entregue
 
 test('a limpeza apaga a branch com o nome codificado e a barra preservada', () => {
   const fs = require('node:fs')
-  const os = require('node:os')
   const { spawnSync } = require('node:child_process')
   const step = stepOf(job('publish'), 'Limpeza')
   const script = step
@@ -647,7 +659,7 @@ test('a limpeza apaga a branch com o nome codificado e a barra preservada', () =
     .split('\n')
     .map((line) => line.slice(10))
     .join('\n')
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'limpeza-'))
+  const dir = h.tempDir('limpeza')
   const log = path.join(dir, 'apagadas')
   const gh = [
     '#!/bin/sh',
@@ -665,7 +677,6 @@ test('a limpeza apaga a branch com o nome codificado e a barra preservada', () =
   })
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['repos/dono/repo/git/refs/heads/fix/95-a%23b', 'repos/dono/repo/git/refs/heads/fix/95-corre%C3%A7%C3%A3o'])
-  fs.rmSync(dir, { recursive: true })
 })
 
 test('as instruções recebem o caminho do arquivo do aviso de bloqueio em aberto, o mesmo que a publicação lê', () => {

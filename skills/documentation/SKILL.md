@@ -14,6 +14,7 @@ Entrega: documentação clara e fiel ao código, no lugar certo, com um resumo d
 3. Procure a documentação que já existe (README, pasta de documentos) e atualize no lugar dela em vez de criar um arquivo novo. Mantenha o idioma e o tom do projeto.
 4. Escreva para quem vai usar: comece pelo que é e para que serve, depois como usar, com exemplos que funcionam. Rode os comandos dos exemplos antes de escrevê-los.
 5. Atualize também o que ficou errado em outros lugares (listas, links, nomes de comandos).
+6. Em pacote publicado (alguma regra `package-*-standard` instalada em `.claude/rules/`), a documentação traz como instalar, o que é exportado, as dependências de pares e as versões aceitas, o formato entregue, o histórico de mudanças e os avisos do que vai sair: confira e complete o que faltar. Sem essas regras, o passo não vale.
 
 ## Cuidados
 

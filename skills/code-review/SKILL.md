@@ -26,8 +26,9 @@ O nível não dispensa o lint, os testes nem as checagens do projeto.
 3. Se existir uma especificação em `.specs/<branch>.md` ou uma issue ligada, leia as regras e os critérios de aceite. Confira se a mudança cumpre cada um.
 4. Leia os testes: provam o comportamento pedido, incluindo erros e limites? Teste alterado só para passar é achado que bloqueia.
 5. Procure bugs, caminhos sem tratamento, falhas de segurança, efeito em outras partes e desvio dos padrões (código, testes, segurança, commits). Em correção de bug, confira se a causa foi corrigida, e não só o sintoma.
-6. No nível padrão ou profundo, faça a passada de cenários.
-7. Rode o lint e os testes do projeto e registre o resultado.
+6. Em pacote publicado (alguma regra `package-*-standard` instalada em `.claude/rules/`), confira a mudança contra as regras de pacote instaladas: conteúdo publicado, dependências, proteção contra publicação acidental, versionamento, interface pública, tipos e formato de entrega, arquivos de terceiros e publicação. Bloqueiam: mudança que quebra quem usa sem subir o número certo da versão (com ferramenta de notas, sem a nota do tipo certo) ou sem aviso de obsoleto, ferramenta de desenvolvimento como dependência do consumidor, arquivo de terceiro sem licença, configuração interna ou segredo indo para o pacote e segredo de publicação no repositório; o resto segue a gravidade do achado. Sem essas regras, não as exija nem bloqueie por elas.
+7. No nível padrão ou profundo, faça a passada de cenários.
+8. Rode o lint e os testes do projeto e registre o resultado.
 
 ## Passada de cenários
 

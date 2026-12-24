@@ -1,8 +1,10 @@
-const { test, afterEach } = require('node:test')
+const { test, after, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
+
+after(h.cleanup)
 
 const { publishClassification } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-classification.js'))
 const { retryPolicy } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'fetch-with-retry.js'))

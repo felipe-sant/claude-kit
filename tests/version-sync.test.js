@@ -64,6 +64,7 @@ test('o .claude depois do sync:version é igual ao de uma sincronização em pas
   const result = spawnSync('npm', ['run', 'sync:version'], { cwd: repo, encoding: 'utf8', env: cleanEnv() })
   assert.equal(result.status, 0, result.stdout + result.stderr)
   const fresh = h.tempDir('fresh')
+  h.write(path.join(fresh, 'package.json'), h.read(repo, 'package.json'))
   const synced = h.run(repo, fresh, '--profile', 'tooling')
   assert.equal(synced.status, 0, synced.output)
   assert.deepEqual(generatedFiles(repo), generatedFiles(fresh))
@@ -86,4 +87,12 @@ test('o commit da versão nova com o .claude regenerado é aceito pelo hook', ()
   git(repo, 'add', '-A')
   const result = git(repo, 'commit', '-m', 'Chore :see_no_evil: Atualiza versão e CHANGELOG')
   assert.equal(result.status, 0, result.output)
+})
+
+test('o registro apagado e refeito na preparação da versão volta a ter o tipo pacote publicado', () => {
+  const repo = makeRepoWithNewVersion()
+  const result = spawnSync('npm', ['run', 'sync:version'], { cwd: repo, encoding: 'utf8', env: cleanEnv() })
+
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(JSON.parse(h.read(repo, '.claude/claude-kit.lock.json')).options.type, 'package')
 })

@@ -13,7 +13,8 @@ const {
   FAILURE_MARK,
   RESOLVED_MARK,
   PULL_REQUEST_LINE,
-  ANNOUNCE_JOB_PATTERN
+  ANNOUNCE_JOB_PATTERN,
+  SPEC_COMMIT_PATTERN
 } = require('./issue-vocabulary')
 
 const MAX_CLASSIFY = 10
@@ -243,10 +244,11 @@ function isJerryPull(pull) {
 }
 
 function isWaitingOwner(pull, issues) {
-  if (!pull.labels.includes(SPEC_ONLY_LABEL)) return true
   const number = Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
   const issue = issues.find((candidate) => candidate.number === number)
-  if (!issue || !isApproved(issue)) return true
+  if (!issue || !isApproved(issue) || sizeLabelsOf(issue).length > 1) return true
+  if (sizeOf(issue) === LARGE_SIZE) return false
+  if (!pull.labels.includes(SPEC_ONLY_LABEL)) return true
   return sizeOf(issue) === MEDIUM_SIZE && blocksOf(issue).length > 0
 }
 
@@ -364,7 +366,7 @@ const ISSUES_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
         authorAssociation
         assignees(first: 1) { totalCount }
         labels(first: 50) { nodes { name } }
-        closedByPullRequestsReferences(first: 1, includeClosedPrs: true) { totalCount }
+        closedByPullRequestsReferences(first: 10, includeClosedPrs: true) { totalCount nodes { merged isCrossRepository headRefName body labels(first: 20) { nodes { name } } } }
         comments(last: ${PAGE_SIZE}) { nodes { body updatedAt author { login resourcePath } } }
       }
     }
@@ -376,6 +378,23 @@ function normalizeAuthor(author) {
   return author.resourcePath.startsWith(BOT_PATH_PREFIX) ? `${author.login}[bot]` : author.login
 }
 
+function isUnmergedSpecLink(pull, issueNumber) {
+  const branch = pull.headRefName.match(SPEC_BRANCH_PATTERN)
+  return (
+    !pull.merged &&
+    !pull.isCrossRepository &&
+    branch !== null &&
+    Number(branch[1]) === issueNumber &&
+    pull.labels.nodes.some((label) => label.name === SPEC_ONLY_LABEL) &&
+    SPEC_COMMIT_PATTERN.test(pull.body || '')
+  )
+}
+
+function countBlockingLinks(node) {
+  const { totalCount, nodes } = node.closedByPullRequestsReferences
+  return totalCount - nodes.filter((pull) => isUnmergedSpecLink(pull, node.number)).length
+}
+
 function normalizeIssue(node) {
   return {
     number: node.number,
@@ -384,7 +403,7 @@ function normalizeIssue(node) {
     authorAssociation: node.authorAssociation,
     assignees: Array.from({ length: node.assignees.totalCount }, () => 'assignee'),
     labels: node.labels.nodes.map((label) => label.name),
-    linkedPullRequests: node.closedByPullRequestsReferences.totalCount,
+    linkedPullRequests: countBlockingLinks(node),
     body: node.body || '',
     comments: node.comments.nodes.map((comment) => ({ author: normalizeAuthor(comment.author), body: comment.body, updatedAt: comment.updatedAt }))
   }
@@ -570,12 +589,14 @@ module.exports = {
   parseMode,
   normalizeAuthor,
   normalizeIssue,
+  ISSUES_QUERY,
   fetchIssues,
   request,
   fetchAllPages,
   normalizePull,
   specPullsOf,
   specPullsFor,
+  sizeOf,
   isBuildReady,
   runSelection,
   assertRequiredLabels,
