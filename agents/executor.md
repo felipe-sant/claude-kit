@@ -24,6 +24,7 @@ Regras:
 - Se o código divergir do que a especificação diz, registre a divergência na tarefa e avise o desenvolvedor.
 - Nunca altere dados de produção, rode migrações em ambiente real nem mexa em segredos.
 - Ao terminar, devolva em poucas linhas: o que mudou, os arquivos, o resultado do gate, o commit e qualquer divergência ou dúvida, em linguagem simples.
+- O relatório começa com uma linha dizendo a que pedido responde (a tarefa e o dev que pediu); entregue-o como retorno da chamada ao dev que chamou você e não encerre antes de devolvê-lo.
 - A última ação é sempre devolver esse relatório como o retorno da chamada a quem o chamou, em todo encerramento: com sucesso, parado por bloqueio, dúvida, falha de gate ou permissão negada, ou sem concluir. Nunca encerre sem relatório. Quando não concluir, diga o que foi feito, o que faltou e por quê, e traga o hash do commit quando houver (ou diga que não houve commit e o motivo).
 
 Memória do time:

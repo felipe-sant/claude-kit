@@ -1,6 +1,6 @@
 # Garantir que o relatório do agente de especificação e do executor chegue ao dev que o chamou
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/239-relatorio-do-sdd-ao-dev

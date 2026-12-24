@@ -235,6 +235,31 @@ test('os devs esperam o relatório do sdd antes de chamar outro e o sdd relê a 
   }
 })
 
+test('os devs esperam o relatório do ajudante, pedem de novo e reconhecem o atrasado', () => {
+  for (const name of [...devs, 'dev-doc']) {
+    const ajudantes = name === 'dev-doc' ? '`sdd`' : '`sdd` ou o `executor`'
+    const text = body(name)
+    assert.ok(text.includes(`Depois de chamar o ${ajudantes}, espere o relatório dele antes de encerrar a sua vez: não encerre enquanto o ajudante ainda trabalha.`), `${name} espera o relatório`)
+    assert.ok(text.includes('Se o relatório não vier, peça-o de novo ao mesmo agente (SendMessage) antes de encerrar, em vez de seguir sem ele.'), `${name} pede de novo`)
+    assert.ok(text.includes(`Ao chamar o ${ajudantes}, peça que o relatório comece com uma linha dizendo a que pedido responde.`), `${name} pede a linha de identificação`)
+    assert.ok(text.includes('Relatório cuja primeira linha aponta um pedido anterior é atrasado: use-o como resultado daquele pedido, nunca como pedido novo nem como resposta ao pedido atual.'), `${name} reconhece o atrasado`)
+  }
+})
+
+test('o sdd só desiste do chamador depois de tentar entregar e manda à orchestrator a cópia completa como último recurso', () => {
+  const sdd = body('sdd')
+  assert.match(sdd, /Só considere que quem chamou você encerrou depois de tentar entregar o relatório a ele: primeiro como retorno da chamada e, se não chegar, com o SendMessage ao próprio chamador\./)
+  assert.match(sdd, /Mandar o relatório à orchestrator \(`main`\) é o último recurso, só quando a entrega ao chamador falhou, e leva a cópia completa do relatório com o nome de quem chamou, nunca só o aviso de que ele encerrou\./)
+  assert.match(sdd, /Se a entrega ao chamador falhou porque ele já encerrou a vez dele, entregue o relatório uma única vez e pare: não reenvie o mesmo aviso nem repita o relatório\./)
+})
+
+test('o relatório do sdd e do executor começa dizendo a que pedido responde', () => {
+  assert.match(body('sdd'), /O relatório começa com uma linha dizendo a que pedido responde \(a tarefa e quem pediu\)\./)
+  const executor = body('executor')
+  assert.match(executor, /O relatório começa com uma linha dizendo a que pedido responde \(a tarefa e o dev que pediu\)/)
+  assert.match(executor, /entregue-o como retorno da chamada ao dev que chamou você e não encerre antes de devolvê-lo/)
+})
+
 test('o README documenta a permissão de commit, a coautoria por repositório e o .env', () => {
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8')
 
