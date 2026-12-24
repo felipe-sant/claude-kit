@@ -1,6 +1,6 @@
 # Skills de backend: domínio com banco, migração, logs e erros, containers e auditoria de segurança
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/222-skills-backend
@@ -90,7 +90,7 @@ Comum a T1 até T5:
 - Depende de: nada
 - Atende: RN-01 a RN-05, RN-07; CA-01 a CA-05, CA-07, CA-12
 - Pronto quando: a skill é instalada só nas três stacks, cobre a sua linha da tabela e o gate passa.
-- Status: feita (commit 5abb64e; vermelho antes: 14 falhas de 99, entre elas instalação por stack e conteúdo da skill; depois, npm test com 982 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit 5abb64e; vermelho antes: 14 falhas de 99, entre elas instalação por stack e conteúdo da skill; depois, npm test com 982 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; ajustes da revisão em 8f8016b e ce26f97; aprovada pelo reviewer, sem achado em aberto)
 
 ### T2: Skill de containers
 
@@ -98,7 +98,7 @@ Comum a T1 até T5:
 - Depende de: T1 (commit)
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-05, CA-09, CA-12
 - Pronto quando: a skill cobre a sua linha da tabela e o gate passa.
-- Status: feita (commit 71c8ed5; vermelho antes: 14 falhas de 104, entre elas instalação por stack e conteúdo da skill; depois, npm test com 982 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit 71c8ed5; vermelho antes: 14 falhas de 104, entre elas instalação por stack e conteúdo da skill; depois, npm test com 982 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; ajuste da revisão em fa656b5; aprovada pelo reviewer, sem achado em aberto)
 
 ### T3: Skill de domínio com banco
 
@@ -107,7 +107,7 @@ Comum a T1 até T5:
 - Depende de: T2 (commit) e pull request #238 mesclado
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-06, CA-12
 - Pronto quando: as etapas estão na ordem da tabela, a `nestjs-module` aponta para a skill nova e o gate passa.
-- Status: feita (commit 508683f; vermelho antes: 16 falhas de 111; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit 508683f; vermelho antes: 16 falhas de 111; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; aprovada pelo reviewer, sem achado em aberto)
 
 ### T4: Skill de revisão de logs e erros
 
@@ -115,7 +115,7 @@ Comum a T1 até T5:
 - Depende de: T3 (commit)
 - Atende: RN-01 a RN-04, RN-07; CA-01 a CA-05, CA-08, CA-12
 - Pronto quando: cada item da lista tem como provar por teste e o gate passa.
-- Status: feita (commit ae7ec4c; vermelho antes: 14 falhas de 116; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit ae7ec4c; vermelho antes: 14 falhas de 116; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; aprovada pelo reviewer, sem achado em aberto)
 
 ### T5: Skill de auditoria de segurança
 
@@ -123,7 +123,7 @@ Comum a T1 até T5:
 - Depende de: T4 (commit)
 - Atende: RN-01 a RN-04, RN-06, RN-07; CA-01 a CA-03, CA-05, CA-10 a CA-12
 - Pronto quando: as seis áreas, a verificação e o formato do achado estão na skill e o gate passa.
-- Status: feita (commit d7a887f; vermelho antes: 14 falhas de 121; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit d7a887f; vermelho antes: 14 falhas de 121; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; aprovada pelo reviewer, sem achado em aberto)
 
 ### T6: README e guia do repositório [P]
 
@@ -137,7 +137,7 @@ Comum a T1 até T5:
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (commit c474638; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit c474638; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; aprovada pelo reviewer, sem achado em aberto)
 
 ### T7: Nota de mudança [P]
 
@@ -151,7 +151,7 @@ Comum a T1 até T5:
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (commit 27cb5e4; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck)
+- Status: feita (commit 27cb5e4; ao fim da entrega, npm test com 999 passando e 0 falhando, lint ok, check sem aviso e sync sem mudança; projeto sem typecheck; aprovada pelo reviewer, sem achado em aberto)
 
 ## Dúvidas
 
