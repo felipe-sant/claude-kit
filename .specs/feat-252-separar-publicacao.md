@@ -132,7 +132,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração, com repositório git temporário. Falha primeiro: "com uma branch nova da issue o pacote traz a branch e a descrição".
 - Gate: `node --test tests/issue-claude-agent-package-work.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (9371775). Falhou antes: "com uma branch nova da issue o pacote traz a branch e a descrição", por módulo inexistente. Gate final da fase, em d21d66c, relatado pelo dev: lint ok, `npm test` com 1044 testes sem falhas, `ai-sync --check` ok e `actionlint` limpo. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T2: Validar o pacote, enviar a branch e abrir o pull request
 
@@ -152,7 +152,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração, com repositório de destino local e API simulada. Falha primeiro: "sem descrição gravada, a branch não é enviada". Testes que mudam por RN-07: os do "fluxo principal" e os dois do "token do dono", que hoje supõem a branch já enviada.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (8949349). 18 falhas antes, como "sem descrição gravada, a branch não é enviada". Gate final da fase, em d21d66c, relatado pelo dev: lint ok, `npm test` com 1044 testes sem falhas, `ai-sync --check` ok e `actionlint` limpo. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T3: Separar as etapas na automação
 
@@ -175,7 +175,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário sobre o texto da automação. Falha primeiro: "a etapa de publicação depende do agente e roda mesmo quando ele falha". Testes que mudam por RN-01, RN-08 e RN-09: permissões exatas; os que procuram na etapa do agente os passos movidos; a quantidade de definições da pasta do contexto; a chamada do script de abertura, se os argumentos mudarem; e a leitura da conferência final em `issue-final-check-refs.test.js`.
 - Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-final-check-refs.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (137d6fa). Falhou antes: "a etapa de publicação depende do agente e roda mesmo quando ele falha", porque a etapa não existia. Gate final da fase, em d21d66c, relatado pelo dev: lint ok, `npm test` com 1044 testes sem falhas, `ai-sync --check` ok e `actionlint` limpo. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T4: Tirar do agente o envio da branch
 
@@ -189,7 +189,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário. Falha primeiro: "o agente não tem permissão de enviar branch". Testes que mudam por RN-07: a lista de subcomandos do git e o que exige a frase "Antes de enviar a branch, rode".
 - Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-claude-agent-prompt.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (d101fad). Falharam antes: "o agente não tem permissão de enviar branch" e 3 testes das instruções. Gate final da fase, em d21d66c, relatado pelo dev: lint ok, `npm test` com 1044 testes sem falhas, `ai-sync --check` ok e `actionlint` limpo. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T5: Atualizar o guia do repositório e criar a nota de mudança
 
@@ -203,7 +203,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: nenhum, só texto.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (d21d66c). Só texto, sem teste próprio. Gate final da fase, em d21d66c, relatado pelo dev: lint ok, `npm test` com 1044 testes sem falhas, `ai-sync --check` ok e `actionlint` limpo. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T6: Validar o nome da branch por inteiro
 
