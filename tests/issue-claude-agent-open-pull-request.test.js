@@ -910,14 +910,15 @@ test('se o título e a descrição não atualizam, a etiqueta e o rascunho ficam
   assert.equal(result.calls.filter((call) => call.url.endsWith('/graphql')).length, 0)
   assert.match(result.output, /delivered=yes/)
   assert.match(result.output, /release_approval=yes/)
-  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação.*pronto/)
+  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação/)
 })
 
 test('a retomada recusa quando o tamanho foi trocado durante o trabalho, sem enviar nada', async () => {
   const context = continuationPackage()
   const before = remoteHead(context)
   const result = await publish(context, { labels: ['Size: G', 'especificação aprovada'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
-  assert.match(result.outcome.message, /deixou de ser M/)
+  assert.match(result.outcome.message, /virou Size: G: a tarefa segue com o time/)
+  assert.match(result.output, /resume_end=team/)
   assert.equal(remoteHead(context), before)
   assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
 })
@@ -1334,11 +1335,110 @@ test('na retomada recusada por mexer nas automações, a issue recebe o bloqueio
   assert.match(comment, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
 })
 
-test('com o texto não atualizado e bloqueio em aberto, o aviso só manda marcar como pronto depois de resolver o bloqueio', async () => {
+
+const { buildEndMessage } = require(path.join(h2.repoRoot, '.github', 'issue-agent', 'progress-comment.js'))
+
+const outputValue = (result, name) => (result.output.match(new RegExp(`^${name}=(.*)$`, 'm')) || [])[1]
+
+const publishedSpec = (context, overrides = {}) => specPullRequest({ body: `<!-- jerry-spec-commit: ${context.published} -->`, ...overrides })
+
+async function resumeWith(context, { pull, respond = buildResponder(), labels = APPROVED_LABELS } = {}) {
+  return publish(context, { labels, stage: 'build', openPulls: pull === null ? [] : [pull || publishedSpec(context)], respond, extraEnv: BUILD_ENV })
+}
+
+function endMessage(result, report) {
+  return buildEndMessage({
+    stage: 'build',
+    agentOutcome: 'success',
+    openOutcome: 'success',
+    pullRequestUrl: outputValue(result, 'pull_request_url'),
+    pullRequestDraft: outputValue(result, 'pull_request_draft') !== 'false',
+    riskReasons: outputValue(result, 'risk_reasons'),
+    notes: outputValue(result, 'notes'),
+    approval: 'released',
+    runUrl: 'https://github.com/dono/repo/actions/runs/42',
+    denied: [],
+    ...report
+  })
+}
+
+const blocker = (context) => require('node:fs').writeFileSync(path.join(context.packageDir, 'review-blocked.md'), '')
+
+for (const [name, options, expected] of [
+  ['bloqueio em aberto', { prepare: blocker }, /Ficam em aberto: há bloqueio em aberto na revisão\./],
+  ['mudança de risco', { work: { 'bin/ai-sync.js': 'x\n' } }, /Ficam em aberto: há mudança de risco \(.+\)\./],
+  ['falta de revisão', { report: '{"reviewed":false,"validated":true}' }, /Ficam em aberto: a revisão automática não foi confirmada\./],
+  ['falta de validação', { report: '{"reviewed":true,"validated":false}' }, /Ficam em aberto: a validação do qa não foi confirmada\./],
+  ['especificação alterada', { ownerEdit: '# Outra\n' }, /Ficam em aberto: a especificação mudou depois de publicada para aprovação\./],
+  ['especificação não conferida', { pull: specPullRequest() }, /Ficam em aberto: não foi possível conferir se a especificação mudou/]
+]) {
+  test(`com o texto não atualizado e ${name}, o comentário diz o que falta e não manda marcar como pronto`, async () => {
+    const context = continuationPackage(options)
+    if (options.prepare) options.prepare(context)
+    const result = await resumeWith(context, { pull: options.pull, respond: buildResponder({ patch: 422 }) })
+    const message = endMessage(result, JSON.parse(options.report || '{"reviewed":true,"validated":true}'))
+    assert.match(message, expected)
+    assert.match(message, /Não marque como pronto antes de resolver\./)
+    assert.doesNotMatch(message, /marque como pronto\.(?! antes)|Depois, marque como pronto/)
+  })
+}
+
+test('com o texto não atualizado e nada em aberto, o comentário manda marcar como pronto e não cita pendência', async () => {
   const context = continuationPackage()
-  require('node:fs').writeFileSync(path.join(context.packageDir, 'review-blocked.md'), '')
-  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ patch: 422 }), extraEnv: BUILD_ENV })
-  assert.match(result.output, /Há bloqueio em aberto na revisão/)
-  assert.match(result.output, /só marque como pronto depois de resolver o bloqueio/)
-  assert.doesNotMatch(result.output, /e marque como pronto\./)
+  const result = await resumeWith(context, { respond: buildResponder({ patch: 422 }) })
+  const message = endMessage(result, { reviewed: true, validated: true })
+  assert.match(message, /Depois, marque como pronto\./)
+  assert.doesNotMatch(message, /Ficam em aberto/)
+})
+
+for (const patch of [200, 422]) {
+  test(`com o pull request já marcado como pronto e bloqueio, o comentário não o chama de rascunho (texto ${patch})`, async () => {
+    const context = continuationPackage({ work: { 'bin/ai-sync.js': 'x\n' } })
+    blocker(context)
+    const result = await resumeWith(context, { pull: publishedSpec(context, { draft: false }), respond: buildResponder({ patch }) })
+    const message = endMessage(result, { reviewed: true, validated: true })
+    assert.doesNotMatch(message, /continua rascunho|marque como pronto/)
+    assert.match(message, /já não é rascunho/)
+    assert.match(message, /[Nn]ão (o )?mescle antes de resolver/)
+    assert.equal(result.calls.filter((call) => call.url.endsWith('/graphql')).length, 0)
+  })
+}
+
+test('com o pull request já pronto e sem validação, o comentário diz que ele não é rascunho', async () => {
+  const context = continuationPackage({ report: '{"reviewed":true,"validated":false}' })
+  const result = await resumeWith(context, { pull: publishedSpec(context, { draft: false }) })
+  const message = endMessage(result, { reviewed: true, validated: false })
+  assert.match(message, /já não é rascunho, mas a revisão ou a validação não foi confirmada/)
+  assert.doesNotMatch(message, /continua rascunho/)
+})
+
+for (const [draft, expected] of [[true, 'draft'], [false, 'ready']]) {
+  test(`a retomada informa o estado ${expected} do pull request da especificação, também na recusa e na parada`, async () => {
+    const context = continuationPackage()
+    const pull = publishedSpec(context, { draft })
+    const refused = await resumeWith(context, { pull, labels: ['Size: M'] })
+    assert.equal(outputValue(refused, 'spec_pull_state'), expected)
+    require('node:fs').writeFileSync(path.join(context.packageDir, 'agent-result.json'), '{}')
+    const stoppedRun = await resumeWith(context, { pull })
+    assert.equal(stoppedRun.outcome, null)
+    assert.equal(outputValue(stoppedRun, 'spec_pull_state'), expected)
+    assert.equal(stoppedRun.calls.filter((call) => call.method !== 'GET').length, 0)
+  })
+}
+
+test('sem um único pull request de especificação, a retomada não informa estado e essa recusa vem antes da de etiqueta', async () => {
+  const context = continuationPackage()
+  const result = await resumeWith(context, { pull: null, labels: ['Size: M', 'Bloqueio: decisão do dono'] })
+  assert.match(result.outcome.message, /não tem um único pull request de especificação/)
+  assert.equal(outputValue(result, 'spec_pull_state'), undefined)
+})
+
+test('com a branch apagada, a retomada diz que não há o que retomar, sem mandar repor a aprovação', async () => {
+  const context = continuationPackage()
+  repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`)
+  const result = await resumeWith(context)
+  assert.match(result.outcome.message, /não há o que retomar\. Para recomeçar, feche o pull request de especificação/)
+  assert.doesNotMatch(result.outcome.message, /especificação aprovada/)
+  assert.equal(outputValue(result, 'resume_end'), 'gone')
+  assert.equal(outputValue(result, 'spec_pull_state'), '')
 })

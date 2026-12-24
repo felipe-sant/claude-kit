@@ -103,6 +103,7 @@ jobs:
       branches: ${{ steps.before.outputs.branches }}
       outcome: ${{ steps.claude.outcome }}
       merge_failure: ${{ steps.merge.outputs.merge_failure }}
+      resume_end: ${{ steps.merge.outputs.resume_end }}
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
       STAGE: ${{ needs.select.outputs.stage }}
@@ -184,6 +185,13 @@ jobs:
           if ! refusal=$(node -e 'const { specBranchProblem } = require(process.env.AUTOMATION_DIR + "/open-pull-request.js"); const problem = specBranchProblem(process.env.SPEC_BRANCH, Number(process.env.PR_ISSUE)); if (problem) { console.log(problem); process.exit(1) }'); then
             refusal=${refusal:-Não foi possível conferir o nome da branch da especificação.}
             echo "merge_failure=$refusal" >> "$GITHUB_OUTPUT"
+            echo "::error::$refusal"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/remotes/origin/$SPEC_BRANCH" > /dev/null; then
+            refusal="A branch $SPEC_BRANCH não existe mais no GitHub: não há o que retomar. Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, e rode o agente de issues nesta issue de novo, para ele escrever outra especificação."
+            echo "merge_failure=$refusal" >> "$GITHUB_OUTPUT"
+            echo "resume_end=gone" >> "$GITHUB_OUTPUT"
             echo "::error::$refusal"
             exit 1
           fi
@@ -353,6 +361,7 @@ jobs:
           ISSUE_COMMENT_TOKEN: ${{ steps.issues-token.outputs.token }}
           CHECK_DIR: ${{ runner.temp }}/issue-check
           PACKAGE_DIR: ${{ runner.temp }}/issue-publish
+          SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state }}
           RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/issue-agent/publish-agent-result.js "$PACKAGE_DIR/agent-result.json" "$PR_ISSUE"
       - name: Conferência final
@@ -454,4 +463,6 @@ jobs:
           DELIVERY_NOTES: ${{ steps.open.outputs.notes }}
           MERGE_FAILURE: ${{ needs.agent.outputs.merge_failure }}
           APPROVAL_RELEASE: ${{ steps.release.outputs.approval }}
+          SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state }}
+          RESUME_END: ${{ steps.open.outputs.resume_end || needs.agent.outputs.resume_end }}
         run: node .github/issue-agent/progress-comment.js end

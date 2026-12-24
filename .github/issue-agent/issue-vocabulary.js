@@ -20,6 +20,10 @@ const FAILURE_MARK = '<!-- issue-agent-falha -->'
 const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
 const WORKFLOW_REFUSED_FILE = 'workflow-refused'
 const AGENT_COMMENT_FILE = 'agent-comment.json'
+const SPEC_PULL_SENTENCES = {
+  draft: 'O pull request da especificação continua aberto, em rascunho.',
+  ready: 'O pull request da especificação continua aberto e já não é rascunho.'
+}
 const PACKAGE_RECOVERY = 'O trabalho está guardado no artefato pacote-do-agente desta execução por 7 dias. Para recuperar, baixe o artefato na página da execução e traga a branch do arquivo work.bundle com git fetch.'
 
 module.exports = {
@@ -38,5 +42,6 @@ module.exports = {
   RESOLVED_MARK,
   WORKFLOW_REFUSED_FILE,
   AGENT_COMMENT_FILE,
+  SPEC_PULL_SENTENCES,
   PACKAGE_RECOVERY
 }

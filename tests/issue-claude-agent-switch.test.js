@@ -84,3 +84,19 @@ test('a recusa do nome da branch deixa o motivo gravado para o comentário da is
     assert.match(context.output(), /^merge_failure=A branch da especificação não segue o padrão da issue 95/m, specBranch)
   }
 })
+
+test('com a branch da especificação apagada, a execução para e diz que não há o que retomar', () => {
+  const context = scenario({ specBranch: 'feat/95-sumiu' })
+  assert.notEqual(context.result.status, 0)
+  assert.match(context.output(), /merge_failure=A branch feat\/95-sumiu não existe mais no GitHub: não há o que retomar/)
+  assert.match(context.output(), /resume_end=gone/)
+})
+
+test('a publicação recebe o estado do pull request e o motivo do fim da retomada', () => {
+  const workflow = readWorkflow('issue-claude-agent.yml')
+  const publish = jobBlock(workflow, 'publish')
+  const stepBlock = (name) => publish.slice(publish.indexOf(`- name: ${name}`)).split('\n      - ')[0]
+  for (const name of ['Resultado do agente', 'Fim do acompanhamento']) assert.ok(stepBlock(name).includes('SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state }}'), name)
+  assert.ok(stepBlock('Fim do acompanhamento').includes('RESUME_END: ${{ steps.open.outputs.resume_end || needs.agent.outputs.resume_end }}'))
+  assert.ok(jobBlock(workflow, 'agent').includes('resume_end: ${{ steps.merge.outputs.resume_end }}'))
+})

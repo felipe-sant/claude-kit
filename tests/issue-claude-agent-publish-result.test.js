@@ -471,7 +471,7 @@ test('na G, a frase de retomada promete só a especificação', async () => {
 function refusalComment(stage) {
   const checkDir = h.tempDir('recusa-fase')
   h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
-  const { result, body } = runScriptMain('publish-agent-result.js', [path.join(checkDir, 'sem-resultado.json'), String(ISSUE)], { CHECK_DIR: checkDir, STAGE: stage }, ['Size: M'])
+  const { result, body } = runScriptMain('publish-agent-result.js', [path.join(checkDir, 'sem-resultado.json'), String(ISSUE)], { CHECK_DIR: checkDir, STAGE: stage, SPEC_PULL_STATE: stage === 'build' ? 'draft' : '' }, ['Size: M'])
   assert.equal(result.status, 0, result.stdout + result.stderr)
   return body
 }
@@ -490,4 +490,13 @@ test('fora da retomada, a recusa por automação continua dizendo que o pull req
   const body = refusalComment('small')
   assert.match(body, /o pull request não foi aberto/)
   assert.doesNotMatch(body, /especificação/)
+})
+
+test('na recusa por automação sem pull request de especificação encontrado, o comentário não diz que ele continua aberto', () => {
+  const checkDir = h.tempDir('recusa-sem-pr')
+  h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
+  const { result, body } = runScriptMain('publish-agent-result.js', [path.join(checkDir, 'sem-resultado.json'), String(ISSUE)], { CHECK_DIR: checkDir, STAGE: 'build' }, ['Size: M'])
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(body, /o código não foi publicado/)
+  assert.doesNotMatch(body, /continua aberto/)
 })

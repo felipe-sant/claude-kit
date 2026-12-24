@@ -501,7 +501,7 @@ test('lê do pacote o que há guardado e se a decisão do resultado é legível'
   assert.equal(readPackageFacts(dir).stopResult.hasDecision, true)
 })
 
-const notDelivered = (stage) => buildEndMessage({ ...base, stage, pullRequestUrl: '', agentOutcome: 'success', openOutcome: 'failure', savedWork: true, approval: stage === 'build' ? 'released' : '', failureReason: 'A branch mudou enquanto o agente trabalhava.' })
+const notDelivered = (stage) => buildEndMessage({ ...base, stage, pullRequestUrl: '', agentOutcome: 'success', openOutcome: 'failure', savedWork: true, approval: stage === 'build' ? 'released' : '', specPullState: stage === 'build' ? 'draft' : '', failureReason: 'A branch mudou enquanto o agente trabalhava.' })
 
 test('na retomada recusada, o comentário diz que o pull request da especificação continua aberto, que o código não foi publicado e o que fazer', () => {
   const message = notDelivered('build')

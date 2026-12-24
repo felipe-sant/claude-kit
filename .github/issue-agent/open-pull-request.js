@@ -38,12 +38,15 @@ const STAGES = ['small', 'spec', 'build']
 const SPEC_STAGE = 'spec'
 const BUILD_STAGE = 'build'
 const BUILD_SIZE_LABEL = 'Size: M'
+const TEAM_SIZE_LABELS = ['Size: G', 'Size: XG']
 const UNVALIDATED_TITLE_SUFFIX = ' (sem validação)'
 const UNVALIDATED_WARNING = '> **Sem validação:** a automação não confirmou que o qa foi chamado nesta execução. Valide com mais atenção.'
 const RESUMED_NOTE_PULL_REQUEST_READY = 'Falta marcar o pull request como pronto para revisão.'
 const RESUMED_NOTE_CHECKS = 'A branch foi enviada pela automação do GitHub: abra o pull request e escolha "Approve workflows to run" para rodar as checagens.'
 const RESUMED_NOTE_DRAFT = 'Ele continua rascunho porque a revisão ou a validação não foi confirmada.'
 const RESUMED_NOTE_BLOCKED = 'Ele continua rascunho porque há bloqueio em aberto na revisão: veja "Como foi verificado" no pull request.'
+const RESUMED_NOTE_BLOCKED_READY = 'Há bloqueio em aberto na revisão e o pull request já não é rascunho: não o mescle antes de resolver.'
+const RESUMED_NOTE_UNCONFIRMED_READY = 'O pull request já não é rascunho, mas a revisão ou a validação não foi confirmada.'
 const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request: tire-a à mão.`
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
@@ -458,7 +461,13 @@ function readBuildBranch(listed, branch) {
   if (listed.length !== 1 || listed[0] !== branch) throw new Refusal(`O pacote não traz só a branch da especificação ${branch}: o pull request não foi atualizado.`)
 }
 
+function teamSizeOf(labels) {
+  return TEAM_SIZE_LABELS.find((label) => labels.includes(label))
+}
+
 function buildRefusal(labels) {
+  const teamSize = teamSizeOf(labels)
+  if (teamSize) return `A issue virou ${teamSize}: a tarefa segue com o time. O pull request não foi atualizado.`
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi atualizado.'
   if (!labels.includes(BUILD_SIZE_LABEL)) return 'A issue deixou de ser M: o pull request não foi atualizado.'
   if (!labels.includes(SPEC_APPROVED_LABEL)) return `A issue perdeu a etiqueta "${SPEC_APPROVED_LABEL}": o pull request não foi atualizado.`
@@ -474,7 +483,11 @@ function singleSpecPull(branch, pulls, number) {
 function readRemoteHead(token, branch) {
   const result = runGit(['ls-remote', 'origin', `refs/heads/${branch}`], pushEnvironment(token))
   const head = (result.stdout || '').split('\t')[0].trim()
-  if (result.status !== 0 || head === '') throw new Refusal(`A branch ${branch} não existe mais no GitHub: o pull request não foi atualizado.`)
+  if (result.status !== 0) throw new Refusal(`Não foi possível consultar a branch ${branch} no GitHub: o pull request não foi atualizado.`, result.stderr.trim())
+  if (head === '') {
+    recordOutputs(process.env.GITHUB_OUTPUT, { spec_pull_state: '', resume_end: 'gone' })
+    throw new Refusal(`A branch ${branch} não existe mais no GitHub: não há o que retomar. Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`)
+  }
   return head
 }
 
@@ -492,6 +505,23 @@ function wasValidated(packageDir) {
 
 function resumedTitle(branch, issueNumber, issueTitle, reviewed, validated, risks) {
   return `${buildPullRequestTitle(buildTitle(branch, issueNumber, issueTitle), reviewed, risks)}${validated ? '' : UNVALIDATED_TITLE_SUFFIX}`
+}
+
+async function findSpecPull(token, repository, branch) {
+  const approvedHead = readRemoteHead(token, branch)
+  const owner = repository.split('/')[0]
+  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
+  const specPull = singleSpecPull(branch, openPulls, Number(process.env.SPEC_PULL))
+  recordOutputs(process.env.GITHUB_OUTPUT, { spec_pull_state: specPull.draft === false ? 'ready' : 'draft' })
+  return { approvedHead, specPull }
+}
+
+async function reportSpecPullState(token, repository, issueNumber) {
+  try {
+    await findSpecPull(token, repository, specBranchFromEnv(issueNumber))
+  } catch (error) {
+    console.log(`::warning::${error.message}`)
+  }
 }
 
 function specApprovalWarning(publishedBody, approvedHead, branch) {
@@ -518,18 +548,31 @@ async function attempt(notes, note, action) {
   }
 }
 
-function staleTextNote(issueNumber, blocked) {
-  const nextStep = `Atualize o texto à mão, com "Closes #${issueNumber}", tire a etiqueta "${SPEC_ONLY_LABEL}"`
-  const ready = blocked ? `${nextStep}. Há bloqueio em aberto na revisão: só marque como pronto depois de resolver o bloqueio.` : `${nextStep} e marque como pronto.`
-  return `O código foi enviado, mas não foi possível atualizar o título e a descrição do pull request, que continua rascunho. ${ready}`
+function pendingWarnings({ blocked, risks, reviewed, validated, specWarning }) {
+  return [
+    blocked && 'há bloqueio em aberto na revisão',
+    risks.length > 0 && `há mudança de risco (${risks.join(RISK_SEPARATOR)})`,
+    !reviewed && 'a revisão automática não foi confirmada',
+    !validated && 'a validação do qa não foi confirmada',
+    specWarning === SPEC_CHANGED_WARNING && 'a especificação mudou depois de publicada para aprovação',
+    specWarning === SPEC_UNKNOWN_WARNING && 'não foi possível conferir se a especificação mudou depois de publicada para aprovação'
+  ].filter(Boolean)
 }
 
-async function finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, blocked, confirmed, notes }) {
+function staleTextNote(issueNumber, isDraft, pending) {
+  const state = isDraft ? 'continua rascunho' : 'já não é rascunho'
+  const manual = `O código foi enviado, mas não foi possível atualizar o título e a descrição do pull request, que ${state}. Atualize o texto à mão, com "Closes #${issueNumber}", e tire a etiqueta "${SPEC_ONLY_LABEL}".`
+  if (pending.length === 0) return isDraft ? `${manual} Depois, marque como pronto.` : manual
+  const hold = isDraft ? 'Não marque como pronto antes de resolver.' : 'Não mescle antes de resolver.'
+  return `${manual} Ficam em aberto: ${pending.join('; ')}. ${hold}`
+}
+
+async function finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, isDraft, blocked, pending, confirmed, notes }) {
   const pullToken = process.env.PR_OPEN_TOKEN || token
   try {
     await updatePullRequest(pullToken, repository, specPull.number, { title, body })
   } catch {
-    notes.push(staleTextNote(issueNumber, blocked))
+    notes.push(staleTextNote(issueNumber, isDraft, pending))
     return true
   }
   let labelRemoved = true
@@ -538,26 +581,26 @@ async function finishResumedPullRequest({ token, repository, issueNumber, specPu
     await removeIssueLabel(token, repository, specPull.number, SPEC_ONLY_LABEL)
     labelRemoved = true
   })
-  if (blocked) notes.push(RESUMED_NOTE_BLOCKED)
-  if (!confirmed) notes.push(RESUMED_NOTE_DRAFT)
-  if (confirmed && !blocked && risks.length === 0) await attempt(notes, RESUMED_NOTE_PULL_REQUEST_READY, () => markReadyForReview(pullToken, specPull.node_id))
+  if (blocked) notes.push(isDraft ? RESUMED_NOTE_BLOCKED : RESUMED_NOTE_BLOCKED_READY)
+  if (!confirmed) notes.push(isDraft ? RESUMED_NOTE_DRAFT : RESUMED_NOTE_UNCONFIRMED_READY)
+  if (isDraft && confirmed && !blocked && risks.length === 0) await attempt(notes, RESUMED_NOTE_PULL_REQUEST_READY, () => markReadyForReview(pullToken, specPull.node_id))
   return !labelRemoved
 }
 
 async function publishBuild({ token, repository, packageDir, issueNumber, listed }) {
   const branch = specBranchFromEnv(issueNumber)
   readBuildBranch(listed, branch)
+  const { approvedHead, specPull } = await findSpecPull(token, repository, branch)
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
   const labels = issue.labels.map((label) => label.name)
   const refusal = buildRefusal(labels)
-  if (refusal) throw new Refusal(refusal)
+  if (refusal) {
+    if (teamSizeOf(labels)) recordOutputs(process.env.GITHUB_OUTPUT, { resume_end: 'team' })
+    throw new Refusal(refusal)
+  }
   const description = readDescription(packageDir)
   const base = (await request(token, `${API_URL}/repos/${repository}`)).default_branch
-  const owner = repository.split('/')[0]
-  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
-  const specPull = singleSpecPull(branch, openPulls, Number(process.env.SPEC_PULL))
   const imported = importBranch(packageDir, branch)
-  const approvedHead = readRemoteHead(token, branch)
   assertDescendsFrom(approvedHead, imported, branch)
   const specWarning = specApprovalWarning(specPull.body, approvedHead, branch)
   const changedFiles = branchFiles(base, imported)
@@ -578,8 +621,11 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const title = resumedTitle(branch, issueNumber, issue.title, reviewed, validated, risks)
   const body = resumedBody(description, issueNumber, buildWarnings(packageDir, reviewed), validated, risks, specWarning)
   const notes = pushedByApp ? [] : [RESUMED_NOTE_CHECKS]
-  const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, blocked: hasOpenBlocker(packageDir), confirmed: reviewed && validated, notes })
-  recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
+  const isDraft = specPull.draft !== false
+  const blocked = hasOpenBlocker(packageDir)
+  const pending = pendingWarnings({ blocked, risks, reviewed, validated, specWarning })
+  const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, isDraft, blocked, pending, confirmed: reviewed && validated, notes })
+  recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, pull_request_draft: isDraft, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
   console.log(`Código enviado ao pull request ${specPull.html_url}.`)
 }
 
@@ -592,6 +638,7 @@ async function main() {
   if (!packageDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do pacote e o número da issue.')
   const issueNumber = Number(issueArgument)
   if (fs.existsSync(path.join(packageDir, AGENT_RESULT_FILE))) {
+    if (process.env.STAGE === BUILD_STAGE) await reportSpecPullState(token, repository, issueNumber)
     console.log('O agente gravou um resultado de parada: nada a abrir.')
     return
   }

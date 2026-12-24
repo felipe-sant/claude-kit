@@ -47,6 +47,7 @@ globalThis.fetch = async (url, options = {}) => {
     return answer(204, {})
   }
   if (url.includes('/comments') && method === 'POST') {
+    if (process.env.FAIL_POST) return answer(500, {})
     state.comments.push({ id: state.next, body: body.body })
     state.next += 1
     return answer(201, { id: state.next - 1 })
@@ -59,6 +60,7 @@ globalThis.fetch = async (url, options = {}) => {
     return answer(200, [])
   }
   if (url.includes('/labels')) {
+    if (process.env.FAIL_LABEL_ADD) return answer(500, {})
     state.labels.push(...body.labels)
     return answer(200, [])
   }
@@ -68,7 +70,7 @@ globalThis.fetch = async (url, options = {}) => {
   return { stub, read: () => JSON.parse(fs.readFileSync(stateFile, 'utf8')) }
 }
 
-function resumeEnding({ result, refused = false, env = {} }) {
+function resumeEnding({ result, refused = false, env = {}, endEnv = {} }) {
   const root = h.tempDir('retomada')
   const checkDir = path.join(root, 'conferencia')
   const packageDir = path.join(root, 'pacote')
@@ -78,7 +80,7 @@ function resumeEnding({ result, refused = false, env = {} }) {
   if (refused) h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
   if (result) h.write(path.join(packageDir, 'agent-result.json'), JSON.stringify(result))
   const github = fakeGitHub(root)
-  const shared = { PATH: process.env.PATH, GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', RUN_LINK: 'https://github.com/dono/repo/actions/runs/42', CHECK_DIR: checkDir, STAGE: 'build', ...env }
+  const shared = { PATH: process.env.PATH, GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', RUN_LINK: 'https://github.com/dono/repo/actions/runs/42', CHECK_DIR: checkDir, STAGE: 'build', SPEC_PULL_STATE: 'draft', ...env }
   const run = (script, args, extra = {}) => {
     const done = spawnSync(process.execPath, ['-r', github.stub, path.join(h.repoRoot, '.github', 'issue-agent', script), ...args], { encoding: 'utf8', env: { ...shared, ...extra } })
     return done.stdout + done.stderr
@@ -86,7 +88,7 @@ function resumeEnding({ result, refused = false, env = {} }) {
   run('publish-agent-result.js', [path.join(packageDir, 'agent-result.json'), '95'])
   run('release-approval.js', ['95'], { GITHUB_OUTPUT: output })
   const approval = fs.readFileSync(output, 'utf8').match(/approval=(\w+)/)[1]
-  run('progress-comment.js', ['end'], { REPORT_DIR: packageDir, AGENT_OUTCOME: 'success', OPEN_OUTCOME: refused ? 'failure' : 'success', APPROVAL_RELEASE: approval })
+  run('progress-comment.js', ['end'], { REPORT_DIR: packageDir, AGENT_OUTCOME: 'success', OPEN_OUTCOME: refused ? 'failure' : 'success', APPROVAL_RELEASE: approval, ...endEnv })
   const state = github.read()
   return { labels: state.labels, comments: state.comments.map((comment) => comment.body), approval }
 }
@@ -154,4 +156,103 @@ test('na retomada recusada por automação, o comentário diz que a aprovação 
   assert.match(comments[0], PULL_OPEN)
   assert.match(comments[0], /O time precisa fazer essa mudança/)
   assert.doesNotMatch(comments[0], RETRY)
+})
+
+const NOT_AGAIN = /Não a ponha de novo/
+const TRY_AGAIN = /Para tentar de novo/
+const BY_HAND = /Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão/
+const blockedResult = { kind: 'blocked', reason: 'Mexe em automação.', blocks: blocks(SECURITY), size: 'Size: M' }
+
+for (const [name, result, headline] of [
+  ['parada', stopped, /parou nesta issue e o código não foi publicado\./],
+  ['com bloqueio', blockedResult, /por causa de um bloqueio e o código não foi publicado\./],
+  ['que vira G', { kind: 'resized', reason: 'É maior.', blocks: blocks(SECURITY), size: 'Size: G' }, /de M para G\. O código não foi publicado\./]
+]) {
+  test(`na retomada ${name}, o comentário não diz que nenhum pull request foi aberto`, () => {
+    const { comments } = resumeEnding({ result })
+    assert.match(comments[0], headline)
+    assert.doesNotMatch(comments[0], /não abriu pull request/)
+  })
+}
+
+test('se a etiqueta não sai na parada, o comentário avisa que o agente pode retomar sozinho e não convida a pôr outra vez', () => {
+  const { comments } = resumeEnding({ result: stopped, env: { FAIL_LABEL_DELETE: '1' } })
+  assert.match(comments[0], BY_HAND)
+  assert.match(comments[0], /Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho\./)
+  assert.doesNotMatch(comments[0], TRY_AGAIN)
+})
+
+for (const [name, env, expected] of [
+  ['e a etiqueta sai', {}, REMOVED],
+  ['e a etiqueta não sai', { FAIL_LABEL_DELETE: '1' }, BY_HAND]
+]) {
+  test(`se o comentário da parada não é publicado ${name}, o acompanhamento diz o estado da issue e não é apagado`, () => {
+    const { comments } = resumeEnding({ result: stopped, env: { FAIL_POST: '1', ...env } })
+    assert.equal(comments.length, 1)
+    assert.match(comments[0], /o resultado que ele gravou não pôde ser lido ou publicado/)
+    assert.match(comments[0], PULL_OPEN)
+    assert.match(comments[0], expected)
+  })
+}
+
+for (const [name, env, endEnv] of [
+  ['o comentário não é publicado', { FAIL_POST: '1' }, {}],
+  ['a etiqueta de bloqueio não entra', { FAIL_LABEL_ADD: '1' }, {}]
+]) {
+  test(`na recusa por automação em que ${name}, o acompanhamento não convida a aprovar de novo`, () => {
+    const { comments } = resumeEnding({ refused: true, env, endEnv: { FAILURE_REASON: 'A mudança mexe na automação.', ...endEnv } })
+    assert.equal(comments.length, 1)
+    assert.match(comments[0], /A mudança mexe na automação\./)
+    assert.match(comments[0], REMOVED)
+    assert.match(comments[0], NOT_AGAIN)
+    assert.doesNotMatch(comments[0], TRY_AGAIN)
+  })
+}
+
+test('na recusa por automação em que a etiqueta não sai, o comentário diz que a aprovação ficou e não convida', () => {
+  const { comments, labels } = resumeEnding({ refused: true, env: { FAIL_LABEL_DELETE: '1' } })
+  assert.ok(labels.includes(APPROVED))
+  assert.match(comments[0], BY_HAND)
+  assert.match(comments[0], /Ela ficou na issue e o time precisa fazer a mudança\./)
+  assert.doesNotMatch(comments[0], TRY_AGAIN)
+  assert.doesNotMatch(comments[0], /pode retomar a mudança sozinho/)
+})
+
+for (const [state, expected] of [['ready', /continua aberto e já não é rascunho\./], ['', null]]) {
+  test(`com o pull request da especificação ${state || 'não encontrado'}, a parada só diz sobre ele o que é verdade`, () => {
+    const { comments } = resumeEnding({ result: stopped, env: { SPEC_PULL_STATE: state } })
+    assert.doesNotMatch(comments[0], PULL_OPEN)
+    if (expected) assert.match(comments[0], expected)
+    else assert.doesNotMatch(comments[0], /continua aberto/)
+  })
+}
+
+test('quando a tarefa já é do time na retomada recusada, o comentário não convida a aprovar de novo', () => {
+  const { comments } = resumeEnding({ env: { RESUME_END: 'team' }, endEnv: { OPEN_OUTCOME: 'failure', APPROVAL_RELEASE: 'kept', FAILURE_REASON: 'A issue virou Size: G: a tarefa segue com o time.' } })
+  assert.match(comments[0], /a tarefa segue com o time/)
+  assert.match(comments[0], /a mudança porque ela deixou de ser M: ela segue com o time\./)
+  assert.doesNotMatch(comments[0], TRY_AGAIN)
+})
+
+test('com a branch apagada, o comentário não manda repor a aprovação', () => {
+  const { comments } = resumeEnding({ env: { RESUME_END: 'gone', SPEC_PULL_STATE: '' }, endEnv: { OPEN_OUTCOME: 'failure', FAILURE_REASON: 'A branch não existe mais no GitHub: não há o que retomar.' } })
+  assert.match(comments[0], /não há o que retomar/)
+  assert.match(comments[0], REMOVED)
+  assert.match(comments[0], NOT_AGAIN)
+  assert.doesNotMatch(comments[0], TRY_AGAIN)
+  assert.doesNotMatch(comments[0], /continua aberto/)
+})
+
+test('com a branch apagada e a aprovação que ficou por bloqueio, o comentário manda tirar a etiqueta', () => {
+  const root = resumeEnding({ result: blockedResult, env: { RESUME_END: 'gone', SPEC_PULL_STATE: '' } })
+  assert.match(root.comments[0], /tire a etiqueta "especificação aprovada", porque não há o que retomar\./)
+  assert.doesNotMatch(root.comments[0], /antes de tentar de novo|retoma a mudança/)
+})
+
+test('sem a etiqueta de aprovação, a parada e a recusa do time dizem isso, e só a parada ensina a tentar de novo', () => {
+  const plain = resumeEnding({ result: stopped, endEnv: { APPROVAL_RELEASE: 'absent' } })
+  assert.match(plain.comments[0], /A issue já está sem a etiqueta "especificação aprovada"\. Para tentar de novo/)
+  const team = resumeEnding({ result: stopped, env: { RESUME_END: 'team' }, endEnv: { APPROVAL_RELEASE: 'absent' } })
+  assert.match(team.comments[0], /A issue já está sem a etiqueta "especificação aprovada"\./)
+  assert.doesNotMatch(team.comments[0], TRY_AGAIN)
 })

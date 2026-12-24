@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
 const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
@@ -14,7 +14,7 @@ const KINDS = ['blocked', 'resized', 'stopped']
 const WAITING_LABEL = 'aguardando resposta'
 const SECURITY_LABEL = 'Bloqueio: segurança ou automação'
 const REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o pull request não foi aberto.'
-const RESUMED_REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o código não foi publicado. O pull request da especificação continua aberto, em rascunho.'
+const RESUMED_REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o código não foi publicado.'
 const BUILD_STAGE = 'build'
 const REFUSED_ENDING = 'refused'
 const UNRESUMABLE_SIZE = 'Size: XG'
@@ -88,12 +88,15 @@ function problemsOf(result, currentSize) {
   return [...sizeProblems(result, currentSize), ...kindProblems(result), ...decisionRules(result)]
 }
 
-function headlineOf(result, currentSize) {
+function headlineOf(result, currentSize, stage) {
+  const resumed = stage === BUILD_STAGE
   if (result.kind === 'resized') {
-    return `O agente de issues descobriu que a issue é maior do que parecia: o tamanho passou de ${currentSize.replace(SIZE_PREFIX_PATTERN, '')} para ${result.size.replace(SIZE_PREFIX_PATTERN, '')}. Ele não abriu pull request.`
+    const ending = resumed ? 'O código não foi publicado.' : 'Ele não abriu pull request.'
+    return `O agente de issues descobriu que a issue é maior do que parecia: o tamanho passou de ${currentSize.replace(SIZE_PREFIX_PATTERN, '')} para ${result.size.replace(SIZE_PREFIX_PATTERN, '')}. ${ending}`
   }
-  if (result.kind === 'blocked') return 'O agente de issues parou nesta issue por causa de um bloqueio e não abriu pull request.'
-  return 'O agente de issues parou nesta issue e não abriu pull request.'
+  const nothingDone = resumed ? 'o código não foi publicado' : 'não abriu pull request'
+  if (result.kind === 'blocked') return `O agente de issues parou nesta issue por causa de um bloqueio e ${nothingDone}.`
+  return `O agente de issues parou nesta issue e ${nothingDone}.`
 }
 
 function classificationMarkOf(result) {
@@ -101,7 +104,7 @@ function classificationMarkOf(result) {
 }
 
 function commentBody({ result, currentSize, repeated, link, savedWork, stage }) {
-  const parts = [...classificationMarkOf(result), headlineOf(result, currentSize), `Motivo: ${neutralizeText(result.reason)}`]
+  const parts = [...classificationMarkOf(result), headlineOf(result, currentSize, stage), `Motivo: ${neutralizeText(result.reason)}`]
   if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks))
   if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
   if (result.blocks.length > 0) parts.push(removalText(labelsOf(result.blocks), removalSizeOf(result, stage)))
@@ -157,12 +160,17 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
   recordAgentComment(checkDir, { id: created.id, body, ending: result.kind })
 }
 
-async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir, stage }) {
+function refusalHeadline(stage, specPullState) {
+  if (stage !== BUILD_STAGE) return REFUSAL_HEADLINE
+  return [RESUMED_REFUSAL_HEADLINE, SPEC_PULL_SENTENCES[specPullState]].filter(Boolean).join(' ')
+}
+
+async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir, stage, specPullState }) {
   if (!fs.existsSync(path.join(checkDir, WORKFLOW_REFUSED_FILE))) return false
   const url = issueUrl(repository, issueNumber)
   const issue = await githubRequest(token, url, 'GET')
   if (!issue.labels.some((label) => label.name === SECURITY_LABEL)) await githubRequest(token, `${url}/labels`, 'POST', { labels: [SECURITY_LABEL] })
-  const body = [stage === BUILD_STAGE ? RESUMED_REFUSAL_HEADLINE : REFUSAL_HEADLINE, ...REFUSAL_PARTS, `Acompanhe a execução: ${link}`].join('\n\n')
+  const body = [refusalHeadline(stage, specPullState), ...REFUSAL_PARTS, `Acompanhe a execução: ${link}`].join('\n\n')
   const created = await createIssueComment(issueNumber, body)
   recordAgentComment(checkDir, { id: created.id, body, ending: REFUSED_ENDING })
   return true
@@ -179,7 +187,7 @@ async function main() {
   const refused = Boolean(process.env.CHECK_DIR) && fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE))
   if (!hasResult && !refused) return
   const issueNumber = parseIssueNumber(issueArgument)
-  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR, stage: process.env.STAGE }
+  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR, stage: process.env.STAGE, specPullState: process.env.SPEC_PULL_STATE }
   if (refused) await publishWorkflowRefusal(context)
   else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8'), savedWork: hasSavedWork(resultFile) })
   console.log(`Resultado do agente publicado na issue ${issueNumber}.`)

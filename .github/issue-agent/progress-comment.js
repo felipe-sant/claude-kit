@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
 const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
-const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE } = require('./issue-vocabulary')
+const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { decisionProblems } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -13,7 +13,6 @@ const STOP_RESULT_FILE = 'agent-result.json'
 const BUNDLE_FILE = 'work.bundle'
 const PACKAGE_KEPT = 'O pacote está no artefato pacote-do-agente desta execução e fica guardado por 7 dias.'
 const PAGE_SIZE = 100
-const RESUMED_PULL_OPEN = 'O pull request da especificação continua aberto, em rascunho, e o código não foi publicado.'
 const RETRY_NOTE = ' Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez.'
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
@@ -38,8 +37,14 @@ function resumedNotes(state) {
   return state.notes ? ` ${state.notes}` : ''
 }
 
+function describeResumedRisk(state) {
+  if (!state.riskReasons) return ''
+  if (state.pullRequestDraft === false) return ` Há mudança de risco, e o pull request não é rascunho: ${state.riskReasons}.`
+  return ` Ele continua rascunho por mudança de risco: ${state.riskReasons}.`
+}
+
 function describeResumed(state) {
-  const draft = state.riskReasons ? ` Ele continua rascunho por mudança de risco: ${state.riskReasons}.` : ''
+  const draft = describeResumedRisk(state)
   const warning = state.reviewed === false ? ' Ele está sem revisão: a revisão automática não foi confirmada.' : ''
   const validation = state.validated === false ? ' Ele está sem validação: não foi confirmado que o qa foi chamado.' : ''
   return `O agente de issues enviou o código da mudança para o pull request: ${state.pullRequestUrl}.${draft}${warning}${validation}${resumedNotes(state)}`
@@ -61,10 +66,6 @@ function undeliveredHeadline(state) {
   return state.stage === 'build' ? 'O agente terminou, mas o código não foi publicado' : 'O agente terminou, mas o pull request não foi aberto'
 }
 
-function undeliveredPullRequest(state) {
-  return state.stage === 'build' ? ' O pull request da especificação continua aberto, em rascunho.' : ''
-}
-
 function describeOutcome(state) {
   if (state.pullRequestUrl && state.stage === 'build') return describeResumed(state)
   if (state.pullRequestUrl && state.stage === 'spec') {
@@ -84,7 +85,7 @@ function describeOutcome(state) {
   }
   if (state.openOutcome === 'failure') {
     const recovery = state.savedWork ? ` ${PACKAGE_RECOVERY}` : ''
-    return `${undeliveredHeadline(state)}: ${state.failureReason || 'motivo não informado'}${undeliveredPullRequest(state)}${recovery}`
+    return `${undeliveredHeadline(state)}: ${state.failureReason || 'motivo não informado'}${recovery}`
   }
   if (state.agentCommented) return 'O agente de issues terminou sem abrir pull request e explicou o motivo em um comentário nesta issue.'
   if (state.denied.length > 0) {
@@ -104,16 +105,48 @@ function deliveredApprovalNote(state) {
   return ''
 }
 
-function approvalNote(state) {
-  if (state.stage === 'build' && state.pullRequestUrl) return deliveredApprovalNote(state)
-  if (state.approval === 'released') return ' A aprovação foi retirada da issue. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez.'
-  if (state.approval === 'kept') return ' A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
-  if (state.approval === 'failed') return ' Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
+function keptApprovalText(cause, ending) {
+  if (cause === 'gone') return 'A aprovação ficou na issue: tire a etiqueta "especificação aprovada", porque não há o que retomar.'
+  if (cause === 'team') return 'A aprovação continua na issue, mas o agente de issues não retoma a mudança porque ela deixou de ser M: ela segue com o time.'
+  if (ending === 'blocked') return 'A aprovação continua na issue: quando as etiquetas de bloqueio saírem, o agente de issues retoma a mudança.'
+  return 'A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
+}
+
+function releasedApprovalText(cause) {
+  if (cause === 'refused') return 'A aprovação foi retirada da issue. Não a ponha de novo: o time precisa fazer a mudança.'
+  if (cause) return 'A aprovação foi retirada da issue. Não a ponha de novo.'
+  return `A aprovação foi retirada da issue.${RETRY_NOTE}`
+}
+
+function failedApprovalText(cause) {
+  const failed = 'Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
+  if (cause === 'refused') return `${failed} Ela ficou na issue e o time precisa fazer a mudança.`
+  if (cause) return failed
+  return `${failed} Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho.`
+}
+
+function undeliveredApprovalText(approval, cause, ending) {
+  if (approval === 'released') return releasedApprovalText(cause)
+  if (approval === 'failed') return failedApprovalText(cause)
+  if (approval === 'kept') return keptApprovalText(cause, ending)
+  if (approval === 'absent') return `A issue já está sem a etiqueta "especificação aprovada".${cause ? '' : RETRY_NOTE}`
   return ''
 }
 
+function approvalNote(state) {
+  if (state.stage === 'build' && state.pullRequestUrl) return deliveredApprovalNote(state)
+  const text = undeliveredApprovalText(state.approval, state.cause)
+  return text ? ` ${text}` : ''
+}
+
+function specPullNote(state) {
+  if (state.stage !== 'build' || state.pullRequestUrl) return ''
+  const sentence = SPEC_PULL_SENTENCES[state.specPullState]
+  return sentence ? ` ${sentence}` : ''
+}
+
 function buildEndMessage(state) {
-  const message = `${describeOutcome(state)}${approvalNote(state)} Execução: ${state.runUrl}`
+  const message = `${describeOutcome(state)}${specPullNote(state)}${approvalNote(state)} Execução: ${state.runUrl}`
   return isFailure(state) ? `${message}\n\n${FAILURE_MARK}` : message
 }
 
@@ -121,24 +154,11 @@ function shouldDeleteProgress(state) {
   return state.agentCommented && !state.pullRequestUrl
 }
 
-function keptApprovalNote(ending) {
-  if (ending === 'resized') return 'A aprovação continua na issue, mas o agente de issues não retoma a mudança porque ela deixou de ser M: ela segue com o time.'
-  if (ending === 'blocked') return 'A aprovação continua na issue: quando as etiquetas de bloqueio saírem, o agente de issues retoma a mudança.'
-  return 'A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
-}
-
-function stoppedApprovalNote(approval, ending) {
-  const retry = ending === 'refused' ? '' : RETRY_NOTE
-  if (approval === 'released') return `A aprovação foi retirada da issue.${retry}`
-  if (approval === 'failed') return `Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.${retry}`
-  if (approval === 'absent') return `A issue já está sem a etiqueta "especificação aprovada".${retry}`
-  if (approval === 'kept') return keptApprovalNote(ending)
-  return 'Confira se a etiqueta "especificação aprovada" continua na issue.'
-}
-
-function resumedStateNote(approval, ending) {
-  const approvalText = stoppedApprovalNote(approval, ending)
-  return ending === 'refused' ? approvalText : `${RESUMED_PULL_OPEN} ${approvalText}`
+function resumedStateNote(state, ending) {
+  const cause = ending === 'refused' ? 'refused' : ending === 'resized' ? 'team' : state.cause
+  const approval = undeliveredApprovalText(state.approval, cause, ending) || 'Confira se a etiqueta "especificação aprovada" continua na issue.'
+  if (ending === 'refused') return approval
+  return [SPEC_PULL_SENTENCES[state.specPullState], approval].filter(Boolean).join(' ')
 }
 
 function readAgentComment() {
@@ -152,7 +172,7 @@ function readAgentComment() {
 async function closeAgentStop(state, progressId) {
   if (state.stage !== 'build') return deleteIssueComment(progressId)
   const comment = readAgentComment()
-  const note = resumedStateNote(state.approval, comment?.ending)
+  const note = resumedStateNote(state, comment?.ending)
   if (comment) {
     try {
       await updateIssueComment(comment.id, `${comment.body}\n\n${note}`)
@@ -257,6 +277,8 @@ async function end() {
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
     riskReasons: process.env.RISK_REASONS || '',
     stage: process.env.STAGE || '',
+    specPullState: process.env.SPEC_PULL_STATE || '',
+    cause: fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE)) ? 'refused' : process.env.RESUME_END || '',
     pullRequestDraft: process.env.PULL_REQUEST_DRAFT !== 'false',
     ...readPackageFacts(process.env.REPORT_DIR),
     ...readReportData(process.env.REPORT_DIR)
