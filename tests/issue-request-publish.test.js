@@ -1,0 +1,215 @@
+const { test, afterEach } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const h = require('./helpers')
+
+const { publish } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-publish.js'))
+const { releaseSpecDraft } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'release-spec-draft.js'))
+
+const originalFetch = global.fetch
+const originalCwd = process.cwd()
+
+afterEach(() => {
+  process.chdir(originalCwd)
+  global.fetch = originalFetch
+  h.cleanup()
+})
+
+const REPOSITORY = 'dono/repo'
+const BRANCH = 'feat/1-x'
+const SPEC = '.specs/feat-1-x.md'
+const WORKFLOW = '.github/workflows/a.yml'
+
+function git(dir, ...args) {
+  const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout.trim()
+}
+
+function commit(dir, files, message) {
+  for (const [file, content] of Object.entries(files)) h.write(path.join(dir, file), content)
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '-m', message)
+  return git(dir, 'rev-parse', 'HEAD')
+}
+
+function clone(remote) {
+  const dir = h.tempDir('copia')
+  git(dir, 'clone', '-q', remote, '.')
+  git(dir, 'config', 'user.name', 'teste')
+  git(dir, 'config', 'user.email', 'teste@exemplo.com')
+  return dir
+}
+
+function scenario({ onBranch = { [SPEC]: 'spec\n' }, onMain = { 'd.txt': 'principal\n' }, onTop = {} } = {}) {
+  const remote = h.tempDir('remoto')
+  git(remote, 'init', '-q', '--bare', '-b', 'main')
+  const author = clone(remote)
+  git(author, 'switch', '-q', '-c', 'main')
+  commit(author, { 'a.txt': 'um\n', [WORKFLOW]: 'um\n' }, 'base')
+  git(author, 'push', '-q', 'origin', 'main')
+  git(author, 'switch', '-q', '-c', BRANCH)
+  const head = commit(author, onBranch, 'branch')
+  git(author, 'push', '-q', 'origin', BRANCH)
+  git(author, 'switch', '-q', 'main')
+  const main = commit(author, onMain, 'principal')
+  git(author, 'push', '-q', 'origin', 'main')
+  const worker = clone(remote)
+  git(worker, 'switch', '-q', BRANCH)
+  git(worker, 'merge', '-q', '--no-ff', '--no-edit', 'origin/main')
+  if (Object.keys(onTop).length > 0) commit(worker, onTop, 'trabalho')
+  const tip = git(worker, 'rev-parse', 'HEAD')
+  const work = h.tempDir('pacote')
+  git(worker, 'bundle', 'create', path.join(work, 'work.bundle'), BRANCH, `^${head}`, `^${main}`)
+  const publisher = clone(remote)
+  return { remote, author, publisher, work, head, main, tip }
+}
+
+function api({ labels = [] } = {}) {
+  const comments = []
+  global.fetch = async (url, options = {}) => {
+    if (options.method === 'POST') comments.push(JSON.parse(options.body).body)
+    const payload = String(url).endsWith('/pulls/3') ? { labels: labels.map((name) => ({ name })) } : { id: 1 }
+    return { ok: true, status: 200, json: async () => payload }
+  }
+  return comments
+}
+
+const remoteHead = (repo) => git(repo.remote, 'rev-parse', `refs/heads/${BRANCH}`)
+
+const answered = (extra = {}) => ({ update: true, points: [{ kind: 'respondeu', text: 'Feito.' }], conflicts: [], ...extra })
+
+function run(repo, overrides = {}) {
+  process.chdir(repo.publisher)
+  return publish({
+    repository: REPOSITORY,
+    number: 3,
+    key: 'comment:7',
+    branch: BRANCH,
+    head: repo.head,
+    main: repo.main,
+    prepared: { state: 'atualizada', files: [], regenerated: false },
+    agent: null,
+    checks: 'success',
+    bundle: path.join(repo.work, 'work.bundle'),
+    token: 'fluxo',
+    pushToken: '',
+    ...overrides
+  })
+}
+
+test('a junção conferida é enviada, com o histórico inteiro, e o comentário pede a liberação das checagens', async () => {
+  const repo = scenario()
+  const comments = api()
+  assert.equal(await run(repo), 'atualizada')
+  assert.equal(remoteHead(repo), repo.tip)
+  git(repo.remote, 'merge-base', '--is-ancestor', repo.head, repo.tip)
+  assert.match(comments[0], /Approve workflows to run/)
+})
+
+test('com o token do aplicativo o comentário diz que as checagens rodam sozinhas', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { pushToken: 'aplicativo' })
+  assert.equal(remoteHead(repo), repo.tip)
+  assert.match(comments[0], /rodam sozinhas/)
+})
+
+test('envio de outra pessoa no meio é preservado e nada é enviado', async () => {
+  const repo = scenario()
+  const comments = api()
+  git(repo.author, 'switch', '-q', BRANCH)
+  const theirs = commit(repo.author, { 'novo.txt': 'deles\n' }, 'no meio')
+  git(repo.author, 'push', '-q', 'origin', BRANCH)
+  assert.equal(await run(repo), 'moveu')
+  assert.equal(remoteHead(repo), theirs)
+  assert.match(comments[0], /alguém enviou/i)
+})
+
+test('envio recusado pelo remoto é explicado e a branch fica como estava', async () => {
+  const repo = scenario()
+  const comments = api()
+  h.write(path.join(repo.remote, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n')
+  fs.chmodSync(path.join(repo.remote, 'hooks', 'pre-receive'), 0o755)
+  assert.equal(await run(repo), 'envio-recusado')
+  assert.equal(remoteHead(repo), repo.head)
+  assert.match(comments[0], /GitHub recusou o envio/)
+})
+
+const NOT_SENT = [
+  ['as checagens falharam', { checks: 'failure' }, 'checagem-falhou'],
+  ['as checagens nem rodaram', { checks: 'skipped' }, 'checagem-falhou'],
+  ['a branch está em dia', { prepared: { state: 'em-dia', files: [] } }, 'em-dia'],
+  ['o preparo não deixou resultado', { prepared: null }, 'falhou'],
+  ['o conflito ficou sem agente', { prepared: { state: 'conflito', files: ['a.txt'] } }, 'falhou'],
+  ['o agente falhou', { agent: { ok: false, result: answered(), state: { state: 'atualizada', files: [] } } }, 'falhou'],
+  ['o agente não deixou resultado', { agent: { ok: true, result: null, state: null } }, 'falhou'],
+  ['o pedido era só pergunta', { agent: { ok: true, result: answered({ update: false }), state: null } }, 'respondida'],
+  ['sobrou uma dúvida', { agent: { ok: true, result: answered({ points: [{ kind: 'precisa-de-resposta', text: 'Qual vale?' }] }), state: { state: 'atualizada', files: [] } } }, 'pergunta'],
+  ['o conflito não foi resolvido', { agent: { ok: true, result: answered(), state: { state: 'conflito', files: ['a.txt'] } } }, 'falhou']
+]
+
+for (const [name, overrides, outcome] of NOT_SENT) {
+  test(`quando ${name}, nada é enviado e o pedido recebe resposta`, async () => {
+    const repo = scenario()
+    const comments = api()
+    assert.equal(await run(repo, overrides), outcome)
+    assert.equal(remoteHead(repo), repo.head)
+    assert.equal(comments.length, 1)
+    assert.match(comments[0], /<!-- jerry-pedido:comment:7 -->/)
+  })
+}
+
+test('trabalho que não contém a principal conferida é recusado', async () => {
+  const repo = scenario()
+  api()
+  assert.equal(await run(repo, { main: 'f'.repeat(40) }), 'falhou')
+  assert.equal(remoteHead(repo), repo.head)
+})
+
+test('mudança própria em automação do GitHub é recusada', async () => {
+  const repo = scenario({ onTop: { [WORKFLOW]: 'mexido\n' } })
+  api()
+  assert.equal(await run(repo), 'workflow')
+  assert.equal(remoteHead(repo), repo.head)
+})
+
+test('automação que veio da principal na junção não é recusada aqui', async () => {
+  const repo = scenario({ onMain: { [WORKFLOW]: 'dois\n' } })
+  api()
+  assert.equal(await run(repo), 'atualizada')
+})
+
+test('pull request de especificação não recebe código', async () => {
+  const repo = scenario({ onTop: { 'src/a.js': 'x\n' } })
+  api({ labels: ['Spec'] })
+  assert.equal(await run(repo), 'spec-com-codigo')
+  assert.equal(remoteHead(repo), repo.head)
+})
+
+test('pull request de especificação atualizado continua só especificação, e a G não sai do rascunho', async () => {
+  const repo = scenario()
+  api({ labels: ['Spec'] })
+  assert.equal(await run(repo), 'atualizada')
+  const files = git(repo.remote, 'diff', '--name-only', `${repo.main}...${BRANCH}`).split('\n').map((filename) => ({ filename }))
+  assert.deepEqual(files, [{ filename: SPEC }])
+  global.fetch = async (url) => {
+    const where = String(url)
+    const payload = where.includes('/files') ? files
+      : where.includes('/pulls/3') ? { number: 3, state: 'open', draft: true, labels: [{ name: 'Spec' }, { name: 'Spec Aprovada' }], body: 'Aberto pelo agente de issues.', head: { ref: BRANCH, repo: { full_name: REPOSITORY } } }
+        : where.includes('/events') ? [{ event: 'labeled', label: { name: 'Spec Aprovada' }, actor: { type: 'User' } }]
+          : { labels: [{ name: 'Size: G' }] }
+    return { ok: true, status: 200, json: async () => payload }
+  }
+  assert.match(await releaseSpecDraft({ repository: REPOSITORY, number: 3, token: 't', appToken: 'a' }), /só a especificação/)
+})
+
+test('o resultado do agente aceito envia a resolução e conta os conflitos', async () => {
+  const repo = scenario()
+  const comments = api()
+  const result = answered({ conflicts: [{ file: 'a.txt', resolution: 'Fiquei com os dois.' }] })
+  assert.equal(await run(repo, { agent: { ok: true, result, state: { state: 'atualizada', files: ['a.txt'] } } }), 'atualizada')
+  assert.match(comments[0], /a\.txt: Fiquei com os dois\./)
+})

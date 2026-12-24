@@ -743,4 +743,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE, specFileOf, NOTE_FILE_PATTERN, SPEC_TITLE_SUFFIX, SPEC_NOTICE_OPENING, SPEC_GROUP_SIZE_LABEL }
+module.exports = { main, pushBranch, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE, specFileOf, NOTE_FILE_PATTERN, SPEC_TITLE_SUFFIX, SPEC_NOTICE_OPENING, SPEC_GROUP_SIZE_LABEL }
