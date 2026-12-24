@@ -26,9 +26,13 @@ const COMMIT_TYPES = {
   revert: 'Revert :rewind:'
 }
 
-function findIssueBranch(branches, existingBranches, issueNumber) {
+function newIssueBranches(branches, existingBranches, issueNumber) {
   const pattern = new RegExp(`^(?:${Object.keys(COMMIT_TYPES).join('|')})/${issueNumber}-`)
-  const found = branches.filter((name) => pattern.test(name) && !existingBranches.includes(name))
+  return branches.filter((name) => pattern.test(name) && !existingBranches.includes(name))
+}
+
+function findIssueBranch(branches, existingBranches, issueNumber) {
+  const found = newIssueBranches(branches, existingBranches, issueNumber)
   return { branch: found.length === 1 ? found[0] : '', count: found.length }
 }
 
@@ -182,4 +186,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, recordOutputs, createPullRequest, findIssueBranch, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, PULL_REQUEST_LINE }
+module.exports = { main, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, PULL_REQUEST_LINE }
