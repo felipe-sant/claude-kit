@@ -97,10 +97,25 @@ test('aceita menção a issue sem palavra de fechamento', () => {
   assert.equal(validateDescription(`${validDescription}\nVeja a issue #12.`), '')
 })
 
-test('aceita só a issue Size: P', () => {
+test('aceita só as issues Size: PP e Size: P', () => {
   assert.equal(checkSize(['Size: P', 'bug']), '')
+  assert.equal(checkSize(['Size: PP']), '')
   assert.notEqual(checkSize(['Size: M']), '')
   assert.notEqual(checkSize(['bug']), '')
+})
+
+test('recusa a issue pequena que ganhou etiqueta de bloqueio', () => {
+  assert.match(checkSize(['Size: P', 'Bloqueio: mudança que quebra']), /bloqueio/)
+  assert.match(checkSize(['Size: PP', 'aguardando resposta']), /bloqueio/)
+})
+
+test('com resultado de parada no pacote não abre nada, mesmo sem ler o resultado', () => {
+  const packageDir = h.tempDir('pacote-parada')
+  h.write(path.join(packageDir, 'agent-result.json'), '{ isto não é json')
+  const { spawnSync } = require('node:child_process')
+  const result = spawnSync('node', [scriptPath, packageDir, '95'], { encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_TOKEN: 'x', GITHUB_REPOSITORY: 'a/b' } })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /resultado de parada/)
 })
 
 test('recusa vínculo que fecha issue por URL completa ou por repositório', () => {
@@ -438,4 +453,23 @@ test('o pull request marcado mantém o vínculo com a issue e a linha fixa do fi
   const { body } = await publishedPayload(null)
   assert.match(body, /\nCloses #95\n/)
   assert.ok(body.endsWith('Aberto pelo agente de issues.'))
+})
+
+test('resultado de parada junto com descrição e branch válidas não envia a branch nem abre pull request', async () => {
+  const context = buildPackage()
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'agent-result.json'), JSON.stringify({ kind: 'stopped', reason: 'Parei.', blocks: [], size: 'Size: P' }))
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  assert.equal(result.created.length, 0)
+  assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
+})
+
+test('sem resultado de parada, a mesma branch com issue PP abre o pull request', async () => {
+  const result = await publish(buildPackage(), { labels: ['Size: PP'] })
+  assert.equal(result.outcome, null)
+  assert.equal(result.created.length, 1)
+})
+
+test('bloqueio posto pelo dono durante o trabalho impede o pull request e o envio da branch', async () => {
+  await assertRefused(buildPackage(), /tem etiqueta de bloqueio/, { labels: ['Size: P', 'aguardando resposta'] })
 })

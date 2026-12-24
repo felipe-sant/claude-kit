@@ -3,6 +3,8 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
+const { AGENT_RESULT_FILE } = require('./publish-agent-result')
+const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -18,7 +20,6 @@ const UNREVIEWED_WARNING = '> **Sem revisão:** a automação não confirmou que
 const UNREADABLE_PACKAGE = 'O pacote do agente não chegou ou não pode ser lido.'
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
-const SIZE_SMALL = 'Size: P'
 const SECTIONS = ['O que muda', 'Como foi verificado', 'Observações']
 const CLOSING_PATTERN = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*(?:https?:\/\/\S+\/issues\/\d+|(?:[\w.-]+\/[\w.-]+)?#\d+)/i
 const COMMIT_TYPES = {
@@ -74,7 +75,8 @@ function buildTitle(branch, issueNumber, issueTitle) {
 }
 
 function checkSize(labels) {
-  return labels.includes(SIZE_SMALL) ? '' : `A issue deixou de ser ${SIZE_SMALL}: o pull request não foi aberto.`
+  if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi aberto.'
+  return SMALL_SIZE_LABELS.some((label) => labels.includes(label)) ? '' : `A issue deixou de ser ${SMALL_SIZE_LABELS.join(' ou ')}: o pull request não foi aberto.`
 }
 
 function hasChangesetNote(files) {
@@ -215,6 +217,10 @@ async function main() {
   if (!repository) throw new Refusal('Falta a variável GITHUB_REPOSITORY.')
   if (!packageDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do pacote e o número da issue.')
   const issueNumber = Number(issueArgument)
+  if (fs.existsSync(path.join(packageDir, AGENT_RESULT_FILE))) {
+    console.log('O agente gravou um resultado de parada: nada a abrir.')
+    return
+  }
 
   const listed = readPackageBranches(packageDir)
   if (listed.length === 0) {

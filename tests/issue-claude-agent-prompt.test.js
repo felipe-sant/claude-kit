@@ -22,9 +22,17 @@ const guards = {
   'nunca force': 'nunca use `--force`',
   '.claude só pela fonte': 'Nunca edite o `.claude/` à mão',
   'sync depois da fonte': 'npm run sync',
-  'troca de P por M sem pull request': 'troque `Size: P` por `Size: M`',
-  'comentário de P maior sem a marca': 'sem a marca de classificação',
-  'link pronto no comentário da troca de P por M': 'Use o link da execução que vem pronto em "Valores desta execução" e nunca leia variáveis de ambiente',
+  'parada: grava o resultado de parada, sem comentar': 'Grave o resultado de parada no arquivo indicado em "Valores desta execução"',
+  'parada: o resultado é um JSON com os três tipos': '`kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.',
+  'parada: as etiquetas de bloqueio listadas': '`aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`',
+  'parada: a decisão traz o campo de entendimento': '"understood"',
+  'parada: o tamanho de resized': '`Size: P`, `Size: M`, `Size: G` ou `Size: XG`',
+  'parada: dúvida pequena segue pelo caminho mais seguro e registra em Observações': 'Siga pelo caminho mais seguro e registre isso em "Observações" do pull request',
+  'parada: retomada liberada com comentário próprio de robô': 'Bloqueio já comentado e sem a etiqueta está liberado',
+  'parada: comentário de bloqueio de robô reconhecido': 'jerry-the-helper[bot]',
+  'parada: issue maior vira resized com o tamanho real': 'Use `kind` `resized` com o tamanho real',
+  'parada: major é bloqueio com o tamanho atual': 'Use `kind` `blocked` com essa etiqueta e o tamanho atual, e não crie nota de mudança antes da liberação do dono',
+  'parada: arquivo do resultado nos valores da execução': 'Arquivo do resultado de parada',
   'regra de versão: major': 'major: remove ou renomeia um agente, uma regra ou uma skill, muda o fluxo do time ou quebra uma opção do `ai-sync`',
   'regra de versão: minor': 'minor: novo agente, regra, skill, stack ou opção',
   'regra de versão: patch': 'patch: ajuste de texto, correção ou mudança que não quebra nada',
@@ -38,22 +46,20 @@ const guards = {
   'nota vazia no formato exato': 'Na nota vazia, o arquivo tem só as duas linhas de três hifens',
   'nota incluída no commit pelo caminho': 'Inclua a nota de mudança no commit pelo caminho',
   'nunca roda o changeset': 'nunca rode `npx changeset`',
-  'major nunca é P': 'Mudança major pela regra de versão nunca é P',
-  'major para e troca P por M': 'se perceber durante a execução que a mudança é major, siga a seção "Se a issue P for maior do que parecia"',
+  'major é bloqueio de mudança que quebra': 'Mudança major pela regra de versão é bloqueio: se perceber durante a execução que a mudança é major, siga a seção "Quando parar" com `kind` `blocked`, a etiqueta `Bloqueio: mudança que quebra` e o tamanho atual',
+  'major só vira nota depois da liberação': 'Só use major depois que o dono liberou o bloqueio',
   'sem prioridade': 'Nunca defina prioridade',
   'sem comentários em código': 'Nunca escreva comentários em código nem em YAML',
   'sem segredos': 'Nunca mostre segredos',
-  'você nunca classifica': 'Você nunca classifica: nunca ponha, tire ou troque etiqueta de tamanho, a não ser trocar `Size: P` por `Size: M`',
-  'sem marca de classificação': 'Nunca deixe comentário com a marca de classificação',
+  'não comenta nem mexe em etiqueta': 'Você não comenta na issue e não mexe em etiqueta',
   'a issue do pull request é pr_issue': 'A issue do pull request é a `pr_issue`',
   'sessão única sem ninguém para responder': 'Você roda numa sessão única, sem ninguém para responder',
   'usa os agentes do repositório como subagentes': 'sdd, executor e reviewer como subagentes',
   'não roda o team-setup': 'Não rode o `team-setup`',
   'não monta time nem pergunta nomes': 'não monte time, não pergunte nomes',
   'não espera aprovação': 'não espere aprovação de ninguém',
-  'decisão do dono vira M': 'Se a issue precisar de decisão do dono, troque o tamanho para M',
   'não abre issue de problema no time': 'Não abra issue de "Problema no time" pela `feedback-standard`',
-  'registra o problema no comentário ou no PR': 'registre-o no comentário da issue ou na descrição do pull request',
+  'registra o problema na descrição ou no resultado': 'registre-o na descrição do pull request, em "Observações", ou no resultado de parada',
   'branch criada com git switch': 'Crie a branch com `git switch -c <tipo>/<número>-<descrição-curta> origin/main`',
   'nunca usar git checkout': 'nunca use `git checkout`',
   'commit com vários -m e sem substituição': 'Passe a mensagem do commit em um ou mais `-m`, sem `$(...)` nem heredoc',
@@ -67,7 +73,7 @@ const guards = {
   'grava a descrição com a ferramenta de escrita': 'Grave a descrição do pull request com a ferramenta de escrita',
   'nunca abre o pull request': 'Nunca abra o pull request: a automação o abre depois',
   'não escreve o vínculo nem a linha fixa': 'Não escreva o vínculo `Closes` nem a linha fixa do agente, que a automação acrescenta',
-  'comentário de um parágrafo sem cerquilha': 'comente na issue o que houve, com o link da execução, em um único parágrafo, sem linha começando com cerquilha, sem crase e sem cifrão',
+  'o motivo da parada em um parágrafo, sem caminho nem código': 'o motivo em um único parágrafo, sem caminhos de arquivo nem código',
   'comenta quando um comando é negado': 'um comando for negado',
   'comenta quando a execução falha ou trava': 'a execução falhar ou travar',
   'guia do Claude é o único editado à mão': 'O `.claude/CLAUDE.md` é o único arquivo do `.claude/` editado à mão',
@@ -124,13 +130,13 @@ test('as instruções não mandam o agente abrir o pull request', () => {
   assert.ok(prompt().includes('Antes de dar o trabalho por pronto, rode'))
 })
 
-test('as instruções mandam comentar na issue o que houve uma única vez', () => {
-  assert.equal(prompt().split('comente na issue o que houve').length - 1 + prompt().split('Comente na issue o que houve').length - 1, 1)
+test('as instruções não mandam comentar na issue', () => {
+  assert.doesNotMatch(prompt(), /comente na issue|Comente na issue/)
 })
 
-test('a orientação de comentar quando algo dá errado é uma frase só, com a condição e a ordem juntas', () => {
+test('a orientação de parar quando algo dá errado é uma frase só, com a condição e a ordem juntas', () => {
   assert.doesNotMatch(prompt(), /terminar\. Comente/)
-  assert.match(prompt(), /não conseguir terminar, comente na issue o que houve, com o link da execução/)
+  assert.match(prompt(), /não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`/)
 })
 
 test('as instruções mandam não enviar a branch, porque a automação envia', () => {

@@ -1,10 +1,20 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
+const { RECOGNIZED_AUTHORS } = require('./issue-vocabulary')
+const { findBlockMarks } = require('./decision-message')
 
 const COLLABORATOR_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR']
 const API_URL = 'https://api.github.com'
 const PAGE_SIZE = 100
+
+function isOwnBlockComment(comment) {
+  return RECOGNIZED_AUTHORS.includes(comment.user?.login) && comment.user?.type === 'Bot' && findBlockMarks(comment.body || '').length > 0
+}
+
+function isKept(comment) {
+  return COLLABORATOR_ASSOCIATIONS.includes(comment.author_association) || isOwnBlockComment(comment)
+}
 
 function buildContext(issue, comments) {
   return {
@@ -13,7 +23,7 @@ function buildContext(issue, comments) {
     body: issue.body || '',
     labels: issue.labels.map((label) => label.name),
     comments: comments
-      .filter((comment) => COLLABORATOR_ASSOCIATIONS.includes(comment.author_association))
+      .filter(isKept)
       .map((comment) => ({ author: comment.user.login, association: comment.author_association, body: comment.body }))
   }
 }

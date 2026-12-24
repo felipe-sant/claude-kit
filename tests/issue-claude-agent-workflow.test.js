@@ -1,6 +1,9 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { readWorkflow, jobBlock, topLevel, REQUIRED_DISALLOWED } = require('./issue-workflow-helpers')
+const path = require('node:path')
+const h = require('./helpers')
+const { SIZE_LABELS, BLOCK_LABELS } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'issue-vocabulary.js'))
 
 const text = readWorkflow('issue-claude-agent.yml')
 const job = (name) => jobBlock(text, name)
@@ -35,7 +38,7 @@ test('o topo não dá nenhuma permissão e as permissões dos trabalhos são exa
   assert.match(topLevel(text), /^permissions: \{\}$/m)
   assert.match(job('select'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+actions: read\n/)
   assert.doesNotMatch(job('select'), /write/)
-  assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: write\n\s+pull-requests: read\n\s+id-token: write\n/)
+  assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
   assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n/)
 })
 
@@ -125,7 +128,7 @@ test('as ferramentas liberadas cobrem leitura, edição, subagentes, skills, npm
   for (const tool of ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Agent', 'Skill']) {
     assert.match(allowed, new RegExp(`[",]${tool}[",]`), `faltou liberar: ${tool}`)
   }
-  for (const rule of ['Bash(npm ci)', 'Bash(npm run lint)', 'Bash(npm test)', 'Bash(npm run sync)', 'Bash(node bin/ai-sync.js:*)', 'Bash(gh issue comment:*)', 'Bash(gh pr list:*)']) {
+  for (const rule of ['Bash(npm ci)', 'Bash(npm run lint)', 'Bash(npm test)', 'Bash(npm run sync)', 'Bash(node bin/ai-sync.js:*)', 'Bash(gh pr list:*)']) {
     assert.ok(allowed.includes(rule), `faltou liberar: ${rule}`)
   }
   assert.ok(!allowed.includes('gh pr create'), 'o agente não pode abrir pull request')
@@ -145,12 +148,13 @@ test('a montagem das instruções informa o arquivo do novo guia do Claude', () 
   assert.match(job('agent'), /\$CONTEXT_DIR\/claude-guide\.md/)
 })
 
-test('a edição de issue só pode pôr e tirar etiquetas', () => {
+test('a edição de issue não é liberada ao agente: quem põe e tira etiqueta é a publicação', () => {
   const block = job('agent')
   const allowed = allowedOf(block)
-  assert.doesNotMatch(allowed, /gh issue edit:\*/)
-  assert.ok(allowed.includes('Bash(gh issue edit * --add-label *)'))
-  assert.ok(allowed.includes('Bash(gh issue edit * --remove-label *)'))
+  assert.doesNotMatch(allowed, /gh issue edit/)
+  assert.doesNotMatch(allowed, /gh issue comment/)
+  assert.ok(!allowed.includes('Bash(gh issue edit * --add-label *)'))
+  assert.ok(!allowed.includes('Bash(gh issue edit * --remove-label *)'))
 })
 
 test('as proibições obrigatórias estão entre aspas simples, em dontAsk e com 100 turnos', () => {
@@ -163,14 +167,15 @@ test('as proibições obrigatórias estão entre aspas simples, em dontAsk e com
   assert.match(block, /--max-turns 100/)
 })
 
-test('a conferência final roda sempre e exige Size P ou M, sem pull request desta issue se M', () => {
+test('a conferência final roda sempre, exige um dos cinco tamanhos e bloqueio sem pull request', () => {
   const block = job('publish')
   const step = block.slice(block.indexOf('name: Conferência final'))
   assert.match(step, /if: always\(\)/)
   assert.match(step, /::error::/)
   assert.match(step, /refs\/heads\/main/)
-  assert.match(step, /Size: P/)
-  assert.match(step, /Size: M/)
+  for (const size of ['Size: PP', 'Size: P', 'Size: M', 'Size: G', 'Size: XG']) assert.ok(step.includes(`"${size}"`), `faltou ${size}`)
+  assert.match(step, /blocks_now/)
+  assert.match(step, /agent-commented/)
   assert.match(step, /CLASSIFICATION_MARK/)
   assert.match(step, /PULL_REQUEST_LINE/)
   assert.match(block, /CLASSIFICATION_MARK: Tamanho definido pelo agente de issues/)
@@ -267,10 +272,19 @@ test('as instruções recebem o caminho do arquivo da descrição do pull reques
   assert.match(step, /\$CONTEXT_DIR\/pull-request-body\.md/)
 })
 
+test('os nomes de tamanho e de bloqueio da conferência final são os do vocabulário', () => {
+  const step = stepOf(job('publish'), 'Conferência final')
+  const sizesInStep = [...new Set([...step.matchAll(/"(Size: [A-Z]+)"/g)].map((match) => match[1]))].sort()
+  assert.deepEqual(sizesInStep, [...SIZE_LABELS].sort())
+  assert.ok(step.includes('"aguardando resposta"'))
+  assert.ok(step.includes('startswith("Bloqueio: ")'))
+  assert.equal(BLOCK_LABELS.filter((label) => label.startsWith('Bloqueio: ')).length, 5)
+})
+
 test('a conferência final reprova branch do agente sem pull request e execução sem rastro', () => {
   const step = stepOf(job('publish'), 'Conferência final')
   assert.match(step, /branches-\$PR_ISSUE/)
-  assert.match(step, /agent-comments/)
+  assert.match(step, /agent-commented/)
   assert.match(step, /pulls\?state=open/)
   assert.match(step, /fail "[^"]*sem pull request aberto/)
   assert.match(step, /fail "[^"]*sem pull request e sem comentário/)
@@ -321,7 +335,7 @@ test('a conferência final limita a um pull request novo por execução e não a
 test('no tamanho M a conferência exige nenhum pull request desta issue, não zero no total', () => {
   const step = stepOf(job('publish'), 'Conferência final')
   assert.doesNotMatch(step, /"\$open_agent_pulls" -eq 0/)
-  assert.match(step, /"Size: M"\) \[ "\$pulls_for_issue" -eq 0 \]/)
+  assert.match(step, /"Size: M"\|"Size: G"\|"Size: XG"\) \[ "\$pulls_for_issue" -eq 0 \]/)
   assert.ok(step.indexOf('pulls_for_issue=0') < step.indexOf('case "$size_labels"'))
 })
 
@@ -411,19 +425,20 @@ test('o passo de abertura do pull request tem o id open e a conferência registr
   assert.match(stepOf(block, 'Abertura do pull request'), /id: open\n/)
   const check = stepOf(block, 'Conferência final')
   assert.doesNotMatch(check, /gh issue comment/)
-  assert.doesNotMatch(check, /agent-commented/)
+  assert.match(check, /agent-commented/)
 })
 
-test('o registro do comentário do agente tem passo próprio, sempre, antes da conferência final', () => {
+test('o resultado do agente é publicado por passo próprio, sempre, antes da conferência final', () => {
   const block = job('publish')
-  const step = stepOf(block, 'Registro do comentário do agente')
-  assert.ok(block.indexOf('name: Abertura do pull request') < block.indexOf('name: Registro do comentário do agente'))
-  assert.ok(block.indexOf('name: Registro do comentário do agente') < block.indexOf('name: Conferência final'))
+  const step = stepOf(block, 'Resultado do agente')
+  assert.ok(block.indexOf('name: Abertura do pull request') < block.indexOf('name: Resultado do agente'))
+  assert.ok(block.indexOf('name: Resultado do agente') < block.indexOf('name: Conferência final'))
   assert.match(step, /if: always\(\)/)
-  assert.match(step, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
+  assert.match(step, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
+  assert.match(step, /ISSUE_COMMENT_TOKEN: \$\{\{ steps\.issues-token\.outputs\.token \}\}/)
   assert.match(step, /CHECK_DIR: \$\{\{ runner\.temp \}\}\/issue-check/)
-  assert.match(step, /select\(\.user\.login == "claude\[bot\]"\)/)
-  assert.match(step, /echo yes > "\$CHECK_DIR\/agent-commented"/)
+  assert.match(step, /publish-agent-result\.js "\$PACKAGE_DIR\/agent-result\.json" "\$PR_ISSUE"/)
+  assert.doesNotMatch(step, /APP_PRIVATE_KEY|APP_ID/)
 })
 
 const agentHeader = () => job('agent').slice(0, job('agent').indexOf('    steps:'))
@@ -436,7 +451,7 @@ test('a etapa de publicação depende do agente e roda mesmo quando ele falha', 
 
 test('a publicação tem as permissões de escrita e o agente só as de acompanhar e ler', () => {
   assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+env:/)
-  assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: write\n\s+pull-requests: read\n\s+id-token: write\n/)
+  assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
 })
 
 test('a publicação parte de uma cópia limpa da principal, sem guardar credencial', () => {
@@ -488,7 +503,7 @@ test('sem os fatos de antes a limpeza não apaga branch nenhuma', () => {
 
 test('os passos da publicação seguem a ordem', () => {
   const block = job('publish')
-  const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Abertura do pull request', 'Registro do comentário do agente', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
+  const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Abertura do pull request', 'Resultado do agente', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
   const positions = names.map((name) => block.indexOf(`- name: ${name}`))
   assert.ok(positions.every((position, index) => position > (positions[index - 1] ?? -1)), String(positions))
 })

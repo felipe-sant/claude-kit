@@ -80,3 +80,34 @@ test('falha de rede na API dá erro em português', async () => {
     globalThis.fetch = original
   }
 })
+
+const BLOCK_BODY = 'Pausei.\n\n<!-- jerry-bloqueio: Bloqueio: apagar arquivo -->\n'
+
+function commentBy(login, type, association, body) {
+  return { user: { login, type }, author_association: association, body }
+}
+
+test('bloqueio do Jerry, feito por robô reconhecido, entra mesmo sem ser de dono', () => {
+  const context = buildContext(issue, [commentBy('jerry-the-helper[bot]', 'Bot', 'NONE', BLOCK_BODY)])
+  assert.deepEqual(context.comments.map((entry) => entry.body), [BLOCK_BODY])
+})
+
+test('bloqueio do Jerry feito por quem não é robô reconhecido fica de fora', () => {
+  const context = buildContext(issue, [commentBy('imitador', 'User', 'NONE', BLOCK_BODY)])
+  assert.deepEqual(context.comments, [])
+})
+
+test('bloqueio com nome de robô reconhecido, mas tipo de usuário, fica de fora', () => {
+  const context = buildContext(issue, [commentBy('github-actions[bot]', 'User', 'NONE', BLOCK_BODY)])
+  assert.deepEqual(context.comments, [])
+})
+
+test('bloqueio de robô desconhecido fica de fora', () => {
+  const context = buildContext(issue, [commentBy('outro-app[bot]', 'Bot', 'NONE', BLOCK_BODY)])
+  assert.deepEqual(context.comments, [])
+})
+
+test('comentário comum de robô reconhecido, sem marca de bloqueio, continua de fora', () => {
+  const context = buildContext(issue, [commentBy('jerry-the-helper[bot]', 'Bot', 'NONE', 'Só um aviso.')])
+  assert.deepEqual(context.comments, [])
+})
