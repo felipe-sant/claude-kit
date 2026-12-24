@@ -1,6 +1,6 @@
 # Guias de tela do Modern Web Guidance nos projetos web
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/248-guias-web
@@ -429,6 +429,8 @@ Product-owner: nenhuma.
 Do dono do kit: nenhuma em aberto. O usuário aprovou a especificação em 2026-12-24, conforme relato do Dev Back 3, com todas as recomendações de D1 a D12, inclusive o risco de segurança com o plugin declarado por padrão (D9). O agente não usa o comando `legacy-scan`.
 
 Acrescentadas depois da aprovação: RN-29, RN-30 e CA-36 a CA-39, pedidas na revisão e confirmadas pela orchestrator, conforme relato do Dev Back 3. O CA-41 e a dispensa do aviso no CA-39 vieram depois, a pedido da orchestrator, no commit 7f59a1e.
+
+Revisão final: o reviewer-2 aprovou em 7f59a1e, sem achado que bloqueia (2514 testes, lint, `--check` e pacote passando), conforme relato da orchestrator.
 
 Exceção também posterior à aprovação: CA-40, decidida pela orchestrator como a opção mais próxima do que foi aprovado, conforme relato do Dev Back 3. Fecha a divergência entre a RN-28, o CA-29 e o commit 7371e33.
 
