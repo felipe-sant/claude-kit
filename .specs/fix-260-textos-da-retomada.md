@@ -1,6 +1,6 @@
 # Textos imprecisos e testes que faltam na retomada do agente de issues
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/260-textos-da-retomada
