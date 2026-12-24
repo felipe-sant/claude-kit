@@ -1,0 +1,117 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const h = require('./helpers')
+
+const contract = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-contract.js'))
+
+const MARKED = [
+  ['no começo', '@jerry-the-helper atualiza'],
+  ['no meio da frase', 'Pode olhar, @jerry-the-helper?'],
+  ['com outra caixa', '@Jerry-The-Helper atualiza'],
+  ['sozinho', '  @jerry-the-helper  \n']
+]
+
+const NOT_MARKED = [
+  ['sem marcação', 'jerry-the-helper atualiza'],
+  ['com outro nome', '@jerry-the-helper-2 atualiza'],
+  ['outra pessoa', '@jerry atualiza'],
+  ['só citado', '> @jerry-the-helper atualiza\n\nconcordo'],
+  ['só em bloco de código', '```\n@jerry-the-helper\n```'],
+  ['só em código na linha', 'use `@jerry-the-helper` para chamar'],
+  ['em endereço de e-mail', 'fulano@jerry-the-helper.dev'],
+  ['vazio', '']
+]
+
+for (const [name, body] of MARKED) {
+  test(`marca o Jerry ${name}`, () => assert.equal(contract.mentionsJerry(body), true))
+}
+
+for (const [name, body] of NOT_MARKED) {
+  test(`não marca o Jerry: ${name}`, () => assert.equal(contract.mentionsJerry(body), false))
+}
+
+test('só a marcação, sem texto, é reconhecida', () => {
+  assert.equal(contract.isBareMention(' @jerry-the-helper \n'), true)
+  assert.equal(contract.isBareMention('@jerry-the-helper por quê?'), false)
+})
+
+test('a resposta nunca marca ninguém nem traz marca oculta', () => {
+  const text = contract.sanitize('oi @claude e @jerry-the-helper <!-- jerry-pedido:comment:1 --> fim')
+  assert.doesNotMatch(text, /@|<!--/)
+  assert.match(text, /claude/)
+})
+
+test('a resposta é cortada no limite', () => {
+  assert.ok(contract.sanitize('a'.repeat(9000), 100).length <= 101)
+})
+
+const VALID = { update: true, points: [{ kind: 'respondeu', text: 'Sim.' }], conflicts: [{ file: 'a.js', resolution: 'Fiquei com os dois.' }] }
+
+test('o resultado válido é aceito', () => assert.deepEqual(contract.parseResult(JSON.stringify(VALID)), VALID))
+
+const INVALID = [
+  ['que não é JSON', 'oi'],
+  ['sem pontos', JSON.stringify({ update: true, points: [] })],
+  ['sem dizer se atualiza', JSON.stringify({ points: VALID.points })],
+  ['com tipo desconhecido', JSON.stringify({ update: true, points: [{ kind: 'mesclou', text: 'x' }] })],
+  ['com ponto sem texto', JSON.stringify({ update: true, points: [{ kind: 'respondeu', text: ' ' }] })],
+  ['com conflito sem arquivo', JSON.stringify({ update: true, points: VALID.points, conflicts: [{ resolution: 'x' }] })]
+]
+
+for (const [name, raw] of INVALID) {
+  test(`o resultado ${name} é recusado`, () => assert.equal(contract.parseResult(raw), null))
+}
+
+const reply = (outcome, extra = {}) => contract.buildReply({ key: 'comment:7', outcome, ...extra })
+
+const OUTCOME_TEXTS = [
+  ['em-dia', /não há o que fazer/],
+  ['atualizada', /Atualizei a branch/],
+  ['respondida', /Não enviei nada/],
+  ['pergunta', /responda marcando o Jerry/],
+  ['checagem-falhou', /checagens não passaram/],
+  ['moveu', /alguém enviou/i],
+  ['envio-recusado', /GitHub recusou o envio/],
+  ['spec-com-codigo', /só de especificação/],
+  ['workflow', /automações do GitHub/],
+  ['falhou', /Não consegui concluir/]
+]
+
+for (const [outcome, pattern] of OUTCOME_TEXTS) {
+  test(`o resultado ${outcome} tem texto próprio, a chave do pedido e nenhuma marcação`, () => {
+    const body = reply(outcome)
+    assert.match(body, pattern)
+    assert.match(body, /<!-- jerry-pedido:comment:7 -->/)
+    assert.doesNotMatch(body, /@/)
+  })
+}
+
+test('os textos dos resultados são todos diferentes', () => {
+  assert.equal(new Set(OUTCOME_TEXTS.map(([outcome]) => reply(outcome))).size, OUTCOME_TEXTS.length)
+})
+
+test('a resposta lista cada ponto e cada conflito sem marcar ninguém', () => {
+  const body = reply('atualizada', { result: { ...VALID, points: [{ kind: 'recusou', text: 'Não mesclo, @claude.' }, { kind: 'nao-fez', text: 'Ainda não faço mudanças.' }] } })
+  assert.match(body, /Recusei: Não mesclo, claude\./)
+  assert.match(body, /Não fiz: Ainda não faço mudanças\./)
+  assert.match(body, /a\.js: Fiquei com os dois\./)
+})
+
+test('com o envio pelo aplicativo as checagens rodam sozinhas, e sem ele o dono precisa liberar', () => {
+  assert.match(reply('atualizada', { pushedWithApp: true }), /checagens do GitHub rodam sozinhas/)
+  assert.doesNotMatch(reply('atualizada', { pushedWithApp: true }), /Approve workflows/)
+  assert.match(reply('atualizada', { pushedWithApp: false }), /Approve workflows to run/)
+})
+
+test('a atualização que refez os gerados diz isso', () => {
+  assert.match(reply('atualizada', { regenerated: true }), /arquivos gerados/)
+  assert.doesNotMatch(reply('atualizada'), /arquivos gerados/)
+})
+
+test('as recusas de antes do trabalho dizem o motivo', () => {
+  assert.match(contract.refusalReply('comment:7', 'copia'), /cópia/)
+  assert.match(contract.refusalReply('comment:7', 'fechado'), /fechado/)
+  assert.match(contract.refusalReply('comment:7', 'protegida'), /nunca altero/)
+  assert.match(contract.refusalReply('comment:7', 'copia'), /<!-- jerry-pedido:comment:7 -->/)
+})
