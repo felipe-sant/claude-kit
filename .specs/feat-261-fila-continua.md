@@ -1,6 +1,6 @@
 # Fazer o agente de issues seguir a fila em vez de parar em uma issue por dia
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/261-fila-continua
@@ -29,7 +29,7 @@ Palavras usadas aqui:
 - RN-06: O pedido manual não é barrado pelo limite de 3 nem pela espera até o dia seguinte. As recusas que já existem (bloqueio, responsável, dependência aberta, tamanho) continuam. Fonte: usuário; manter as recusas é proposta do dev.
 - RN-07: Issue que falhou só volta sozinha no dia seguinte ao fim da tentativa e não impede as outras. Fonte: usuário.
 - RN-08: Cada execução automática que começa um trabalho gasta uma dupla de issue e fase, e a mesma dupla não é tentada de novo sozinha no mesmo dia. Vale também para tentativa manual, cancelada ou parada com explicação. Se não der para ler o que já foi tentado, nada começa sozinho. Fonte: issue #261 (sem repetição sem fim); a forma é proposta do dev (D-03).
-- RN-09: Quando o limite de uso do Claude é atingido, ou o Jerry falha sem deixar relatório, a execução não chama a próxima. Conflito da especificação com a principal e branch apagada são falhas só daquela issue, e a fila segue. Fonte: proposta do dev (D-04).
+- RN-09: Quando o limite de uso do Claude é atingido, ou o Jerry falha sem deixar relatório, a execução não chama a próxima. Conflito da especificação com a principal, branch apagada e nome de branch inválido são falhas só daquela issue, e a fila segue. Fonte: proposta do dev (D-04).
 - RN-10: Execução cancelada não chama a próxima. Fonte: proposta do dev.
 - RN-11: É pull request do Jerry o que está aberto no próprio repositório (nunca em cópia de terceiros), tem branch no formato tipo/número-descrição e traz, em linha própria, "Aberto pelo agente de issues.". O autor não é usado, porque varia. Fonte: proposta do dev.
 - RN-12: Todo pull request do Jerry aberto conta como esperando o dono, exceto o que tem a etiqueta "só especificação" e cuja issue está com "especificação aprovada": esse espera o Jerry (M) ou o time (G). A M aprovada que tem etiqueta de bloqueio conta, porque espera o dono. Depois da entrega da M, ele perde "só especificação" e volta a contar, mesmo que a issue continue aprovada. Fonte: proposta do dev (D-05).
@@ -37,6 +37,8 @@ Palavras usadas aqui:
 - RN-14: Duas execuções nunca trabalham ao mesmo tempo, e nenhuma classificação nem pedido manual em espera se perde por causa da fila. Fonte: issue #261; incluir o pedido manual é proposta do dev.
 - RN-15: Cada escolha olha a situação daquele momento e mantém a ordem atual: M aprovada, depois as que não falharam, da mais antiga para a mais nova. Dependência aberta continua impedindo começar, e a retomada continua sem olhar dependência. Fonte: comportamento atual.
 - RN-16: Quando uma pessoa põe "especificação aprovada" em uma issue aberta, ou tira dela uma etiqueta de bloqueio ou "aguardando resposta", a fila é conferida na hora. A mesma mudança feita por robô (o Jerry, o aplicativo ou a automação do GitHub) não dispara, para ele não acionar a si mesmo. O disparo é automático, sem número, e segue todas as regras de fila, inclusive RN-08. Fonte: proposta da orchestrator, aprovada pelo usuário.
+- RN-17: A execução só chama a próxima depois de ver, no registro de tentativas do GitHub, a dupla de issue e fase que acabou de rodar. São até 3 leituras, com 5 segundos entre elas. Se a dupla não aparecer, a fila para e o resumo diz o motivo. Fonte: pedido da orchestrator durante a implementação, para o usuário conferir.
+- RN-18: O comentário de bloqueio de uma issue que o Jerry pode retomar avisa que, tirado o bloqueio no mesmo dia da tentativa, ela só volta sozinha no dia seguinte, ou antes por pedido manual. Fonte: pedido da orchestrator durante a implementação, para o usuário conferir; decorre de RN-08 e D-03.
 
 ## Critérios de aceite
 
@@ -65,7 +67,8 @@ Falhas e fim garantido:
 - CA-15: QUANDO a especificação foi escrita e aprovada no mesmo dia ENTÃO a retomada DEVE poder acontecer nesse dia, porque é outra fase. (RN-05, RN-08)
 - CA-16: QUANDO as tentativas do dia não podem ser lidas ENTÃO a execução automática DEVE parar com erro claro, sem começar nada. (RN-08)
 - CA-17: QUANDO o limite de uso foi atingido ou não há relatório da falha ENTÃO o sistema NÃO DEVE chamar a próxima e DEVE dizer o motivo. (RN-09, RN-13)
-- CA-18: QUANDO a retomada para por conflito com a principal ou branch apagada ENTÃO a fila DEVE seguir. (RN-09)
+- CA-18: QUANDO a retomada para por conflito com a principal, branch apagada ou nome de branch inválido ENTÃO a fila DEVE seguir. (RN-09)
+- CA-28: QUANDO a dupla que acabou de rodar aparece no registro em até 3 leituras, com 5 segundos entre elas, ENTÃO a fila DEVE seguir; se não aparecer, o sistema NÃO DEVE chamar a próxima e DEVE dizer o motivo no resumo. (RN-17)
 - CA-19: QUANDO a execução é cancelada ENTÃO o sistema NÃO DEVE chamar a próxima. (RN-10)
 
 Pedido manual, espera e motivos:
@@ -74,6 +77,7 @@ Pedido manual, espera e motivos:
 - CA-21: QUANDO há execuções esperando a vez e chega outra ENTÃO nenhuma DEVE ser cancelada por isso, até o teto de 100 do GitHub, e só uma DEVE rodar por vez. (RN-14)
 - CA-22: QUANDO nada começa ENTÃO o resumo DEVE dizer qual é o caso: "há 3 pull requests esperando você: #a, #b, #c", as issues que restam já foram tentadas hoje e voltam amanhã, ou não há issue livre. (RN-13)
 - CA-23: QUANDO a retomada falha ENTÃO o comentário na issue DEVE dizer que, aprovada de novo, ela volta no dia seguinte ou por pedido manual. (RN-07, D-03)
+- CA-29: QUANDO o Jerry para com bloqueio em uma issue que ele pode retomar ENTÃO o comentário DEVE dizer que, tirado o bloqueio no mesmo dia, ela só volta sozinha no dia seguinte (horário de Brasília), ou antes por pedido manual com o número. (RN-18)
 
 Etiquetas mudadas por pessoa:
 
@@ -97,7 +101,7 @@ Etiquetas mudadas por pessoa:
 
 1. **Seleção.** Recebe issues, pull requests abertos e as duplas tentadas hoje. Pedido manual pula as regras de fila. No automático: tira as duplas tentadas; retoma a M aprovada, se houver; com 3 ou mais esperando, para; senão, pega a mais antiga livre.
 2. **Registro de tentativas.** O nome do job de anúncio passa a trazer número e fase, como `Anúncio #12 (build)`. A documentação do GitHub permite usar ali o resultado do job anterior. A seleção lê os jobs das execuções criadas nos últimos 2 dias, em todas as tentativas, e usa o fim do job do agente ou, sem ele, o do anúncio; ainda rodando conta como hoje. A própria execução também conta. A marca de falha na issue, com a data de atualização do comentário, é a segunda fonte: basta uma das duas para pular.
-3. **Elo.** Um job Encadeamento no fim da execução, que só roda se ela começou uma issue e não foi cancelada. Decide se pode seguir (tabela), faz a seleção de novo e, havendo escolha, dispara uma única execução sem número. Ela escolhe outra vez quando começa. Se o disparo falhar, a fila espera o próximo disparo.
+3. **Elo.** Um job Encadeamento no fim da execução, que só roda se ela começou uma issue e não foi cancelada. Decide se pode seguir (tabela), espera a dupla que acabou de rodar aparecer no registro de tentativas (até 3 leituras, com 5 segundos entre elas; sem ela, para), faz a seleção de novo e, havendo escolha, dispara uma única execução sem número. Ela escolhe outra vez quando começa. Se o disparo falhar, a fila espera o próximo disparo.
 4. **Pull request fechado.** Uma automação à parte, em `pull_request_target` com `closed`, sem baixar código, só com `actions: write` e fora do grupo `issue-agent`. Confere na condição do job que a origem é o próprio repositório e que a descrição traz a frase do Jerry, e dispara o agente. Nenhum texto do pull request entra em comando. A conferência exata de RN-11 fica na seleção.
 5. **Espera.** `queue: max` no grupo `issue-agent` das duas automações, mantendo `cancel-in-progress: false` (D-01).
 6. **Etiqueta mudada por pessoa.** Na automação do item 4 ou em uma irmã dela, evento `issues` com `labeled` e `unlabeled`, com as mesmas travas: sem baixar código, só com `actions: write` e fora do grupo `issue-agent`. A condição do job confere que a issue está aberta, que quem mudou é uma pessoa e que a etiqueta é uma das de RN-16. Nenhum texto da issue nem nome de etiqueta entra em comando.
@@ -105,15 +109,17 @@ Etiquetas mudadas por pessoa:
 | Como o agente terminou | A fila segue? |
 | --- | --- |
 | Sucesso, com ou sem pull request | sim |
-| Conflito com a principal ou branch da especificação apagada | sim |
+| Conflito com a principal, branch da especificação apagada ou com nome inválido | sim |
 | Falha com relatório e sem limite atingido | sim |
 | Limite de uso atingido | não |
 | Falha sem relatório, inclusive preparo quebrado ou tempo esgotado | não |
+| Qualquer fim, sem a dupla no registro do GitHub depois de 3 leituras | não |
 
 Por que termina: cada execução chama no máximo uma, só quando há dupla não tentada, e o número de duplas é finito.
 
 Riscos aceitos:
 
+- Execução criada antes de ontem, por reexecução ou espera longa, não entra no registro de tentativas. A issue pode repetir uma vez por execução dessas.
 - Ao mesclar, a issue ligada pode constar como aberta por alguns segundos e segurar quem depende dela. O próximo disparo cobre.
 - Pull request mesclado ou fechado pela própria automação do GitHub não gera aviso. O próximo disparo cobre.
 - Branch de pessoa com a mesma linha do Jerry conta como dele. É raro e só segura a fila.
@@ -144,7 +150,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Pronto quando: os critérios têm teste, inclusive 2, 3 e 4 pull requests, virada do dia, própria execução e erro de leitura; `ranToday` e `hasAgentWorkToday` saíram. Os testes deles são trocados porque RN-01 revoga a regra que provavam.
 - Teste: unitário e integração com API simulada. Falha primeiro: já houve trabalho hoje e há issue livre.
 - Gate: `node --test tests/issue-claude-agent-select.test.js tests/issue-agent-select.test.js` e `npm run lint`.
-- Status: pendente
+- Status: feita em eaf4c7a. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
 
 ### T2: Registro no anúncio e elo da fila
 
@@ -153,11 +159,11 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Dev: dev-devops. Modelo: padrao.
 - Depende de: T1.
 - Reaproveita: o job Encadeamento da classificação e `merge_failure` do job do agente.
-- Atende: RN-02, RN-08 a RN-10, RN-13; CA-02 a CA-04, CA-13, CA-17 a CA-19.
+- Atende: RN-02, RN-08 a RN-10, RN-13, RN-17; CA-02 a CA-04, CA-13, CA-17 a CA-19, CA-28.
 - Pronto quando: cada linha da tabela tem teste; um teste prova que o nome escrito na automação é o que a seleção lê; só o Encadeamento tem `actions: write`; a descrição do campo do disparo manual não fala mais só em PP ou P.
 - Teste: unitário e do texto da automação. Falha primeiro: agente terminou bem e a fila deve seguir.
 - Gate: `node --test` nos testes alterados, `npm run lint` e actionlint.
-- Status: pendente
+- Status: feita em 76f06aa, 2db73c3 e df7b00f. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
 
 ### T3: Espera sem perder execução
 
@@ -170,7 +176,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Pronto quando: as duas automações usam a mesma configuração; o teste do actionlint aceita exatamente uma exceção, a da chave `queue`, e reprova qualquer outra. O teste muda por decisão do usuário em D-01.
 - Teste: do texto das automações. Falha primeiro: as duas têm `queue: max`.
 - Gate: `node --test tests/ci-actionlint.test.js tests/issue-automations.test.js tests/issue-size-set-workflow.test.js tests/issue-claude-agent-workflow.test.js`, `npm run lint` e actionlint com a exceção.
-- Status: pendente
+- Status: feita em fc82737. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
 
 ### T4: Conferir a fila quando um pull request fecha ou uma etiqueta muda [P]
 
@@ -183,7 +189,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Pronto quando: os testes provam eventos, condições, permissão única, ausência de checkout e de grupo `issue-agent`, disparo sem número, e nenhum dado do pull request, da issue ou da etiqueta dentro de comando; um teste prova que as etiquetas de bloqueio da condição são as mesmas do vocabulário.
 - Teste: do texto da automação. Falha primeiro: a automação existe e escuta só `closed`, para pull request, e só `labeled` e `unlabeled`, para issue.
 - Gate: `node --test tests/issue-queue-resume-workflow.test.js`, `npm run lint` e actionlint.
-- Status: pendente
+- Status: feita em 67720a2 e b6785ca. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
 
 ### T5: Texto da falha na retomada [P]
 
@@ -192,11 +198,11 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Dev: dev-devops. Modelo: economico.
 - Depende de: nada.
 - Reaproveita: `RETRY_NOTE`.
-- Atende: CA-23.
+- Atende: RN-18; CA-23, CA-29.
 - Pronto quando: todos os finais que convidam a aprovar de novo trazem o prazo.
 - Teste: unitário. Falha primeiro: a mensagem da retomada que falhou.
 - Gate: `node --test tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-resume-endings.test.js tests/issue-claude-agent-resume-matrix.test.js` e `npm run lint`.
-- Status: pendente
+- Status: feita em 4f19e43 e d3513bf. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
 
 ### T6: Documentação e nota de mudança
 
@@ -209,7 +215,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Pronto quando: nenhum texto do repositório, fora das especificações antigas, fala em uma issue por dia.
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
-- Status: pendente
+- Status: feita em 810710b. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
 
 ### T7: Conferência no GitHub depois da mesclagem
 
@@ -222,6 +228,13 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Pronto quando: há link de uma execução que chamou a próxima, de uma vinda de pull request fechado, de uma aprovação que retomou a M sozinha e de uma que disse por que não começou.
 - Teste: nenhum. Gate: conferência manual.
 - Status: pendente
+
+### Divergências da implementação
+
+- A frase que identifica o pull request do Jerry passou para o vocabulário comum, o que alterou também `.github/issue-agent/open-pull-request.js` e `tests/issue-automations.test.js`, fora do previsto nas tarefas.
+- Nome de branch inválido na retomada também deixa a fila seguir (RN-09).
+- O aviso de RN-18 alterou `.github/issue-agent/publish-agent-result.js`, fora do previsto em T5.
+- Os testes acrescentados depois da revisão estão em c8c965d.
 
 ## Dúvidas
 
