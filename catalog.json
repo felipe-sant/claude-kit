@@ -1,5 +1,8 @@
 {
   "stacks": {
+    "test-filter": {
+      "description": "Gancho que mostra só as falhas dos testes, ligado só pela opção --test-filter (nunca detectado)."
+    },
     "react": {
       "description": "Aplicações React.",
       "detect": {
@@ -228,6 +231,31 @@
       "applies": ["adonisjs"],
       "description": "Padrão para aplicações AdonisJS."
     },
+    "database-access-standard": {
+      "path": "rules/database-access-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Acesso a banco relacional: contrato com acesso real e falso, bateria de testes de contrato, banco em memória, migrações, conexão e erros sem dado vazado."
+    },
+    "schema-migration-standard": {
+      "path": "rules/schema-migration-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Mudança de esquema de banco em etapas, sem derrubar o sistema: acrescentar, migrar o uso e só depois remover."
+    },
+    "query-standard": {
+      "path": "rules/query-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Consultas ao banco seguras e previsíveis: índices, lotes, paginação, transação curta, filtro de dono e busca por texto."
+    },
+    "concurrency-standard": {
+      "path": "rules/concurrency-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Ações repetidas, simultâneas e com efeito em outros serviços: gravação segura, idempotência, estado, avisos depois da gravação, filas e datas."
+    },
+    "container-standard": {
+      "path": "rules/container-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Containers e entrega contínua para backend: imagem em etapas sem privilégios, compose com migração, CI que sobe o container e atualização automática de dependências."
+    },
     "typescript-standard": {
       "path": "stacks/typescript/rules/typescript-standard.md",
       "applies": ["typescript"],
@@ -241,7 +269,7 @@
     "git-standard": {
       "path": "rules/git-standard.md",
       "applies": ["all"],
-      "description": "Git com vários agentes na mesma worktree: commit por caminho explícito e histórico sem rebase interativo."
+      "description": "Trabalho de vários agentes na mesma pasta: commit por caminho explícito, histórico sem rebase interativo, dependências, portas, containers e pasta de especificações."
     },
     "feedback-standard": {
       "path": "rules/feedback-standard.md",
@@ -341,6 +369,13 @@
       "description": "Cria endpoints de API com RTK Query, com etiquetas de cache e teste primeiro."
     }
   },
+  "hooks": {
+    "test-filter": {
+      "path": "hooks/test-filter.cjs",
+      "applies": ["test-filter"],
+      "description": "Script do gancho de testes: roda o comando e retira da saída os testes que passaram."
+    }
+  },
   "settings": {
     "base": {
       "path": "templates/settings.base.json",
@@ -351,6 +386,11 @@
       "path": "templates/settings.hooks.json",
       "applies": ["all"],
       "description": "Gancho de formatação: formata e confere o arquivo depois de cada edição."
+    },
+    "test-filter": {
+      "path": "templates/settings.test-filter.json",
+      "applies": ["test-filter"],
+      "description": "Gancho opcional de testes: nos comandos de teste simples, mostra só as falhas e o resumo."
     }
   },
   "github": {

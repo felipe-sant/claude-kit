@@ -19,6 +19,7 @@
     "agents",
     "rules",
     "skills",
+    "hooks",
     "stacks",
     "templates",
     "profiles"
