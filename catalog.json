@@ -238,6 +238,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Mudança de esquema de banco em etapas, sem derrubar o sistema: acrescentar, migrar o uso e só depois remover."
     },
+    "query-standard": {
+      "path": "rules/query-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Consultas ao banco seguras e previsíveis: índices, lotes, paginação, transação curta, filtro de dono e busca por texto."
+    },
     "typescript-standard": {
       "path": "stacks/typescript/rules/typescript-standard.md",
       "applies": ["typescript"],

@@ -12,9 +12,9 @@ const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json')
 const general = ['code-standard', 'testing-standard', 'security-standard', 'review-standard', 'commit-standard', 'git-standard', 'feedback-standard', 'pull-request-standard', 'issue-standard']
 const stackRules = {
   react: ['react-standard', 'style-standard', 'react-organization-standard', 'frontend-testing-standard', 'accessibility-standard'],
-  nestjs: ['nestjs-standard', 'database-access-standard', 'schema-migration-standard'],
-  laravel: ['laravel-standard', 'database-access-standard', 'schema-migration-standard'],
-  adonisjs: ['adonisjs-standard', 'database-access-standard', 'schema-migration-standard'],
+  nestjs: ['nestjs-standard', 'database-access-standard', 'query-standard', 'schema-migration-standard'],
+  laravel: ['laravel-standard', 'database-access-standard', 'query-standard', 'schema-migration-standard'],
+  adonisjs: ['adonisjs-standard', 'database-access-standard', 'query-standard', 'schema-migration-standard'],
   typescript: ['typescript-standard'],
   'redux-toolkit': []
 }
@@ -73,7 +73,7 @@ test('projeto Laravel com pacote de idiomas recebe o padrão de tradução e o d
   const target = h.makeTarget({ 'composer.json': JSON.stringify({ require: { 'laravel/framework': '11', 'laravel-lang/lang': '15' } }) })
   sync(target)
 
-  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'database-access-standard', 'schema-migration-standard', 'i18n-standard'].sort())
+  assert.deepEqual(rulesOf(target), [...general, 'laravel-standard', 'database-access-standard', 'query-standard', 'schema-migration-standard', 'i18n-standard'].sort())
 })
 
 test('projeto sem biblioteca de tradução não recebe o padrão de tradução', () => {
