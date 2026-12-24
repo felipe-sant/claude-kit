@@ -11,6 +11,7 @@ Vale para toda lógica e todo comportamento novo ou alterado. Dispensa quem só 
 - Use dublês (mocks) só nas fronteiras, como serviços externos, relógio e envio de e-mail. Não substitua o que você está testando.
 - Rode a suíte inteira antes de cada commit. Não faça commit com teste quebrado.
 - Cubra o caminho feliz, os limites (vazio, zero, máximo) e os erros que o usuário pode causar.
+- Em gravação, o teste lê de volta o que ficou salvo. Conferir só que o dublê foi chamado deixa passar campo descartado em silêncio.
 - Comportamento de infraestrutura (cabeçalhos, tratamento de erro, desligamento) pede rotas que a aplicação não tem: crie-as só dentro do teste, em uma instância de teste da aplicação, e nunca as registre na aplicação real.
 - Prova por mutação: para saber se o teste protege o comportamento, estrague-o de propósito (inverta uma condição, troque um limite, remova uma validação), rode os testes e confira que algum falha. Sem falha, falta teste.
 - Ao fim da prova, devolva o arquivo ao estado original, só o que você alterou: desfaça a sua edição ou rode `git restore caminho/arquivo` pelo caminho exato, depois de conferir com `git status --short` que o arquivo não tem alteração de outro agente. Nunca use `git stash`, `git checkout -- .` nem `git restore .`. Se o arquivo já tiver alteração de outro agente, faça a prova em uma worktree própria. Confira com `git diff` que nada da prova ficou.
