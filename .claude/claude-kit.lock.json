@@ -25,7 +25,7 @@
       "version": "1.5.0"
     },
     ".claude/agents/reviewer.md": {
-      "hash": "94597d1ec570b313487c697c5c67e45bf4a3cf24d46188529930dbd7d32eb334",
+      "hash": "906f63efe9a111b9c6eb06e8a32559afd0fda8f327ee7609bb7c5430725b73f0",
       "version": "1.5.0"
     },
     ".claude/agents/sdd.md": {
@@ -77,7 +77,7 @@
       "version": "1.5.0"
     },
     ".claude/skills/code-review/SKILL.md": {
-      "hash": "09328638c0172775c617885e7c5e2f3a3a22ed57bb7861765b05a53e8de4f165",
+      "hash": "57879b89682a537f04dfb71ea98177d320f392398d28e18d30b6fffb3be7db64",
       "version": "1.5.0"
     },
     ".claude/skills/commit-message/SKILL.md": {
@@ -101,7 +101,7 @@
       "version": "1.5.0"
     },
     ".claude/skills/team-setup/SKILL.md": {
-      "hash": "1c1884100e93b005093e992c8c422b4b487af8a2191a690513deb1f2047a6214",
+      "hash": "d768a719865db5fa9030e4e7fdf099f2ce8b97032dbbb6305412e850769d4875",
       "version": "1.5.0"
     },
     ".github/CONTRIBUTING.md": {

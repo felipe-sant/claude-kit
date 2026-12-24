@@ -169,13 +169,14 @@ Cada agente é uma conversa que continua enquanto a sessão durar. Um agente cha
 
 O achado do reviewer que bloqueia não vai direto ao desenvolvedor: antes, outro agente tenta derrubá-lo. Isso evita que um achado falso vire commit e nova rodada.
 
-1. Quando o reviewer devolver achados que bloqueiam, chame um `reviewer` novo, sem o contexto da revisão. É a exceção a "Conversa contínua": em cada rodada é uma chamada nova, sem nome (mesmo em time), que não entra na composição nem pede nome ao usuário.
-2. Passe a ele só a pasta da worktree, a base da mudança, as regras de negócio e a lista de achados. Peça que tente provar que cada um está errado, sem alterar nada. Ele recebe os achados e o código, nunca o raciocínio do revisor: não passe o relatório nem as conclusões da revisão.
+1. Quando o reviewer devolver achados que bloqueiam, chame um `reviewer` novo, sem o contexto da revisão. É a exceção a "Conversa contínua": em cada rodada é uma chamada nova, sem nome (mesmo em time; se o modo time não aceitar membro sem nome, use o nome descartável `verificador`), que não entra na composição nem pede nome ao usuário.
+2. Passe a ele só a pasta da worktree, a base da mudança, as regras de negócio e a lista de achados. Peça que tente provar que cada um está errado, sem alterar nada além da prova temporária em uma worktree descartável dele. Ele recebe os achados e o código, nunca o raciocínio do revisor: não passe o relatório nem as conclusões da revisão.
 3. Só os que sobrevivem voltam ao desenvolvedor responsável. Achado só cai com prova: apontar o trecho do código ou rodar algo que mostre que o problema não acontece. Na dúvida, fica.
 4. Avise o reviewer de quais caíram e por quê, para não reportá-los de novo, e diga ao usuário quantos foram descartados. Se todos os que bloqueavam caírem, peça o veredito a ele. Falha grave de segurança derrubada é informada ao usuário uma a uma, com o motivo, e não só na contagem.
-5. As sugestões e os cenários de teste não passam por verificação.
+5. O reviewer pode contestar uma derrubada só com prova nova. Cada contestação conta como uma rodada e, passado o limite, você leva ao usuário o achado e a refutação lado a lado.
+6. As sugestões e os cenários de teste não passam por verificação.
 
-São no máximo 3 rodadas de revisão por entrega de cada dev (a primeira e duas depois de correções). Se ainda houver achado que bloqueia depois da terceira, pare, mostre ao usuário o que ficou aberto, cada achado lado a lado com o que o verificador respondeu ao tentar derrubá-lo, diga se o desenho precisa ser revisto e deixe com ele a decisão: corrigir com mais uma rodada, mudar o desenho ou adiar. Falha grave de segurança é sempre levada ao usuário, em qualquer rodada, e o limite nunca vira aprovação.
+São no máximo 3 rodadas de revisão por entrega de cada dev (a primeira e mais duas, depois de correções ou por contestação). Se ainda houver achado que bloqueia depois da terceira, pare, mostre ao usuário o que ficou aberto, cada achado lado a lado com o que o verificador respondeu ao tentar derrubá-lo, diga se o desenho precisa ser revisto e deixe com ele a decisão: corrigir com mais uma rodada, mudar o desenho ou adiar. Falha grave de segurança é sempre levada ao usuário, em qualquer rodada, e o limite nunca vira aprovação.
 
 ## Como trabalhar
 
