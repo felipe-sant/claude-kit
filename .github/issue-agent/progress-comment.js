@@ -40,7 +40,7 @@ function resumedNotes(state) {
 
 function describeResumed(state) {
   const draft = state.riskReasons ? ` Ele continua rascunho por mudança de risco: ${state.riskReasons}.` : ''
-  const warning = state.reviewed === false ? ' Ele está sem revisão: não foi confirmado que o revisor foi chamado.' : ''
+  const warning = state.reviewed === false ? ' Ele está sem revisão: a revisão automática não foi confirmada.' : ''
   const validation = state.validated === false ? ' Ele está sem validação: não foi confirmado que o qa foi chamado.' : ''
   return `O agente de issues enviou o código da mudança para o pull request: ${state.pullRequestUrl}.${draft}${warning}${validation}${resumedNotes(state)}`
 }

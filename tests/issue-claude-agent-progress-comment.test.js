@@ -519,3 +519,9 @@ test('fora da retomada, a recusa continua dizendo que o pull request não foi ab
     assert.doesNotMatch(message, /continua aberto/, stage)
   }
 })
+
+test('na retomada sem revisão confirmada, o aviso diz que a revisão automática não foi confirmada', () => {
+  const message = buildEndMessage({ ...DELIVERED, reviewed: false })
+  assert.match(message, /sem revisão: a revisão automática não foi confirmada/)
+  assert.doesNotMatch(message, /revisor foi chamado/)
+})
