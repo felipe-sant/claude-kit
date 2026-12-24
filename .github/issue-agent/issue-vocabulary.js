@@ -22,8 +22,13 @@ const WORKFLOW_REFUSED_FILE = 'workflow-refused'
 const AGENT_COMMENT_FILE = 'agent-comment.json'
 const SPEC_PULL_SENTENCES = {
   draft: 'O pull request da especificação continua aberto, em rascunho.',
-  ready: 'O pull request da especificação continua aberto e já não é rascunho.'
+  ready: 'O pull request da especificação continua aberto e já não é rascunho.',
+  closed: 'Não há pull request de especificação aberto para esta issue: ele foi fechado ou perdeu a etiqueta "só especificação".',
+  duplicated: 'Há mais de um pull request de especificação aberto para esta issue.',
+  gone: 'A branch da especificação não existe mais no GitHub: não há o que retomar.',
+  unknown: 'Não foi possível conferir o pull request da especificação.'
 }
+const resumeStateOf = (env) => (env.RESUME_END === 'gone' ? 'gone' : env.SPEC_PULL_STATE || '')
 const PACKAGE_RECOVERY = 'O trabalho está guardado no artefato pacote-do-agente desta execução por 7 dias. Para recuperar, baixe o artefato na página da execução e traga a branch do arquivo work.bundle com git fetch.'
 
 module.exports = {
@@ -43,5 +48,6 @@ module.exports = {
   WORKFLOW_REFUSED_FILE,
   AGENT_COMMENT_FILE,
   SPEC_PULL_SENTENCES,
+  resumeStateOf,
   PACKAGE_RECOVERY
 }

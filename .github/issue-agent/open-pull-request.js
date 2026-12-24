@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { request } = require('./select-issues')
+const { request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
@@ -475,21 +475,19 @@ function buildRefusal(labels) {
   return ''
 }
 
-function singleSpecPull(branch, pulls, number) {
-  const matches = pulls.filter((pull) => pull.head.ref === branch && pull.labels.some((label) => label.name === SPEC_ONLY_LABEL))
-  if (matches.length !== 1 || matches[0].number !== number) throw new Refusal('A branch não tem um único pull request de especificação aberto: o pull request não foi atualizado.')
-  return matches[0]
+function singleSpecPull(branch, pulls, repository, issueNumber) {
+  const found = specPullsFor(issueNumber, specPullsOf(pulls.map((pull) => normalizePull(pull, repository))))
+  if (found.length !== 1) return { state: found.length === 0 ? 'closed' : 'duplicated' }
+  const pull = pulls.find((candidate) => candidate.number === found[0].number)
+  const state = pull.draft === false ? 'ready' : 'draft'
+  const resumed = pull.number === Number(process.env.SPEC_PULL) && found[0].branch === branch
+  return { state, pull: resumed ? pull : undefined }
 }
 
 function readRemoteHead(token, branch) {
   const result = runGit(['ls-remote', 'origin', `refs/heads/${branch}`], pushEnvironment(token))
-  const head = (result.stdout || '').split('\t')[0].trim()
   if (result.status !== 0) throw new Refusal(`Não foi possível consultar a branch ${branch} no GitHub: o pull request não foi atualizado.`, result.stderr.trim())
-  if (head === '') {
-    recordOutputs(process.env.GITHUB_OUTPUT, { spec_pull_state: '', resume_end: 'gone' })
-    throw new Refusal(`A branch ${branch} não existe mais no GitHub: não há o que retomar. Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`)
-  }
-  return head
+  return (result.stdout || '').split('\t')[0].trim()
 }
 
 function assertDescendsFrom(remoteHead, imported, branch) {
@@ -508,18 +506,32 @@ function resumedTitle(branch, issueNumber, issueTitle, reviewed, validated, risk
   return `${buildPullRequestTitle(buildTitle(branch, issueNumber, issueTitle), reviewed, risks)}${validated ? '' : UNVALIDATED_TITLE_SUFFIX}`
 }
 
-async function findSpecPull(token, repository, branch) {
-  const approvedHead = readRemoteHead(token, branch)
-  const owner = repository.split('/')[0]
-  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
-  const specPull = singleSpecPull(branch, openPulls, Number(process.env.SPEC_PULL))
-  recordOutputs(process.env.GITHUB_OUTPUT, { spec_pull_state: specPull.draft === false ? 'ready' : 'draft' })
-  return { approvedHead, specPull }
+async function lookUpSpecPull(token, repository, branch, issueNumber) {
+  const head = readRemoteHead(token, branch)
+  if (head === '') return { head, state: 'gone' }
+  const openPulls = await fetchAllPages(token, `${API_URL}/repos/${repository}/pulls?state=open`)
+  return { head, ...singleSpecPull(branch, openPulls, repository, issueNumber) }
+}
+
+async function findSpecPull(token, repository, branch, issueNumber) {
+  let found = { state: 'unknown' }
+  try {
+    found = await lookUpSpecPull(token, repository, branch, issueNumber)
+    return found
+  } finally {
+    recordOutputs(process.env.GITHUB_OUTPUT, { spec_pull_state: found.state })
+  }
+}
+
+function specPullRefusal(found, branch) {
+  if (found.state === 'gone') return `A branch ${branch} não existe mais no GitHub: o pull request não foi atualizado.`
+  if (found.state === 'draft' || found.state === 'ready') return 'O pull request de especificação desta issue não é mais o que foi retomado: o pull request não foi atualizado.'
+  return 'A branch não tem um único pull request de especificação aberto: o pull request não foi atualizado.'
 }
 
 async function reportSpecPullState(token, repository, issueNumber) {
   try {
-    await findSpecPull(token, repository, specBranchFromEnv(issueNumber))
+    await findSpecPull(token, repository, specBranchFromEnv(issueNumber), issueNumber)
   } catch (error) {
     console.log(`::warning::${error.message}`)
   }
@@ -590,8 +602,10 @@ async function finishResumedPullRequest({ token, repository, issueNumber, specPu
 
 async function publishBuild({ token, repository, packageDir, issueNumber, listed }) {
   const branch = specBranchFromEnv(issueNumber)
+  const found = await findSpecPull(token, repository, branch, issueNumber)
   readBuildBranch(listed, branch)
-  const { approvedHead, specPull } = await findSpecPull(token, repository, branch)
+  if (!found.pull) throw new Refusal(specPullRefusal(found, branch))
+  const { head: approvedHead, pull: specPull } = found
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
   const labels = issue.labels.map((label) => label.name)
   const refusal = buildRefusal(labels)
@@ -636,9 +650,9 @@ async function main() {
   const repository = process.env.GITHUB_REPOSITORY
   if (!token) throw new Refusal('Falta a variável GITHUB_TOKEN.')
   if (!repository) throw new Refusal('Falta a variável GITHUB_REPOSITORY.')
-  if (packageDir === SPEC_PULL_STATE_MODE) return reportSpecPullState(token, repository, Number(issueArgument))
   if (!packageDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do pacote e o número da issue.')
   const issueNumber = Number(issueArgument)
+  if (packageDir === SPEC_PULL_STATE_MODE) return reportSpecPullState(token, repository, issueNumber)
   if (fs.existsSync(path.join(packageDir, AGENT_RESULT_FILE))) {
     if (process.env.STAGE === BUILD_STAGE) await reportSpecPullState(token, repository, issueNumber)
     console.log('O agente gravou um resultado de parada: nada a abrir.')
@@ -649,6 +663,7 @@ async function main() {
 
   const listed = readPackageBranches(packageDir)
   if (listed.length === 0) {
+    if (stage === BUILD_STAGE) await reportSpecPullState(token, repository, issueNumber)
     console.log(`Nenhuma branch nova da issue ${issueNumber}: nada a abrir.`)
     return
   }

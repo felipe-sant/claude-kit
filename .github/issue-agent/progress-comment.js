@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
 const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
-const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
+const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { decisionProblems } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -57,7 +57,8 @@ function riskText(state) {
 }
 
 function describeUnpublishedResult(state) {
-  const branch = state.savedWork ? 'Há uma branch com trabalho.' : 'Não há branch com trabalho.'
+  const none = state.stage === 'build' ? 'Não há trabalho novo guardado.' : 'Não há branch com trabalho.'
+  const branch = state.savedWork ? 'Há uma branch com trabalho.' : none
   const decision = state.stopResult.hasDecision ? 'Há uma decisão legível no resultado.' : 'Não há decisão legível no resultado.'
   return `O agente de issues parou, mas o resultado que ele gravou não pôde ser lido ou publicado. ${branch} ${decision} ${PACKAGE_KEPT}`
 }
@@ -80,7 +81,7 @@ function describeOutcome(state) {
   if (state.agentOutcome !== 'success') {
     if (state.limitReached) return 'O agente de issues parou porque o limite de uso do Claude foi atingido.'
     const denied = state.denied.length > 0 ? ` Comandos barrados: ${listCommands(state.denied)}.` : ''
-    const reason = state.failureReason ? ` ${state.failureReason}` : ''
+    const reason = state.failureReason && state.specPullState !== 'gone' ? ` ${state.failureReason}` : ''
     return `O agente de issues falhou durante a execução.${denied}${reason}`
   }
   if (state.openOutcome === 'failure') {
@@ -105,8 +106,27 @@ function deliveredApprovalNote(state) {
   return ''
 }
 
+const REOPEN_WAY = 'Para continuar, deixe um único pull request de especificação aberto e então ponha a etiqueta "especificação aprovada" na issue. Se a issue tiver etiquetas de bloqueio, elas também precisam sair. Para recomeçar, feche o pull request, apague a branch e tire a etiqueta "especificação aprovada".'
+const WAYS_OUT = {
+  closed: REOPEN_WAY,
+  duplicated: REOPEN_WAY,
+  gone: 'Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, tire a etiqueta "especificação aprovada" e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.',
+  unknown: 'Para tentar de novo, confira que há um único pull request de especificação aberto e que a branch existe, e só então ponha a etiqueta "especificação aprovada".'
+}
+const RELEASE_FAILED = 'Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
+const APPROVAL_FACTS = {
+  released: 'A aprovação foi retirada da issue.',
+  failed: RELEASE_FAILED,
+  kept: 'A aprovação continua na issue.',
+  absent: 'A issue já está sem a etiqueta "especificação aprovada".'
+}
+
+function deadEndApprovalText(approval, cause) {
+  const mayResume = cause === 'unknown' && approval === 'failed' ? 'Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho.' : ''
+  return [APPROVAL_FACTS[approval], mayResume, WAYS_OUT[cause]].filter(Boolean).join(' ')
+}
+
 function keptApprovalText(cause, ending) {
-  if (cause === 'gone') return 'A aprovação ficou na issue: tire a etiqueta "especificação aprovada", porque não há o que retomar.'
   if (cause === 'team') return 'A aprovação continua na issue, mas o agente de issues não retoma a mudança porque ela deixou de ser M: ela segue com o time.'
   if (ending === 'blocked') return 'A aprovação continua na issue: quando as etiquetas de bloqueio saírem, o agente de issues retoma a mudança.'
   return 'A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
@@ -119,13 +139,14 @@ function releasedApprovalText(cause) {
 }
 
 function failedApprovalText(cause) {
-  const failed = 'Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
+  const failed = RELEASE_FAILED
   if (cause === 'refused') return `${failed} Ela ficou na issue e o time precisa fazer a mudança.`
   if (cause) return failed
   return `${failed} Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho.`
 }
 
 function undeliveredApprovalText(approval, cause, ending) {
+  if (WAYS_OUT[cause]) return deadEndApprovalText(approval, cause)
   if (approval === 'released') return releasedApprovalText(cause)
   if (approval === 'failed') return failedApprovalText(cause)
   if (approval === 'kept') return keptApprovalText(cause, ending)
@@ -141,6 +162,7 @@ function approvalNote(state) {
 
 function specPullNote(state) {
   if (state.stage !== 'build' || state.pullRequestUrl) return ''
+  if (state.specPullState === 'unknown' && state.cause === 'refused') return ''
   const sentence = SPEC_PULL_SENTENCES[state.specPullState]
   return sentence ? ` ${sentence}` : ''
 }
@@ -157,7 +179,7 @@ function shouldDeleteProgress(state) {
 function resumedStateNote(state, ending) {
   const cause = ending === 'refused' ? 'refused' : ending === 'resized' ? 'team' : state.cause
   const approval = undeliveredApprovalText(state.approval, cause, ending) || 'Confira se a etiqueta "especificação aprovada" continua na issue.'
-  if (ending === 'refused') return approval
+  if (cause === 'refused') return approval
   return [SPEC_PULL_SENTENCES[state.specPullState], approval].filter(Boolean).join(' ')
 }
 
@@ -260,6 +282,13 @@ async function start() {
   fs.writeFileSync(path.join(process.env.CHECK_DIR, COMMENT_ID_FILE), String(created.id))
 }
 
+function causeOf(env) {
+  if (fs.existsSync(path.join(env.CHECK_DIR, WORKFLOW_REFUSED_FILE))) return 'refused'
+  if (env.RESUME_END === 'team') return 'team'
+  const state = resumeStateOf(env)
+  return WAYS_OUT[state] ? state : ''
+}
+
 async function end() {
   const idFile = path.join(process.env.CHECK_DIR, COMMENT_ID_FILE)
   if (!fs.existsSync(idFile)) {
@@ -277,8 +306,8 @@ async function end() {
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
     riskReasons: process.env.RISK_REASONS || '',
     stage: process.env.STAGE || '',
-    specPullState: process.env.SPEC_PULL_STATE || '',
-    cause: fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE)) ? 'refused' : process.env.RESUME_END || '',
+    specPullState: resumeStateOf(process.env),
+    cause: causeOf(process.env),
     pullRequestDraft: process.env.PULL_REQUEST_DRAFT !== 'false',
     ...readPackageFacts(process.env.REPORT_DIR),
     ...readReportData(process.env.REPORT_DIR)

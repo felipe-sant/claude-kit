@@ -691,7 +691,7 @@ function specPullRequest(overrides = {}) {
     node_id: 'PR_kwDO1',
     html_url: 'https://github.com/dono/repo/pull/1',
     draft: true,
-    head: { ref: CONTINUATION_BRANCH },
+    head: { ref: CONTINUATION_BRANCH, repo: { full_name: 'dono/repo' } },
     labels: [{ name: 'só especificação' }],
     ...overrides
   }
@@ -1412,6 +1412,92 @@ test('com o pull request já pronto e sem validação, o comentário diz que ele
   assert.doesNotMatch(message, /continua rascunho/)
 })
 
+const stopPackage = () => {
+  const context = continuationPackage()
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'agent-result.json'), '{}')
+  return context
+}
+
+for (const [draft, expected] of [[true, 'draft'], [false, 'ready']]) {
+  test(`na parada, sem recusa antes, a publicação informa o estado ${expected} e não altera nada`, async () => {
+    const context = stopPackage()
+    const result = await resumeWith(context, { pull: publishedSpec(context, { draft }) })
+    assert.equal(result.outcome, null)
+    assert.equal(outputValue(result, 'spec_pull_state'), expected)
+    assert.equal(result.calls.filter((call) => call.method !== 'GET').length, 0)
+  })
+}
+
+test('na parada com a branch apagada, a publicação informa que ela sumiu', async () => {
+  const context = stopPackage()
+  repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`)
+  const result = await resumeWith(context)
+  assert.equal(result.outcome, null)
+  assert.equal(outputValue(result, 'spec_pull_state'), 'gone')
+})
+
+test('sem nenhuma branch no pacote, a retomada também informa o estado do pull request', async () => {
+  const context = continuationPackage()
+  require('node:fs').rmSync(path.join(context.packageDir, 'work.bundle'))
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'branches'), '')
+  const result = await resumeWith(context, { pull: null })
+  assert.equal(outputValue(result, 'spec_pull_state'), 'closed')
+})
+
+for (const mode of ['publicação', 'parada']) {
+  test(`se a consulta à branch falha na ${mode}, o estado fica desconhecido e a branch não é dada como apagada`, async () => {
+    const context = mode === 'parada' ? stopPackage() : continuationPackage()
+    repo.git(context.publisher, 'remote', 'set-url', 'origin', path.join(context.root, 'nao-existe'))
+    const result = await resumeWith(context)
+    assert.equal(outputValue(result, 'spec_pull_state'), 'unknown')
+    assert.doesNotMatch(result.outcome?.message || '', /não existe mais/)
+    if (mode === 'publicação') assert.match(result.outcome.message, /Não foi possível consultar a branch/)
+  })
+}
+
+test('se a lista de pull requests falha, o estado fica desconhecido', async () => {
+  const context = stopPackage()
+  const respond = (url) => (url.includes('/pulls?') ? { ok: false, status: 500, json: async () => ({}) } : undefined)
+  const result = await resumeWith(context, { respond })
+  assert.equal(outputValue(result, 'spec_pull_state'), 'unknown')
+})
+
+test('com o pull request já pronto, o texto não atualizado e nada em aberto, o comentário não fala em rascunho nem manda marcar', async () => {
+  const context = continuationPackage()
+  const result = await resumeWith(context, { pull: publishedSpec(context, { draft: false }), respond: buildResponder({ patch: 422 }) })
+  const message = endMessage(result, { reviewed: true, validated: true })
+  assert.match(message, /já não é rascunho/)
+  assert.doesNotMatch(message, /marque como pronto|continua rascunho|Ficam em aberto/)
+})
+
+for (const invalid of ['', '0', 'abc', '9x']) {
+  test(`a conferência do estado recusa o número de issue inválido "${invalid}" sem consultar nada`, async () => {
+    const context = continuationPackage()
+    const argv = process.argv
+    const { main } = require(scriptPath)
+    let called = 0
+    const saved = { GITHUB_TOKEN: process.env.GITHUB_TOKEN, GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY }
+    Object.assign(process.env, { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo' })
+    process.argv = ['node', 'open-pull-request.js', '--spec-pull-state', invalid]
+    globalThis.fetch = async () => {
+      called += 1
+      return { ok: true, status: 200, json: async () => [] }
+    }
+    try {
+      await assert.rejects(main(), /número da issue/)
+      assert.equal(called, 0)
+      assert.ok(context)
+    } finally {
+      globalThis.fetch = originalFetch
+      process.argv = argv
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+    }
+  })
+}
+
 for (const [draft, expected] of [[true, 'draft'], [false, 'ready']]) {
   test(`a retomada informa o estado ${expected} do pull request da especificação, também na recusa e na parada`, async () => {
     const context = continuationPackage()
@@ -1430,17 +1516,16 @@ test('sem um único pull request de especificação, a retomada não informa est
   const context = continuationPackage()
   const result = await resumeWith(context, { pull: null, labels: ['Size: M', 'Bloqueio: decisão do dono'] })
   assert.match(result.outcome.message, /não tem um único pull request de especificação/)
-  assert.equal(outputValue(result, 'spec_pull_state'), undefined)
+  assert.equal(outputValue(result, 'spec_pull_state'), 'closed')
 })
 
 test('com a branch apagada, a retomada diz que não há o que retomar, sem mandar repor a aprovação', async () => {
   const context = continuationPackage()
   repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`)
   const result = await resumeWith(context)
-  assert.match(result.outcome.message, /não há o que retomar\. Para recomeçar, feche o pull request de especificação/)
+  assert.match(result.outcome.message, /não existe mais no GitHub: o pull request não foi atualizado/)
   assert.doesNotMatch(result.outcome.message, /especificação aprovada/)
-  assert.equal(outputValue(result, 'resume_end'), 'gone')
-  assert.equal(outputValue(result, 'spec_pull_state'), '')
+  assert.equal(outputValue(result, 'spec_pull_state'), 'gone')
 })
 
 async function specStateOnly(context, pulls) {
@@ -1476,7 +1561,10 @@ async function specStateOnly(context, pulls) {
 for (const [name, pulls, expected] of [
   ['em rascunho', [specPullRequest()], 'draft'],
   ['já pronto', [specPullRequest({ draft: false })], 'ready'],
-  ['não encontrado', [], undefined]
+  ['fechado', [], 'closed'],
+  ['duplicado na mesma branch', [specPullRequest(), specPullRequest({ number: 2 })], 'duplicated'],
+  ['duplicado em outra branch da issue', [specPullRequest(), specPullRequest({ number: 2, head: { ref: 'fix/95-outra', repo: { full_name: 'dono/repo' } } })], 'duplicated'],
+  ['de um fork, que não conta', [specPullRequest({ head: { ref: CONTINUATION_BRANCH, repo: { full_name: 'outro/repo' } } })], 'closed']
 ]) {
   test(`quando o agente falha, a publicação confere o pull request da especificação ${name} sem alterar nada`, async () => {
     const result = await specStateOnly(continuationPackage(), pulls)
@@ -1489,5 +1577,5 @@ test('quando o agente falha e a branch foi apagada, a conferência informa que n
   const context = continuationPackage()
   repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`)
   const result = await specStateOnly(context, [])
-  assert.equal(outputValue(result, 'resume_end'), 'gone')
+  assert.equal(outputValue(result, 'spec_pull_state'), 'gone')
 })

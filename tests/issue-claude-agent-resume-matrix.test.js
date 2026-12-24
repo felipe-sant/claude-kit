@@ -1,0 +1,78 @@
+const { test, after } = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const h = require('./helpers')
+const { resumeEnding } = require('./resume-ending-helpers')
+const { isBuildReady } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
+const { BLOCK_LABELS } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'issue-vocabulary.js'))
+
+after(h.cleanup)
+
+const APPROVED = 'especificação aprovada'
+const BLOCK = 'Bloqueio: apagar arquivo'
+const PROMISE = /Para o Jerry retomar|o agente de issues retoma|Jerry retoma|Para tentar de novo, ponha/
+const GONE = /A branch da especificação não existe mais no GitHub: não há o que retomar\./
+const RESTART = /Para recomeçar, /
+const stopped = (blocks) => ({ kind: blocks ? 'blocked' : 'stopped', reason: 'Parei.', blocks: blocks ? [{ label: BLOCK, reason: 'Motivo.' }] : [], size: 'Size: M' })
+const skipped = { AGENT_OUTCOME: 'failure', OPEN_OUTCOME: 'skipped' }
+const refusal = { OPEN_OUTCOME: 'failure', FAILURE_REASON: 'O pull request não foi atualizado.' }
+
+const ENDINGS = {
+  recusa: () => ({ endEnv: refusal }),
+  automação: () => ({ refused: true }),
+  parada: (blocked) => ({ result: stopped(blocked) }),
+  falha: () => ({ endEnv: skipped }),
+  conflito: () => ({ endEnv: { ...skipped, MERGE_FAILURE: 'A branch da especificação não pôde ser juntada com a principal: resolva o conflito à mão.' } }),
+  ilegível: () => ({ result: { kind: 'qualquer' } })
+}
+
+const PULLS = {
+  draft: { count: 1, sentence: /continua aberto, em rascunho\./ },
+  ready: { count: 1, sentence: /continua aberto e já não é rascunho\./ },
+  closed: { count: 0, sentence: /Não há pull request de especificação aberto para esta issue/ },
+  duplicated: { count: 2, sentence: /Há mais de um pull request de especificação aberto para esta issue\./ },
+  unknown: { count: null, sentence: /Não foi possível conferir o pull request da especificação/ }
+}
+
+function selectionWouldPick(labels, pulls, gone) {
+  const unblocked = [...labels.filter((label) => !BLOCK_LABELS.includes(label) && label !== APPROVED), APPROVED]
+  const count = gone ? 0 : (pulls.count ?? 0)
+  const specPulls = Array.from({ length: count }, (_, index) => ({ number: index + 1, branch: 'feat/95-algo', issueNumber: 95 }))
+  return isBuildReady({ number: 95, labels: unblocked }, specPulls)
+}
+
+for (const [ending, scenario] of Object.entries(ENDINGS)) {
+  for (const [state, pulls] of Object.entries(PULLS)) {
+    for (const gone of [false, true]) {
+      for (const blocked of [false, true]) {
+        for (const failRelease of [false, true]) {
+          const name = `${ending}, pull request ${state}, branch ${gone ? 'apagada' : 'presente'}, ${blocked ? 'com' : 'sem'} bloqueio, retirada ${failRelease ? 'falha' : 'ok'}`
+          test(`fim da retomada: ${name}`, () => {
+            const { result, refused, endEnv } = scenario(blocked)
+            const env = { SPEC_PULL_STATE: gone ? 'gone' : state, ...(failRelease ? { FAIL_LABEL_DELETE: '1' } : {}) }
+            const labels = ['Size: M', APPROVED, ...(blocked && !result ? [BLOCK] : [])]
+            const done = resumeEnding({ result, refused, env, endEnv, labels })
+            const comments = done.comments.join('\n')
+            if (!selectionWouldPick(done.labels, pulls, gone)) assert.doesNotMatch(comments, PROMISE, comments)
+            if (done.approval === 'failed') assert.match(comments, /tire a etiqueta "especificação aprovada" à mão/)
+            assert.doesNotMatch(comments, /Não há branch com trabalho/)
+            if (gone) {
+              assert.match(comments, GONE)
+              assert.doesNotMatch(comments, /resolva o conflito|continua aberto|quando as etiquetas de bloqueio/)
+              if (ending !== 'automação') assert.match(comments, RESTART)
+              return
+            }
+            if (!(ending === 'automação' && state === 'unknown')) assert.match(comments, pulls.sentence)
+            assert.doesNotMatch(comments, GONE)
+            if (['closed', 'duplicated'].includes(state) && ending !== 'automação') {
+              assert.match(comments, /deixe um único pull request de especificação aberto e então ponha a etiqueta "especificação aprovada"/)
+              assert.match(comments, /Para recomeçar, feche o pull request, apague a branch e tire a etiqueta/)
+              if (done.labels.includes(BLOCK)) assert.match(comments, /etiquetas de bloqueio[^.]*sair/)
+            }
+            if (state === 'unknown') assert.doesNotMatch(comments, /continua aberto|foi fechado|mais de um pull request de especificação aberto para/)
+          })
+        }
+      }
+    }
+  }
+}

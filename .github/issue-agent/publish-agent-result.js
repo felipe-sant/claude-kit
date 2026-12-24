@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
 const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
@@ -103,11 +103,18 @@ function classificationMarkOf(result) {
   return result.kind === 'resized' ? [NEW_CLASSIFICATION_MARK] : []
 }
 
-function commentBody({ result, currentSize, repeated, link, savedWork, stage }) {
+const DEAD_END_STATES = ['closed', 'duplicated', 'gone', 'unknown']
+
+function blockedText(blocks, size, specPullState) {
+  if (!DEAD_END_STATES.includes(specPullState)) return removalText(blocks, size)
+  return `Além disso, estas etiquetas de bloqueio precisam sair: ${blocks.join(', ')}.`
+}
+
+function commentBody({ result, currentSize, repeated, link, savedWork, stage, specPullState }) {
   const parts = [...classificationMarkOf(result), headlineOf(result, currentSize, stage), `Motivo: ${neutralizeText(result.reason)}`]
   if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks))
   if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
-  if (result.blocks.length > 0) parts.push(removalText(labelsOf(result.blocks), removalSizeOf(result, stage)))
+  if (result.blocks.length > 0) parts.push(blockedText(labelsOf(result.blocks), removalSizeOf(result, stage), specPullState))
   if (savedWork) parts.push(PACKAGE_RECOVERY)
   parts.push(`Acompanhe a execução: ${link}`)
   if (result.kind === 'stopped') parts.push(FAILURE_MARK)
@@ -142,7 +149,7 @@ function removalSizeOf(result, stage) {
   return stage === BUILD_STAGE && result.kind === 'resized' ? UNRESUMABLE_SIZE : result.size
 }
 
-async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir, stage, savedWork = false }) {
+async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir, stage, specPullState, savedWork = false }) {
   const result = readResult(text)
   const url = issueUrl(repository, issueNumber)
   const issue = await githubRequest(token, url, 'GET')
@@ -151,7 +158,7 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
   const problems = problemsOf(result, currentSize)
   if (problems.length > 0) throw new Error(`O resultado do agente não pode ser publicado: ${problems.join('; ')}.`)
   const asked = current.includes(WAITING_LABEL) && labelsMarkedIn(await fetchBlockComments(token, repository, issueNumber)).includes(WAITING_LABEL)
-  const body = commentBody({ result, currentSize, repeated: asked, link, savedWork, stage })
+  const body = commentBody({ result, currentSize, repeated: asked, link, savedWork, stage, specPullState })
   if (body.length > MAX_COMMENT_LENGTH) throw new Error('O resultado do agente não pode ser publicado: o comentário ficaria grande demais.')
   const addedLabels = labelsToAdd(result, currentSize, current)
   if (addedLabels.length > 0) await githubRequest(token, `${url}/labels`, 'POST', { labels: addedLabels })
@@ -162,7 +169,8 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
 
 function refusalHeadline(stage, specPullState) {
   if (stage !== BUILD_STAGE) return REFUSAL_HEADLINE
-  return [RESUMED_REFUSAL_HEADLINE, SPEC_PULL_SENTENCES[specPullState]].filter(Boolean).join(' ')
+  const sentence = specPullState === 'unknown' ? '' : SPEC_PULL_SENTENCES[specPullState]
+  return [RESUMED_REFUSAL_HEADLINE, sentence].filter(Boolean).join(' ')
 }
 
 async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir, stage, specPullState }) {
@@ -187,7 +195,7 @@ async function main() {
   const refused = Boolean(process.env.CHECK_DIR) && fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE))
   if (!hasResult && !refused) return
   const issueNumber = parseIssueNumber(issueArgument)
-  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR, stage: process.env.STAGE, specPullState: process.env.SPEC_PULL_STATE }
+  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR, stage: process.env.STAGE, specPullState: resumeStateOf(process.env) }
   if (refused) await publishWorkflowRefusal(context)
   else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8'), savedWork: hasSavedWork(resultFile) })
   console.log(`Resultado do agente publicado na issue ${issueNumber}.`)
