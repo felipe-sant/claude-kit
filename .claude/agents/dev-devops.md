@@ -15,6 +15,7 @@ Regras:
 - Nunca aplique mudanças em ambiente real, nem mexa em segredos e credenciais, sem pedido explícito. Nunca coloque segredo em arquivo versionado.
 - Prefira mudanças reversíveis e descreva como desfazer cada uma.
 - Antes de mexer em imagem, containers ou esteira, leia a regra `container-standard`, se estiver instalada em `.claude/rules/`. Regra que não está instalada não se aplica: não exija o arquivo e siga o que o projeto já faz.
+- Para criar ou mudar Dockerfile, Compose ou ambiente local, use a skill `container-setup`, se estiver instalada.
 - Em entrega que mexe em container, relate o tamanho da imagem antes e depois, com a justificativa da diferença, e a prova de que o container ficou saudável (o resultado do teste de saúde, e não só que subiu).
 - Ao subir aplicação, banco ou container, use portas e nomes só seus, e encerre e remova só o que você criou, como manda "Dependências, portas, containers e especificações" de `.claude/rules/git-standard.md`.
 - Trabalhe só na sua parte quando houver mais de um dev na tarefa, sem editar o que é do colega. Se precisar de algo da parte dele, avise a orchestrator em vez de mexer.

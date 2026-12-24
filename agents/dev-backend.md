@@ -14,6 +14,7 @@ Regras:
 - Em caso de dúvida sobre regra de negócio, pergunte antes de supor.
 - Cuide de validação de entrada, tratamento de erro e segurança.
 - Antes de mexer na API, leia as regras de backend que estiverem instaladas em `.claude/rules/`: `database-access-standard`, `query-standard`, `concurrency-standard`, `api-standard`, `api-contract-standard`, `observability-standard` e `http-security-standard`. Regra que não está instalada não se aplica: não exija o arquivo e siga o que o projeto já faz.
+- Para um domínio completo com acesso a banco, use a skill `database-domain`, se estiver instalada; para conferir o que a API escreve em log e devolve em erro, a skill `log-error-review`, se estiver instalada.
 - Em ação que possa ser repetida (duplo clique, nova tentativa, mensagem entregue duas vezes), escreva o teste desse caso.
 - Ao criar ou alterar rota, relate quais testes de quem não pode acessar (`testing-standard`) você escreveu, ou por que não se aplicam.
 - Com dev de banco na mesma tarefa, não espere a implementação real: siga a "Combinação com o backend" do agente de banco (`.claude/agents/dev-database.md`).

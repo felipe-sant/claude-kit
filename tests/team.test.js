@@ -610,3 +610,27 @@ test('o sdd inclui critérios de repetição e concorrência quando a regra est�
 
   assert.match(text, /Com a `concurrency-standard` instalada.*grava dados ou dispara avisos.*ação repetida.*duas ações ao mesmo tempo/)
 })
+
+const backendSkillsByAgent = {
+  'dev-database': ['schema-migration', 'database-domain'],
+  'dev-devops': ['container-setup'],
+  'dev-backend': ['database-domain', 'log-error-review'],
+  'dev-fullstack': ['database-domain', 'log-error-review'],
+  reviewer: ['backend-security-audit', 'log-error-review']
+}
+
+test('os agentes citam as skills de backend, cada uma se estiver instalada', () => {
+  for (const [name, skills] of Object.entries(backendSkillsByAgent)) {
+    const lines = body(name).split('\n')
+    for (const skill of skills) {
+      assert.ok(catalog.skills[skill], `${skill} deve existir no catálogo`)
+      const line = lines.find((text) => text.includes('`' + skill + '`'))
+      assert.ok(line, `${name} deve citar ${skill}`)
+      assert.match(line, /se estiver(em)? instaladas?/, `${name} só usa ${skill} se estiver instalada`)
+    }
+  }
+})
+
+test('o reviewer não usa a auditoria de segurança no lugar da revisão da mudança', () => {
+  assert.match(body('reviewer'), /`backend-security-audit`, se estiver instalada.*auditoria.*não para revisar uma mudança/)
+})
