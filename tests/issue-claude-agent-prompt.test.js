@@ -244,3 +244,7 @@ test('cada fluxo traz só os próprios passos', () => {
   assert.doesNotMatch(flowOf('spec'), /\bqa\b|\breviewer\b|segundo revisor/)
   assert.doesNotMatch(flowOf('build'), /git switch -c|Crie a branch/)
 })
+
+test('o aviso da especificação cita só a pasta de automações que a publicação recusa', () => {
+  assert.ok(flowOf('spec').includes('(os da pasta `.github/workflows`)'))
+})
