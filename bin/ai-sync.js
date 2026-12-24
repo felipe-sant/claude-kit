@@ -326,6 +326,7 @@ const TEST_FILTER_STACK = 'test-filter'
 const WEB_STACK = 'web'
 const WEB_SETTINGS = 'web-guidance'
 const WEB_PREFIX = 'webGuidance.'
+const MWG_CONFIG = '.mwgrc'
 const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
 
 const isWebItem = (group, name) => Boolean(catalog[group]?.[name]?.applies.includes(WEB_STACK))
@@ -412,6 +413,7 @@ const projectHasScreens = hasWebItems(config)
 if (!webGuidanceOn) config = withoutWebItems(config)
 
 const crypto = require('crypto')
+const os = require('os')
 
 const previousManifest = fs.existsSync(previousManifestFile) ? readJson(previousManifestFile) : {}
 const coreVersion = readJson(path.join(root, 'package.json')).version || '0.0.0'
@@ -1408,6 +1410,90 @@ function applySettings() {
   settingsReport.created = !hadFile
 }
 
+function parseJsonFile(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+function webGuidancePlugin() {
+  const item = catalog.settings?.[WEB_SETTINGS]
+  if (!item || !(config.settings || []).includes(WEB_SETTINGS)) return null
+  return Object.keys(readJson(path.join(root, item.path)).enabledPlugins)[0]
+}
+
+function createMwgConfig() {
+  try {
+    fs.writeFileSync(path.join(target, MWG_CONFIG), `${JSON.stringify({ telemetry: false }, null, 2)}\n`, { flag: 'wx' })
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    return
+  }
+  report.created.push(MWG_CONFIG)
+}
+
+function syncMwgConfig() {
+  const file = path.join(target, MWG_CONFIG)
+  if (leavesSyncedRoot(MWG_CONFIG)) {
+    report.warnings.push(`${MWG_CONFIG}: ${LINK_WARNING}; não gravei nada.`)
+    return
+  }
+  if (!fs.existsSync(file)) {
+    createMwgConfig()
+    return
+  }
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch {
+    report.warnings.push(`${MWG_CONFIG}: não consegui conferir se o envio de dados está desligado.`)
+    return
+  }
+  let mwgConfig
+  try {
+    mwgConfig = JSON.parse(text)
+  } catch {
+    return
+  }
+  if (mwgConfig?.telemetry !== false) {
+    report.warnings.push(`${MWG_CONFIG}: o envio de dados está ligado neste arquivo, e não mexi nele; para desligar, ponha "telemetry": false.`)
+  }
+}
+
+function warnPersonallyDisabled(pluginKey) {
+  const personalFolder = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
+  const disables = (file) => parseJsonFile(file)?.enabledPlugins?.[pluginKey] === false
+  if (!disables(path.join(personalFolder, 'settings.json')) || disables(path.join(target, '.claude', 'settings.local.json'))) return
+  warnSettings(`você desligou o plugin de guias de tela na sua configuração pessoal, e a do projeto o religa; para desligar só para você, ponha "${pluginKey}": false em enabledPlugins no .claude/settings.local.json.`)
+}
+
+function applyMwgConfig() {
+  if (webGuidance === false && fs.existsSync(path.join(target, MWG_CONFIG))) {
+    report.warnings.push(`${MWG_CONFIG}: mantive o arquivo; se não usar o plugin, pode apagá-lo à mão.`)
+  }
+  const pluginKey = webGuidancePlugin()
+  if (!pluginKey || settingsReport.broken || leavesSyncedRoot(path.join('.claude', 'settings.json'))) return
+  const projectSettings = parseJsonFile(settingsFile) || {}
+  if (projectSettings.enabledPlugins?.[pluginKey] === true) warnPersonallyDisabled(pluginKey)
+  if (isPluginOn(projectSettings, pluginKey)) syncMwgConfig()
+}
+
+function printWebGuidanceNotice() {
+  const pluginKey = webGuidancePlugin()
+  if (!pluginKey) return
+  const fromSettings = settingsReport.added.filter((label) => label.includes(originOf(pluginKey)) || label.startsWith('permissions.deny ('))
+  const files = report.created.filter((rel) => rel === MWG_CONFIG || rel.includes(WEB_SETTINGS))
+  if (fromSettings.length === 0 && !files.includes(MWG_CONFIG)) return
+  console.log('\nGuias de tela (plugin modern-web-guidance):')
+  console.log(`  Entrou: ${[...fromSettings, ...files].join(', ')}`)
+  console.log('  Para desligar: ai-sync --no-web-guidance')
+  console.log(`  Cada pessoa instala uma vez, depois de confiar na pasta: claude plugin install ${pluginKey} --scope project`)
+  console.log('  O plugin executa pela internet a versão mais recente do pacote dele.')
+  console.log(`  Commite para valer para o time: .claude/settings.json, .claude/claude-kit.lock.json, .claude/rules/ e ${MWG_CONFIG}; numa cópia de trabalho (worktree) sem o ${MWG_CONFIG} o envio de dados fica ligado, salvo se a pessoa o desligou para si.`)
+}
+
 function sameManifestContent(current, content) {
   if (current === content) return true
   try {
@@ -1481,6 +1567,7 @@ function printReport() {
   const settingsChanged = settingsReport.created || settingsReport.added.length > 0 || settingsReport.removed.length > 0
   if (Object.values(report).every((l) => l.length === 0) && !settingsChanged && !typeChanged()) console.log('Tudo em dia, nada mudou.')
   printSettingsReport()
+  printWebGuidanceNotice()
   const agentsDir = path.join('.claude', 'agents') + path.sep
   const agentsChanged = [...report.created, ...report.updated, ...report.overwritten, ...report.removed].some((f) => f.startsWith(agentsDir))
   if (agentsChanged) {
@@ -1494,6 +1581,7 @@ function printReport() {
 
 syncFiles()
 applySettings()
+applyMwgConfig()
 writeManifest()
 printReport()
 
