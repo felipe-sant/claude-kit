@@ -528,8 +528,6 @@ module.exports = {
   selectAgent,
   extractDependencies,
   parseMode,
-  writeOutputs,
-  writeSummary,
   normalizeAuthor,
   normalizeIssue,
   fetchIssues,
@@ -542,5 +540,8 @@ module.exports = {
   runSelection,
   assertRequiredLabels,
   fetchTriedToday,
+  writeOutputs,
+  writeSummary,
+  readMergedSpecFiles,
   MAX_CLASSIFY
 }

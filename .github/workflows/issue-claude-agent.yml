@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       issue:
-        description: "Número da issue (vazio: a PP ou P mais antiga da fila)"
+        description: "Número da issue (vazio: a próxima livre da fila)"
         required: false
         type: string
 
@@ -45,7 +45,7 @@ jobs:
           REQUESTED_ISSUE: ${{ inputs.issue }}
 
   announce:
-    name: Anúncio
+    name: Anúncio #${{ needs.select.outputs.pr_issue }} (${{ needs.select.outputs.stage }})
     needs: select
     if: needs.select.outputs.pr_issue != ''
     runs-on: ubuntu-latest
@@ -104,6 +104,8 @@ jobs:
       outcome: ${{ steps.claude.outcome }}
       merge_failure: ${{ steps.merge.outputs.merge_failure }}
       resume_end: ${{ steps.merge.outputs.resume_end }}
+      reported: ${{ steps.report.outputs.reported }}
+      limit_reached: ${{ steps.report.outputs.limit_reached }}
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
       STAGE: ${{ needs.select.outputs.stage }}
@@ -224,6 +226,7 @@ jobs:
           echo "::error::O agente falhou antes de concluir: confira o limite de uso do Claude e o log do passo do agente."
           echo "O agente falhou antes de concluir: confira o limite de uso do Claude e o log do passo do agente." >> "$GITHUB_STEP_SUMMARY"
       - name: Relatório da execução
+        id: report
         if: always() && steps.claude.outputs.execution_file != ''
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
@@ -473,3 +476,33 @@ jobs:
           SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state || steps.spec-state.outputs.spec_pull_state }}
           RESUME_END: ${{ steps.open.outputs.resume_end || needs.agent.outputs.resume_end }}
         run: node .github/issue-agent/progress-comment.js end
+
+  chain:
+    name: Encadeamento
+    needs: [select, agent, publish]
+    if: ${{ !cancelled() && needs.select.outputs.pr_issue != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: queue
+        run: node .github/issue-agent/queue-continuation.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AGENT_OUTCOME: ${{ needs.agent.outputs.outcome }}
+          MERGE_FAILURE: ${{ needs.agent.outputs.merge_failure }}
+          REPORTED: ${{ needs.agent.outputs.reported }}
+          LIMIT_REACHED: ${{ needs.agent.outputs.limit_reached }}
+      - if: steps.queue.outputs.pr_issue != ''
+        run: gh workflow run issue-claude-agent.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

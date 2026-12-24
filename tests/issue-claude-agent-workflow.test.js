@@ -24,7 +24,7 @@ test('a automação se chama Issue Claude Agent', () => {
 
 test('dispara na mão com o campo issue opcional em texto e na varredura das 02:47', () => {
   const top = topLevel(text)
-  assert.match(top, /workflow_dispatch:\n\s+inputs:\n\s+issue:\n\s+description: "Número da issue \(vazio: a PP ou P mais antiga da fila\)"\n\s+required: false\n\s+type: string/)
+  assert.match(top, /workflow_dispatch:\n\s+inputs:\n\s+issue:\n\s+description: "Número da issue \(vazio: a próxima livre da fila\)"\n\s+required: false\n\s+type: string/)
   assert.match(top, /schedule:\n\s+- cron: "47 5 \* \* \*"/)
   assert.doesNotMatch(top, /^\s+issues:/m)
   assert.doesNotMatch(text, /workflow_call/)
@@ -560,8 +560,9 @@ test('a seleção expõe a fase e a branch e o pull request da especificação a
   }
 })
 
-test('nenhum trabalho tem permissão de escrever nas ações', () => {
-  assert.doesNotMatch(text, /actions: write/)
+test('nenhum trabalho além do Encadeamento tem permissão de escrever nas ações', () => {
+  for (const name of ['select', 'announce', 'agent', 'publish']) assert.doesNotMatch(job(name), /actions: write/, name)
+  assert.equal(text.match(/actions: write/g).length, 1)
 })
 
 test('o token de envio é pedido só na retomada, só com conteúdo, e não derruba a publicação', () => {
