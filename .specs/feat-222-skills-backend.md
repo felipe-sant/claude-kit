@@ -51,7 +51,7 @@ Tarefas comuns de backend têm passos fixos e armadilhas conhecidas, mas o kit s
 - CA-10: QUANDO a `backend-security-audit` encontra uma suspeita ENTÃO ela DEVE tentar refutá-la antes de relatar, e cada achado DEVE trazer local, quem explora, passos, impacto, evidência e correção sugerida; suspeita não confirmada NÃO DEVE aparecer como achado (RN-06).
 - CA-11: QUANDO a auditoria é pedida para um sistema de terceiros, ou exigiria alterar arquivos ou dados ENTÃO a skill DEVE mandar parar e avisar (RN-06).
 - CA-12: QUANDO se lê uma skill nova ENTÃO ela NÃO DEVE ter nome de projeto ou empresa, caminho de projeto nem comentário em exemplo (RN-07).
-- CA-13: QUANDO a tarefa termina ENTÃO agentes, regras, perfis e skills existentes DEVEM estar iguais, salvo o que a D-6 e a D-7 autorizarem, e o README e a nota de mudança (minor) DEVEM citar as cinco skills (RN-08).
+- CA-13: QUANDO a tarefa termina ENTÃO agentes, regras, perfis e skills existentes DEVEM estar iguais, salvo o que a D-6 e a D-7 autorizarem, e o README e a nota de mudança (minor) DEVEM citar as cinco skills; o README DEVE citar também a regra de containers, que já existe no kit e falta nele (RN-08; pedido da orchestrator).
 
 ## Critérios de sucesso
 
@@ -126,13 +126,13 @@ Comum a T1 até T5:
 
 ### T6: README e guia do repositório [P]
 
-- O quê: citar as cinco skills e onde são instaladas, em parágrafo próprio, e corrigir no guia a descrição da pasta de skills, que hoje diz valer para qualquer projeto.
+- O quê: citar as cinco skills e onde são instaladas, em parágrafo próprio; citar a `container-standard` no parágrafo das regras de backend, ajustando a contagem de "quatro regras"; e corrigir no guia a descrição da pasta de skills, que hoje diz valer para qualquer projeto.
 - Onde: `README.md` e a linha `skills/` de `.claude/CLAUDE.md` (escrito à mão; o #233 também o altera).
 - Dev: Dev Doc
 - Depende de: T5
 - Reaproveita: o parágrafo das regras de banco. Não mexer nas frases dos perfis nem em "nove regras gerais", conferidas por `tests/team.test.js`.
 - Atende: CA-13
-- Pronto quando: os cinco nomes aparecem no README e o gate passa.
+- Pronto quando: os cinco nomes e a `container-standard` aparecem no README, a contagem bate com as regras citadas e o gate passa.
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
