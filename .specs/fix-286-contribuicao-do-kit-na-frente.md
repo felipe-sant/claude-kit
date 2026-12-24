@@ -1,6 +1,6 @@
 # O arquivo de contribuição do kit não passa mais na frente do que o projeto já tem
 
-> Status: aprovada
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/286-contribuicao-do-kit-na-frente
@@ -88,7 +88,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Teste: nenhum próprio (estrutura de teste). Os testes atuais continuam passando.
 - Gate: `node scripts/test-failures.js tests/github-files.test.js`, `node scripts/test-failures.js tests/ai-sync.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 30495fc; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
 
 ### T2 Não criar o arquivo do GitHub quando o projeto já tem o seu em outro lugar
 
@@ -102,7 +102,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Teste: integração. Deve falhar primeiro "arquivo de contribuição do projeto na raiz impede a criação do do kit e gera aviso" (hoje o arquivo é criado sem aviso), seguido de "nome com maiúsculas trocadas na pasta de documentação também impede a criação".
 - Gate: `node scripts/test-failures.js tests/github-files.test.js`, `node scripts/test-failures.js tests/ai-sync.test.js`, `node scripts/test-failures.js tests/symlinks.test.js` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit d15eea2, junto com a T3 por dividirem o mesmo arquivo de teste, e ajuste do aviso ao adotar o arquivo do kit em 59f561b; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
 
 ### T3 Conferir a lista de lugares do GitHub na checagem do catálogo
 
@@ -116,7 +116,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Teste: integração. Deve falhar primeiro "--check reprova lista de lugares do GitHub com caminho absoluto".
 - Gate: `node scripts/test-failures.js tests/github-files.test.js`, `node bin/ai-sync.js --check` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit d15eea2, junto com a T2 por dividirem o mesmo arquivo de teste; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
 
 ### T4 Registrar no catálogo onde o GitHub também procura cada arquivo
 
@@ -130,7 +130,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Teste: integração. Deve falhar primeiro "o catálogo real não cria o arquivo de contribuição quando o projeto tem o seu na raiz".
 - Gate: `node scripts/test-failures.js tests/contributing.test.js`, `node scripts/test-failures.js tests/pull-request-template.test.js`, `node scripts/test-failures.js tests/self-sync.test.js`, `node bin/ai-sync.js --check` e `npm run lint`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit a3fca30; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
 
 ### T5 [P] Explicar o caso na documentação e criar a nota de mudança
 
@@ -144,7 +144,7 @@ Um dev de backend. Só a T4 muda fonte do conteúdo sincronizado (o catálogo). 
 - Teste: nenhum novo (só texto). Valem os testes de contrato existentes.
 - Gate: `node scripts/test-failures.js tests/package-contract.test.js`, `node scripts/test-failures.js tests/changeset-check-workflow.test.js` e `npm run lint`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 2739c1a; gate final: lint, testes com 2432 aprovados e checagem do catálogo passaram)
 
 ## Decisões
 
