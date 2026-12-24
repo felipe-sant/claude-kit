@@ -6,7 +6,7 @@ const h = require('./helpers')
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'release-approval.js')
 const updatePath = path.join(h.repoRoot, '.github', 'issue-agent', 'update-spec-pull-request.js')
 const { settleApproval, approvalDecision, ABSENT, KEPT, RELEASED } = require(scriptPath)
-const { markReadyForReview, dispatchChecks } = require(updatePath)
+const { markReadyForReview } = require(updatePath)
 
 after(h.cleanup)
 
@@ -94,11 +94,4 @@ test('marcar como pronto manda a mutação com o identificador do pull request',
   assert.equal(calls[0].method, 'POST')
   assert.match(calls[0].body, /markPullRequestReadyForReview/)
   assert.match(calls[0].body, /"id":"PR_1"/)
-})
-
-test('disparar as checagens devolve as que falharam e manda a branch', async () => {
-  const { result, calls } = await withFetch((url) => status(url.includes('ci.yml') ? 403 : 204), () => dispatchChecks('t', 'dono/repo', 'feat/95-algo'))
-  assert.deepEqual(result, ['ci.yml'])
-  assert.equal(calls.length, 2)
-  assert.deepEqual(JSON.parse(calls[1].body), { ref: 'feat/95-algo' })
 })

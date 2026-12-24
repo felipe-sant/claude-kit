@@ -697,13 +697,12 @@ function specPullRequest(overrides = {}) {
   }
 }
 
-function buildResponder({ patch = 200, labelRemoval = 200, graphql = { data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } }, graphqlStatus = 200, dispatch = 204 } = {}) {
+function buildResponder({ patch = 200, labelRemoval = 200, graphql = { data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } }, graphqlStatus = 200 } = {}) {
   return (url, options) => {
     if (options.method === 'PATCH' && url.endsWith('/pulls/1')) return { ok: patch < 300, status: patch, json: async () => ({}) }
     if (options.method === 'DELETE' && url.includes('/issues/1/labels/')) return { ok: labelRemoval < 300 || labelRemoval === 404, status: labelRemoval, json: async () => ({}) }
     if (options.method === 'DELETE' && url.includes('/issues/95/labels/')) return { ok: true, status: 204, json: async () => ({}) }
     if (url.endsWith('/graphql')) return { ok: graphqlStatus < 300, status: graphqlStatus, json: async () => graphql }
-    if (url.includes('/actions/workflows/') && options.method === 'POST') return { ok: dispatch < 300, status: dispatch, json: async () => ({}) }
     return undefined
   }
 }
@@ -860,19 +859,34 @@ test('se o GitHub não tira o rascunho, a entrega fica e a execução avisa que 
   assert.match(result.output, /notes=.*pronto/)
 })
 
-test('depois do envio dispara as checagens do projeto na branch', async () => {
+const resume = (context, extraEnv = {}) => publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: { ...BUILD_ENV, ...extraEnv } })
+
+const leftDraft = (result) => result.calls.filter((call) => call.url.endsWith('/graphql')).length === 0
+
+test('com o token de envio do aplicativo, a branch vai por ele e não pede aprovação das checagens', async () => {
   const context = continuationPackage()
-  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
-  const dispatches = result.calls.filter((call) => call.url.includes('/actions/workflows/') && call.method === 'POST')
-  assert.deepEqual(dispatches.map((call) => call.url.split('/').slice(-2).join('/')), ['ci.yml/dispatches', 'changeset-check.yml/dispatches'])
-  assert.deepEqual(JSON.parse(dispatches[0].body), { ref: CONTINUATION_BRANCH })
+  const result = await resume(context, { PUSH_TOKEN: 'token-de-envio' })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.equal(remoteHead(context), repo.git(context.workspace, 'rev-parse', 'HEAD'))
+  assert.doesNotMatch(result.output, /Approve workflows/)
+  assert.equal(result.calls.filter((call) => call.url.includes('/actions/workflows/')).length, 0)
 })
 
-test('se o disparo das checagens falhar, a entrega fica e a execução avisa', async () => {
+test('sem o token de envio do aplicativo, envia pela automação e pede a aprovação das checagens', async () => {
   const context = continuationPackage()
-  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ dispatch: 403 }), extraEnv: BUILD_ENV })
+  const result = await resume(context)
   assert.equal(result.outcome, null, result.outcome && result.outcome.message)
-  assert.match(result.output, /notes=.*checagens/)
+  assert.equal(remoteHead(context), repo.git(context.workspace, 'rev-parse', 'HEAD'))
+  assert.match(result.output, /notes=.*Approve workflows to run/)
+})
+
+test('sem revisão ou sem validação confirmada, o pull request continua rascunho e a execução diz por quê', async () => {
+  for (const report of ['{"reviewed":false,"validated":true}', '{"reviewed":true,"validated":false}']) {
+    const result = await resume(continuationPackage({ report }))
+    assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+    assert.ok(leftDraft(result), report)
+    assert.match(result.output, /notes=.*continua rascunho/, report)
+  }
 })
 
 function remoteBranchesOf(context) {

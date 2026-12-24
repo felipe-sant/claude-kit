@@ -86,6 +86,7 @@ jobs:
   agent:
     name: Agente
     needs: [select, announce]
+    timeout-minutes: 120
     if: needs.select.outputs.pr_issue != '' && !cancelled()
     runs-on: ubuntu-latest
     permissions:
@@ -254,7 +255,6 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-      actions: write
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
       STAGE: ${{ needs.select.outputs.stage }}
@@ -322,12 +322,22 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           permission-pull-requests: write
           permission-contents: read
+      - name: Token de envio
+        id: push-token
+        if: needs.agent.outputs.outcome == 'success' && needs.select.outputs.stage == 'build'
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
       - name: Abertura do pull request
         id: open
         if: needs.agent.outputs.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_OPEN_TOKEN: ${{ steps.app-token.outputs.token || secrets.PR_OPEN_TOKEN }}
+          PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
           PACKAGE_DIR: ${{ runner.temp }}/issue-publish
           CHECK_DIR: ${{ runner.temp }}/issue-check
         run: node .github/issue-agent/open-pull-request.js "$PACKAGE_DIR" "$PR_ISSUE"

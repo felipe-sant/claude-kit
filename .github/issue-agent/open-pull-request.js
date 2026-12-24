@@ -6,7 +6,7 @@ const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
-const { updatePullRequest, removeIssueLabel, markReadyForReview, dispatchChecks } = require('./update-spec-pull-request')
+const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -35,7 +35,8 @@ const BUILD_SIZE_LABEL = 'Size: M'
 const UNVALIDATED_TITLE_SUFFIX = ' (sem validação)'
 const UNVALIDATED_WARNING = '> **Sem validação:** a automação não confirmou que o qa foi chamado nesta execução. Valide com mais atenção.'
 const RESUMED_NOTE_PULL_REQUEST_READY = 'Falta marcar o pull request como pronto para revisão.'
-const RESUMED_NOTE_CHECKS = 'Não foi possível disparar as checagens do projeto para o código novo: confira-as na aba de ações da branch.'
+const RESUMED_NOTE_CHECKS = 'A branch foi enviada pela automação do GitHub: abra o pull request e escolha "Approve workflows to run" para rodar as checagens.'
+const RESUMED_NOTE_DRAFT = 'Ele continua rascunho porque a revisão ou a validação não foi confirmada.'
 const RESUMED_NOTE_TITLE = 'Não foi possível atualizar o título e a descrição do pull request.'
 const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request. Sem bloqueio na issue, a aprovação é retirada para a mudança não ser retomada de novo.`
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
@@ -360,6 +361,16 @@ function pushBranch(token, imported, branch) {
   if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado: ${result.stderr.trim()}`)
 }
 
+function pushResumedBranch(token, imported, branch) {
+  const appToken = process.env.PUSH_TOKEN
+  if (!appToken) {
+    pushBranch(token, imported, branch)
+    return false
+  }
+  pushBranch(appToken, imported, branch)
+  return true
+}
+
 function specBranchFromEnv(issueNumber) {
   const branch = process.env.SPEC_BRANCH || ''
   const pattern = new RegExp(`^(?:${Object.keys(COMMIT_TYPES).join('|')})/${issueNumber}-[a-z0-9][a-z0-9._-]*$`)
@@ -420,7 +431,7 @@ async function attempt(notes, note, action) {
   }
 }
 
-async function finishResumedPullRequest({ token, repository, branch, specPull, title, body, risks, notes }) {
+async function finishResumedPullRequest({ token, repository, specPull, title, body, risks, confirmed, notes }) {
   const pullToken = process.env.PR_OPEN_TOKEN || token
   await attempt(notes, RESUMED_NOTE_TITLE, () => updatePullRequest(pullToken, repository, specPull.number, { title, body }))
   let labelRemoved = true
@@ -429,11 +440,8 @@ async function finishResumedPullRequest({ token, repository, branch, specPull, t
     await removeIssueLabel(token, repository, specPull.number, SPEC_ONLY_LABEL)
     labelRemoved = true
   })
-  if (risks.length === 0) await attempt(notes, RESUMED_NOTE_PULL_REQUEST_READY, () => markReadyForReview(pullToken, specPull.node_id))
-  await attempt(notes, RESUMED_NOTE_CHECKS, async () => {
-    const failed = await dispatchChecks(token, repository, branch)
-    if (failed.length > 0) throw new Error(failed.join(', '))
-  })
+  if (!confirmed) notes.push(RESUMED_NOTE_DRAFT)
+  if (confirmed && risks.length === 0) await attempt(notes, RESUMED_NOTE_PULL_REQUEST_READY, () => markReadyForReview(pullToken, specPull.node_id))
   return !labelRemoved
 }
 
@@ -457,13 +465,13 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
   if (workflowProblem) throw new Refusal(workflowProblem)
   const risks = riskReasons(changedFiles, noteTypeIn(changedFiles, imported))
-  pushBranch(token, imported, branch)
+  const pushedByApp = pushResumedBranch(token, imported, branch)
   const reviewed = wasReviewed(packageDir)
   const validated = wasValidated(packageDir)
   const title = resumedTitle(branch, issueNumber, issue.title, reviewed, validated, risks)
   const body = resumedBody(description, issueNumber, reviewed, validated, risks)
-  const notes = []
-  const releaseNeeded = await finishResumedPullRequest({ token, repository, branch, specPull, title, body, risks, notes })
+  const notes = pushedByApp ? [] : [RESUMED_NOTE_CHECKS]
+  const releaseNeeded = await finishResumedPullRequest({ token, repository, specPull, title, body, risks, confirmed: reviewed && validated, notes })
   recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
   console.log(`Código enviado ao pull request ${specPull.html_url}.`)
 }

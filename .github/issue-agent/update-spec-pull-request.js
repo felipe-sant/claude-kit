@@ -3,7 +3,6 @@ const { fetchWithRetry } = require('./fetch-with-retry')
 const API_URL = 'https://api.github.com'
 const GRAPHQL_URL = `${API_URL}/graphql`
 const NOT_FOUND_STATUS = 404
-const CHECK_WORKFLOWS = ['ci.yml', 'changeset-check.yml']
 const READY_MUTATION = 'mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }'
 
 function headersFor(token) {
@@ -38,13 +37,4 @@ async function markReadyForReview(token, nodeId) {
   if (payload.data?.markPullRequestReadyForReview?.pullRequest?.isDraft !== false) throw new Error('O GitHub não tirou o pull request do rascunho.')
 }
 
-async function dispatchChecks(token, repository, branch) {
-  const failed = []
-  for (const workflow of CHECK_WORKFLOWS) {
-    const response = await send(token, `${API_URL}/repos/${repository}/actions/workflows/${workflow}/dispatches`, 'POST', { ref: branch })
-    if (!response.ok) failed.push(workflow)
-  }
-  return failed
-}
-
-module.exports = { updatePullRequest, removeIssueLabel, markReadyForReview, dispatchChecks, CHECK_WORKFLOWS }
+module.exports = { updatePullRequest, removeIssueLabel, markReadyForReview }

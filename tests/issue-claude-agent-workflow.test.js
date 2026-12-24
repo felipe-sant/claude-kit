@@ -39,7 +39,7 @@ test('o topo não dá nenhuma permissão e as permissões dos trabalhos são exa
   assert.match(job('select'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+actions: read\n/)
   assert.doesNotMatch(job('select'), /write/)
   assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
-  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+actions: write\n/)
+  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n/)
 })
 
 test('a seleção roda no modo agent e expõe pr_issue e reason, sem a ação do Claude', () => {
@@ -265,7 +265,7 @@ test('o token do aplicativo usa a ação oficial fixada por commit e só as perm
 
 test('o segredo do aplicativo não aparece fora dos passos que geram o token', () => {
   const block = job('publish')
-  const outside = block.replace(stepOf(block, 'Token do aplicativo'), '').replace(stepOf(block, 'Token de issues'), '')
+  const outside = block.replace(stepOf(block, 'Token do aplicativo'), '').replace(stepOf(block, 'Token de issues'), '').replace(stepOf(block, 'Token de envio'), '')
   assert.doesNotMatch(outside, /APP_PRIVATE_KEY|secrets\.APP_ID/)
   for (const name of ['select', 'agent']) assert.doesNotMatch(job(name), /APP_PRIVATE_KEY|secrets\.APP_ID|PR_OPEN_TOKEN/)
   assert.doesNotMatch(job('announce').replace(stepOf(job('announce'), 'Token de issues'), ''), /APP_PRIVATE_KEY|secrets\.APP_ID/)
@@ -273,7 +273,7 @@ test('o segredo do aplicativo não aparece fora dos passos que geram o token', (
 
 test('o agente nunca recebe a leitura de arquivo para publicar e o passo de abertura não interpola texto', () => {
   const step = stepOf(job('publish'), 'Abertura do pull request')
-  assert.doesNotMatch(step, /\$\{\{ (?!secrets\.GITHUB_TOKEN|steps\.app-token\.outputs\.token \|\| secrets\.PR_OPEN_TOKEN|runner\.temp)/)
+  assert.doesNotMatch(step, /\$\{\{ (?!secrets\.GITHUB_TOKEN|steps\.app-token\.outputs\.token \|\| secrets\.PR_OPEN_TOKEN|steps\.push-token\.outputs\.token|runner\.temp)/)
 })
 
 test('a foto de antes grava as branches da issue', () => {
@@ -467,7 +467,7 @@ test('a etapa de publicação depende do agente e roda mesmo quando ele falha', 
 })
 
 test('a publicação tem as permissões de escrita e o agente só as de acompanhar e ler', () => {
-  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+actions: write\n\s+env:/)
+  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+env:/)
   assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
 })
 
@@ -560,9 +560,22 @@ test('a seleção expõe a fase e a branch e o pull request da especificação a
   }
 })
 
-test('só a publicação tem permissão de escrever nas ações, para disparar as checagens', () => {
-  assert.match(job('publish'), /actions: write/)
-  assert.doesNotMatch(job('agent'), /actions: write/)
+test('nenhum trabalho tem permissão de escrever nas ações', () => {
+  assert.doesNotMatch(text, /actions: write/)
+})
+
+test('o token de envio é pedido só na retomada, só com conteúdo, e não derruba a publicação', () => {
+  const step = stepOf(job('publish'), 'Token de envio')
+  assert.match(step, /if: needs\.agent\.outputs\.outcome == 'success' && needs\.select\.outputs\.stage == 'build'/)
+  assert.match(step, /continue-on-error: true/)
+  assert.match(step, /permission-contents: write/)
+  assert.doesNotMatch(step, /permission-pull-requests|permission-issues/)
+  assert.match(stepOf(job('publish'), 'Abertura do pull request'), /PUSH_TOKEN: \$\{\{ steps\.push-token\.outputs\.token \}\}/)
+  assert.doesNotMatch(job('agent'), /PUSH_TOKEN|push-token/)
+})
+
+test('o trabalho do agente tem tempo máximo', () => {
+  assert.match(job('agent'), /^ {4}timeout-minutes: 120$/m)
 })
 
 test('a automação do agente é copiada da principal antes de a branch da especificação ser trocada', () => {

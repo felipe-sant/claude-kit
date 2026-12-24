@@ -56,7 +56,3 @@ test('o workflow não usa token nem segredo', () => {
   assert.doesNotMatch(text, /secrets\./)
   assert.doesNotMatch(text, /token/i)
 })
-
-test('a checagem também roda na mão, para a branch que a automação do agente de issues envia', () => {
-  assert.match(readWorkflow(), /^on:\n {2}pull_request:\n {4}branches: \[main\]\n(?:.*\n)*? {2}workflow_dispatch:\n/m)
-})

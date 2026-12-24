@@ -120,7 +120,7 @@ test('as instruções proíbem caminhos de arquivo e código na descrição do p
 })
 
 test('as instruções não ensinam a escrever código com aspas ou negrito', () => {
-  assert.doesNotMatch(prompt(), /aspas ou negrito em vez de crase/)
+  assert.doesNotMatch(everyInstruction(), /aspas ou negrito em vez de crase/)
 })
 
 test('as instruções não mandam abrir o pull request nem usar arquivo no gh', () => {
@@ -128,7 +128,7 @@ test('as instruções não mandam abrir o pull request nem usar arquivo no gh', 
 })
 
 test('as instruções não mandam escrever o vínculo na descrição', () => {
-  assert.doesNotMatch(prompt(), /a linha `Closes #<número>`/)
+  assert.doesNotMatch(everyInstruction(), /a linha `Closes #<número>`/)
 })
 
 test('as instruções não mandam o agente abrir o pull request', () => {
@@ -141,13 +141,13 @@ test('as instruções não mandam comentar na issue', () => {
 })
 
 test('a orientação de parar quando algo dá errado é uma frase só, com a condição e a ordem juntas', () => {
-  assert.doesNotMatch(prompt(), /terminar\. Comente/)
+  assert.doesNotMatch(everyInstruction(), /terminar\. Comente/)
   assert.match(prompt(), /não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`/)
 })
 
 test('as instruções mandam não enviar a branch, porque a automação envia', () => {
   assert.ok(prompt().includes('Nunca envie a branch: a automação envia a branch e abre o pull request'))
-  assert.doesNotMatch(prompt(), /git push origin|envie a branch com|Só envie|branch enviada/)
+  assert.doesNotMatch(everyInstruction(), /git push origin|envie a branch com|Só envie|branch enviada/)
 })
 
 test('a descrição é gravada por último, só com tudo pronto', () => {
