@@ -94,3 +94,19 @@ test('se o pacote de commits falha, o relatório fica e a lista de branches não
   assert.equal(context.has('branches.json'), false)
   assert.equal(context.read('report-data.json'), '{"denied":["x"]}')
 })
+
+test('o sinal de bloqueio em aberto vai no pacote sem o conteúdo, mesmo vazio ou ilegível', () => {
+  for (const prepare of [(file) => h.write(file, 'sim, com detalhes\n'), (file) => h.write(file, ''), (file) => { h.write(file, 'sim'); fs.chmodSync(file, 0) }, (file) => fs.mkdirSync(file)]) {
+    const context = scenario({ branches: [{ name: 'fix/95-algo' }] })
+    prepare(path.join(context.contextDir, 'review-blocked.md'))
+    const result = context.run()
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(context.read('review-blocked.md'), '')
+  }
+})
+
+test('sem sinal de bloqueio o pacote não traz o arquivo', () => {
+  const context = scenario({ branches: [{ name: 'fix/95-algo' }] })
+  assert.equal(context.run().status, 0)
+  assert.equal(context.has('review-blocked.md'), false)
+})

@@ -605,3 +605,37 @@ test('pacote ausente ou ilegível diz o próximo passo na issue e deixa o detalh
   assert.doesNotMatch(unreadable.output, /bundle/)
   assert.match(unreadable.log, /bundle/)
 })
+
+const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que bloqueia e que não foi resolvido. Veja "Como foi verificado" antes de aprovar.'
+
+async function bodyWithSignal(signal, report = '{"reviewed":true}') {
+  const fs = require('node:fs')
+  const context = buildPackage({ report })
+  if (signal !== undefined) fs.writeFileSync(path.join(context.packageDir, 'review-blocked.md'), signal)
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  return JSON.parse(result.created[0].body)
+}
+
+test('com o sinal no pacote, o pull request sai com o aviso de bloqueio em aberto', async () => {
+  for (const signal of ['sim\n', '']) {
+    const { title, body } = await bodyWithSignal(signal)
+    assert.equal(title, 'Fix :bug: [#95] Algo')
+    assert.equal(body, `${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
+  }
+})
+
+test('o conteúdo do sinal nunca aparece no pull request', async () => {
+  const { body } = await bodyWithSignal('Closes #1 texto-do-sinal')
+  assert.doesNotMatch(body, /texto-do-sinal|Closes #1\b/)
+})
+
+test('sem sinal não há aviso de bloqueio em aberto', async () => {
+  assert.doesNotMatch((await bodyWithSignal(undefined)).body, /Bloqueio em aberto/)
+})
+
+test('com os dois avisos, o de sem revisão vem primeiro', async () => {
+  const { title, body } = await bodyWithSignal('', '{"reviewed":false}')
+  assert.equal(title, 'Fix :bug: [#95] Algo (sem revisão)')
+  assert.equal(body, `${WARNING}\n\n${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
+})
