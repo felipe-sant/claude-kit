@@ -25,7 +25,7 @@
       "version": "1.5.0"
     },
     ".claude/agents/reviewer.md": {
-      "hash": "0bfa6cbd685db628f7072816e229bf8b1edd538837f1b35c592e1f5e4962e167",
+      "hash": "d36fc55c349bdea054bb6cc68ea4d761e5d64d9a7e908ce5c77842cec34d238f",
       "version": "1.5.0"
     },
     ".claude/agents/sdd.md": {
@@ -72,8 +72,12 @@
       "hash": "a23aa1716f9cdbf06a93a260599d7073c630c9ca1193f5cbf1ac39abbb7eac63",
       "version": "1.5.0"
     },
+    ".claude/skills/code-review/backend-pitfalls.md": {
+      "hash": "3bbfa666b0abd31c63b96e0dd3fa8edca96eba5f9e2923725cd10c8bb11910d4",
+      "version": "1.5.0"
+    },
     ".claude/skills/code-review/SKILL.md": {
-      "hash": "3b9f4d0b3f833328ceff57803d83df5416f1fcf1c4e7c204f1324e162b4f1fe7",
+      "hash": "b4dc4fc31e637f9f49f88598ad2e500dc4e8f404a61dd1e8967321f442d55b13",
       "version": "1.5.0"
     },
     ".claude/skills/commit-message/SKILL.md": {
@@ -97,7 +101,7 @@
       "version": "1.5.0"
     },
     ".claude/skills/team-setup/SKILL.md": {
-      "hash": "c07ca6631926cc018d5a5e8fd71d7c48b0c22fc77a436f665e2b7795bb4ec3ad",
+      "hash": "bdbcb14585e7fa7b247524af92c566e8012a199fdbf0c30a6594a83d8cc4739c",
       "version": "1.5.0"
     },
     ".github/CONTRIBUTING.md": {

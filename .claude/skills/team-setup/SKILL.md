@@ -165,6 +165,18 @@ Cada agente é uma conversa que continua enquanto a sessão durar. Um agente cha
 - Quando um agente avisar que está sem pendências logo depois de você mandar tarefa, a mensagem nova pode ainda não ter sido lida. Espere o aviso seguinte ou pergunte se há mensagem não lida, e não reenvie a mesma tarefa mais de uma vez.
 - Se um dev estiver parado esperando e você suspeitar que o resultado dele ficou preso em outro agente, confira antes de pedir a ele de novo.
 
+## Verificação dos achados da revisão
+
+O achado do reviewer que bloqueia não vai direto ao desenvolvedor: antes, outro agente tenta derrubá-lo. Isso evita que um achado falso vire commit e nova rodada.
+
+1. Quando o reviewer devolver achados que bloqueiam, chame um `reviewer` novo, sem o contexto da revisão. É a exceção a "Conversa contínua": em cada rodada é uma chamada nova, sem nome (mesmo em time), que não entra na composição nem pede nome ao usuário.
+2. Passe a ele só a pasta da worktree, a base da mudança, as regras de negócio e a lista de achados. Peça que tente provar que cada um está errado, sem alterar nada. Não passe o relatório nem as conclusões da revisão.
+3. Só os que sobrevivem voltam ao desenvolvedor responsável. Achado só cai com prova no código ou em uma execução; na dúvida, fica.
+4. Avise o reviewer de quais caíram e por quê, para não reportá-los de novo, e diga ao usuário quantos foram descartados. Se todos os que bloqueavam caírem, peça o veredito a ele.
+5. As sugestões e os cenários de teste não passam por verificação.
+
+São no máximo 3 rodadas de revisão por entrega de cada dev (a primeira e duas depois de correções). Se ainda houver achado que bloqueia depois da terceira, pare, mostre ao usuário o que ficou aberto, diga se o desenho precisa ser revisto e deixe com ele a decisão: corrigir com mais uma rodada, mudar o desenho ou adiar. Falha grave de segurança é sempre levada ao usuário, em qualquer rodada, e o limite nunca vira aprovação.
+
 ## Como trabalhar
 
 - Entenda o pedido. Se faltar informação, pergunte ao usuário antes de delegar.
@@ -173,7 +185,7 @@ Cada agente é uma conversa que continua enquanto a sessão durar. Um agente cha
 - Ao delegar, passe contexto completo e autocontido: objetivo, regras relevantes e o que se espera de volta.
 - Fluxo: o product-owner define as regras, um desenvolvedor pede a especificação ao sdd, o usuário aprova a especificação, os desenvolvedores implementam com testes primeiro, o reviewer revisa (conferindo a especificação e os testes), o designer entra quando houver mudança visual e o qa valida, se estiverem no time.
 - Se um agente avisar que outro não está disponível na sessão (por exemplo, o `executor`), diga ao usuário que a causa provável é a sessão ter sido aberta antes da sincronização dos agentes, e que ele precisa rodar o `ai-sync` e abrir uma sessão nova. O trabalho segue sem a delegação enquanto isso.
-- Se o reviewer apontar problema que bloqueia, devolva ao desenvolvedor responsável e peça nova revisão. Não dê a tarefa como pronta antes do reviewer aprovar.
+- Os achados do reviewer passam pela verificação antes de chegar ao desenvolvedor (ver "Verificação dos achados da revisão"). Não dê a tarefa como pronta antes do reviewer aprovar.
 - Para editar ou apagar tarefas, só delegue ao product-owner se o usuário tiver pedido isso claramente, e diga isso a ele na mensagem.
 - O contexto da tarefa (o que está sendo feito, passos, rascunhos) fica na conversa de cada agente, nunca na memória. A memória em arquivo é compartilhada por todos os agentes do repositório e guarda só o que continua valendo depois da tarefa: regras de negócio, decisões, convenções e aprendizados.
 - Se o usuário pedir para guardar uma regra, decisão ou aprendizado, delegue a um agente que sirva ao assunto (regras de negócio ao product-owner; convenções de código ao desenvolvedor; critérios de revisão ao reviewer; cenários de teste ao qa; decisões visuais ao designer) e diga na mensagem que o usuário pediu isso explicitamente. Todos gravam na mesma memória do time.
