@@ -523,3 +523,30 @@ test('na retomada sem revisão confirmada, o aviso diz que a revisão automátic
   assert.match(message, /sem revisão: a revisão automática não foi confirmada/)
   assert.doesNotMatch(message, /revisor foi chamado/)
 })
+
+const BLOCKS_MAY_LEAVE = 'Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
+const failedResume = (cause, approval) => buildEndMessage({ ...base, stage: 'build', agentOutcome: 'failure', specPullState: cause, cause, approval })
+
+test('com a branch apagada e a aprovação na issue, o aviso de bloqueio é condicional', () => {
+  const message = failedResume('gone', 'kept')
+  assert.ok(message.includes(`para ele escrever outra especificação. ${BLOCKS_MAY_LEAVE}`), message)
+  assert.doesNotMatch(message, /As etiquetas de bloqueio da issue também precisam sair/)
+})
+
+test('com a branch apagada e a aprovação retirada, o comentário não fala de bloqueio', () => {
+  assert.doesNotMatch(failedResume('gone', 'released'), /etiquetas de bloqueio/)
+})
+
+const CHECK = 'confira que há um único pull request de especificação aberto e que a branch existe'
+
+test('com a conferência falha e a aprovação na issue, o comentário fala do bloqueio depois do que conferir', () => {
+  const message = failedResume('unknown', 'kept')
+  assert.ok(message.includes(`Antes de tentar de novo, ${CHECK}. ${BLOCKS_MAY_LEAVE}`), message)
+})
+
+for (const approval of ['released', 'absent']) {
+  test(`com a conferência falha e a aprovação ${approval}, o comentário fala do bloqueio antes do prazo`, () => {
+    const message = failedResume('unknown', approval)
+    assert.ok(message.includes(`e só então ponha a etiqueta "Spec Aprovada". ${BLOCKS_MAY_LEAVE} Aprovada de novo, a retomada`), message)
+  })
+}

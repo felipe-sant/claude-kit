@@ -82,7 +82,7 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
                 if (ending !== 'automação') {
                   assert.match(comments, RESTART)
                   assert.equal(/tire a etiqueta "Spec Aprovada", e rode/.test(comments), done.approval === 'kept')
-                  assert.equal(/Para recomeçar, [^]*As etiquetas de bloqueio da issue também precisam sair\./.test(comments), done.labels.includes(BLOCK))
+                  assert.equal(/Para recomeçar, [^]*para ele escrever outra especificação\. Se a issue tiver etiquetas de bloqueio, elas também precisam sair\./.test(comments), done.approval === 'kept')
                 }
                 assert.equal(comments.match(/não existe mais no GitHub/g).length, 1)
                 return
