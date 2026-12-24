@@ -222,7 +222,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário. Falha primeiro: "retorno sem conteúdo não conta como revisão".
 - Gate: `node --test tests/issue-claude-agent-execution-report.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit d67120c. Falhou antes: "retorno sem conteúdo não conta como revisão". Divergências: chamada em segundo plano sem estado informado continua sem contar; o formato real da moldura e dos avisos não foi capturado em execução, e os testes usam os textos repassados pelo team-lead. Gate final em 93534c6, relatado pelo dev: lint ok, `npm test` com 1108 testes sem falhas, `ai-sync --check` ok e actionlint via Docker limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T6: Trocar o texto do aviso de sem revisão
 
@@ -236,7 +236,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: os mesmos de T2, com o texto novo, porque a regra mudou. Falha primeiro: "o aviso diz que a revisão automática não foi confirmada".
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-progress-comment.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
-- Status: pendente
+- Status: feita. Commit 3b2d07f. Falhou antes: "o aviso diz que a revisão automática não foi confirmada". Gate final em 93534c6, relatado pelo dev: lint ok, `npm test` com 1108 testes sem falhas, `ai-sync --check` ok e actionlint via Docker limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T7: Levar o sinal de bloqueio em aberto até o pull request
 
@@ -252,7 +252,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração no pacote e na abertura. Falha primeiro: "com o sinal no pacote, o pull request sai com o aviso de bloqueio em aberto".
 - Gate: `node --test tests/issue-claude-agent-package-work.test.js tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit d64adaf. Falhou antes: "com o sinal no pacote, o pull request sai com o aviso de bloqueio em aberto". Divergência: o sinal vira um arquivo vazio no pacote, sem copiar o conteúdo, em vez de usar `copyRegularFile`. Gate final em 93534c6, relatado pelo dev: lint ok, `npm test` com 1108 testes sem falhas, `ai-sync --check` ok e actionlint via Docker limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T8: Ajustar as instruções da revisão
 
@@ -272,7 +272,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário sobre o texto. Falha primeiro: "as instruções mandam gravar o sinal quando algo que bloqueia fica em aberto".
 - Gate: `node --test tests/issue-claude-agent-prompt.test.js tests/issue-claude-agent-workflow.test.js tests/issue-automations.test.js`, o actionlint via Docker do gate de fase, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit 93534c6. Falhou antes: "as instruções mandam gravar o sinal quando algo que bloqueia fica em aberto". Gate final em 93534c6, relatado pelo dev: lint ok, `npm test` com 1108 testes sem falhas, `ai-sync --check` ok e actionlint via Docker limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ## Dúvidas
 
