@@ -22,6 +22,22 @@ npx ai-sync
 
 Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou criou.
 
+### Formatação automática do projeto
+
+Se o seu projeto formata os arquivos a cada commit, isso não conta como edição: o `ai-sync` compara o conteúdo ignorando a formatação e continua atualizando esses arquivos. Contam como só formatação:
+
+- espaços, recuo, linhas em branco e a quebra de linha no fim do arquivo;
+- o tipo de fim de linha (Windows ou Linux) e a marca invisível de início de arquivo;
+- o alinhamento das tabelas do markdown;
+- o sinal dos marcadores de lista sem número (traço, asterisco ou mais);
+- o estilo de ênfase e de negrito (asterisco ou sublinhado).
+
+Qualquer outra diferença, como mudar uma palavra, trocar aspas, acrescentar ponto e vírgula ou mudar a numeração de uma lista, conta como edição e o arquivo é preservado, com o aviso de sempre. Um sinal trocado dentro de código, ou dentro de palavra com acento, também conta como edição. O script de gancho reformatado com ponto e vírgula ou aspas trocadas conta como edição. Uma edição sua que mexe só na formatação também é tratada como não editada e pode ser substituída por uma versão nova do kit.
+
+Se preferir, configure o formatador do projeto para ignorar os arquivos do kit (a pasta `.claude/` e os arquivos entregues em `.github/`). É opcional.
+
+Um arquivo instalado antes desta versão, reformatado e que o kit mudou desde então, ainda pode mostrar o aviso de edição uma vez. Confira no histórico do git se a diferença é só de formatação; se for, apague o arquivo e rode o `ai-sync` de novo para recriá-lo.
+
 ## Opções
 
 | Opção | O que faz |
@@ -67,6 +83,8 @@ O `ai-sync` também entrega o padrão de branches e commits como arquivo de cont
 O `ai-sync` também entrega o modelo de descrição de pull request, em `.github/pull_request_template.md`, para todo pull request abrir já com as seções "O que muda", "Como foi verificado" e "Observações" e o lembrete da linha que fecha a issue. As seções seguem as da regra `pull-request-standard`, e o projeto confere isso nos testes. Se o repositório já tem um `.github/pull_request_template.md` seu, o `ai-sync` não o altera: avisa o conflito e só o troca com `--force`. Modelos em outros lugares do repositório não são tocados.
 
 O `ai-sync` também entrega dois modelos de issue, um de bug e um de funcionalidade, em `.github/ISSUE_TEMPLATE/` (`bug.md` e `feature.md`), em texto markdown, com as seções da regra `issue-standard` e as etiquetas de bug e de funcionalidade (`Bug` ou `bug`, `Feat` ou `enhancement`), sem tamanho nem prioridade. Um modelo seu no mesmo caminho não é alterado: o `ai-sync` avisa o conflito e só o troca com `--force`; outros arquivos seus na mesma pasta (um modelo com outro nome, um `config.yml`) não são tocados. O `ai-sync` também recusa, antes de copiar qualquer coisa, itens do GitHub com destinos que se sobrepõem, e não grava nem apaga através de link simbólico que leve para fora da pasta sincronizada ou que esteja quebrado, com ou sem `--force`.
+
+Vale para todos os arquivos que o `ai-sync` entrega, do GitHub e do Claude: um arquivo seu no mesmo lugar, cujo nome só difere em maiúsculas e minúsculas (como `.github/PULL_REQUEST_TEMPLATE.md`), é tratado como o mesmo arquivo. O `ai-sync` avisa o conflito e não cria o segundo. Com `--force`, o conteúdo é trocado e o nome que você deu é mantido. Se os dois já existem, ou há mais de um nome parecido, ele avisa para você ficar com um só e não apaga nenhum. Se é uma pasta que só difere em maiúsculas (como `.GitHub`), ele não grava nada dentro dela, mesmo com `--force`, e pede para renomeá-la.
 
 ### Subagentes ou time de agentes
 

@@ -406,6 +406,206 @@ if (repoType && storedType !== undefined && !typeNames.includes(storedType)) {
 
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
+const MARKDOWN_BOLD_UNDERSCORE = /(^|[^\p{L}\p{M}\p{N}_])__(?=\S)(.+?)(?<=\S)__(?![\p{L}\p{M}\p{N}_])/gu
+const MARKDOWN_EMPHASIS_UNDERSCORE = /(^|[^\p{L}\p{M}\p{N}_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\p{L}\p{M}\p{N}_])/gu
+const MARKDOWN_BULLET = /^(\s*)[*+]\s/
+const TABLE_SEPARATOR_CELL = /^(:?)-+(:?)$/
+const MARKDOWN_QUOTE_PREFIX = /^(?: {0,3}> ?)*/
+const MARKDOWN_FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
+const MARKDOWN_FENCE_CLOSE = /^(`{3,}|~{3,})$/
+const MARKDOWN_LIST_ITEM = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/
+const MARKDOWN_OWN_BLOCK = /^(#|\||<)/
+const MARKDOWN_BLOCK_START = /^(#|```|~~~|<|---|\*\*\*|___)/
+const MARKDOWN_PARAGRAPH_BREAKER = /^([-*+]|1[.)])$/
+const MARKDOWN_HTML_CODE = /<(pre|code|script|style|textarea)\b/i
+const FRONTMATTER_EDGE = '---'
+const TAB_STOP = 4
+const CODE_INDENT = 4
+const MAX_FENCE_INDENT = 3
+const CODE_MARK = '\uE000'
+const CODE_PLACEHOLDER = /\uE000(\d+)\uE000/g
+
+function normalizeTableLine(line) {
+  const cells = line.trim().split('|').map((cell) => cell.trim())
+  const isSeparator = cells.every((cell) => cell === '' || TABLE_SEPARATOR_CELL.test(cell))
+  return cells.map((cell) => (isSeparator && cell !== '' ? cell.replace(TABLE_SEPARATOR_CELL, '$1---$2') : cell)).join('|')
+}
+
+function normalizeMarkdownLine(line) {
+  if (line.trim().startsWith('|')) return normalizeTableLine(line)
+  return line
+    .replace(MARKDOWN_BULLET, '$1- ')
+    .replace(MARKDOWN_BOLD_UNDERSCORE, '$1**$2**')
+    .replace(MARKDOWN_EMPHASIS_UNDERSCORE, '$1*$2*')
+}
+
+function indentWidth(line) {
+  let width = 0
+  for (const char of line) {
+    if (char === ' ') width += 1
+    else if (char === '\t') width += TAB_STOP - (width % TAB_STOP)
+    else break
+  }
+  return width
+}
+
+function splitQuote(line) {
+  const prefix = MARKDOWN_QUOTE_PREFIX.exec(line)[0]
+  return { depth: prefix.split('>').length - 1, rest: line.slice(prefix.length) }
+}
+
+function closesFence(fence, { depth, rest }) {
+  const match = MARKDOWN_FENCE_CLOSE.exec(rest.trim())
+  return Boolean(match) && depth === fence.depth && match[1][0] === fence.marker[0] && match[1].length >= fence.marker.length && indentWidth(rest) <= fence.column + MAX_FENCE_INDENT
+}
+
+function leavesFenceContainer(fence, { depth, rest }) {
+  if (depth < fence.depth) return true
+  return rest.trim() !== '' && indentWidth(rest) < fence.container
+}
+
+function openedFence(content, column, container, depth) {
+  const match = MARKDOWN_FENCE_OPEN.exec(content)
+  if (!match || (match[1][0] === '`' && match[2].includes('`'))) return null
+  return { marker: match[1], column, container, depth }
+}
+
+function frontmatterLength(source) {
+  if (source[0] !== FRONTMATTER_EDGE) return 0
+  return source.indexOf(FRONTMATTER_EDGE, 1) + 1
+}
+
+function classifyMarkdown(source) {
+  const header = frontmatterLength(source)
+  const classified = source.slice(0, header).map((text) => ({ text, code: true }))
+  let fence = null
+  let columns = []
+  let depth = 0
+  let afterBlank = true
+  for (const text of source.slice(header)) {
+    const quote = splitQuote(text)
+    if (fence) {
+      if (!leavesFenceContainer(fence, quote)) {
+        classified.push({ text, code: true })
+        if (closesFence(fence, quote)) fence = null
+        continue
+      }
+      fence = null
+    }
+    if (quote.depth !== depth) columns = []
+    depth = quote.depth
+    if (quote.rest.trim() === '') {
+      classified.push({ text, code: false, blank: true })
+      afterBlank = true
+      continue
+    }
+    const indent = indentWidth(quote.rest)
+    const trimmed = quote.rest.trimStart()
+    const found = MARKDOWN_LIST_ITEM.exec(trimmed)
+    const marker = found && (afterBlank || columns.length > 0 || MARKDOWN_PARAGRAPH_BREAKER.test(found[1])) ? found : null
+    if (marker || afterBlank || MARKDOWN_BLOCK_START.test(trimmed)) columns = columns.filter((column) => column <= indent)
+    const container = columns.length ? columns[columns.length - 1] : 0
+    afterBlank = false
+    if (indent - container >= CODE_INDENT) {
+      classified.push({ text, code: true })
+      continue
+    }
+    let content = trimmed
+    let column = indent
+    let inside = container
+    let deepItem = false
+    if (marker) {
+      const spaces = marker[2].length
+      deepItem = spaces > CODE_INDENT
+      column = indent + marker[1].length + (deepItem ? 1 : spaces)
+      inside = column
+      columns.push(column)
+      content = content.slice(marker[0].length)
+    }
+    fence = openedFence(content, column, inside, depth)
+    const startsBlock = Boolean(marker) || MARKDOWN_OWN_BLOCK.test(content)
+    classified.push({ text, code: deepItem || Boolean(fence), startsBlock, depth })
+  }
+  return classified
+}
+
+function maskCodeSpans(block) {
+  if (block.includes(CODE_MARK)) return null
+  const spans = []
+  let masked = ''
+  let position = 0
+  const mask = (length) => {
+    masked += `${CODE_MARK}${spans.length}${CODE_MARK}`
+    spans.push(block.slice(position, position + length))
+    position += length
+  }
+  while (position < block.length) {
+    if (block[position] === '\\' && position + 1 < block.length) {
+      mask(2)
+      continue
+    }
+    if (block[position] !== '`') {
+      masked += block[position]
+      position += 1
+      continue
+    }
+    const run = /^`+/.exec(block.slice(position))[0]
+    const closing = new RegExp(`(?<!\`)${run}(?!\`)`).exec(block.slice(position + run.length))
+    if (!closing) return null
+    mask(run.length + closing.index + run.length)
+  }
+  return { masked, spans }
+}
+
+function normalizeBlock(block) {
+  const code = maskCodeSpans(block)
+  if (!code) return { text: block, html: MARKDOWN_HTML_CODE.test(block) }
+  if (MARKDOWN_HTML_CODE.test(code.masked)) return { text: block, html: true }
+  const normalized = code.masked.split('\n').map(normalizeMarkdownLine).join('\n')
+  return { text: normalized.replace(CODE_PLACEHOLDER, (placeholder, index) => code.spans[Number(index)]) }
+}
+
+function normalizeMarkdown(text) {
+  const output = []
+  let block = []
+  let depth = 0
+  let htmlCode = false
+  const flush = () => {
+    if (!block.length) return
+    const source = block.join('\n')
+    const result = htmlCode ? { text: source } : normalizeBlock(source)
+    htmlCode = htmlCode || Boolean(result.html)
+    output.push(result.text)
+    block = []
+  }
+  for (const line of classifyMarkdown(text.split('\n'))) {
+    if (line.code || line.blank) {
+      flush()
+      output.push(line.text)
+      continue
+    }
+    if (line.startsBlock || line.depth !== depth) flush()
+    depth = line.depth
+    block.push(line.text)
+  }
+  flush()
+  return output.join('\n')
+}
+
+function normalizeText(text, markdown) {
+  const unified = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const prepared = markdown ? normalizeMarkdown(unified) : unified
+  return prepared.replace(/\s+/g, ' ').trim()
+}
+
+const normalizedHashOf = (file) =>
+  crypto
+    .createHash('sha256')
+    .update(normalizeText(fs.readFileSync(file, 'utf8'), path.extname(file).toLowerCase() === '.md'))
+    .digest('hex')
+
+const entryOf = (hash, normalizedHash, version) => ({ hash, normalizedHash, version })
+
 function listFiles(abs) {
   if (!fs.statSync(abs).isDirectory()) return ['']
   const out = []
@@ -519,27 +719,188 @@ function catalogDestinations() {
   return known
 }
 
+const sameIgnoringCase = (first, second) => first.toLowerCase() === second.toLowerCase()
+
+function namesIn(dir) {
+  try {
+    return fs.readdirSync(path.join(target, dir))
+  } catch {
+    return []
+  }
+}
+
+function isDirectory(rel) {
+  try {
+    return fs.statSync(path.join(target, rel)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function isFileInPlaceOfFolder(rel) {
+  return fs.existsSync(path.join(target, rel)) && !isDirectory(rel) && !leavesSyncedRoot(rel)
+}
+
+function isFolderInPlaceOfFile(rel) {
+  return isDirectory(rel) && !leavesSyncedRoot(rel)
+}
+
+const MAX_LINK_HOPS = 40
+
+const splitPath = (value) => value.split(/[\\/]/).filter((segment) => segment !== '' && segment !== '.')
+
+function readLinkAt(entry) {
+  try {
+    return fs.lstatSync(entry).isSymbolicLink() ? fs.readlinkSync(entry) : null
+  } catch {
+    return null
+  }
+}
+
+function traceLinks(rel) {
+  const own = []
+  const visited = []
+  const pending = splitPath(rel).map((name) => ({ name, isOwn: true }))
+  let current = syncedRoot
+  let hops = 0
+  while (pending.length > 0 && hops <= MAX_LINK_HOPS) {
+    const { name, isOwn } = pending.shift()
+    if (name === '..') {
+      current = path.dirname(current)
+      continue
+    }
+    const step = { dir: current, name }
+    visited.push(step)
+    if (isOwn) own.push(step)
+    const entry = path.join(current, name)
+    const link = readLinkAt(entry)
+    if (link === null) {
+      current = entry
+      continue
+    }
+    hops++
+    const { root: linkRoot } = path.parse(link)
+    if (linkRoot) current = linkRoot
+    pending.unshift(...splitPath(link.slice(linkRoot.length)).map((segment) => ({ name: segment, isOwn: false })))
+  }
+  return { own, visited }
+}
+
+function linksToTwin(rel) {
+  const { own, visited } = traceLinks(rel)
+  return visited.some((step) => own.some((kit) => step.dir === kit.dir && step.name !== kit.name && sameIgnoringCase(step.name, kit.name)))
+}
+
+function resolveOnDisk(rel) {
+  const segments = rel.split('/').flatMap((segment) => segment.split(path.sep))
+  const keptAsIs = segments[0] === '.claude' ? 1 : 0
+  let actual = segments.slice(0, keptAsIs).join(path.sep)
+  const twinFolders = []
+  for (let index = keptAsIs; index < segments.length; index++) {
+    const expected = segments[index]
+    const names = namesIn(actual || '.')
+    const exact = names.includes(expected)
+    const others = names.filter((name) => name !== expected && sameIgnoringCase(name, expected))
+    const paths = others.map((name) => path.join(actual, name))
+    const expectedPath = path.join(actual, expected)
+    const isFile = index === segments.length - 1
+    if (!isFile) {
+      if (!exact && others.length > 0) return { blocked: 'folder', found: paths, expected: expectedPath }
+      if (others.length > 0) twinFolders.push({ found: paths, expected: expectedPath })
+      if (exact && isFileInPlaceOfFolder(expectedPath)) return { blocked: 'folder', found: [expectedPath], expected: expectedPath, twinFolders }
+      actual = expectedPath
+      continue
+    }
+    if (exact && isFolderInPlaceOfFile(expectedPath)) return { blocked: 'directory', found: [expectedPath], expected: expectedPath, twins: paths, twinFolders }
+    if (exact || others.length === 0) return { actual: expectedPath, twins: exact ? paths : [], twinFolders }
+    if (others.length > 1) return { blocked: 'many', found: paths, expected: expectedPath, twinFolders }
+    if (isDirectory(paths[0])) return { blocked: 'directory', found: paths, expected: expectedPath, twinFolders }
+    return { actual: paths[0], twins: [], twinFolders }
+  }
+}
+
+const warnedOnce = new Set()
+
+function warnOnce(warning) {
+  if (warnedOnce.has(warning)) return
+  warnedOnce.add(warning)
+  report.warnings.push(warning)
+}
+
+function warnAboutTwins(rel, { twins = [], twinFolders = [] }) {
+  twinFolders.forEach(({ found, expected }) => warnOnce(`${[expected, ...found].join(' e ')}: há duas pastas que só diferem em maiúsculas; a do claude-kit é ${expected}. Fique com uma só.`))
+  if (twins.length > 0) warnOnce(`${[rel, ...twins].join(' e ')}: há dois arquivos que só diferem em maiúsculas; o do claude-kit é ${rel}. Fique com um só.`)
+}
+
+function reportBlocked(rel, { blocked, found, expected }) {
+  if (blocked === 'folder') {
+    if (found.some(leavesSyncedRoot)) {
+      warnOnce(`${found.join(' e ')} (no claude-kit: ${expected}): ${LINK_WARNING}; não mexi nele.`)
+      return
+    }
+    if (!found.every(isDirectory)) {
+      warnOnce(`${found.join(' e ')}: é um arquivo onde o claude-kit tem a pasta ${expected}; não mexi nele e não criei a pasta. Mova ou apague o arquivo para recebê-la.`)
+      return
+    }
+    warnOnce(`${found.join(' e ')}: a pasta só difere em maiúsculas de ${expected}; não criei, alterei nem removi nada dentro dela. Renomeie para ${expected}.`)
+    return
+  }
+  report.kept.push(...found)
+  if (blocked === 'many') {
+    warnOnce(`${found.join(' e ')}: há mais de um arquivo que só difere em maiúsculas de ${rel}; não mexi em nenhum e não criei outro. Fique com um só.`)
+    return
+  }
+  const label = found[0] === rel ? rel : `${found[0]} (no claude-kit: ${rel})`
+  warnOnce(`${label}: é uma pasta onde o claude-kit tem um arquivo; não mexi nela e não criei o arquivo.`)
+}
+
+function recordedFor(rel, desired) {
+  if (previous[rel]) return previous[rel]
+  const renamed = Object.keys(previous).find((key) => sameIgnoringCase(key, rel) && !desired.has(key))
+  return renamed && previous[renamed]
+}
+
 function syncFiles() {
   refuseClaudeFolderLinks()
   const desired = desiredFiles()
   const inCatalog = catalogDestinations()
+  const desiredIgnoringCase = new Set([...desired.keys()].map((rel) => rel.toLowerCase()))
 
   for (const [rel, from] of desired) {
-    const dest = path.join(target, rel)
     const sourceHash = hashOf(from)
-    const recorded = previous[rel]
-    if (leavesSyncedRoot(rel)) {
+    const sourceNormalized = normalizedHashOf(from)
+    const recorded = recordedFor(rel, desired)
+    const resolved = resolveOnDisk(rel)
+    warnAboutTwins(rel, resolved)
+    if (resolved.blocked) {
       if (recorded) manifest[rel] = recorded
-      report.kept.push(rel)
-      report.warnings.push(`${rel}: ${LINK_WARNING}; não mexi nele.`)
+      reportBlocked(rel, resolved)
+      continue
+    }
+    const { actual } = resolved
+    const dest = path.join(target, actual)
+    const renamed = actual !== rel
+    const label = renamed ? `${actual} (no claude-kit: ${rel})` : rel
+    if (leavesSyncedRoot(actual)) {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: ${LINK_WARNING}; não mexi nele.`)
+      continue
+    }
+    if (force && linksToTwin(actual)) {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: é um link para um nome que só difere em maiúsculas; não gravei nada.`)
       continue
     }
     const install = (list) => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
-      manifest[rel] = { hash: sourceHash, version: coreVersion }
-      list.push(rel)
+      manifest[rel] = entryOf(sourceHash, sourceNormalized, coreVersion)
+      list.push(actual)
     }
+    const recordedMatchesSource = Boolean(recorded) && recorded.hash === sourceHash
+    const completedRecord = () => entryOf(sourceHash, sourceNormalized, recorded.version)
 
     if (!fs.existsSync(dest)) {
       install(report.created)
@@ -547,13 +908,15 @@ function syncFiles() {
     }
 
     const currentHash = hashOf(dest)
-    if (currentHash === sourceHash) {
-      manifest[rel] = recorded && recorded.hash === sourceHash ? recorded : { hash: sourceHash, version: coreVersion }
-      if (!recorded) report.adopted.push(rel)
+    const currentNormalized = normalizedHashOf(dest)
+    if (currentHash === sourceHash || currentNormalized === sourceNormalized) {
+      manifest[rel] = recordedMatchesSource ? completedRecord() : entryOf(sourceHash, sourceNormalized, coreVersion)
+      if (!recorded) report.adopted.push(actual)
       continue
     }
 
-    if (recorded && currentHash === recorded.hash) {
+    const recordedNormalized = recorded && (recorded.normalizedHash || (recordedMatchesSource ? sourceNormalized : undefined))
+    if (recorded && (currentHash === recorded.hash || (recordedNormalized && currentNormalized === recordedNormalized))) {
       install(report.updated)
       continue
     }
@@ -564,43 +927,53 @@ function syncFiles() {
     }
 
     if (!recorded) {
-      report.kept.push(rel)
-      report.warnings.push(`${rel}: já existe um arquivo seu com esse nome; não mexi nele. O claude-kit tem uma versão disponível.`)
+      report.kept.push(actual)
+      const conflict = renamed ? 'que só difere em maiúsculas; não mexi nele e não criei o segundo' : 'com esse nome; não mexi nele'
+      report.warnings.push(`${label}: já existe um arquivo seu ${conflict}. O claude-kit tem uma versão disponível.`)
       continue
     }
 
-    manifest[rel] = recorded
-    report.kept.push(rel)
+    manifest[rel] = recordedMatchesSource ? completedRecord() : recorded
+    report.kept.push(actual)
     const newer = sourceHash !== recorded.hash
     report.warnings.push(
-      `${rel}: você editou este arquivo; não mexi nele.${newer ? ' Há uma versão nova disponível no claude-kit.' : ''}`
+      `${label}: você editou este arquivo; não mexi nele.${newer ? ' Há uma versão nova disponível no claude-kit.' : ''}`
     )
   }
 
   for (const [rel, recorded] of Object.entries(previous)) {
-    if (desired.has(rel)) continue
+    if (desiredIgnoringCase.has(rel.toLowerCase())) continue
     if (!isManagedPath(rel)) {
       report.warnings.push(`${rel}: caminho fora das pastas gerenciadas pelo claude-kit; ignorei a entrada do registro e não mexi no arquivo.`)
       continue
     }
-    const dest = path.join(target, rel)
-    if (leavesSyncedRoot(rel)) {
+    const resolved = resolveOnDisk(rel)
+    if (resolved.blocked) {
       manifest[rel] = recorded
-      report.kept.push(rel)
-      report.warnings.push(`${rel}: saiu do claude-kit, mas ${LINK_WARNING}; não removi.`)
+      reportBlocked(rel, resolved)
+      continue
+    }
+    const { actual } = resolved
+    const dest = path.join(target, actual)
+    const label = actual === rel ? rel : `${actual} (no claude-kit: ${rel})`
+    if (leavesSyncedRoot(actual)) {
+      manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: saiu do claude-kit, mas ${LINK_WARNING}; não removi.`)
       continue
     }
     if (!fs.existsSync(dest)) continue
-    if (hashOf(dest) === recorded.hash) {
+    const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
+    if (untouched) {
       fs.rmSync(dest)
       pruneEmptyDirs(dest)
-      report.removed.push(rel)
+      report.removed.push(actual)
     } else {
-      report.kept.push(rel)
+      report.kept.push(actual)
       report.warnings.push(
         inCatalog.has(rel)
-          ? `${rel}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`
-          : `${rel}: saiu do claude-kit, mas você editou este arquivo; não removi.`
+          ? `${label}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`
+          : `${label}: saiu do claude-kit, mas você editou este arquivo; não removi.`
       )
     }
   }
@@ -837,6 +1210,15 @@ function applySettings() {
   settingsReport.created = !hadFile
 }
 
+function sameManifestContent(current, content) {
+  if (current === content) return true
+  try {
+    return JSON.stringify(JSON.parse(current)) === JSON.stringify(JSON.parse(content))
+  } catch {
+    return false
+  }
+}
+
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
@@ -845,7 +1227,7 @@ function writeManifest() {
   const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
   const migrating = fs.existsSync(legacyManifestFile)
-  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !options && current === '')
+  const unchanged = sameManifestContent(current, content) || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !options && current === '')
   if (!unchanged || (migrating && !fs.existsSync(manifestFile))) {
     fs.mkdirSync(path.dirname(manifestFile), { recursive: true })
     fs.writeFileSync(manifestFile, content)

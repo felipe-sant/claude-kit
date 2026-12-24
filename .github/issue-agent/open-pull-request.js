@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
+const { apiError, request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_COMMIT_PATTERN, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE, PULL_REQUEST_LINE } = require('./issue-vocabulary')
@@ -24,7 +24,7 @@ const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que b
 const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
 const UNREVIEWED_WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
 const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
-const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
+const RESUME_NEXT_STEP = 'Se repetir, abra o registro da execução.'
 const RISK_SUFFIX = ' (mudança de risco)'
 const RISK_WARNING_PREFIX = '> **Mudança de risco:** '
 const RISK_WARNING_SUFFIX = '. Revise antes de marcar como pronto.'
@@ -51,9 +51,9 @@ const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LAB
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
 const SPEC_NOTICE_OPENING = '> **Só especificação:**'
-const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue.`
+const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" neste pull request.`
 const SPEC_AGENT_RESUMES = 'O agente de issues retoma a mudança nesta mesma branch e neste pull request.'
-const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" na issue, o pull request sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título. Se o código foi enviado antes da aprovação, o pull request sai do rascunho no envio seguinte.`
+const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" neste pull request, ele sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título. Se o código foi enviado antes da aprovação, o pull request sai do rascunho no envio seguinte.`
 const specNotice = (isGroup) => [
   `${SPEC_NOTICE_OPENING} este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.`,
   `${SPEC_APPROVAL} ${isGroup ? SPEC_TEAM_CONTINUES : SPEC_AGENT_RESUMES}`,
@@ -201,14 +201,22 @@ async function createPullRequest(token, url, payload) {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }
     })
   } catch {
-    throw new Error(`Não foi possível falar com a API do GitHub em ${url}.`)
+    throw apiError('Não foi possível falar com a API do GitHub', url)
   }
   if (response.ok) return response.json()
   const apiMessage = await readApiMessage(response)
   if (response.status === UNPROCESSABLE_STATUS && payload.draft) throw new Refusal(`${DRAFT_REFUSAL}${apiMessage ? ` Mensagem da API: ${apiMessage}` : ''}`)
   const detail = apiMessage ? ` Mensagem da API: ${apiMessage}` : ''
   const hint = response.status === FORBIDDEN_STATUS ? ` ${PERMISSION_HINT}` : ''
-  throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.${detail}${hint}`)
+  throw apiError(`A API do GitHub respondeu ${response.status}`, url, `${detail}${hint}`)
+}
+
+function nextStep() {
+  return process.env.STAGE === BUILD_STAGE ? RESUME_NEXT_STEP : NEXT_STEP
+}
+
+function unreadablePackage(detail) {
+  return new Refusal(`O pacote do agente não chegou ou não pode ser lido. ${nextStep()}`, detail)
 }
 
 function readExistingBranches(issueNumber) {
@@ -223,7 +231,7 @@ function runGit(args, env = process.env) {
 
 function git(...args) {
   const result = runGit(args)
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
+  if (result.status !== 0) throw unreadablePackage(result.stderr.trim())
   return result.stdout.trim()
 }
 
@@ -232,9 +240,9 @@ function readPackageBranches(packageDir) {
   try {
     branches = JSON.parse(fs.readFileSync(path.join(packageDir, BRANCHES_FILE), 'utf8'))
   } catch (error) {
-    throw new Refusal(UNREADABLE_PACKAGE, error.message)
+    throw unreadablePackage(error.message)
   }
-  if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw new Refusal(UNREADABLE_PACKAGE)
+  if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw unreadablePackage()
   return branches
 }
 
@@ -308,7 +316,7 @@ function parseNameStatus(output) {
 
 function branchFiles(base, imported) {
   const result = runGit(['diff', '--name-status', '-z', '-M', `origin/${base}...${imported}`])
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
+  if (result.status !== 0) throw unreadablePackage(result.stderr.trim())
   return parseNameStatus(result.stdout)
 }
 
@@ -436,13 +444,13 @@ function pushEnvironment(token) {
 
 function pushBranch(token, imported, branch) {
   const result = runGit(['push', '--quiet', 'origin', `${imported}:refs/heads/${branch}`], pushEnvironment(token))
-  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${NEXT_STEP}`, result.stderr.trim())
+  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${nextStep()}`, result.stderr.trim())
 }
 
 function reportFailure(error, outputFile) {
   if (error.detail) console.log(error.detail)
   console.log(`::error::${error.message}`)
-  recordOutputs(outputFile, { failure_reason: error.message })
+  recordOutputs(outputFile, { failure_reason: error.publicMessage || error.message })
 }
 
 function pushResumedBranch(token, imported, branch) {
@@ -475,12 +483,12 @@ function teamSizeOf(labels) {
   return TEAM_SIZE_LABELS.find((label) => labels.includes(label))
 }
 
-function buildRefusal(labels) {
+function buildRefusal(labels, pullLabels) {
   const teamSize = teamSizeOf(labels)
   if (teamSize) return `A issue virou ${teamSize}: a tarefa segue com o time. O pull request não foi atualizado.`
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi atualizado.'
   if (!labels.includes(BUILD_SIZE_LABEL)) return 'A issue deixou de ser M: o pull request não foi atualizado.'
-  if (!labels.includes(SPEC_APPROVED_LABEL)) return `A issue perdeu a etiqueta "${SPEC_APPROVED_LABEL}": o pull request não foi atualizado.`
+  if (!pullLabels.includes(SPEC_APPROVED_LABEL)) return `O pull request perdeu a etiqueta "${SPEC_APPROVED_LABEL}": ele não foi atualizado.`
   return ''
 }
 
@@ -617,7 +625,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const { head: approvedHead, pull: specPull } = found
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
   const labels = issue.labels.map((label) => label.name)
-  const refusal = buildRefusal(labels)
+  const refusal = buildRefusal(labels, specPull.labels.map((label) => label.name))
   if (refusal) {
     if (teamSizeOf(labels)) recordOutputs(process.env.GITHUB_OUTPUT, { resume_end: 'team' })
     throw new Refusal(refusal)

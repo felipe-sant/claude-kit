@@ -14,7 +14,8 @@ const BUNDLE_FILE = 'work.bundle'
 const PACKAGE_KEPT = 'O pacote está no artefato pacote-do-agente desta execução e fica guardado por 7 dias.'
 const PAGE_SIZE = 100
 const RETRY_DEADLINE = 'Aprovada de novo, a retomada acontece sozinha só no dia seguinte (horário de Brasília), ou antes por pedido manual com o número da issue.'
-const RETRY_NOTE = ` Para tentar de novo, ponha a etiqueta "${SPEC_APPROVED_LABEL}" outra vez. ${RETRY_DEADLINE}`
+const RETRY_NOTE = ` Para tentar de novo, ponha a etiqueta "${SPEC_APPROVED_LABEL}" outra vez no pull request da especificação. ${RETRY_DEADLINE}`
+const BLOCKS_MAY_LEAVE = 'Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
 
@@ -72,7 +73,7 @@ function describeOutcome(state) {
   if (state.pullRequestUrl && state.stage === 'build') return describeResumed(state)
   if (state.pullRequestUrl && state.stage === 'spec') {
     const problem = state.openOutcome === 'failure' && state.failureReason ? ` ${state.failureReason}` : ''
-    return `O agente de issues abriu o pull request de especificação: ${state.pullRequestUrl}. Ele aguarda a aprovação do dono: para aprovar, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue.${problem}`
+    return `O agente de issues abriu o pull request de especificação: ${state.pullRequestUrl}. Ele aguarda a aprovação do dono: para aprovar, ponha a etiqueta "${SPEC_APPROVED_LABEL}" nesse pull request.${problem}`
   }
   if (state.pullRequestUrl) {
     const warning = state.reviewed === false ? ' Ele está sem revisão. A revisão automática não foi confirmada.' : ''
@@ -103,54 +104,52 @@ function isFailure(state) {
 }
 
 function deliveredApprovalNote(state) {
-  if (state.approval === 'released') return ' A aprovação foi retirada da issue para a mudança entregue não ser retomada: não a ponha de novo.'
-  if (state.approval === 'failed') return ` Não foi possível retirar a aprovação: tire a etiqueta "${SPEC_APPROVED_LABEL}" da issue à mão: a mudança já foi entregue.`
+  if (state.approval === 'released') return ' A aprovação foi retirada do pull request para a mudança entregue não ser retomada: não a ponha de novo.'
+  if (state.approval === 'failed') return ` Não foi possível retirar a aprovação: tire a etiqueta "${SPEC_APPROVED_LABEL}" do pull request à mão: a mudança já foi entregue.`
   return ''
 }
 
-const RELEASE_FAILED = `Não foi possível retirar a aprovação da issue: tire a etiqueta "${SPEC_APPROVED_LABEL}" à mão.`
+const RELEASE_FAILED = `Não foi possível retirar a aprovação do pull request: tire a etiqueta "${SPEC_APPROVED_LABEL}" dele à mão.`
 const APPROVAL_FACTS = {
-  released: 'A aprovação foi retirada da issue.',
+  released: 'A aprovação foi retirada do pull request.',
   failed: RELEASE_FAILED,
-  kept: 'A aprovação continua na issue.',
-  absent: `A issue já está sem a etiqueta "${SPEC_APPROVED_LABEL}".`
+  kept: 'A aprovação continua no pull request.',
+  absent: `O pull request já está sem a etiqueta "${SPEC_APPROVED_LABEL}".`
 }
 
-function restartPulls(cause, kept) {
-  const release = kept ? ` e tire a etiqueta "${SPEC_APPROVED_LABEL}"` : ''
-  if (cause !== 'duplicated') return `Para recomeçar, feche o pull request${kept ? ', apague a branch' : ' e apague a branch'}${release}.`
-  return `Para recomeçar, feche todos os pull requests de especificação da issue${kept ? ', apague as branches deles' : ' e apague as branches deles'}${release}.`
+function restartPulls(cause) {
+  if (cause !== 'duplicated') return 'Para recomeçar, feche o pull request e apague a branch.'
+  return 'Para recomeçar, feche todos os pull requests de especificação da issue e apague as branches deles.'
 }
 
 function reopenWay(cause, kept, ending) {
   const one = 'deixe um único pull request de especificação aberto'
-  if (!kept) return `Para continuar, ${one} e então ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue. ${RETRY_DEADLINE} ${restartPulls(cause, kept)}`
-  const blocks = ending === 'blocked' ? '' : ' Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
-  return `Para continuar, ${one}.${blocks} ${restartPulls(cause, kept)}`
+  if (!kept) return `Para continuar, ${one} e então ponha nele a etiqueta "${SPEC_APPROVED_LABEL}". ${RETRY_DEADLINE} ${restartPulls(cause)}`
+  const blocks = ending === 'blocked' ? '' : ` ${BLOCKS_MAY_LEAVE}`
+  return `Para continuar, ${one}, com a etiqueta "${SPEC_APPROVED_LABEL}".${blocks} ${restartPulls(cause)}`
 }
 
-function restartWay(kept, mayBeBlocked) {
-  const release = kept ? ` tire a etiqueta "${SPEC_APPROVED_LABEL}",` : ''
-  const way = `Para recomeçar, feche o pull request de especificação, se ainda estiver aberto,${release} e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`
-  return mayBeBlocked ? `${way} As etiquetas de bloqueio da issue também precisam sair.` : way
+function restartWay(mayBeBlocked) {
+  const way = 'Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.'
+  return mayBeBlocked ? `${way} ${BLOCKS_MAY_LEAVE}` : way
 }
 
 function unknownWay(kept) {
   const check = 'confira que há um único pull request de especificação aberto e que a branch existe'
-  if (kept) return `Antes de tentar de novo, ${check}.`
-  return `Para tentar de novo, ${check}, e só então ponha a etiqueta "${SPEC_APPROVED_LABEL}". ${RETRY_DEADLINE}`
+  if (kept) return `Antes de tentar de novo, ${check}. ${BLOCKS_MAY_LEAVE}`
+  return `Para tentar de novo, ${check}, e só então ponha nele a etiqueta "${SPEC_APPROVED_LABEL}". ${BLOCKS_MAY_LEAVE} ${RETRY_DEADLINE}`
 }
 
 function stillApprovedText(cause) {
   const resume = cause === 'unknown'
-    ? 'Confira o pull request de especificação: com um único aberto e a branch presente, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual.'
-    : 'Com um único pull request de especificação aberto, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual.'
-  return `A aprovação continua na issue: não foi possível retirá-la. ${resume} Para não retomar, tire a etiqueta "${SPEC_APPROVED_LABEL}" da issue à mão.`
+    ? 'Confira o pull request de especificação: com um único aberto, com a etiqueta e a branch presente, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual.'
+    : 'Com um único pull request de especificação aberto, e com a etiqueta, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual.'
+  return `A aprovação continua no pull request: não foi possível retirá-la. ${resume} Para não retomar, tire a etiqueta "${SPEC_APPROVED_LABEL}" do pull request à mão.`
 }
 
 function wayOut(cause, approval, ending) {
   const kept = approval === 'kept'
-  if (cause === 'gone') return restartWay(kept, kept)
+  if (cause === 'gone') return restartWay(kept)
   if (cause === 'unknown') return unknownWay(kept)
   return reopenWay(cause, kept, ending)
 }
@@ -161,22 +160,22 @@ function deadEndApprovalText(approval, cause, ending) {
 }
 
 function keptApprovalText(cause, ending) {
-  if (cause === 'team') return 'A aprovação continua na issue, mas o agente de issues não retoma a mudança porque ela deixou de ser M: ela segue com o time.'
-  if (ending === 'blocked') return 'A aprovação continua na issue: quando as etiquetas de bloqueio saírem, o agente de issues retoma a mudança.'
-  return 'A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
+  if (cause === 'team') return 'A aprovação continua no pull request, mas o agente de issues não retoma a mudança porque a issue deixou de ser M: ela segue com o time.'
+  if (ending === 'blocked') return 'A aprovação continua no pull request: quando as etiquetas de bloqueio saírem da issue, o agente de issues retoma a mudança.'
+  return 'A aprovação ficou no pull request porque a issue tem bloqueio ou não é mais M: confira antes de tentar de novo.'
 }
 
 function releasedApprovalText(cause) {
-  if (cause === 'refused') return 'A aprovação foi retirada da issue. Não a ponha de novo: o time precisa fazer a mudança.'
-  if (cause) return 'A aprovação foi retirada da issue. Não a ponha de novo.'
-  return `A aprovação foi retirada da issue.${RETRY_NOTE}`
+  if (cause === 'refused') return 'A aprovação foi retirada do pull request. Não a ponha de novo: o time precisa fazer a mudança.'
+  if (cause) return 'A aprovação foi retirada do pull request. Não a ponha de novo.'
+  return `A aprovação foi retirada do pull request.${RETRY_NOTE}`
 }
 
 function failedApprovalText(cause) {
   const failed = RELEASE_FAILED
-  if (cause === 'refused') return `${failed} Ela ficou na issue e o time precisa fazer a mudança.`
+  if (cause === 'refused') return `${failed} Ela ficou no pull request e o time precisa fazer a mudança.`
   if (cause) return failed
-  return `${failed} Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho.`
+  return `${failed} Enquanto ela estiver no pull request, o agente pode retomar a mudança sozinho.`
 }
 
 function undeliveredApprovalText(approval, cause, ending) {
@@ -184,7 +183,7 @@ function undeliveredApprovalText(approval, cause, ending) {
   if (approval === 'released') return releasedApprovalText(cause)
   if (approval === 'failed') return failedApprovalText(cause)
   if (approval === 'kept') return keptApprovalText(cause, ending)
-  if (approval === 'absent') return `A issue já está sem a etiqueta "${SPEC_APPROVED_LABEL}".${cause ? '' : RETRY_NOTE}`
+  if (approval === 'absent') return `O pull request já está sem a etiqueta "${SPEC_APPROVED_LABEL}".${cause ? '' : RETRY_NOTE}`
   return ''
 }
 
@@ -212,7 +211,7 @@ function shouldDeleteProgress(state) {
 
 function resumedStateNote(state, ending) {
   const cause = ending === 'refused' ? 'refused' : ending === 'resized' ? 'team' : state.cause
-  const approval = undeliveredApprovalText(state.approval, cause, ending) || `Confira se a etiqueta "${SPEC_APPROVED_LABEL}" continua na issue.`
+  const approval = undeliveredApprovalText(state.approval, cause, ending) || `Confira se a etiqueta "${SPEC_APPROVED_LABEL}" continua no pull request.`
   if (cause === 'refused') return approval
   return [SPEC_PULL_SENTENCES[state.specPullState], approval].filter(Boolean).join(' ')
 }
