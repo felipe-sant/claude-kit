@@ -320,3 +320,9 @@ test('a skill de documentação pede os itens do pacote só quando as regras est
   for (const item of DOCUMENTED) assert.ok(step.includes(item), item)
   assert.match(step, /Sem essas regras, o passo não vale\./)
 })
+
+test('o README diz como desligar as regras de pacote e o que acontece com a editada', () => {
+  const lines = fs.readFileSync(path.join(h.repoRoot, 'README.md'), 'utf8').split('\n')
+
+  assert.equal(lines.filter((line) => /Para desligar as regras de pacote, rode com `--type app`.*regra que você editou é mantida e continua sendo cobrada até ser apagada/.test(line)).length, 1)
+})

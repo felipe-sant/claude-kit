@@ -104,7 +104,7 @@ Além das tecnologias (as stacks), o `ai-sync` guarda o que o repositório é. C
 | `package` | Pacote publicado. | `package-content-standard` (conteúdo publicado), `package-dependency-standard` (dependências), `package-publish-guard-standard` (proteção contra publicação acidental), `package-versioning-standard` (versionamento), `package-public-api-standard` (interface pública), `package-types-standard` (tipos e formato de entrega), `package-third-party-standard` (arquivos de terceiros) e `package-release-standard` (publicação). |
 | `service` | Serviço. | Nada. |
 
-Só o tipo `package` recebe essas oito regras, e nele a revisão de código e a skill de documentação as conferem. Pacote marcado como privado não é descoberto: informe o tipo com `--type package`.
+Só o tipo `package` recebe essas oito regras, e nele a revisão de código e a skill de documentação as conferem. Pacote marcado como privado não é descoberto: informe o tipo com `--type package`. Para desligar as regras de pacote, rode com `--type app`: a regra que você editou é mantida e continua sendo cobrada até ser apagada.
 
 Agentes, regras e skills podem ser registrados para um tipo. Um item registrado só para tipos entra apenas nos repositórios desses tipos, mesmo que o perfil escolhido o liste. Um item registrado para uma stack e para um tipo entra quando qualquer um dos dois vale; com `--profile`, em que não há detecção de stack, ele também entra quando o perfil o lista.
 
