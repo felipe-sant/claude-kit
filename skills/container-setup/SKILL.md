@@ -21,7 +21,7 @@ Se o projeto já tem uma convenção própria, ela vence esta skill.
    - o ambiente sobe do zero e a migração termina com sucesso;
    - a saúde passa e, se a rota de saúde não consulta o banco, uma requisição que consulta;
    - o processo principal é a aplicação e roda sem privilégios;
-   - o desligamento termina dentro do prazo, sem ser morto à força;
+   - o desligamento termina dentro do prazo, sem ser morto à força, com o sinal de parada da imagem (`STOPSIGNAL`; no PHP-FPM, por exemplo, a parada graciosa é com SIGQUIT);
    - o tamanho da imagem foi medido, com antes e depois.
 8. **Leve a prova ao CI**, se o projeto tiver CI.
 9. **Limpe** o que subiu, só o que você criou.
