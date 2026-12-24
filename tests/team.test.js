@@ -545,3 +545,16 @@ test('o dev de banco segue as regras de banco, diz a etapa do esquema e entrega 
   assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
   assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
 })
+
+test('o dev de backend segue as regras de backend, testa a ação repetida e aponta para a combinação com o banco', () => {
+  const text = body('dev-backend')
+
+  for (const rule of ['database-access-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /ação que possa ser repetida.*teste desse caso/)
+  assert.match(text, /testes de quem não pode acessar.*ou por que não se aplicam/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /Combinação com o backend.*`\.claude\/agents\/dev-database\.md`/)
+  assert.doesNotMatch(text, /interface ou classe abstrata do repositório/)
+})
