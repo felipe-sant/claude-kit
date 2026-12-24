@@ -103,11 +103,23 @@ test('palavra mudada junto com reformatação continua sendo edição', () => {
 
 const editCases = {
   'juntar duas palavras': original.replace('item um', 'itemum'),
-  'trocar aspas': original.replace('# Titulo', '# Titulo "x"').replace('"x"', "'x'"),
   'acrescentar ponto e vírgula': original.replace('item dois', 'item dois;'),
   'mudar a numeração de uma lista': original.replace('- item um\n- item dois', '1. item um\n1. item dois'),
   'trocar um sublinhado dentro de uma palavra': original.replace('snake_case_word', 'snake*case*word')
 }
+
+test('trocar aspas duplas por simples conta como edição e o arquivo é preservado', () => {
+  const withQuotes = `${original}Use "x" aqui.\n`
+  const core = coreOf(withQuotes)
+  const target = installed(core)
+  const swapped = withQuotes.replace('"x"', "'x'")
+  reformat(target, swapped)
+
+  const result = h.run(core, target)
+
+  assert.match(result.output, /você editou este arquivo/)
+  assert.equal(h.read(target, DEST), swapped)
+})
 
 for (const [name, content] of Object.entries(editCases)) {
   test(`${name} conta como edição e o arquivo é preservado`, () => {
@@ -341,12 +353,11 @@ test('script com aspas trocadas ou ponto e vírgula conta como edição', () => 
 })
 
 test('configurações do Claude reformatadas continuam sem aviso e sem regravar', () => {
-  const core = coreOf(original)
+  const core = makeCore(original, [{ group: 'settings', name: 'base', files: { permissions: { allow: ['Bash(ls)'] } } }])
   const target = installed(core)
   const settingsPath = path.join(target, '.claude/settings.json')
-  if (fs.existsSync(settingsPath)) {
-    fs.writeFileSync(settingsPath, JSON.stringify(JSON.parse(fs.readFileSync(settingsPath, 'utf8')), null, 4))
-  }
+  assert.ok(fs.existsSync(settingsPath))
+  fs.writeFileSync(settingsPath, JSON.stringify(JSON.parse(fs.readFileSync(settingsPath, 'utf8')), null, 4))
   const before = h.snapshot(target)
 
   const result = h.run(core, target)
