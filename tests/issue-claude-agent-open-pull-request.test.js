@@ -1,4 +1,4 @@
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const h = require('./helpers')
@@ -213,75 +213,205 @@ test('nota fora da pasta de notas, em subpasta, de outro tipo ou só modificada 
   }
 })
 
-async function runMainWithBranchFiles(files, openToken) {
+const repo = require('./publication-repo')
+const h2 = require('./helpers')
+const { packageWork } = require(path.join(h2.repoRoot, '.github', 'issue-agent', 'package-work.js'))
+
+after(h2.cleanup)
+
+const NOTE = { '.changeset/nota.md': '---\n---\n' }
+
+function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false } = {}) {
   const fs = require('node:fs')
-  const os = require('node:os')
+  const setup = repo.makeRemote()
+  const workspace = setup.clone('agente')
+  for (const name of branches) {
+    repo.git(workspace, 'switch', '-q', '-c', name, 'origin/main')
+    for (const [file, content] of Object.entries(files)) repo.commitFile(workspace, file, content, `muda ${file}`)
+  }
+  const contextDir = path.join(setup.root, 'contexto')
+  const checkDir = path.join(setup.root, 'conferencia')
+  const reportDir = path.join(setup.root, 'relatorio')
+  const packageDir = path.join(setup.root, 'pacote')
+  for (const dir of [contextDir, checkDir, reportDir]) fs.mkdirSync(dir)
+  fs.writeFileSync(path.join(checkDir, 'branches-95'), 'main\n')
+  if (body !== null) fs.writeFileSync(path.join(contextDir, 'pull-request-body.md'), body)
+  const cwd = process.cwd()
+  const savedCheck = process.env.CHECK_DIR
+  process.env.CHECK_DIR = checkDir
+  process.chdir(workspace)
+  try {
+    packageWork(packageDir, 95, contextDir, reportDir)
+  } finally {
+    process.chdir(cwd)
+    if (savedCheck === undefined) delete process.env.CHECK_DIR
+    else process.env.CHECK_DIR = savedCheck
+  }
+  if (advanceMain) {
+    repo.commitFile(setup.seed, 'outro.txt', 'outro\n', 'principal avançou')
+    repo.git(setup.seed, 'push', '-q', 'origin', 'main')
+  }
+  const publisher = setup.clone('publicacao')
+  if (rejectPush) fs.writeFileSync(path.join(setup.remote, 'hooks', 'pre-receive'), '#!/bin/sh\necho recusado pelo teste >&2\nexit 1\n', { mode: 0o755 })
+  return { ...setup, workspace, checkDir, packageDir, publisher }
+}
+
+async function publish(context, { openToken, labels = ['Size: P'], openPulls = [], createStatus = 201 } = {}) {
+  const fs = require('node:fs')
   const { main } = require(scriptPath)
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abertura-'))
-  fs.writeFileSync(path.join(dir, 'branches-95'), 'main\n')
-  fs.writeFileSync(path.join(dir, 'pull-request-body.md'), validDescription)
-  const saved = { argv: process.argv, token: process.env.GITHUB_TOKEN, repository: process.env.GITHUB_REPOSITORY, check: process.env.CHECK_DIR, output: process.env.GITHUB_OUTPUT }
-  process.argv = ['node', 'open-pull-request.js', dir, '95']
-  process.env.GITHUB_TOKEN = 'token'
-  process.env.GITHUB_REPOSITORY = 'dono/repo'
-  process.env.CHECK_DIR = dir
-  delete process.env.GITHUB_OUTPUT
-  const savedOpenToken = process.env.PR_OPEN_TOKEN
-  if (openToken === undefined) delete process.env.PR_OPEN_TOKEN
-  else process.env.PR_OPEN_TOKEN = openToken
+  const output = path.join(context.root, 'saida')
+  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken }
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]))
+  const setEnv = (entries) => {
+    for (const [name, value] of Object.entries(entries)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+  const argv = process.argv
+  const cwd = process.cwd()
   const calls = []
   const answers = {
-    '/branches?': [{ name: 'main' }, { name: 'fix/95-algo' }],
-    '/issues/95': { title: 'Algo', labels: [{ name: 'Size: P' }] },
-    '/compare/': { ahead_by: 1, files },
-    '/pulls?state=open': [],
+    '/issues/95': { title: 'Algo', labels: labels.map((name) => ({ name })) },
+    '/pulls?state=open': openPulls,
     '/repos/dono/repo': { default_branch: 'main' }
   }
+  setEnv(values)
+  process.argv = ['node', 'open-pull-request.js', context.packageDir, '95']
+  process.chdir(context.publisher)
   globalThis.fetch = async (url, options = {}) => {
-    calls.push({ url, method: options.method || 'GET', authorization: options.headers && options.headers.Authorization })
-    if (options.method === 'POST') return { ok: true, status: 201, json: async () => ({ html_url: 'https://github.com/dono/repo/pull/1' }) }
+    calls.push({ url, method: options.method || 'GET', body: options.body, authorization: options.headers && options.headers.Authorization })
+    if (options.method === 'POST') return { ok: createStatus < 300, status: createStatus, json: async () => ({ html_url: 'https://github.com/dono/repo/pull/1', message: 'recusado' }) }
     const key = Object.keys(answers).find((part) => url.includes(part))
     return { ok: true, status: 200, json: async () => answers[key] }
   }
   try {
     const outcome = await main().then(() => null, (error) => error)
-    return { outcome, calls }
+    return { outcome, calls, created: calls.filter((call) => call.method === 'POST'), output: fs.existsSync(output) ? fs.readFileSync(output, 'utf8') : '' }
   } finally {
     globalThis.fetch = originalFetch
-    process.argv = saved.argv
-    for (const [name, value] of [['PR_OPEN_TOKEN', savedOpenToken], ['GITHUB_TOKEN', saved.token], ['GITHUB_REPOSITORY', saved.repository], ['CHECK_DIR', saved.check], ['GITHUB_OUTPUT', saved.output]]) {
-      if (value === undefined) delete process.env[name]
-      else process.env[name] = value
-    }
-    fs.rmSync(dir, { recursive: true })
+    process.argv = argv
+    process.chdir(cwd)
+    setEnv(saved)
   }
 }
 
-test('no fluxo principal, branch sem nota de mudança não cria pull request', async () => {
-  const { outcome, calls } = await runMainWithBranchFiles([{ filename: 'README.md', status: 'modified' }])
-  assert.match(outcome.message, /A branch fix\/95-algo não traz a nota de mudança\./)
-  assert.equal(calls.some((call) => call.method === 'POST'), false)
+async function assertRefused(context, pattern, options) {
+  const result = await publish(context, options)
+  assert.match(result.outcome.message, pattern)
+  assert.equal(result.created.length, 0)
+  assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
+}
+
+test('sem descrição gravada, a branch não é enviada', async () => {
+  await assertRefused(buildPackage({ body: null }), /O agente não gravou o arquivo da descrição do pull request\./)
 })
 
-test('no fluxo principal, branch com nota de mudança cria o pull request', async () => {
-  const { outcome, calls } = await runMainWithBranchFiles([{ filename: '.changeset/algo.md', status: 'added' }])
-  assert.equal(outcome, null)
-  assert.equal(calls.filter((call) => call.method === 'POST').length, 1)
+test('com tudo válido, envia a branch com os mesmos commits e abre o pull request no formato de sempre', async () => {
+  const context = buildPackage()
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  assert.equal(repo.git(context.remote, 'rev-parse', 'refs/heads/fix/95-algo'), repo.git(context.workspace, 'rev-parse', 'fix/95-algo'))
+  const payload = JSON.parse(result.created[0].body)
+  assert.deepEqual(payload, { title: 'Fix :bug: [#95] Algo', head: 'fix/95-algo', base: 'main', body: buildBody(validDescription, 95) })
+  assert.match(result.output, /pull_request_url=https:\/\/github\.com\/dono\/repo\/pull\/1/)
 })
 
-const changesetFiles = [{ filename: '.changeset/nota.md', status: 'added' }]
+test('a cópia limpa continua na principal, sem os arquivos da branch', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage({ files: { ...NOTE, 'novo.js': 'conteudo\n' } })
+  await publish(context)
+  assert.equal(repo.git(context.publisher, 'branch', '--show-current'), 'main')
+  assert.equal(fs.existsSync(path.join(context.publisher, 'novo.js')), false)
+})
+
+test('publica mesmo com a principal à frente do ponto de onde o agente partiu', async () => {
+  const context = buildPackage({ advanceMain: true })
+  assert.equal((await publish(context)).outcome, null)
+  assert.ok(repo.remoteBranches(context.remote).includes('fix/95-algo'))
+})
+
+test('branch sem nota de mudança não é enviada', async () => {
+  await assertRefused(buildPackage({ files: { 'README.md': 'mudou\n' } }), /A branch fix\/95-algo não traz a nota de mudança\./)
+})
+
+test('issue que deixou de ser pequena não é enviada', async () => {
+  await assertRefused(buildPackage(), /deixou de ser Size: P/, { labels: ['Size: M'] })
+})
+
+test('descrição inválida não envia a branch', async () => {
+  await assertRefused(buildPackage({ body: `${validDescription}\nCloses #1` }), /não pode fechar issue/)
+})
+
+test('duas branches novas não são enviadas', async () => {
+  await assertRefused(buildPackage({ branches: ['fix/95-a', 'feat/95-b'] }), /mais de uma branch nova/)
+})
+
+test('branch sem commit além da principal é recusada', async () => {
+  await assertRefused(buildPackage({ files: {} }), /não tem commits além da principal/)
+})
+
+test('nome fora do padrão da issue no pacote não é enviado', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage()
+  fs.writeFileSync(path.join(context.packageDir, 'branches.json'), JSON.stringify(['main']))
+  await assertRefused(context, /não segue o padrão/)
+})
+
+test('branch que já existia antes da execução não é enviada', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage()
+  fs.writeFileSync(path.join(context.checkDir, 'branches-95'), 'main\nfix/95-algo\n')
+  await assertRefused(context, /não segue o padrão|já existia/)
+})
+
+test('pacote com conteúdo diferente da lista de branches não é enviado', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage()
+  fs.writeFileSync(path.join(context.packageDir, 'branches.json'), JSON.stringify(['fix/95-outra']))
+  await assertRefused(context, /não traz a branch/)
+})
+
+test('pacote ausente dá um motivo claro', async () => {
+  const context = buildPackage()
+  await assertRefused({ ...context, packageDir: path.join(context.root, 'nada') }, /pacote do agente não chegou/)
+})
+
+test('pacote de commits ilegível dá um motivo claro', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage()
+  fs.writeFileSync(path.join(context.packageDir, 'work.bundle'), 'lixo')
+  await assertRefused(context, /pacote do agente não chegou ou não pode ser lido/)
+})
+
+test('sem branch nova não envia nem abre, e não falha', async () => {
+  const context = buildPackage({ branches: [] })
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  assert.equal(result.created.length, 0)
+})
+
+test('envio recusado não abre pull request e diz o motivo', async () => {
+  await assertRefused(buildPackage({ rejectPush: true }), /envio da branch fix\/95-algo foi recusado/)
+})
+
+test('com pull request aberto da mesma branch, aproveita o link sem criar outro', async () => {
+  const result = await publish(buildPackage(), { openPulls: [{ html_url: 'https://github.com/dono/repo/pull/7' }] })
+  assert.equal(result.outcome, null)
+  assert.equal(result.created.length, 0)
+  assert.match(result.output, /pull\/7/)
+})
 
 test('com o token do dono, só a criação do pull request usa esse token', async () => {
-  const { outcome, calls } = await runMainWithBranchFiles(changesetFiles, 'token-do-dono')
+  const { outcome, calls } = await publish(buildPackage(), { openToken: 'token-do-dono' })
   assert.equal(outcome, null)
-  const create = calls.find((call) => call.method === 'POST')
-  assert.equal(create.authorization, 'Bearer token-do-dono')
+  assert.equal(calls.find((call) => call.method === 'POST').authorization, 'Bearer token-do-dono')
   for (const call of calls.filter((other) => other.method !== 'POST')) assert.equal(call.authorization, 'Bearer token')
 })
 
 test('sem o token do dono, ou com ele vazio, a criação usa o token padrão', async () => {
   for (const openToken of [undefined, '']) {
-    const { outcome, calls } = await runMainWithBranchFiles(changesetFiles, openToken)
+    const { outcome, calls } = await publish(buildPackage(), { openToken })
     assert.equal(outcome, null)
     assert.equal(calls.find((call) => call.method === 'POST').authorization, 'Bearer token')
   }

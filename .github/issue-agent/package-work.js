@@ -1,12 +1,10 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { newIssueBranches, readExistingBranches, DESCRIPTION_FILE } = require('./open-pull-request')
+const { newIssueBranches, readExistingBranches, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE } = require('./open-pull-request')
 const { DATA_NAME } = require('./execution-report')
 
 const BASE_REF = 'origin/main'
-const BRANCHES_FILE = 'branches.json'
-const BUNDLE_FILE = 'work.bundle'
 
 function git(...args) {
   const result = spawnSync('git', args, { encoding: 'utf8' })
@@ -40,4 +38,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { packageWork, BRANCHES_FILE, BUNDLE_FILE }
+module.exports = { packageWork }
