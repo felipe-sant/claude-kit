@@ -204,6 +204,12 @@ test('com 3 esperando e a M aprovada bloqueada, o motivo cita o bloqueio junto d
   assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number} (a issue ${approved.number} tem etiqueta de bloqueio: aguardando resposta, Bloqueio: apagar arquivo).`)
 })
 
+test('o bloqueio de uma especificação ainda não aprovada não entra na lista de pull requests', () => {
+  const waiting = issue({ labels: ['Size: M', 'aguardando resposta'] })
+  const result = select([waiting], { pulls: [jerryPull(901), jerryPull(902), jerrySpecPull(waiting.number)] })
+  assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${2000 + waiting.number}.`)
+})
+
 test('fila só com issues bloqueadas diz que elas esperam o dono e quais são', () => {
   const small = issue({ labels: ['Size: P', 'aguardando resposta'] })
   const medium = issue({ labels: ['Size: M', 'Bloqueio: apagar arquivo'] })
