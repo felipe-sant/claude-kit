@@ -222,7 +222,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário. Falha primeiro: "retorno sem conteúdo não conta como revisão".
 - Gate: `node --test tests/issue-claude-agent-execution-report.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita. Commit d67120c. Falhou antes: "retorno sem conteúdo não conta como revisão". Divergências: chamada em segundo plano sem estado informado continua sem contar; o formato real da moldura e dos avisos não foi capturado em execução, e os testes usam os textos repassados pelo team-lead. Gate final em 93534c6, relatado pelo dev: lint ok, `npm test` com 1108 testes sem falhas, `ai-sync --check` ok e actionlint via Docker limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
+- Status: feita. Commit d67120c. Falhou antes: "retorno sem conteúdo não conta como revisão". Divergências: chamada em segundo plano sem estado informado continua sem contar; o formato real da moldura e dos avisos não foi capturado em execução, e os testes usam os textos repassados pelo team-lead. Gate final em 93534c6, relatado pelo dev: lint ok, `npm test` com 1108 testes sem falhas, `ai-sync --check` ok e actionlint via Docker limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto. Commit 5235b3d: o rodapé do retorno deixa de contar como relatório. Falhou antes: "só o rodapé do retorno não conta como relatório, com ou sem moldura". Gate em 5235b3d, relatado pelo dev: lint ok, `npm test` com 1109 testes sem falhas e `ai-sync --check` ok.
 
 ### T6: Trocar o texto do aviso de sem revisão
 
