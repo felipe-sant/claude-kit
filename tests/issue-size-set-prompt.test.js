@@ -69,7 +69,8 @@ const reviewGuards = {
   'só a decisão usa só aguardando resposta': 'Quando só falta a decisão, use apenas `aguardando resposta`',
   'cada bloqueio com etiqueta e motivo': 'cada item com `label` (a etiqueta) e `reason`',
   'no máximo 5 opções': 'no máximo 5',
-  'não repor bloqueio liberado nem repetir pergunta': 'não reponha bloqueio liberado nem repita pergunta já respondida'
+  'não repor bloqueio liberado nem repetir pergunta': 'não reponha bloqueio liberado nem repita pergunta já respondida',
+  'pergunta respondida não se refaz com outras palavras': 'Pergunta já respondida também não se refaz com outras palavras'
 }
 
 for (const [name, phrase] of Object.entries(reviewGuards)) {
