@@ -40,7 +40,7 @@ Esta tarefa dá ao kit uma forma de saber o tipo do repositório: uma lista fech
 - CA-01: QUANDO a ajuda do sincronizador é pedida ENTÃO ela DEVE citar `--type <tipo>`, listar os tipos aceitos, dizer qual é o padrão e que a escolha fica guardada. Cobre RN-01, RN-02, RN-04, RN-15.
 - CA-02: QUANDO o sincronizador roda com `--type` e um tipo da lista ENTÃO ele DEVE usar esse tipo, guardá-lo no registro e mostrar no relatório o tipo em uso e que ele foi informado. Cobre RN-03, RN-04, RN-15.
 - CA-03: QUANDO o sincronizador roda com `--type` e um valor fora da lista (inclusive com letras maiúsculas, espaços ou vazio) ENTÃO ele DEVE recusar com uma mensagem que lista os tipos aceitos, terminar com erro e não copiar nem alterar nenhum arquivo, nem o registro. Cobre RN-03.
-- CA-04: QUANDO o sincronizador roda com `--type` sem valor depois ENTÃO ele DEVE recusar com a mesma mensagem do CA-03, terminar com erro e não copiar nada. Cobre RN-03.
+- CA-04: QUANDO o sincronizador roda com `--type` sem valor depois, ou seguido de outra opção ENTÃO ele DEVE recusar dizendo que falta o tipo e listando os aceitos, terminar com erro e não copiar nada. Cobre RN-03.
 - CA-05: QUANDO o tipo foi guardado e o sincronizador roda de novo sem `--type`, com ou sem perfil ENTÃO ele DEVE usar o tipo guardado, sem perguntar e sem tentar descobrir, e mostrar que o tipo veio do registro. Cobre RN-04, RN-08.
 - CA-06: QUANDO o tipo está guardado e o sincronizador roda de novo, com ou sem o mesmo `--type`, sem mudança no kit nem no projeto ENTÃO nada DEVE mudar (nem o registro) e o relatório DEVE dizer que está tudo em dia, além da linha do tipo. Cobre RN-04, RN-13.
 - CA-07: QUANDO `--type` aparece mais de uma vez na mesma linha de comando ENTÃO DEVE valer a última, como nas outras opções do sincronizador. Cobre RN-03.
@@ -52,7 +52,7 @@ Esta tarefa dá ao kit uma forma de saber o tipo do repositório: uma lista fech
 - CA-10: QUANDO o tipo não foi informado, não está guardado, não foi descoberto e o sincronizador roda em um terminal com uma pessoa ENTÃO ele DEVE perguntar o tipo, mostrando a lista e o padrão, e guardar a resposta. Cobre RN-06, RN-07.
 - CA-11: QUANDO a pessoa responde à pergunta só com Enter ENTÃO o sincronizador DEVE usar o tipo padrão e guardá-lo. Cobre RN-02, RN-06, RN-07.
 - CA-12: QUANDO a pessoa responde à pergunta com um valor fora da lista ENTÃO o sincronizador DEVE dizer que o valor não é aceito, listar os tipos e perguntar de novo, sem copiar nada antes de ter um tipo válido. Cobre RN-03, RN-06.
-- CA-13: QUANDO a entrada da pergunta termina sem resposta (por exemplo, a pessoa fecha a entrada) ENTÃO o sincronizador DEVE usar o tipo padrão sem guardá-lo e seguir a sincronização. Cobre RN-06, RN-07.
+- CA-13: QUANDO a entrada da pergunta termina sem resposta (por exemplo, a pessoa fecha a entrada) ENTÃO o sincronizador DEVE usar o tipo padrão sem guardá-lo, seguir a sincronização e mostrar que usou o padrão por falta de resposta e como escolher outro com `--type`. Cobre RN-06, RN-07.
 - CA-14: QUANDO o tipo não foi informado, não está guardado, não foi descoberto e o sincronizador roda sem terminal ENTÃO ele NÃO DEVE perguntar nem ficar parado esperando, DEVE usar o tipo padrão sem guardá-lo e DEVE mostrar que usou o padrão e como escolher outro com `--type`. Cobre RN-02, RN-06, RN-07.
 - CA-15: QUANDO o registro do que foi instalado é de uma versão anterior, sem tipo guardado, e o projeto não é pacote publicável, e o sincronizador roda sem terminal ENTÃO ele DEVE produzir os mesmos arquivos e o mesmo registro de hoje, e a única diferença no relatório DEVE ser a linha do tipo. Cobre RN-14.
 - CA-16: QUANDO o tipo está guardado no registro com um valor que não existe mais na lista ENTÃO o sincronizador DEVE tratar como se não houvesse tipo guardado (descobrir, perguntar ou usar o padrão), avisar que o tipo guardado não é mais aceito, e NÃO DEVE terminar com erro. Cobre RN-03, RN-14.
@@ -129,13 +129,13 @@ Esta seção é técnica e serve aos devs.
 
 ### Contrato (fixo nesta especificação, usado pelas tarefas de documentação e de catálogo)
 
-- Opção: `--type <tipo>`; a última vence; sem valor ou com valor fora da lista: `Tipo "<valor>" não é aceito. Tipos aceitos: app, package, service.` (sem valor: `Falta o tipo depois de --type. Tipos aceitos: app, package, service.`), saída com erro, nada copiado e registro intacto. A validação acontece antes de qualquer cópia.
+- Opção: `--type <tipo>`; a última vence; sem valor ou com valor fora da lista: `Tipo "<valor>" não é aceito. Tipos aceitos: app, package, service.` (sem valor, ou seguida de outra opção: `Falta o tipo depois de --type. Tipos aceitos: app, package, service.`), saída com erro, nada copiado e registro intacto. A validação acontece antes de qualquer cópia.
 - Ordem de decisão: `--type` da rodada; `options.type` do registro, se ainda estiver na lista; descoberta; pergunta (só com entrada e saída em terminal); padrão.
 - Descoberta de `publishable`: só na raiz do repositório, `package.json` com `name` e `version`, sem `"private": true` e com pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Não é descoberto se a raiz declara vários pacotes: `workspaces` no `package.json` ou um `pnpm-workspace.yaml` (D-11). Arquivo ilegível conta como ausente.
 - Pergunta: `Qual é o tipo deste repositório? (app, package, service) [app]: `. Enter vazio usa o padrão e guarda; valor inválido mostra `Tipo "<valor>" não é aceito. Tipos aceitos: app, package, service.` e pergunta de novo; fim da entrada usa o padrão sem guardar. A leitura é síncrona da entrada padrão, sem dependência nova.
 - Registro: `options.type` gravado quando o tipo veio de `--type`, do registro, da descoberta ou da resposta; não gravado quando veio do padrão sem terminal ou do fim da entrada. Sem tipo gravado e sem as outras opções, a chave `options` não aparece e o registro fica byte a byte igual ao de hoje. Dentro de `options`, a ordem é `format`, `testFilter`, `type`.
-- Catálogo sem `types`: a opção `--type` é recusada, nada é descoberto nem perguntado e a linha do tipo não aparece.
-- Relatório, sempre uma linha depois das linhas de `--format` e `--test-filter`: `Tipo do repositório: <tipo> (<origem>). Para mudar, use --type <tipo>.`, com origem `informado`, `guardado`, `descoberto`, `respondido` ou `padrão, sem terminal`. Quando o tipo muda em relação ao registro: `Tipo do repositório mudou de <antigo> para <novo>.` antes da linha do tipo. Tipo guardado fora da lista entra nos avisos: `.claude/claude-kit.lock.json: o tipo guardado "<valor>" não é mais aceito; usei <tipo>.`
+- Catálogo sem `types`: a opção `--type` é recusada, com `Tipos aceitos: nenhum.` no fim da mensagem, nada é descoberto nem perguntado e a linha do tipo não aparece.
+- Relatório, sempre uma linha depois das linhas de `--format` e `--test-filter`: `Tipo do repositório: <tipo> (<origem>). Para mudar, use --type <tipo>.`, com origem `informado`, `guardado`, `descoberto`, `respondido`, `padrão, sem terminal` ou `padrão, sem resposta` (entrada da pergunta encerrada em terminal). Só quando havia tipo guardado e ele muda: `Tipo do repositório mudou de <antigo> para <novo>.` antes da linha do tipo. Tipo guardado fora da lista entra nos avisos: `.claude/claude-kit.lock.json: o tipo guardado "<valor>" não é mais aceito; usei <tipo>.`
 - Ajuda: acrescenta `[--type app|package|service]` à linha de uso e a frase `--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta.`
 - Checagem do catálogo: valida `types` (exatamente um `default: true`, `description` em todos, `detect` só com chaves conhecidas, nenhum nome repetido em `stacks`) e aceita em `applies` nomes de stacks ou, só em `agents`, `rules` e `skills`, de tipos. Não pergunta nem lê registro.
 
@@ -175,7 +175,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`. Deve falhar primeiro "a checagem do catálogo aceita um item com applies de tipo" (hoje acusa stack desconhecida).
 - Gate: `node --test tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (28de7af; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
 
 ### T2 Opção `--type`, tipo guardado, descoberta e troca de tipo
 
@@ -205,12 +205,12 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`, um teste por item acima. Deve falhar primeiro "com --type package o projeto recebe o item do tipo e o registro guarda o tipo" (hoje `--type` é lido como a pasta de destino).
 - Gate: `node --test tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (360d0bb, ajuste em e672e13; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
 
 ### T3 Pergunta do tipo no terminal
 
 - O quê: quando o tipo não foi informado, não está guardado e não foi descoberto, e o sincronizador roda em terminal, ele pergunta o tipo como diz o contrato.
-- Onde: `bin/ai-sync.js` (decisão do tipo) e `tests/repo-type.test.js`.
+- Onde: `bin/ai-sync.js` (decisão do tipo), `tests/repo-type.test.js` e `tests/fake-terminal.js` (criado na execução; simula o terminal, só nos testes).
 - Dev: Dev Back
 - Depende de: T2 (commitada; mesmo arquivo)
 - Reaproveita: a decisão do tipo da T2; leitura síncrona da entrada padrão do próprio Node, sem dependência nova. Para testar sem terminal real, a decisão de "está em terminal" fica em um ponto só, que o teste consegue ligar por variável de ambiente usada apenas nos testes, ou o teste usa um pseudoterminal do sistema se houver; a escolha é do dev e precisa ser justificada no relato.
@@ -228,12 +228,12 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`. Deve falhar primeiro "em terminal sem tipo o sincronizador pergunta e guarda a resposta".
 - Gate: `node --test tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (3dbf3de, ajuste em e672e13; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
 
 ### T4 Tipos no catálogo real e o próprio kit como pacote
 
 - O quê: registrar os três tipos e o padrão no catálogo e fazer a conferência de sincronia do kit reconhecer o mesmo tipo.
-- Onde: `catalog.json`, `.githooks/check-sync.js`, `tests/self-sync.test.js`, `tests/repo-type.test.js` e o `.claude/claude-kit.lock.json` regenerado, tudo no mesmo commit.
+- Onde: `catalog.json`, `.githooks/check-sync.js`, `tests/self-sync.test.js`, `tests/version-sync.test.js` (só a preparação da pasta de comparação), `tests/repo-type.test.js` e o `.claude/claude-kit.lock.json` regenerado, tudo no mesmo commit.
 - Dev: Dev Back
 - Depende de: T3 (commitada)
 - Reaproveita: `syncSucceeds` de `.githooks/check-sync.js`; `makeHookedRepo` e `headIsInSync` de `tests/self-sync.test.js`.
@@ -248,7 +248,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`. Deve falhar primeiro "o registro do próprio kit guarda o tipo pacote publicado". Os testes de sincronia mudam só na preparação da pasta de comparação, por causa da RN-18; o que eles exigem continua igual.
 - Gate: `node --test tests/self-sync.test.js tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (343e8a3; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
 
 ### T5 [P] Documentação dos tipos
 
@@ -262,7 +262,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (ed3d0dc; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
 
 ### T6 [P] Nota de mudança minor
 
@@ -276,7 +276,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (a checagem de nota de mudança do CI confere).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (2133f74; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
 
 ## Dúvidas
 
