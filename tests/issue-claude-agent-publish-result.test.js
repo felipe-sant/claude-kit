@@ -458,6 +458,16 @@ test('sem trabalho no pacote, o comentário da parada não fala em recuperar', (
   assert.match(body, /<!-- issue-agent-falha -->/)
 })
 
+const SAME_DAY = 'Tirado o bloqueio no mesmo dia desta tentativa, o Jerry só volta a esta issue sozinho no dia seguinte (horário de Brasília), ou antes por pedido manual com o número da issue.'
+
+test('no tamanho que o agente não retoma, o comentário do bloqueio não promete prazo', async () => {
+  useTokens()
+  const calls = useStubbedGitHub(['Size: XG'])
+  const checkDir = h.tempDir('sem-prazo')
+  await publishAgentResult({ text: JSON.stringify(blocked({ size: 'Size: XG' })), issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+  assert.doesNotMatch(commentBodies(calls)[0], /dia seguinte/)
+})
+
 test('na G, a frase de retomada promete só a especificação', async () => {
   for (const [size, expected] of [['Size: G', /Para o Jerry retomar e entregar a especificação, retire/], ['Size: M', /Para o Jerry retomar, retire/]]) {
     useTokens()
@@ -465,6 +475,7 @@ test('na G, a frase de retomada promete só a especificação', async () => {
     const checkDir = h.tempDir('frase')
     await publishAgentResult({ text: JSON.stringify(blocked({ size })), issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
     assert.match(commentBodies(calls)[0], expected, size)
+    assert.ok(commentBodies(calls)[0].includes(SAME_DAY), size)
   }
 })
 

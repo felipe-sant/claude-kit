@@ -59,6 +59,7 @@ for (const [name, result] of [
     assert.equal(comments.length, 1)
     assert.match(comments[0], /A aprovação continua na issue/)
     assert.match(comments[0], /Para o Jerry retomar, retire/)
+    assert.match(comments[0], /Tirado o bloqueio no mesmo dia desta tentativa, o Jerry só volta a esta issue sozinho no dia seguinte/)
     assert.match(comments[0], PULL_OPEN)
     assert.doesNotMatch(comments[0], REMOVED)
   })
