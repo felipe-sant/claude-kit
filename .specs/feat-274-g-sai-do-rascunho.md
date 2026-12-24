@@ -1,6 +1,6 @@
 # Pull request da issue G sai do rascunho quando o desenvolvimento começa
 
-> Status: em-andamento (nova aprovação dispensada pela orchestrator: a tarefa foi pedida pelo usuário)
+> Status: implementada (nova aprovação dispensada pela orchestrator: a tarefa foi pedida pelo usuário)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/274-g-sai-do-rascunho
@@ -115,7 +115,7 @@ Fase 1 (sequencial): T1 → T2 → T3. Não há `[P]`: a T2 usa o script da T1, 
 
 ## Revisão e ajustes posteriores
 
-**Vereditos** (relatados pela orchestrator): o reviewer e o qa aprovaram o commit 0aa7a55, sem achado que bloqueia. Eles não viram os commits abaixo, feitos depois.
+**Vereditos** (relatados pela orchestrator): o reviewer e o qa aprovaram o commit 0aa7a55. O reviewer aprovou também os ajustes abaixo, feitos depois (0aa7a55..0dc9ed6), com gate próprio sobre 0dc9ed6: 2077 testes, 0 falhas. Esses ajustes foram conferidos só pelo reviewer, não pelo qa. Não há achado em aberto.
 
 - **84ac1b6** (T1): testes de nota de mudança renomeada para código, de descrição vazia e de token do aplicativo ausente. Cobrem comportamento que já existia, por isso a prova é por mutação: cada um caiu (1 falha em 27) sob a mutação correspondente, que foi olhar só o nome anterior do arquivo, remover o padrão da descrição vazia e remover a conferência do token.
 - **9578e2d** (T1): issue com mais de uma etiqueta de tamanho não é tratada como G. Vermelho: "pull request de issue com mais de uma etiqueta de tamanho: nada muda", `AssertionError` deep-equal (esperava nenhuma escrita; houve `PATCH`, `DELETE` e `POST /graphql`).
