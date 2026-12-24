@@ -493,6 +493,11 @@
     }
   },
   "settings": {
+    "web-guidance": {
+      "path": "templates/settings.web-guidance.json",
+      "applies": ["web"],
+      "description": "Plugin de guias de tela do Chrome, com a skill de extensões bloqueada."
+    },
     "base": {
       "path": "templates/settings.base.json",
       "applies": ["all"],

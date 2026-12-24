@@ -47,7 +47,8 @@
   ],
   "settings": [
     "base",
-    "hooks"
+    "hooks",
+    "web-guidance"
   ],
   "github": [
     "contributing",
