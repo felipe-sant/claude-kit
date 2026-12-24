@@ -1,6 +1,6 @@
 # Entregas do agente de issues que se perdem e fila que não volta
 
-> Status: em-andamento (escopo e ampliação da T6 pedidos pelo usuário, conforme a orchestrator)
+> Status: resolvida (reviewer e qa aprovaram em dfc2065, sem achado que bloqueie; CA-07 e CA-13 ainda se confirmam no GitHub, depois da mesclagem)
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/267-entregas-do-jerry
@@ -85,6 +85,11 @@ Fonte de todas: usuário, conforme a orchestrator.
 - **CA-17** (RN-14): QUANDO o pull request de especificação é aberto ENTÃO o aviso do topo DEVE dizer que mesclar só a especificação fecha a issue e que se mescla só depois do código, com o texto da M só na M e o da G só na G.
 - **CA-18** (RN-03): QUANDO o agente recebe as instruções ENTÃO elas DEVEM citar `--body-file` pelo nome entre as opções recusadas e NÃO DEVEM mandar usá-la.
 
+### A confirmar no GitHub, depois da mesclagem
+
+- **CA-07**: a fila acordar na hora em uma mesclagem real.
+- **CA-13**: um rascunho real de especificação aparecer ligado à issue.
+
 ## Fora do escopo
 
 - Mudar as regras de recusa ou a configuração do repositório no GitHub.
@@ -98,6 +103,7 @@ Sem código para tratar:
 
 - Um vínculo quebrado em linhas dentro de uma frase perde a linha do meio.
 - "Observações" que só tinha o vínculo sai vazia.
+- Se a marca oculta da descrição do pull request de especificação for apagada, a M aprovada não é retomada.
 
 ## Plano de execução
 
