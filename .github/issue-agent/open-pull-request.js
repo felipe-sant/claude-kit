@@ -6,6 +6,7 @@ const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
+const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -32,6 +33,9 @@ const ARTIFACT_NAME = 'pacote-do-agente'
 const ARTIFACT_DAYS = 7
 const UNPROCESSABLE_STATUS = 422
 const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
+const CATALOG_FILE = path.join(__dirname, '..', '..', 'catalog.json')
+const GENERATED_SOURCE_FOLDER = 'rules/'
+const COPIED_STATUSES = ['added', 'modified']
 const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
@@ -249,10 +253,37 @@ function checkWorkflowFiles(files, runUrl) {
   return `A mudança mexe nas automações do GitHub, que a automação não consegue enviar. O trabalho está guardado no artefato ${ARTIFACT_NAME} da execução ${runUrl}, por ${ARTIFACT_DAYS} dias.`
 }
 
-function noteTypeIn(files, imported) {
+function readFileAt(ref, file) {
+  const result = runGit(['show', `${ref}:${file}`])
+  return result.status === 0 ? result.stdout : null
+}
+
+function noteContents(files, imported) {
   const notes = files.filter((file) => file.status !== 'removed' && NOTE_FILE_PATTERN.test(file.filename))
-  const types = notes.map((file) => noteTypeOf(git('show', `${imported}:${file.filename}`)))
-  return types.includes('major') ? 'major' : ''
+  return notes.map((file) => readFileAt(imported, file.filename) || '')
+}
+
+function generatedSources() {
+  const items = Object.values(JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8')).github || {})
+  return new Map(items.filter((item) => item.path.startsWith(GENERATED_SOURCE_FOLDER)).map((item) => [item.target, item.path]))
+}
+
+function isFaithfulCopy(imported, target, source) {
+  const content = readFileAt(imported, target)
+  return content !== null && content === readFileAt(imported, source)
+}
+
+function faithfulCopies(files, imported) {
+  const sources = generatedSources()
+  const changed = files.filter((file) => COPIED_STATUSES.includes(file.status) && sources.has(file.filename))
+  return new Set(changed.filter((file) => isFaithfulCopy(imported, file.filename, sources.get(file.filename))).map((file) => file.filename))
+}
+
+function branchRisks(files, imported) {
+  const notes = noteContents(files, imported)
+  const noteType = notes.map(noteTypeOf).includes('major') ? 'major' : ''
+  const invalidNote = notes.some((content) => !isValidChangesetNote(content))
+  return riskReasons(files, noteType, { invalidNote, generatedCopies: faithfulCopies(files, imported) })
 }
 
 function riskWarning(reasons) {
@@ -328,7 +359,7 @@ async function main() {
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
   if (workflowProblem) throw new Refusal(workflowProblem)
-  const risks = riskReasons(changedFiles, noteTypeIn(changedFiles, imported))
+  const risks = branchRisks(changedFiles, imported)
 
   pushBranch(token, imported, branch)
 

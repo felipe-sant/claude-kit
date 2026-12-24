@@ -60,3 +60,20 @@ test('lê o tipo da nota pelo cabeçalho, com patch, minor ou major', () => {
 test('lê a nota major com aspas simples, espaços e quebra de linha do Windows', () => {
   assert.equal(noteTypeOf("---\r\n'@felipe-sant/claude-kit':   major  \r\n---\r\n\r\nTexto.\r\n"), 'major')
 })
+
+test('major é reconhecido com aspas, com comentário na linha ou depois de outro pacote', () => {
+  const header = (lines) => `---\n${lines}\n---\n\nTexto.\n`
+  assert.equal(noteTypeOf(header('"@felipe-sant/claude-kit": "major"')), 'major')
+  assert.equal(noteTypeOf(header('"@felipe-sant/claude-kit": major # quebra')), 'major')
+  assert.equal(noteTypeOf(header('"outro": patch\n"@felipe-sant/claude-kit": major')), 'major')
+})
+
+test('nota fora do formato é mudança de risco, com motivo simples', () => {
+  assert.deepEqual(riskReasons([], '', { invalidNote: true }), ['a nota de mudança está fora do formato'])
+})
+
+test('arquivo gerado igual à fonte não é mudança de risco', () => {
+  const files = [modified('.github/CONTRIBUTING.md')]
+  assert.deepEqual(riskReasons(files, '', { generatedCopies: new Set(['.github/CONTRIBUTING.md']) }), [])
+  assert.notDeepEqual(riskReasons(files, ''), [])
+})

@@ -737,3 +737,53 @@ test('com os dois avisos, o de sem revisão vem primeiro', async () => {
   assert.equal(title, 'Fix :bug: [#95] Algo (sem revisão)')
   assert.equal(body, `${WARNING}\n\n${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
 })
+
+const RULE = 'rules/commit-standard.md'
+const GENERATED = '.github/CONTRIBUTING.md'
+const RULE_BASE = { [RULE]: 'um\n', [GENERATED]: 'um\n' }
+
+async function riskOf(options) {
+  const result = await publish(buildPackage(options))
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  return { draft: payload.draft, body: payload.body }
+}
+
+test('mudança na regra com o arquivo gerado igual não abre rascunho', async () => {
+  const { draft } = await riskOf({ baseFiles: RULE_BASE, files: { ...NOTE, [RULE]: 'dois\n', [GENERATED]: 'dois\n' } })
+  assert.equal(draft, undefined)
+})
+
+test('arquivo gerado editado à mão continua sendo mudança de risco', async () => {
+  const { draft, body } = await riskOf({ baseFiles: RULE_BASE, files: { ...NOTE, [RULE]: 'dois\n', [GENERATED]: 'outra coisa\n' } })
+  assert.equal(draft, true)
+  assert.match(body, /automações do repositório/)
+})
+
+test('catálogo alterado na branch não isenta um arquivo do .github', async () => {
+  const catalog = JSON.stringify({ github: { falso: { path: 'rules/x.md', target: '.github/dependabot.yml' } } })
+  const { draft } = await riskOf({ files: { ...NOTE, 'catalog.json': catalog, 'rules/x.md': 'um\n', '.github/dependabot.yml': 'um\n' } })
+  assert.equal(draft, true)
+})
+
+test('apagar ou renomear o arquivo gerado continua sendo mudança de risco', async () => {
+  for (const change of [['rm', '-q', GENERATED], ['mv', GENERATED, 'GUIA.md']]) {
+    const { draft } = await riskOf({
+      baseFiles: RULE_BASE,
+      prepare: (workspace) => {
+        repo.git(workspace, ...change)
+        repo.git(workspace, 'commit', '-q', '-m', 'muda o gerado')
+      }
+    })
+    assert.equal(draft, true, change[0])
+  }
+})
+
+test('nota fora do formato abre rascunho; a válida e a vazia não', async () => {
+  const invalid = await riskOf({ files: { '.changeset/nota.md': 'sem cabeçalho\n' } })
+  assert.equal(invalid.draft, true)
+  assert.match(invalid.body, /nota de mudança está fora do formato/)
+  const typed = await riskOf({ files: { '.changeset/nota.md': '---\n"@felipe-sant/claude-kit": patch\n---\n\nAjuste.\n' } })
+  assert.equal(typed.draft, undefined)
+  assert.equal((await riskOf({ files: NOTE })).draft, undefined)
+})
