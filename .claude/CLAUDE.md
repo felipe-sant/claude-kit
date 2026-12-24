@@ -12,7 +12,7 @@ Todo o texto dos agentes, das regras e da documentação é em **português**. N
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `catalog.json` | Arquivo central. Registra cada agente, regra, skill e modelo de configuração (`settings`) com `path`, `applies` (`["all"]` ou stacks) e `description`, e as `stacks` com a regra de detecção. O grupo `github` (arquivos entregues na pasta `.github/`, como o `CONTRIBUTING.md`) traz também `target`, o destino relativo à raiz do repositório. É o único lugar de registro de um item. |
+| `catalog.json` | Arquivo central. Registra cada agente, regra, skill e modelo de configuração (`settings`) com `path`, `applies` (`["all"]`, stacks ou, em agentes, regras e skills, tipos) e `description`, as `stacks` com a regra de detecção e os `types` de repositório (um deles o padrão). O grupo `github` (arquivos entregues na pasta `.github/`, como o `CONTRIBUTING.md`) traz também `target`, o destino relativo à raiz do repositório. É o único lugar de registro de um item. |
 | `agents/` | Um arquivo `.md` por papel, com cabeçalho (`name`, `description`, `model`, `tools`) e as instruções. |
 | `rules/` | Regras compartilhadas, copiadas para `.claude/rules/` dos repositórios. |
 | `skills/` | Skills que não dependem de uma stack só, uma pasta por skill, copiadas para `.claude/skills/`. O `applies` de cada uma diz se vale para qualquer projeto ou só para algumas stacks. |
@@ -27,7 +27,7 @@ Todo o texto dos agentes, das regras e da documentação é em **português**. N
 | `.changeset/` | Notas de mudança (uma por pull request) e a configuração da ferramenta de versões. |
 | `scripts/` | Scripts das automações de versão e publicação, em JS puro e sem dependências. |
 | `.github/workflows/changeset-check.yml`, `.github/workflows/version.yml` e `.github/workflows/release.yml` | Reprova o PR sem nota de mudança, abre o pull request de versão e, no merge dele, cria a tag e o Release e publica no npm. |
-| `bin/ai-sync.js` | Copia o conteúdo para um repositório. Sem `--profile`, detecta as stacks e aplica o que vale para todos mais o das stacks; com `--profile`, aplica só o perfil. Entrega também os itens do grupo `github` no `target` do catálogo, dentro de `.github/`. Registra o que instalou em `.claude/claude-kit.lock.json` e só atualiza ou remove arquivo instalado e sem alterações; `--force` sobrescreve os arquivos em conflito que o catálogo entrega. `--format` instala a regra de estilo de código (stack `format`, sem detecção) e guarda a escolha em `options` no registro; `--no-format` a desliga. `--test-filter` instala o gancho opcional que mostra só as falhas dos testes (stack `test-filter`, sem detecção, desligado por padrão) e guarda a escolha em `options`; `--no-test-filter` o desliga e retira. |
+| `bin/ai-sync.js` | Copia o conteúdo para um repositório. Sem `--profile`, detecta as stacks e aplica o que vale para todos mais o das stacks; com `--profile`, aplica só o perfil. Entrega também os itens do grupo `github` no `target` do catálogo, dentro de `.github/`. Registra o que instalou em `.claude/claude-kit.lock.json` e só atualiza ou remove arquivo instalado e sem alterações; `--force` sobrescreve os arquivos em conflito que o catálogo entrega. `--format` instala a regra de estilo de código (stack `format`, sem detecção) e guarda a escolha em `options` no registro; `--no-format` a desliga. `--test-filter` instala o gancho opcional que mostra só as falhas dos testes (stack `test-filter`, sem detecção, desligado por padrão) e guarda a escolha em `options`; `--no-test-filter` o desliga e retira. `--type` informa o tipo do repositório (`app`, `package` ou `service`) e guarda em `options.type`; sem ela vale o tipo guardado, senão o pacote npm publicável na raiz é descoberto, senão pergunta (só com terminal) ou usa o padrão `app`, sem guardar. |
 
 ## O time
 
@@ -48,7 +48,7 @@ Fluxo: o `product-owner` define as regras, um dev chama o `sdd` para a especific
 - O nome do arquivo em `agents/` é igual ao campo `name` do cabeçalho.
 - Todo item citado em `profiles/*.json` precisa estar registrado no `catalog.json`, e todo `path` do catálogo precisa existir. O `node bin/ai-sync.js --check` confere isso.
 - Item novo (agente, regra ou skill) é um arquivo mais uma entrada no `catalog.json`. Item do grupo `github` leva também `target`, dentro de `.github/`, sem repetir o destino de outro item. Item com `applies` `["all"]` ou de stack detectada é aplicado sozinho; só perfis manuais precisam do nome na lista.
-- Toda stack citada em `applies` precisa existir em `stacks` do catálogo.
+- Todo nome citado em `applies` precisa existir em `stacks` do catálogo ou, só em agentes, regras e skills, em `types`. Stack e tipo nunca têm o mesmo nome.
 - O `ai-sync` nunca apaga nem sobrescreve arquivo do usuário: qualquer mudança nele precisa manter essa garantia e ser conferida com arquivo criado, editado e retirado do catálogo.
 - Agente que escreve código leva no prompt a regra de não escrever comentários.
 - Tarefas escritas por agentes usam linguagem simples, que um PO e um QA entendam, sem caminhos de arquivo, código ou detalhes internos.
