@@ -233,6 +233,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Acesso a banco relacional: contrato com acesso real e falso, bateria de testes de contrato, banco em memória, migrações, conexão e erros sem dado vazado."
     },
+    "schema-migration-standard": {
+      "path": "rules/schema-migration-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Mudança de esquema de banco em etapas, sem derrubar o sistema: acrescentar, migrar o uso e só depois remover."
+    },
     "typescript-standard": {
       "path": "stacks/typescript/rules/typescript-standard.md",
       "applies": ["typescript"],
