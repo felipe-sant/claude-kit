@@ -153,7 +153,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "com o tipo pacote publicado o projeto recebe a regra de conteúdo publicado" (hoje a regra não existe).
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit e3193a9; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T2 Regra de dependências
 
@@ -167,7 +167,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de dependências exige dependência de pares com faixa de versões".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 5fbd8d7; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T3 Regra de proteção contra publicação acidental
 
@@ -181,7 +181,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de proteção diz que o tipo é informado à mão enquanto a marca estiver ligada".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit d53a453; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T4 Regra de versionamento
 
@@ -195,7 +195,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de versionamento diz quando subir cada número da versão".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit da99d3d; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T5 Regra de interface pública
 
@@ -209,7 +209,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de interface pública exige o aviso de obsoleto antes de remover".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 2aa3d1b; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T6 Regra de tipos e formato de entrega
 
@@ -223,7 +223,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de tipos exige tipos gerados do código".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit bf0d091; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T7 Regra de arquivos de terceiros
 
@@ -237,7 +237,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de arquivos de terceiros proíbe arquivo sem licença conhecida".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 6d5b7f3; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T8 Regra de publicação
 
@@ -251,7 +251,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração. Deve falhar primeiro "a regra de publicação proíbe segredo de publicação no código e no pacote".
 - Gate: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm pack --dry-run`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit c9d6e7c; teste falhou antes, por a regra ainda não existir; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T9 Revisão de código, revisor e skill de documentação conferem as regras de pacote
 
@@ -269,7 +269,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração (texto). Deve falhar primeiro "a skill de revisão confere as regras de pacote só quando estão instaladas".
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 6136aa2; teste "a skill de revisão confere as regras de pacote só quando estão instaladas" falhou antes com "deve ter um passo de pacote publicado"; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T10 [P] README com as regras de pacote publicado
 
@@ -283,7 +283,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 0e54c1b; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ### T11 [P] Nota de mudança minor
 
@@ -297,7 +297,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (a checagem de nota de mudança do CI confere).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit b22f7f0; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
 
 ## Dúvidas
 
