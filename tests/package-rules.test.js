@@ -28,6 +28,7 @@ const CONTRACT = {
     paths: ['package.json', 'composer.json'],
     headline: ['a regra de dependências exige dependência de pares com faixa de versões', /faixa de versões aceitas/],
     points: {
+      'pares no Composer': /declare a biblioteca em `require`, com a faixa/,
       'menor e maior versão são recomendação': /Recomendado, não obrigatório: rode os testes com a menor e a maior versão/,
       'ferramenta de desenvolvimento fora das dependências do consumidor': /nunca é dependência que o consumidor instala/,
       'dependência de pares': /entra como dependência de pares/,
@@ -49,6 +50,11 @@ const CONTRACT = {
     paths: ['package.json', 'composer.json', 'CHANGELOG.md', '.changeset/**'],
     headline: ['a regra de versionamento diz quando subir cada número da versão', /quando subir cada número da versão/],
     points: {
+      'versão do Composer': /A versão vem da etiqueta do git/,
+      'quebra: restringir o que se importa': /Passar a restringir o que pode ser importado/,
+      'quebra: versão aceita ou formato': /Deixar de aceitar uma versão de dependência de pares/,
+      'quebra: opção, comando ou arquivo': /Mudar o nome, o formato ou o valor padrão de opção, comando ou arquivo/,
+      'quebra: algo exportado': /Remover ou renomear algo exportado, ou mudar assinatura/,
       'automação é recomendação': /Recomendado, não obrigatório: a automação recusa/,
       'zerar os números da direita': /Ao subir um número, zere os que ficam à direita/,
       'convenção antes da 1.0.0': /Antes da 1\.0\.0.*é convenção deste padrão.*todo o resto, inclusive novidade e marcar como obsoleto, sobe a CORREÇÃO/,
@@ -64,6 +70,7 @@ const CONTRACT = {
     paths: ['package.json', '**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs', '**/*.vue', '**/*.php'],
     headline: ['a regra de interface pública exige o aviso de obsoleto antes de remover', /Antes de remover algo, marque-o como obsoleto/],
     points: {
+      'interface no Composer': /no Composer, a documentação lista as classes e funções públicas/,
       'conferir o versionamento ao mudar o exportado': /Ao mudar o que é exportado, abra e siga o `package-versioning-standard`/,
       'exportação declarada': /declara explicitamente o que exporta/,
       'o resto é interno': /O que não está declarado é interno/,
@@ -76,6 +83,7 @@ const CONTRACT = {
     paths: ['package.json', 'tsconfig*.json', '**/*.ts', '**/*.d.ts'],
     headline: ['a regra de tipos exige tipos gerados do código', /gerados do próprio código/],
     points: {
+      'tipos no Composer': /No Composer, os tipos são os do próprio código/,
       'tipos gerados do código': /são gerados do próprio código, no build, e nunca escritos à mão/,
       'formato declarado': /O pacote declara o formato do código publicado/,
       'tipos por ponto de entrada': /Cada ponto de entrada diz onde estão os seus tipos/,
@@ -95,6 +103,7 @@ const CONTRACT = {
     paths: ['package.json', 'composer.json', '.npmrc', '.github/workflows/**'],
     headline: ['a regra de publicação proíbe segredo de publicação no código e no pacote', /Nenhum segredo de publicação fica no código, no repositório ou no pacote/],
     points: {
+      'publicação no Composer': /Publicar é criar a etiqueta de versão/,
       'quem publica': /Quem publica é a automação de publicação do repositório/,
       'de onde sai': /sai da branch principal ou de uma etiqueta de versão/,
       'verificação antes': /os testes, o lint e a conferência do conteúdo/,
