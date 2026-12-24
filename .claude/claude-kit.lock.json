@@ -1,18 +1,18 @@
 {
   "files": {
     ".claude/agents/dev-backend.md": {
-      "hash": "1d18512404cd2b335ef664aa22086a7ce3d07ca921d96ce96b44145934c9e2c9",
-      "normalizedHash": "d22a06653c005ffb41f3f4d9453d51dea08af04df2c84866bc20ad801a387f7a",
+      "hash": "f15207b14259a6b7b37134f165e0771a161564da7fb8941abde567ed30b75e16",
+      "normalizedHash": "a6163a3c066f381e99d57219fd1f9a8328262cd09ace334bb1692d5f8236d6de",
       "version": "2.0.0"
     },
     ".claude/agents/dev-devops.md": {
-      "hash": "65e6ca05c8d5f1f863b45a3b307971a6bfa6539564b07d2afe590202c4482633",
-      "normalizedHash": "e6f3b5a8cef4a4bd106ef56e294e2b6df9d5b4b4fb452139704d20e76f8f4606",
+      "hash": "4b78b7add80cf7952036153ad5bda4bf0310018dba28f272d750cdaefc06e9d3",
+      "normalizedHash": "13d27abbb47cba180c65ebb824edce6b09d86ae485e6bbff4c55e2614d5aef60",
       "version": "2.0.0"
     },
     ".claude/agents/dev-doc.md": {
-      "hash": "c07fa90bfd6fd286a56b07c70ded3c7acc67aafb2736f9a39e8bd85928aeac69",
-      "normalizedHash": "6ef6d003996bde8d88c6acb51c439f43a740f82ef84a01dc8ca1d12befc6dabd",
+      "hash": "92d4fed0f13b37654f7931f839d15b14bfc4c6a113d24b2caeae7d05b5f1560a",
+      "normalizedHash": "e5e49da63dccbad531506691694e5f4ac223af9984d065d453cb95870b256c18",
       "version": "2.0.0"
     },
     ".claude/agents/executor.md": {

@@ -235,22 +235,27 @@ test('os devs esperam o relatório do sdd antes de chamar outro e o sdd relê a 
   }
 })
 
-test('os devs esperam o relatório do ajudante, pedem de novo e reconhecem o atrasado', () => {
+test('os devs pedem o relatório por mensagem em time, seguem uma sequência só e reconhecem o atrasado', () => {
   for (const name of [...devs, 'dev-doc']) {
-    const ajudantes = name === 'dev-doc' ? '`sdd`' : '`sdd` ou o `executor`'
+    const doc = name === 'dev-doc'
+    const helpers = doc ? '`sdd`' : '`sdd` ou o `executor`'
     const text = body(name)
-    assert.ok(text.includes(`Depois de chamar o ${ajudantes}, espere o relatório dele antes de encerrar a sua vez: não encerre enquanto o ajudante ainda trabalha.`), `${name} espera o relatório`)
-    assert.ok(text.includes('Se o relatório não vier, peça-o de novo ao mesmo agente (SendMessage) antes de encerrar, em vez de seguir sem ele.'), `${name} pede de novo`)
-    assert.ok(text.includes(`Ao chamar o ${ajudantes}, peça que o relatório comece com uma linha dizendo a que pedido responde.`), `${name} pede a linha de identificação`)
-    assert.ok(text.includes('Relatório cuja primeira linha aponta um pedido anterior é atrasado: use-o como resultado daquele pedido, nunca como pedido novo nem como resposta ao pedido atual.'), `${name} reconhece o atrasado`)
+    const expected = [
+      `Ao chamar o ${helpers}, peça que o relatório comece com uma linha dizendo a que pedido responde.`,
+      'Em time de agentes, em cada pedido ao `sdd` (na chamada e nas mensagens), escreva na primeira linha o seu nome de integrante e peça o relatório pelo SendMessage a esse nome: o retorno da chamada não chega a um integrante do time.',
+      'Em time de agentes, esperar um relatório é avisar a orchestrator, pelo SendMessage, do que você aguarda e encerrar a sua vez: a mensagem só chega com a vez encerrada. Não use `sleep` nem consulte repetidamente.',
+      'Fora do time, espere o relatório antes de encerrar a sua vez: não encerre enquanto o ajudante ainda trabalha.',
+      '(1) em time, se pediu ao `sdd` o envio pelo SendMessage, encerre a vez para recebê-lo;',
+      'peça-o de novo ao mesmo agente (SendMessage), uma única vez',
+      '(3) se ainda não vier, confira o histórico (`git log` e `git status --short`), siga com o que está gravado ou assuma a tarefa, e avise a orchestrator de que o relatório não chegou.',
+      'Relatório cuja primeira linha aponta um pedido anterior é atrasado: use-o como resultado daquele pedido, nunca como pedido novo nem como resposta ao pedido atual.'
+    ]
+    for (const sentence of expected) assert.ok(text.includes(sentence), `${name}: ${sentence}`)
+    assert.equal(text.includes('o `executor` não tem o SendMessage'), !doc, `${name} trata o executor`)
+    assert.doesNotMatch(text, /peça-o de novo ao mesmo agente \(SendMessage\) antes de encerrar/, name)
+    assert.doesNotMatch(text, /antes de seguir esperando/, name)
+    assert.doesNotMatch(text, /e peça o relatório ao mesmo agente \(SendMessage\), ou assuma a tarefa/, name)
   }
-})
-
-test('o sdd só desiste do chamador depois de tentar entregar e manda à orchestrator a cópia completa como último recurso', () => {
-  const sdd = body('sdd')
-  assert.match(sdd, /Só considere que quem chamou você encerrou depois de tentar entregar o relatório a ele: primeiro como retorno da chamada e, se não chegar, com o SendMessage ao próprio chamador\./)
-  assert.match(sdd, /Mandar o relatório à orchestrator \(`main`\) é o último recurso, só quando a entrega ao chamador falhou, e leva a cópia completa do relatório com o nome de quem chamou, nunca só o aviso de que ele encerrou\./)
-  assert.match(sdd, /Se a entrega ao chamador falhou porque ele já encerrou a vez dele, entregue o relatório uma única vez e pare: não reenvie o mesmo aviso nem repita o relatório\./)
 })
 
 test('o relatório do sdd e do executor começa dizendo a que pedido responde', () => {
