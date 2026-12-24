@@ -381,3 +381,46 @@ test('a especificação aberta sem a etiqueta avisa o dono no comentário', () =
   assert.ok(message.includes(PULL))
   assert.ok(message.includes('Ponha-a à mão.'))
 })
+
+test('na fase build, com o código enviado, o fim diz que o pull request recebeu o código', () => {
+  const message = buildEndMessage({ ...base, stage: 'build', pullRequestUrl: 'https://github.com/o/r/pull/9', reviewed: true, validated: true, notes: '' })
+  assert.match(message, /enviou o código da mudança para o pull request: https:\/\/github\.com\/o\/r\/pull\/9/)
+  assert.doesNotMatch(message, /<!-- issue-agent-falha -->/)
+})
+
+test('na fase build, os avisos do que falhou depois do envio vão ao fim, sem dizer que a entrega caiu', () => {
+  const message = buildEndMessage({ ...base, stage: 'build', pullRequestUrl: 'https://github.com/o/r/pull/9', reviewed: true, validated: true, notes: 'Falta marcar o pull request como pronto para revisão.' })
+  assert.match(message, /Falta marcar o pull request como pronto para revisão\./)
+  assert.doesNotMatch(message, /<!-- issue-agent-falha -->/)
+})
+
+test('na fase build sem validação do qa, o fim avisa que o pull request está sem validação', () => {
+  const message = buildEndMessage({ ...base, stage: 'build', pullRequestUrl: 'https://github.com/o/r/pull/9', reviewed: true, validated: false, notes: '' })
+  assert.match(message, /sem validação/)
+})
+
+test('falha do agente mostra o motivo que a junção deixou', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', failureReason: 'A branch da especificação não pôde ser juntada com a principal.' })
+  assert.match(message, /juntada com a principal/)
+  assert.match(message, /<!-- issue-agent-falha -->/)
+})
+
+test('quando a aprovação foi retirada, o fim diz como tentar de novo', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'released' })
+  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\./)
+})
+
+test('quando a aprovação ficou na issue, o fim diz por que e pede conferência', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'kept' })
+  assert.match(message, /A aprovação ficou na issue porque ela tem bloqueio ou não é mais M/)
+})
+
+test('quando a aprovação não pôde ser retirada, o fim pede que o dono a tire à mão', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'failed' })
+  assert.match(message, /Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão\./)
+})
+
+test('sem retirada da aprovação o fim não fala dela', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'absent' }), /aprovação/)
+  assert.doesNotMatch(buildEndMessage({ ...base, agentOutcome: 'failure' }), /aprovação/)
+})

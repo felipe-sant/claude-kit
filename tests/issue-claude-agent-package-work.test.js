@@ -101,3 +101,62 @@ test('resultado de parada que é atalho para outro arquivo não entra no pacote'
   assert.equal(context.run().status, 0)
   assert.equal(context.has('agent-result.json'), false)
 })
+
+function buildScenario({ newWork = true, specBranch = 'feat/95-algo', mergedMain = false } = {}) {
+  const { root, seed, clone } = repo.makeRemote()
+  const workspace = clone('agente')
+  repo.git(workspace, 'switch', '-q', '-c', 'feat/95-algo', 'origin/main')
+  repo.commitFile(workspace, '.specs/feat-95-algo.md', 'x\n', 'Docs :bulb: [#95] Especificação')
+  repo.git(workspace, 'push', '-q', 'origin', 'feat/95-algo')
+  if (mergedMain) {
+    repo.commitFile(seed, 'principal.txt', 'x\n', 'Docs :bulb: principal avança')
+    repo.git(seed, 'push', '-q', 'origin', 'main')
+    repo.git(workspace, 'fetch', '-q', 'origin')
+    repo.git(workspace, 'merge', '-q', '--no-edit', 'origin/main')
+  }
+  const mergedHead = repo.git(workspace, 'rev-parse', 'HEAD')
+  if (newWork) repo.commitFile(workspace, 'codigo.txt', 'novo\n', 'Feat :sparkles: [#95] Código')
+  const contextDir = path.join(root, 'contexto')
+  const checkDir = path.join(root, 'conferencia')
+  const reportDir = path.join(root, 'relatorio')
+  const outDir = path.join(root, 'pacote')
+  for (const dir of [contextDir, checkDir, reportDir]) fs.mkdirSync(dir)
+  h.write(path.join(checkDir, 'merged-head'), `${mergedHead}\n`)
+  const run = () =>
+    spawnSync('node', [scriptPath, outDir, '95', contextDir, reportDir], {
+      cwd: workspace,
+      encoding: 'utf8',
+      env: { ...process.env, CHECK_DIR: checkDir, STAGE: 'build', SPEC_BRANCH: specBranch }
+    })
+  return { root, workspace, outDir, mergedHead, run, read: (file) => fs.readFileSync(path.join(outDir, file), 'utf8'), has: (file) => fs.existsSync(path.join(outDir, file)) }
+}
+
+test('na fase build o pacote traz só a branch da especificação, com o commit novo além do ponto remoto', () => {
+  const context = buildScenario()
+  const result = context.run()
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.deepEqual(JSON.parse(context.read('branches.json')), ['feat/95-algo'])
+  assert.deepEqual(headsOf(context), ['refs/heads/feat/95-algo'])
+  assert.match(repo.git(context.workspace, 'bundle', 'verify', path.join(context.outDir, 'work.bundle')), new RegExp(context.mergedHead))
+})
+
+test('na fase build sem trabalho além da junção com a principal não gera pacote de commits', () => {
+  const context = buildScenario({ newWork: false })
+  assert.equal(context.run().status, 0)
+  assert.deepEqual(JSON.parse(context.read('branches.json')), ['feat/95-algo'])
+  assert.equal(context.has('work.bundle'), false)
+})
+
+test('na fase build uma branch que não segue o padrão da issue é recusada', () => {
+  const context = buildScenario({ specBranch: 'feat/950-outra' })
+  const result = context.run()
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /não segue o padrão da issue 95/)
+})
+
+test('na fase build, uma junção com a principal seguida de nenhum trabalho não gera pacote de commits', () => {
+  const context = buildScenario({ newWork: false, mergedMain: true })
+  assert.equal(context.run().status, 0)
+  assert.deepEqual(JSON.parse(context.read('branches.json')), ['feat/95-algo'])
+  assert.equal(context.has('work.bundle'), false)
+})

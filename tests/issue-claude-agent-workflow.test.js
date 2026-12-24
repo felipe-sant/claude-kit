@@ -39,7 +39,7 @@ test('o topo não dá nenhuma permissão e as permissões dos trabalhos são exa
   assert.match(job('select'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+actions: read\n/)
   assert.doesNotMatch(job('select'), /write/)
   assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
-  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n/)
+  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+actions: write\n/)
 })
 
 test('a seleção roda no modo agent e expõe pr_issue e reason, sem a ação do Claude', () => {
@@ -144,7 +144,7 @@ test('o agente ganha só a chamada exata do script que grava o guia do Claude', 
 })
 
 test('a montagem das instruções escolhe o arquivo da fase por lista fechada e para com erro fora dela', () => {
-  const step = job('agent').slice(job('agent').indexOf('id: prompt'), job('agent').indexOf('id: claude'))
+  const step = job('agent').slice(job('agent').indexOf('id: prompt'), job('agent').indexOf('name: Troca para a branch da especificação'))
   assert.match(step, /case "\$STAGE" in\n\s+small\|spec\|build\) ;;\n\s+\*\) echo "::error::[^"\n]*"; exit 1 ;;\n\s+esac/)
   assert.match(step, /cat "\.github\/issue-agent\/flow-\$STAGE\.md"/)
   assert.doesNotMatch(step.slice(step.indexOf('run: |')), /\$\{\{/)
@@ -362,7 +362,7 @@ test('o relatório da execução roda sempre depois da ação, antes da abertura
   assert.ok(block.indexOf('id: claude') < block.indexOf('name: Relatório da execução'))
   assert.ok(block.indexOf('name: Relatório da execução') < block.indexOf('name: Pacote do trabalho'))
   assert.match(step, /if: always\(\) && steps\.claude\.outputs\.execution_file != ''/)
-  assert.match(step, /node \.github\/issue-agent\/execution-report\.js "\$EXECUTION_FILE" "\$REPORT_DIR"/)
+  assert.match(step, /node "\$AUTOMATION_DIR\/execution-report\.js" "\$EXECUTION_FILE" "\$REPORT_DIR"/)
   assert.match(step, /EXECUTION_FILE: \$\{\{ steps\.claude\.outputs\.execution_file \}\}/)
   assert.match(step, /REPORT_DIR: \$\{\{ runner\.temp \}\}\/execution-report/)
   assert.match(step, /CLAUDE_CODE_OAUTH_TOKEN: \$\{\{ secrets\.CLAUDE_CODE_OAUTH_TOKEN \}\}/)
@@ -467,7 +467,7 @@ test('a etapa de publicação depende do agente e roda mesmo quando ele falha', 
 })
 
 test('a publicação tem as permissões de escrita e o agente só as de acompanhar e ler', () => {
-  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+env:/)
+  assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n\s+actions: write\n\s+env:/)
   assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
 })
 
@@ -494,7 +494,7 @@ test('o agente empacota o trabalho depois de rodar e o guarda por sete dias', ()
   const upload = stepOf(block, 'Envio do pacote')
   assert.ok(block.indexOf('id: claude') < block.indexOf('name: Pacote do trabalho'))
   assert.match(pack, /if: always\(\) && steps\.claude\.outcome != 'skipped'/)
-  assert.match(pack, /run: node \.github\/issue-agent\/package-work\.js "\$PACKAGE_DIR" "\$PR_ISSUE" "\$CONTEXT_DIR" "\$REPORT_DIR"/)
+  assert.match(pack, /run: node "\$AUTOMATION_DIR\/package-work\.js" "\$PACKAGE_DIR" "\$PR_ISSUE" "\$CONTEXT_DIR" "\$REPORT_DIR"/)
   assert.match(upload, /uses: actions\/upload-artifact@v4/)
   assert.match(upload, /name: pacote-do-agente/)
   assert.match(upload, /retention-days: 7/)
@@ -509,7 +509,7 @@ test('a publicação recebe a fase da seleção no ambiente do trabalho, e a con
   const publish = job('publish')
   assert.match(publish, /STAGE: \$\{\{ needs\.select\.outputs\.stage \}\}/)
   const check = stepOf(publish, 'Conferência final')
-  assert.match(check, /if \[ "\$STAGE" = "spec" \] && \[ "\$pulls_for_issue" -eq 1 \]/)
+  assert.match(check, /\{ \[ "\$STAGE" = "spec" \] \|\| \[ "\$STAGE" = "build" \]; \} && \[ "\$pulls_for_issue" -eq 1 \]/)
 })
 
 test('a publicação baixa o pacote sem falhar quando ele não existe', () => {
@@ -558,4 +558,65 @@ test('a seleção expõe a fase e a branch e o pull request da especificação a
   for (const output of ['stage', 'spec_branch', 'spec_pull']) {
     assert.match(block, new RegExp(`${output}: \\$\\{\\{ steps\\.select\\.outputs\\.${output} \\}\\}`))
   }
+})
+
+test('só a publicação tem permissão de escrever nas ações, para disparar as checagens', () => {
+  assert.match(job('publish'), /actions: write/)
+  assert.doesNotMatch(job('agent'), /actions: write/)
+})
+
+test('a automação do agente é copiada da principal antes de a branch da especificação ser trocada', () => {
+  const block = job('agent')
+  const copy = stepOf(block, 'Cópia da automação')
+  assert.match(copy, /cp -R \.github\/issue-agent\/\. "\$AUTOMATION_DIR"/)
+  assert.ok(block.indexOf('name: Cópia da automação') < block.indexOf('name: Troca para a branch da especificação'))
+  assert.match(stepOf(block, 'Relatório da execução'), /node "\$AUTOMATION_DIR\/execution-report\.js"/)
+})
+
+test('na M aprovada a branch da especificação é trocada e juntada com a principal, depois das instruções e antes do agente', () => {
+  const block = job('agent')
+  const step = stepOf(block, 'Troca para a branch da especificação')
+  assert.match(step, /if: needs\.select\.outputs\.stage == 'build'/)
+  assert.match(step, /grep -Eq/)
+  assert.match(step, /git checkout -q -B "\$SPEC_BRANCH" "origin\/\$SPEC_BRANCH"/)
+  assert.match(step, /git -c user\.name=.+ -c user\.email=.+ merge -q --no-edit origin\/main/)
+  assert.match(step, /merge --abort/)
+  assert.match(step, /merge_failure=/)
+  assert.match(step, /merged-head/)
+  assert.doesNotMatch(step, /\$\{\{ (?:needs|steps)\.[^}]*\}\}\s*$/m)
+  assert.ok(block.indexOf('id: prompt') < block.indexOf('name: Troca para a branch da especificação'))
+  assert.ok(block.indexOf('name: Troca para a branch da especificação') < block.indexOf('id: claude'))
+})
+
+test('o resultado da junção chega à publicação e ao comentário do fim', () => {
+  assert.match(job('agent'), /merge_failure: \$\{\{ steps\.merge\.outputs\.merge_failure \}\}/)
+  assert.match(stepOf(job('publish'), 'Fim do acompanhamento'), /MERGE_FAILURE: \$\{\{ needs\.agent\.outputs\.merge_failure \}\}/)
+})
+
+test('a publicação recebe a branch e o pull request da especificação no ambiente', () => {
+  const block = job('publish')
+  assert.match(block, /SPEC_BRANCH: \$\{\{ needs\.select\.outputs\.spec_branch \}\}/)
+  assert.match(block, /SPEC_PULL: \$\{\{ needs\.select\.outputs\.spec_pull \}\}/)
+})
+
+test('a abertura do pull request tem id e o fim recebe as notas do que falhou depois do envio', () => {
+  const block = job('publish')
+  assert.match(stepOf(block, 'Abertura do pull request'), /id: open/)
+  assert.match(stepOf(block, 'Fim do acompanhamento'), /DELIVERY_NOTES: \$\{\{ steps\.open\.outputs\.notes \}\}/)
+  assert.match(stepOf(block, 'Fim do acompanhamento'), /APPROVAL_RELEASE: \$\{\{ steps\.release\.outputs\.approval \}\}/)
+})
+
+test('na M aprovada a conferência conta o pull request de especificação aberto como o da entrega', () => {
+  const check = stepOf(job('publish'), 'Conferência final')
+  assert.match(check, /if \[ "\$STAGE" = "build" \] && \[ "\$DELIVERED" = "yes" \]; then pulls_for_issue=1; fi/)
+})
+
+test('a retirada da aprovação roda só na fase build, quando nada foi entregue nem bloqueado, depois da limpeza', () => {
+  const block = job('publish')
+  const step = stepOf(block, 'Retirada da aprovação')
+  assert.match(step, /id: release/)
+  assert.match(step, /if: always\(\) && needs\.select\.outputs\.stage == 'build' && \(steps\.open\.outputs\.delivered != 'yes' \|\| steps\.open\.outputs\.release_approval == 'yes'\)/)
+  assert.match(step, /run: node \.github\/issue-agent\/release-approval\.js "\$PR_ISSUE"/)
+  assert.ok(block.indexOf('name: Limpeza') < block.indexOf('name: Retirada da aprovação'))
+  assert.ok(block.indexOf('name: Retirada da aprovação') < block.indexOf('name: Fim do acompanhamento'))
 })

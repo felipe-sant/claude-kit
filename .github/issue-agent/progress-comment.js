@@ -30,7 +30,19 @@ function buildStartMessage(runUrl) {
   return `O agente de issues começou a trabalhar nesta issue. Acompanhe a execução: ${runUrl}`
 }
 
+function resumedNotes(state) {
+  return state.notes ? ` ${state.notes}` : ''
+}
+
+function describeResumed(state) {
+  const draft = state.riskReasons ? ` Ele continua rascunho por mudança de risco: ${state.riskReasons}.` : ''
+  const warning = state.reviewed === false ? ' Ele está sem revisão: não foi confirmado que o revisor foi chamado.' : ''
+  const validation = state.validated === false ? ' Ele está sem validação: não foi confirmado que o qa foi chamado.' : ''
+  return `O agente de issues enviou o código da mudança para o pull request: ${state.pullRequestUrl}.${draft}${warning}${validation}${resumedNotes(state)}`
+}
+
 function describeOutcome(state) {
+  if (state.pullRequestUrl && state.stage === 'build') return describeResumed(state)
   if (state.pullRequestUrl && state.stage === 'spec') {
     const problem = state.openOutcome === 'failure' && state.failureReason ? ` ${state.failureReason}` : ''
     return `O agente de issues abriu o pull request de especificação: ${state.pullRequestUrl}. Ele aguarda a aprovação do dono: para aprovar, ponha a etiqueta "especificação aprovada" na issue.${problem}`
@@ -43,7 +55,8 @@ function describeOutcome(state) {
   if (state.agentOutcome !== 'success') {
     if (state.limitReached) return 'O agente de issues parou porque o limite de uso do Claude foi atingido.'
     const denied = state.denied.length > 0 ? ` Comandos barrados: ${listCommands(state.denied)}.` : ''
-    return `O agente de issues falhou durante a execução.${denied}`
+    const reason = state.failureReason ? ` ${state.failureReason}` : ''
+    return `O agente de issues falhou durante a execução.${denied}${reason}`
   }
   if (state.openOutcome === 'failure') {
     return `O agente terminou, mas o pull request não foi aberto: ${state.failureReason || 'motivo não informado'}`
@@ -60,8 +73,15 @@ function isFailure(state) {
   return !state.pullRequestUrl && !state.agentCommented
 }
 
+function approvalNote(state) {
+  if (state.approval === 'released') return ' A aprovação foi retirada da issue. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez.'
+  if (state.approval === 'kept') return ' A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
+  if (state.approval === 'failed') return ' Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.'
+  return ''
+}
+
 function buildEndMessage(state) {
-  const message = `${describeOutcome(state)} Execução: ${state.runUrl}`
+  const message = `${describeOutcome(state)}${approvalNote(state)} Execução: ${state.runUrl}`
   return isFailure(state) ? `${message}\n\n${FAILURE_MARK}` : message
 }
 
@@ -111,9 +131,9 @@ function readFileOr(file, fallback) {
 function readReportData(reportDir) {
   try {
     const data = JSON.parse(readFileOr(path.join(reportDir, REPORT_DATA_FILE), '{}'))
-    return { denied: Array.isArray(data.denied) ? data.denied : [], limitReached: data.limitReached === true, reviewed: data.reviewed === true }
+    return { denied: Array.isArray(data.denied) ? data.denied : [], limitReached: data.limitReached === true, reviewed: data.reviewed === true, validated: data.validated === true }
   } catch {
-    return { denied: [], limitReached: false, reviewed: false }
+    return { denied: [], limitReached: false, reviewed: false, validated: false }
   }
 }
 
@@ -142,7 +162,9 @@ async function end() {
     pullRequestUrl: process.env.PULL_REQUEST_URL || '',
     agentOutcome: process.env.AGENT_OUTCOME,
     openOutcome: process.env.OPEN_OUTCOME,
-    failureReason: process.env.FAILURE_REASON || '',
+    failureReason: process.env.FAILURE_REASON || process.env.MERGE_FAILURE || '',
+    notes: process.env.DELIVERY_NOTES || '',
+    approval: process.env.APPROVAL_RELEASE || '',
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
     riskReasons: process.env.RISK_REASONS || '',
     stage: process.env.STAGE || '',

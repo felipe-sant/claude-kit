@@ -275,11 +275,11 @@ function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDe
   return { ...setup, workspace, checkDir, packageDir, publisher }
 }
 
-async function publish(context, { openToken, labels = ['Size: P'], openPulls = [], createStatus = 201, stage = 'small', labelStatus = 200 } = {}) {
+async function publish(context, { openToken, labels = ['Size: P'], openPulls = [], createStatus = 201, stage = 'small', labelStatus = 200, extraEnv = {}, respond = null } = {}) {
   const fs = require('node:fs')
   const { main } = require(scriptPath)
   const output = path.join(context.root, 'saida')
-  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken, STAGE: stage }
+  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken, STAGE: stage, ...extraEnv }
   const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]))
   const setEnv = (entries) => {
     for (const [name, value] of Object.entries(entries)) {
@@ -300,6 +300,8 @@ async function publish(context, { openToken, labels = ['Size: P'], openPulls = [
   process.chdir(context.publisher)
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url, method: options.method || 'GET', body: options.body, authorization: options.headers && options.headers.Authorization })
+    const custom = respond ? respond(url, options) : undefined
+    if (custom) return custom
     if (options.method === 'POST' && url.endsWith('/labels')) return { ok: labelStatus < 300, status: labelStatus, json: async () => ({ message: 'etiqueta recusada' }) }
     if (options.method === 'POST') return { ok: createStatus < 300, status: createStatus, json: async () => ({ html_url: 'https://github.com/dono/repo/pull/1', number: 1, message: 'recusado' }) }
     const key = Object.keys(answers).find((part) => url.includes(part))
@@ -629,7 +631,7 @@ test('a especificação não leva o aviso de sem revisão nem o de sem validaç�
 
 test('fase ausente ou desconhecida recusa antes de enviar a branch', async () => {
   await assertRefused(buildPackage(), /Fase/, { stage: '' })
-  await assertRefused(buildPackage(), /Fase/, { stage: 'build' })
+  await assertRefused(buildPackage(), /branch da especificação/, { stage: 'build' })
 })
 
 test('especificação de PP ou P não é enviada pela fase de especificação', async () => {
@@ -677,4 +679,209 @@ test('rascunho recusado pelo GitHub na especificação falha com o motivo do ras
   const result = await publish(context, { labels: ['Size: M'], stage: 'spec', createStatus: 422 })
   assert.match(result.outcome.message, /rascunho/)
   assert.equal(result.created.length, 1)
+})
+
+const CONTINUATION_BRANCH = 'feat/95-algo'
+const BUILD_ENV = { STAGE: 'build', SPEC_BRANCH: CONTINUATION_BRANCH, SPEC_PULL: '1' }
+const APPROVED_LABELS = ['Size: M', 'especificação aprovada']
+
+function specPullRequest(overrides = {}) {
+  return {
+    number: 1,
+    node_id: 'PR_kwDO1',
+    html_url: 'https://github.com/dono/repo/pull/1',
+    draft: true,
+    head: { ref: CONTINUATION_BRANCH },
+    labels: [{ name: 'só especificação' }],
+    ...overrides
+  }
+}
+
+function buildResponder({ patch = 200, labelRemoval = 200, graphql = { data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } }, graphqlStatus = 200, dispatch = 204 } = {}) {
+  return (url, options) => {
+    if (options.method === 'PATCH' && url.endsWith('/pulls/1')) return { ok: patch < 300, status: patch, json: async () => ({}) }
+    if (options.method === 'DELETE' && url.includes('/issues/1/labels/')) return { ok: labelRemoval < 300 || labelRemoval === 404, status: labelRemoval, json: async () => ({}) }
+    if (options.method === 'DELETE' && url.includes('/issues/95/labels/')) return { ok: true, status: 204, json: async () => ({}) }
+    if (url.endsWith('/graphql')) return { ok: graphqlStatus < 300, status: graphqlStatus, json: async () => graphql }
+    if (url.includes('/actions/workflows/') && options.method === 'POST') return { ok: dispatch < 300, status: dispatch, json: async () => ({}) }
+    return undefined
+  }
+}
+
+function continuationPackage({ body = validDescription, report = '{"reviewed":true,"validated":true}', work = { 'codigo.js': 'codigo\n' }, mainMovesAfterPackage = false } = {}) {
+  const fs = require('node:fs')
+  const setup = repo.makeRemote()
+  const workspace = setup.clone('agente')
+  repo.git(workspace, 'switch', '-q', '-c', CONTINUATION_BRANCH, 'origin/main')
+  repo.commitFile(workspace, SPEC_FILE, SPEC_TEXT, 'Docs :bulb: [#95] Especificação')
+  repo.commitFile(workspace, '.changeset/nota.md', '---\n---\n', 'Docs :bulb: [#95] Nota vazia')
+  repo.git(workspace, 'push', '-q', 'origin', CONTINUATION_BRANCH)
+  const mergedHead = repo.git(workspace, 'rev-parse', 'HEAD')
+  for (const [file, content] of Object.entries(work)) repo.commitFile(workspace, file, content, `Feat :sparkles: [#95] ${file}`)
+  const contextDir = path.join(setup.root, 'contexto')
+  const checkDir = path.join(setup.root, 'conferencia')
+  const reportDir = path.join(setup.root, 'relatorio')
+  const packageDir = path.join(setup.root, 'pacote')
+  for (const dir of [contextDir, checkDir, reportDir]) fs.mkdirSync(dir)
+  fs.writeFileSync(path.join(checkDir, 'branches-95'), 'main\n')
+  fs.writeFileSync(path.join(checkDir, 'merged-head'), `${mergedHead}\n`)
+  if (body !== null) fs.writeFileSync(path.join(contextDir, 'pull-request-body.md'), body)
+  if (report !== null) fs.writeFileSync(path.join(reportDir, 'report-data.json'), report)
+  const cwd = process.cwd()
+  const saved = { CHECK_DIR: process.env.CHECK_DIR, STAGE: process.env.STAGE, SPEC_BRANCH: process.env.SPEC_BRANCH }
+  Object.assign(process.env, { CHECK_DIR: checkDir, ...BUILD_ENV })
+  process.chdir(workspace)
+  try {
+    packageWork(packageDir, 95, contextDir, reportDir)
+  } finally {
+    process.chdir(cwd)
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+  if (mainMovesAfterPackage) {
+    repo.commitFile(setup.seed, '.github/workflows/outra.yml', 'name: outra\n', 'Chore :see_no_evil: Muda automação na principal')
+    repo.git(setup.seed, 'push', '-q', 'origin', 'main')
+  }
+  const publisher = setup.clone('publicacao')
+  return { ...setup, workspace, checkDir, packageDir, publisher }
+}
+
+const remoteHead = (context) => repo.git(context.remote, 'rev-parse', `refs/heads/${CONTINUATION_BRANCH}`)
+
+test('a M aprovada envia o código à mesma branch e atualiza o mesmo pull request', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.equal(remoteHead(context), repo.git(context.workspace, 'rev-parse', 'HEAD'))
+  assert.equal(result.calls.filter((call) => call.method === 'POST' && call.url.endsWith('/pulls')).length, 0)
+  const patch = result.calls.find((call) => call.method === 'PATCH')
+  assert.equal(JSON.parse(patch.body).title, 'Feat :sparkles: [#95] Algo')
+  assert.match(JSON.parse(patch.body).body, /Closes #95/)
+  assert.match(result.output, /pull_request_url=https:\/\/github\.com\/dono\/repo\/pull\/1/)
+  assert.match(result.output, /release_approval=no/)
+})
+
+test('a retomada recusa quando a issue perdeu a aprovação, sem enviar nada', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: ['Size: M'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome.message, /especificação aprovada/)
+  assert.deepEqual(remoteBranchesOf(context), [CONTINUATION_BRANCH, 'main'])
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
+
+test('a retomada com bloqueio recusa e não envia nada', async () => {
+  const context = continuationPackage()
+  const before = remoteHead(context)
+  const result = await publish(context, { labels: [...APPROVED_LABELS, 'Bloqueio: mudança que quebra'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome.message, /bloqueio/)
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+  assert.equal(remoteHead(context), before)
+})
+
+test('segunda execução depois da entrega, com o pull request já sem a etiqueta de especificação, recusa e não envia', async () => {
+  const context = continuationPackage()
+  const before = remoteHead(context)
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest({ labels: [] })], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome.message, /pull request de especificação/)
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+  assert.equal(remoteHead(context), before)
+})
+
+test('a retomada recusa quando o pull request de especificação não é o único esperado', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest({ number: 7 })], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome.message, /pull request de especificação/)
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
+
+test('se a branch mudou no meio do trabalho, não envia e diz que mudou', async () => {
+  const context = continuationPackage()
+  const other = repo.git(context.remote, 'rev-parse', 'HEAD')
+  const moved = context.workspace
+  repo.git(moved, 'remote', 'set-url', 'origin', context.remote)
+  const elsewhere = context.clone('outro')
+  repo.git(elsewhere, 'switch', '-q', CONTINUATION_BRANCH)
+  repo.commitFile(elsewhere, 'mudanca-alheia.txt', 'x\n', 'Docs :bulb: [#95] Alguém mexeu')
+  repo.git(elsewhere, 'push', '-q', 'origin', CONTINUATION_BRANCH)
+  assert.notEqual(other, remoteHead(context))
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome.message, /mudou/)
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
+
+test('sem trabalho novo além da junção com a principal, não envia nada', async () => {
+  const context = continuationPackage({ work: {} })
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.ok(result.outcome, 'deveria recusar')
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
+
+test('com risco, o título leva o sufixo de risco e o pull request continua rascunho', async () => {
+  const context = continuationPackage({ work: { 'bin/ai-sync.js': 'x\n' } })
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.match(JSON.parse(result.calls.find((call) => call.method === 'PATCH').body).title, /\(mudança de risco\)$/)
+  assert.equal(result.calls.filter((call) => call.url.endsWith('/graphql')).length, 0)
+})
+
+test('sem risco, o pull request sai de rascunho e perde a etiqueta de especificação', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.ok(result.calls.some((call) => call.method === 'DELETE' && call.url.includes('/issues/1/labels/')))
+  assert.ok(result.calls.some((call) => call.url.endsWith('/graphql') && /markPullRequestReadyForReview/.test(call.body)))
+})
+
+test('sem validação do qa, o título e o topo da descrição avisam', async () => {
+  const context = continuationPackage({ report: '{"reviewed":true,"validated":false}' })
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  const payload = JSON.parse(result.calls.find((call) => call.method === 'PATCH').body)
+  assert.match(payload.title, /\(sem validação\)$/)
+  assert.match(payload.body, /^> \*\*Sem validação:\*\*/)
+})
+
+test('falha ao tirar a etiqueta de especificação pede a retirada da aprovação e avisa', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ labelRemoval: 422 }), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.match(result.output, /delivered=yes/)
+  assert.match(result.output, /release_approval=yes/)
+  assert.match(result.output, /notes=.*só especificação/)
+  assert.equal(result.calls.filter((call) => call.method === 'DELETE' && call.url.includes('/issues/95/labels/')).length, 0)
+})
+
+test('se o GitHub não tira o rascunho, a entrega fica e a execução avisa que falta marcar como pronto', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ graphql: { errors: [{ message: 'x' }] }, graphqlStatus: 200 }), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.equal(remoteHead(context), repo.git(context.workspace, 'rev-parse', 'HEAD'))
+  assert.match(result.output, /notes=.*pronto/)
+})
+
+test('depois do envio dispara as checagens do projeto na branch', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  const dispatches = result.calls.filter((call) => call.url.includes('/actions/workflows/') && call.method === 'POST')
+  assert.deepEqual(dispatches.map((call) => call.url.split('/').slice(-2).join('/')), ['ci.yml/dispatches', 'changeset-check.yml/dispatches'])
+  assert.deepEqual(JSON.parse(dispatches[0].body), { ref: CONTINUATION_BRANCH })
+})
+
+test('se o disparo das checagens falhar, a entrega fica e a execução avisa', async () => {
+  const context = continuationPackage()
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ dispatch: 403 }), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.match(result.output, /notes=.*checagens/)
+})
+
+function remoteBranchesOf(context) {
+  return repo.remoteBranches(context.remote).sort()
+}
+
+test('a principal que mexe em arquivo de automação depois do empacotamento não trava a retomada', async () => {
+  const context = continuationPackage({ mainMovesAfterPackage: true })
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.ok(result.calls.some((call) => call.method === 'PATCH'))
 })

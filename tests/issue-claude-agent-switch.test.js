@@ -1,0 +1,71 @@
+const { test, after } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const h = require('./helpers')
+const repo = require('./publication-repo')
+const { readWorkflow, jobBlock } = require('./issue-workflow-helpers')
+
+after(h.cleanup)
+
+const SPEC_BRANCH = 'feat/95-algo'
+const CLEAN_ENV = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' }
+
+function switchScript() {
+  const block = jobBlock(readWorkflow('issue-claude-agent.yml'), 'agent')
+  const start = block.indexOf('- name: Troca para a branch da especificação')
+  const runAt = block.indexOf('run: |', start)
+  const next = block.indexOf('\n      - ', runAt)
+  return block
+    .slice(runAt + 'run: |'.length, next === -1 ? undefined : next)
+    .split('\n')
+    .map((line) => line.replace(/^ {10}/, ''))
+    .join('\n')
+}
+
+function scenario({ conflict = false, specBranch = SPEC_BRANCH } = {}) {
+  const { root, remote, seed, clone } = repo.makeRemote()
+  repo.git(seed, 'switch', '-q', '-c', SPEC_BRANCH)
+  repo.commitFile(seed, 'codigo.txt', 'da branch\n', 'Feat :sparkles: [#95] Código da branch')
+  repo.git(seed, 'push', '-q', 'origin', SPEC_BRANCH)
+  repo.git(seed, 'switch', '-q', 'main')
+  repo.commitFile(seed, conflict ? 'codigo.txt' : 'outro.txt', conflict ? 'da principal\n' : 'outro\n', 'Docs :bulb: principal avançou')
+  repo.git(seed, 'push', '-q', 'origin', 'main')
+  const workspace = clone('runner')
+  const checkDir = path.join(root, 'conferencia')
+  const output = path.join(root, 'saida')
+  fs.mkdirSync(checkDir)
+  fs.writeFileSync(output, '')
+  const result = spawnSync('bash', ['-e', '-c', switchScript()], {
+    cwd: workspace,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, ...CLEAN_ENV, PR_ISSUE: '95', SPEC_BRANCH: specBranch, CHECK_DIR: checkDir, GITHUB_OUTPUT: output }
+  })
+  return { root, remote, workspace, checkDir, result, output: () => fs.readFileSync(output, 'utf8') }
+}
+
+test('a M aprovada troca para a branch da especificação e junta a principal com o commit de junção', () => {
+  const context = scenario()
+  assert.equal(context.result.status, 0, context.result.stdout + context.result.stderr)
+  assert.equal(repo.git(context.workspace, 'rev-parse', '--abbrev-ref', 'HEAD'), SPEC_BRANCH)
+  assert.ok(fs.existsSync(path.join(context.workspace, 'outro.txt')))
+  const head = repo.git(context.workspace, 'rev-parse', 'HEAD')
+  assert.equal(fs.readFileSync(path.join(context.checkDir, 'merged-head'), 'utf8').trim(), head)
+})
+
+test('se a junção com a principal dá conflito, a execução para com o motivo e não deixa a junção pela metade', () => {
+  const context = scenario({ conflict: true })
+  assert.notEqual(context.result.status, 0)
+  assert.match(context.output(), /merge_failure=A branch da especificação não pôde ser juntada com a principal/)
+  assert.equal(repo.git(context.workspace, 'status', '--porcelain'), '')
+  assert.equal(fs.existsSync(path.join(context.checkDir, 'merged-head')), false)
+})
+
+test('um nome de branch fora do padrão da issue para antes de qualquer comando e não executa nada', () => {
+  const context = scenario({ specBranch: 'feat/95-x;touch pwned' })
+  assert.notEqual(context.result.status, 0)
+  assert.match(context.result.stdout + context.result.stderr, /não segue o padrão da issue 95/)
+  assert.equal(fs.existsSync(path.join(context.workspace, 'pwned')), false)
+  assert.equal(fs.existsSync(path.join(context.checkDir, 'merged-head')), false)
+})
