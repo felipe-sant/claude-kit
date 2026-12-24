@@ -638,3 +638,7 @@ test('o reviewer não usa a auditoria de segurança no lugar da revisão da muda
 test('o reviewer relata os testes da revisão de logs antes de descartar a worktree descartável', () => {
   assert.match(body('reviewer'), /`log-error-review`.*Relate no relatório os testes que escreveu e só então descarte essa worktree.*exceção/)
 })
+
+test('o dev de banco segue a combinação com o backend no lugar dos passos da skill de domínio', () => {
+  assert.match(body('dev-database'), /dev de backend na tarefa, vale a "Combinação com o backend", e não os passos da `database-domain` sobre o acesso falso e as rotas/)
+})

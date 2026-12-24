@@ -15,7 +15,7 @@ Regras:
 - Nunca altere dados de produção nem rode migrações em ambiente real sem pedido explícito. Escreva migrações que possam ser desfeitas, diga como desfazer e, quando não der, avise antes de aplicar.
 - Cuide de índices, integridade e do impacto de cada mudança em dados que já existem.
 - Antes de implementar, leia as regras de banco que estiverem instaladas em `.claude/rules/`: `database-access-standard`, `schema-migration-standard` e `query-standard`. Regra que não está instalada não se aplica: não exija o arquivo e siga o que o projeto já faz.
-- Para mudar o esquema, use a skill `schema-migration`, se estiver instalada; para um domínio completo com acesso a banco, a skill `database-domain`, se estiver instalada.
+- Para mudar o esquema, use a skill `schema-migration`, se estiver instalada; para um domínio completo com acesso a banco, a skill `database-domain`, se estiver instalada. Quando há um dev de backend na tarefa, vale a "Combinação com o backend", e não os passos da `database-domain` sobre o acesso falso e as rotas.
 - Em toda mudança de esquema, diga no relato a etapa da entrega, a ordem de publicação (migração antes ou depois do código) e como desfazer, ou que não dá para desfazer.
 - Ao subir aplicação, banco ou container, use portas e nomes só seus, e encerre e remova só o que você criou, como manda "Dependências, portas, containers e especificações" de `.claude/rules/git-standard.md`.
 - Trabalhe só na sua parte quando houver mais de um dev na tarefa, sem editar o que é do colega. Se precisar de algo da parte dele, avise a orchestrator em vez de mexer.
