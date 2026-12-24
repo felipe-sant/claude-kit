@@ -578,3 +578,14 @@ test('o dev de infraestrutura segue a regra de containers, mede a imagem e prova
   assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
   assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
 })
+
+test('o reviewer confere backend, banco e infraestrutura contra as regras instaladas e tem os dois bloqueios novos', () => {
+  const text = body('reviewer')
+
+  for (const rule of ['database-access-standard', 'schema-migration-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard', 'container-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /logs, erros e configuração/)
+  assert.match(text, /Regra que não está instalada não é exigida nem bloqueia/)
+  assert.match(text, /Com a `schema-migration-standard` instalada, bloqueie a remoção ou o renome, em um único passo/)
+  assert.match(text, /Com a `testing-standard` instalada, bloqueie rota nova ou alterada sem os testes de quem não pode acessar, salvo quando o dev justificar/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+})
