@@ -86,8 +86,12 @@ function blockMark(blocks) {
   return `<!-- jerry-bloqueio: ${blocks.join(BLOCK_SEPARATOR)} -->`
 }
 
+function currentName(label) {
+  return BLOCK_LABELS.find((current) => current.toLowerCase() === label.toLowerCase()) || label
+}
+
 function findBlockMarks(body) {
-  return [...body.matchAll(BLOCK_MARK_PATTERN)].map((match) => match[1].split(BLOCK_SEPARATOR))
+  return [...body.matchAll(BLOCK_MARK_PATTERN)].map((match) => match[1].split(BLOCK_SEPARATOR).map(currentName))
 }
 
 function removalText(blocks, size) {

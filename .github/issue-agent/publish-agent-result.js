@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, DEAD_END_STATES, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, WORKFLOW_REFUSED_FILE, AGENT_COMMENT_FILE, SPEC_PULL_SENTENCES, resumeStateOf, DEAD_END_STATES, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK, WAITING_LABEL } = require('./issue-vocabulary')
 const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
@@ -11,7 +11,6 @@ const API_URL = 'https://api.github.com'
 const AGENT_RESULT_FILE = 'agent-result.json'
 const AGENT_COMMENTED_FILE = 'agent-commented'
 const KINDS = ['blocked', 'resized', 'stopped']
-const WAITING_LABEL = 'aguardando resposta'
 const SECURITY_LABEL = 'Bloqueio: segurança ou automação'
 const REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o pull request não foi aberto.'
 const RESUMED_REFUSAL_HEADLINE = 'O agente de issues terminou o trabalho, mas o código não foi publicado.'
@@ -77,8 +76,8 @@ function kindProblems(result) {
 
 function decisionRules(result) {
   const waiting = labelsOf(result.blocks).includes(WAITING_LABEL)
-  if (result.decision === undefined) return waiting ? ['"aguardando resposta" sem decisão'] : []
-  return [...decisionProblems(result.decision), ...(waiting ? [] : ['há decisão sem a etiqueta aguardando resposta'])]
+  if (result.decision === undefined) return waiting ? [`"${WAITING_LABEL}" sem decisão`] : []
+  return [...decisionProblems(result.decision), ...(waiting ? [] : [`há decisão sem a etiqueta ${WAITING_LABEL}`])]
 }
 
 function problemsOf(result, currentSize) {

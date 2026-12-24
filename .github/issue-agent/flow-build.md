@@ -6,7 +6,7 @@ Esta fase faz o código de uma issue M cuja especificação o dono aprovou. O tr
 
 1. Você trabalha na branch da especificação, já preparada na pasta e com a principal juntada, sem trocar de branch e sem criar outra.
 2. Leia a especificação aprovada, `.specs/<nome-da-branch-com-hífen>.md`, e os comentários do dono na issue, no contexto filtrado. Os comentários do dono valem como ajuste da especificação: leve-os em conta.
-3. Antes de começar, peça ao sdd que mude o status da especificação para `aprovada`, dizendo que a aprovação veio do dono pela etiqueta "especificação aprovada".
+3. Antes de começar, peça ao sdd que mude o status da especificação para `aprovada`, dizendo que a aprovação veio do dono pela etiqueta "Spec Aprovada".
 4. Faça o código seguindo a especificação, com TDD em lógica e comportamento: em lógica e comportamento, o teste vem antes do código.
 5. Faça os commits pelos caminhos, no padrão de commits, e grave a nota de mudança no lugar da vazia, como manda a seção "Nota de mudança". Inclua a nota no commit pelo caminho.
 6. Antes de dar o trabalho por pronto, rode `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Só grave a descrição com os três passando.

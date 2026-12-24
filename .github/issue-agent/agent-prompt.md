@@ -60,7 +60,7 @@ Se a issue não cabe na sua fase, se precisa de decisão do dono ou de um bloque
 {
   "kind": "blocked",
   "reason": "Texto curto do motivo.",
-  "blocks": [{ "label": "aguardando resposta", "reason": "Motivo do bloqueio em uma frase." }],
+  "blocks": [{ "label": "Aguardando Resposta", "reason": "Motivo do bloqueio em uma frase." }],
   "size": "Size: P",
   "decision": {
     "understood": "O que você entendeu da issue.",
@@ -75,19 +75,19 @@ Se a issue não cabe na sua fase, se precisa de decisão do dono ou de um bloque
 
 - `kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.
 - `reason`: o motivo em português simples, sem caminhos de arquivo nem código.
-- `blocks`: um item por bloqueio, com `label` (a etiqueta, sem repetir) e `reason` (o motivo em uma frase simples). Quando só falta a decisão, use apenas `aguardando resposta`. Em `decision`, são no máximo 5 opções. A `label` só aceita estes valores: `aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`. Em `stopped`, a lista fica vazia.
+- `blocks`: um item por bloqueio, com `label` (a etiqueta, sem repetir) e `reason` (o motivo em uma frase simples). Quando só falta a decisão, use apenas `Aguardando Resposta`. Em `decision`, são no máximo 5 opções. A `label` só aceita estes valores: `Aguardando Resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`. Em `stopped`, a lista fica vazia.
 - `size`: em `blocked` e `stopped`, o tamanho atual da issue (`Size: PP`, `Size: P`, `Size: M` ou `Size: G`). Em `resized`, o tamanho que a issue realmente tem: `Size: P`, `Size: M`, `Size: G` ou `Size: XG`.
-- `decision`: só quando `blocks` tem `aguardando resposta`. Escreva em português simples, sem caminhos de arquivo nem código.
+- `decision`: só quando `blocks` tem `Aguardando Resposta`. Escreva em português simples, sem caminhos de arquivo nem código.
 
 Os casos são estes:
 
 - Bloqueio: a mudança quebra algo que já existe, mexe em segurança ou automação, apagaria ou sobrescreveria arquivo do usuário, apagaria arquivo do próprio projeto, é um bug que não dá para reproduzir ou é um problema que voltou depois de corrigido. Use `kind` `blocked` com a etiqueta do motivo.
-- Decisão importante em aberto: use `kind` `blocked`, com `aguardando resposta` e, se houver, a etiqueta do outro motivo. Preencha `decision` com o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder.
+- Decisão importante em aberto: use `kind` `blocked`, com `Aguardando Resposta` e, se houver, a etiqueta do outro motivo. Preencha `decision` com o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder.
 - Issue maior do que parecia: vale também para PP que virou P. Use `kind` `resized` com o tamanho real e explique o que encontrou em `reason`. Se for XG, diga em `reason` como dividir a issue em partes.
 - Mudança major pela regra de versão: é bloqueio "Bloqueio: mudança que quebra". Use `kind` `blocked` com essa etiqueta e o tamanho atual, e não crie nota de mudança antes da liberação do dono.
 - Não consegue terminar: comando negado fora da revisão, execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
 - Dúvida pequena: não pare. Siga pelo caminho mais seguro e registre isso em "Observações" do pull request.
-- Retomada: os comentários de bloqueio que você deixou antes aparecem no contexto, feitos por github-actions[bot] ou jerry-the-helper[bot], com as respostas do dono. Bloqueio já comentado e sem a etiqueta está liberado: se nenhuma etiqueta citada nele estiver mais na issue, não pare de novo pelo mesmo motivo e leve a resposta do dono em conta. Um motivo diferente ainda faz você parar.
+- Retomada: os comentários de bloqueio que você deixou antes aparecem no contexto, feitos por github-actions[bot] ou jerry-the-helper[bot], com as respostas do dono. Bloqueio já comentado e sem a etiqueta está liberado: se nenhuma etiqueta citada nele estiver mais na issue (compare os nomes sem diferenciar maiúsculas de minúsculas), não pare de novo pelo mesmo motivo e leve a resposta do dono em conta. Um motivo diferente ainda faz você parar.
 
 ## Se algo der errado
 

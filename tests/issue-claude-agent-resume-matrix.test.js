@@ -9,12 +9,12 @@ const { BLOCK_LABELS } = require(path.join(h.repoRoot, '.github', 'issue-agent',
 
 after(h.cleanup)
 
-const APPROVED = 'especificação aprovada'
+const APPROVED = 'Spec Aprovada'
 const BLOCK = 'Bloqueio: apagar arquivo'
 const PROMISE = /Para o Jerry retomar|o agente de issues retoma|Jerry retoma|Para tentar de novo, ponha|pode retomar a mudança sozinho/
 const STILL_APPROVED = 'A aprovação continua na issue: não foi possível retirá-la.'
 const PRAZO = 'Aprovada de novo, a retomada acontece sozinha só no dia seguinte (horário de Brasília), ou antes por pedido manual com o número da issue.'
-const BY_HAND_TO_STOP = 'Para não retomar, tire a etiqueta "especificação aprovada" da issue à mão.'
+const BY_HAND_TO_STOP = 'Para não retomar, tire a etiqueta "Spec Aprovada" da issue à mão.'
 const CONDITIONAL_RESUME = {
   closed: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual. ${BY_HAND_TO_STOP}`,
   duplicated: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual. ${BY_HAND_TO_STOP}`,
@@ -74,14 +74,14 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
                 assert.doesNotMatch(comments, /ponha a etiqueta|Para recomeçar|Para tentar de novo/)
               }
               if (!selectionWouldPick(done.labels, pulls, gone)) assert.doesNotMatch(conditional ? comments.replace(conditional, '') : comments, PROMISE, comments)
-              if (done.approval === 'failed') assert.match(comments, /tire a etiqueta "especificação aprovada"( da issue)? à mão/)
+              if (done.approval === 'failed') assert.match(comments, /tire a etiqueta "Spec Aprovada"( da issue)? à mão/)
               assert.doesNotMatch(comments, /Não há branch com trabalho/)
               if (gone) {
                 assert.match(comments, GONE)
                 assert.doesNotMatch(comments, /resolva o conflito|continua aberto|quando as etiquetas de bloqueio/)
                 if (ending !== 'automação') {
                   assert.match(comments, RESTART)
-                  assert.equal(/tire a etiqueta "especificação aprovada", e rode/.test(comments), done.approval === 'kept')
+                  assert.equal(/tire a etiqueta "Spec Aprovada", e rode/.test(comments), done.approval === 'kept')
                   assert.equal(/Para recomeçar, [^]*As etiquetas de bloqueio da issue também precisam sair\./.test(comments), done.labels.includes(BLOCK))
                 }
                 assert.equal(comments.match(/não existe mais no GitHub/g).length, 1)

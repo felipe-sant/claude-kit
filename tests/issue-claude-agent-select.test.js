@@ -30,7 +30,7 @@ const agentComment = { author: 'claude[bot]', body: 'Tamanho definido pelo agent
 const newClassificationComment = { author: 'claude[bot]', body: '<!-- jerry-classificacao: nova -->\n\nTamanho definido pelo agente de issues: M.' }
 
 function specPull(issueNumber, overrides = {}) {
-  return { number: 1000 + issueNumber, branch: `feat/${issueNumber}-especificacao`, labels: ['só especificação'], fromRepo: true, ...overrides }
+  return { number: 1000 + issueNumber, branch: `feat/${issueNumber}-especificacao`, labels: ['Spec'], fromRepo: true, ...overrides }
 }
 
 test('P sem pull request, branch e responsável vira pr_issue', () => {
@@ -67,7 +67,7 @@ test('de PP e P sem bloqueio, a fila escolhe a mais antiga, seja qual for o tama
   assert.equal(select([newerPp, olderP]).prIssue, olderP.number)
 })
 
-for (const block of ['aguardando resposta', 'Bloqueio: mudança que quebra', 'Bloqueio: apagar arquivo']) {
+for (const block of ['Aguardando Resposta', 'Bloqueio: mudança que quebra', 'Bloqueio: apagar arquivo']) {
   test(`P com a etiqueta "${block}" fica fora da fila`, () => {
     const blocked = issue({ labels: ['Size: P', block] })
     const next = issue()
@@ -88,7 +88,7 @@ function jerryPull(issueNumber, overrides = {}) {
 }
 
 function jerrySpecPull(issueNumber, overrides = {}) {
-  return jerryPull(issueNumber, { labels: ['só especificação'], ...overrides })
+  return jerryPull(issueNumber, { labels: ['Spec'], ...overrides })
 }
 
 const waitingThree = () => [jerryPull(901), jerryPull(902), jerryPull(903)]
@@ -118,14 +118,14 @@ test('número só com espaços conta como pedido automático e respeita o que j�
 })
 
 test('retomada tentada hoje com a aprovação ainda na issue não se repete sozinha', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const result = select([approved], { pulls: [specPull(approved.number)], tried: tried([approved.number, 'build']) })
   assert.equal(result.prIssue, '')
   assert.equal(result.reason, TRIED_REASON)
 })
 
 test('especificação escrita hoje e aprovada hoje é retomada no mesmo dia, porque é outra fase', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const result = select([approved], { pulls: [specPull(approved.number)], tried: tried([approved.number, 'spec']) })
   assert.equal(result.prIssue, approved.number)
   assert.equal(result.stage, 'build')
@@ -175,7 +175,7 @@ for (const total of [3, 4]) {
 }
 
 test('com 3 esperando, a M aprovada é retomada', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const result = select([approved], { pulls: [...waitingThree(), jerrySpecPull(approved.number)] })
   assert.equal(result.prIssue, approved.number)
   assert.equal(result.stage, 'build')
@@ -189,7 +189,7 @@ test('pull request de especificação cuja issue já fechou continua contando no
 const WAITING_REASON = 'Há 3 pull requests esperando você: #2901, #2902, #2903.'
 
 test('com 3 esperando e a M aprovada já tentada hoje, o motivo diz também quando ela volta', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const pulls = [...waitingThree(), jerrySpecPull(approved.number)]
   const expected = `${WAITING_REASON} A especificação aprovada da issue ${approved.number} já foi tentada hoje: ela volta amanhã, ou antes por pedido manual.`
   assert.equal(select([approved], { pulls, tried: tried([approved.number, 'build']) }).reason, expected)
@@ -198,26 +198,26 @@ test('com 3 esperando e a M aprovada já tentada hoje, o motivo diz também quan
 })
 
 test('com 3 esperando e a M aprovada bloqueada, o motivo cita o bloqueio junto do pull request dela', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada', 'aguardando resposta', 'Bloqueio: apagar arquivo'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada', 'Aguardando Resposta', 'Bloqueio: apagar arquivo'] })
   const own = jerrySpecPull(approved.number)
   const result = select([approved], { pulls: [jerryPull(901), jerryPull(902), own] })
-  assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number} (a issue ${approved.number} tem etiqueta de bloqueio: aguardando resposta, Bloqueio: apagar arquivo).`)
+  assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number} (a issue ${approved.number} tem etiqueta de bloqueio: Aguardando Resposta, Bloqueio: apagar arquivo).`)
 })
 
 test('o bloqueio de uma especificação ainda não aprovada não entra na lista de pull requests', () => {
-  const waiting = issue({ labels: ['Size: M', 'aguardando resposta'] })
+  const waiting = issue({ labels: ['Size: M', 'Aguardando Resposta'] })
   const result = select([waiting], { pulls: [jerryPull(901), jerryPull(902), jerrySpecPull(waiting.number)] })
   assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${2000 + waiting.number}.`)
 })
 
 test('fila só com issues bloqueadas diz que elas esperam o dono e quais são', () => {
-  const small = issue({ labels: ['Size: P', 'aguardando resposta'] })
+  const small = issue({ labels: ['Size: P', 'Aguardando Resposta'] })
   const medium = issue({ labels: ['Size: M', 'Bloqueio: apagar arquivo'] })
   const ignored = [
-    issue({ labels: ['Size: XG', 'aguardando resposta'] }),
-    issue({ labels: ['aguardando resposta'] }),
-    issue({ labels: ['Size: P', 'aguardando resposta'], assignees: ['x'] }),
-    issue({ labels: ['Size: G', 'especificação aprovada', 'aguardando resposta'] })
+    issue({ labels: ['Size: XG', 'Aguardando Resposta'] }),
+    issue({ labels: ['Aguardando Resposta'] }),
+    issue({ labels: ['Size: P', 'Aguardando Resposta'], assignees: ['x'] }),
+    issue({ labels: ['Size: G', 'Spec Aprovada', 'Aguardando Resposta'] })
   ]
   const result = select([medium, small, ...ignored])
   assert.equal(result.prIssue, '')
@@ -246,12 +246,12 @@ test('a frase do agente com fim de linha do Windows também conta', () => {
 })
 
 const SPEC_WAITING = [
-  ['especificação esperando aprovação conta', ['Size: M'], ['só especificação'], true],
-  ['especificação de M aprovada não conta', ['Size: M', 'especificação aprovada'], ['só especificação'], false],
-  ['especificação de G aprovada não conta', ['Size: G', 'especificação aprovada'], ['só especificação'], false],
-  ['G aprovada com etiqueta de bloqueio não conta', ['Size: G', 'especificação aprovada', 'aguardando resposta'], ['só especificação'], false],
-  ['M aprovada com etiqueta de bloqueio conta', ['Size: M', 'especificação aprovada', 'aguardando resposta'], ['só especificação'], true],
-  ['depois de entregue o código, volta a contar', ['Size: M', 'especificação aprovada'], [], true]
+  ['especificação esperando aprovação conta', ['Size: M'], ['Spec'], true],
+  ['especificação de M aprovada não conta', ['Size: M', 'Spec Aprovada'], ['Spec'], false],
+  ['especificação de G aprovada não conta', ['Size: G', 'Spec Aprovada'], ['Spec'], false],
+  ['G aprovada com etiqueta de bloqueio não conta', ['Size: G', 'Spec Aprovada', 'Aguardando Resposta'], ['Spec'], false],
+  ['M aprovada com etiqueta de bloqueio conta', ['Size: M', 'Spec Aprovada', 'Aguardando Resposta'], ['Spec'], true],
+  ['depois de entregue o código, volta a contar', ['Size: M', 'Spec Aprovada'], [], true]
 ]
 
 for (const [name, issueLabels, pullLabels, counts] of SPEC_WAITING) {
@@ -367,7 +367,7 @@ const refusals = [
   ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
   ['sem tamanho', { labels: [] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
   ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
-  ['com a etiqueta aguardando resposta', { labels: ['Size: P', 'aguardando resposta'] }, 'tem etiqueta de bloqueio: aguardando resposta.'],
+  ['com a etiqueta Aguardando Resposta', { labels: ['Size: P', 'Aguardando Resposta'] }, 'tem etiqueta de bloqueio: Aguardando Resposta.'],
   ['com duas etiquetas de bloqueio', { labels: ['Size: P', 'Bloqueio: apagar arquivo', 'Bloqueio: não reproduz'] }, 'tem etiqueta de bloqueio: Bloqueio: apagar arquivo, Bloqueio: não reproduz.']
 ]
 
@@ -562,7 +562,7 @@ test('M marcada com branch própria não entra na fila de especificação', () =
 
 test('M aprovada com um único pull request de especificação é retomada antes de qualquer fila', () => {
   const older = issue({ labels: ['Size: PP'], createdAt: '2025-01-01T00:00:00Z' })
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   const result = select([older, approved], { pulls: [specPull(approved.number)] })
   assert.equal(result.prIssue, approved.number)
   assert.equal(result.stage, 'build')
@@ -571,52 +571,52 @@ test('M aprovada com um único pull request de especificação é retomada antes
 })
 
 test('M aprovada com bloqueio não é retomada', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada', 'Bloqueio: não reproduz'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada', 'Bloqueio: não reproduz'] })
   assert.equal(select([approved], { pulls: [specPull(approved.number)] }).prIssue, '')
 })
 
 test('M aprovada sem pull request de especificação não é retomada nem entra na fila', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   const result = select([approved])
   assert.equal(result.prIssue, '')
   assert.equal(result.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 test('M aprovada com dois pull requests de especificação não é retomada', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   const pulls = [specPull(approved.number), specPull(approved.number, { number: 9001 })]
   assert.equal(select([approved], { pulls }).prIssue, '')
 })
 
 test('pull request de fork ou sem a etiqueta só especificação não conta como de especificação', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   assert.equal(select([approved], { pulls: [specPull(approved.number, { fromRepo: false })] }).prIssue, '')
   assert.equal(select([approved], { pulls: [specPull(approved.number, { labels: [] })] }).prIssue, '')
 })
 
 test('M aprovada no pedido manual sem pull request diz o motivo', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const result = select([approved], { requested: String(approved.number) })
   assert.equal(result.prIssue, '')
   assert.equal(result.reason, `A issue ${approved.number} tem especificação aprovada, mas não há pull request de especificação aberto para ela.`)
 })
 
 test('M aprovada no pedido manual com dois pull requests diz o motivo', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const pulls = [specPull(approved.number), specPull(approved.number, { number: 9001 })]
   const result = select([approved], { requested: String(approved.number), pulls })
   assert.equal(result.reason, `A issue ${approved.number} tem especificação aprovada, mas há mais de um pull request de especificação aberto para ela.`)
 })
 
 test('M aprovada no pedido manual com um pull request é retomada', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const result = select([approved], { requested: String(approved.number), pulls: [specPull(approved.number)] })
   assert.equal(result.prIssue, approved.number)
   assert.equal(result.stage, 'build')
 })
 
 test('G aprovada com pull request é recusada no pedido manual e segue com o time', () => {
-  const approved = issue({ labels: ['Size: G', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: G', 'Spec Aprovada'] })
   const result = select([approved], { requested: String(approved.number), pulls: [specPull(approved.number)] })
   assert.equal(result.prIssue, '')
   assert.equal(result.reason, `A issue ${approved.number} tem especificação aprovada: a G segue com o time, o agente de issues não a retoma.`)
@@ -628,7 +628,7 @@ test('M sem aprovação com pull request de especificação espera o dono e não
   assert.equal(select([waiting], { pulls }).prIssue, '')
   const manual = select([waiting], { requested: String(waiting.number), pulls })
   assert.equal(manual.prIssue, '')
-  assert.equal(manual.reason, `A issue ${waiting.number} tem pull request de especificação aberto e está sem a etiqueta "especificação aprovada". Se o código ainda não foi enviado a ele, aprove com a etiqueta; se já foi, não a ponha: termine o pull request à mão.`)
+  assert.equal(manual.reason, `A issue ${waiting.number} tem pull request de especificação aberto e está sem a etiqueta "Spec Aprovada". Se o código ainda não foi enviado a ele, aprove com a etiqueta; se já foi, não a ponha: termine o pull request à mão.`)
 })
 
 test('M ou G antiga no pedido manual começa pela especificação', () => {
@@ -641,20 +641,20 @@ test('M ou G antiga no pedido manual começa pela especificação', () => {
 })
 
 test('M antiga no pedido manual com bloqueio é recusada com o motivo do bloqueio', () => {
-  const blocked = issue({ labels: ['Size: M', 'aguardando resposta'] })
-  assert.equal(select([blocked], { requested: String(blocked.number) }).reason, `A issue ${blocked.number} tem etiqueta de bloqueio: aguardando resposta.`)
+  const blocked = issue({ labels: ['Size: M', 'Aguardando Resposta'] })
+  assert.equal(select([blocked], { requested: String(blocked.number) }).reason, `A issue ${blocked.number} tem etiqueta de bloqueio: Aguardando Resposta.`)
 })
 
 test('XG continua recusada no pedido manual, mesmo com a especificação aprovada', () => {
-  const xg = issue({ labels: ['Size: XG', 'especificação aprovada'] })
+  const xg = issue({ labels: ['Size: XG', 'Spec Aprovada'] })
   const result = select([xg], { requested: String(xg.number), pulls: [specPull(xg.number)] })
   assert.equal(result.prIssue, '')
   assert.equal(result.reason, `A issue ${xg.number} tem o tamanho Size: XG, que o agente de issues não pega.`)
 })
 
 test('a M com especificação de outra issue não é retomada por engano', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
-  const other = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
+  const other = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   assert.equal(select([approved], { pulls: [specPull(other.number)] }).prIssue, '')
 })
 
@@ -665,7 +665,7 @@ test('M classificada pelo agente antes desta entrega, sem a marca nova, fica par
 })
 
 test('M aprovada pelo dono é retomada sozinha mesmo sem a marca de classificação nova', () => {
-  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const approved = issue({ labels: ['Size: M', 'Spec Aprovada'] })
   const result = select([approved], { pulls: [specPull(approved.number)] })
   assert.equal(result.prIssue, approved.number)
   assert.equal(result.stage, 'build')
@@ -739,8 +739,8 @@ test('M ou G com parada marcada vai para trás das que ainda não foram tentadas
 })
 
 test('M aprovada com parada marcada é retomada depois das que ainda não foram tentadas', () => {
-  const failed = issue({ labels: ['Size: M', 'especificação aprovada'], createdAt: '2025-01-01T00:00:00Z', comments: [newClassificationComment, stopped] })
-  const untried = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const failed = issue({ labels: ['Size: M', 'Spec Aprovada'], createdAt: '2025-01-01T00:00:00Z', comments: [newClassificationComment, stopped] })
+  const untried = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   const result = select([failed, untried], { pulls: [specPull(failed.number), specPull(untried.number)] })
   assert.equal(result.prIssue, untried.number)
 })

@@ -30,8 +30,8 @@ jobs:
       github.event.issue.state == 'open' &&
       github.event.sender.type == 'User' &&
       (
-        (github.event.action == 'labeled' && github.event.label.name == 'especificação aprovada') ||
-        (github.event.action == 'unlabeled' && contains(fromJSON('["aguardando resposta","Bloqueio: mudança que quebra","Bloqueio: segurança ou automação","Bloqueio: apagar arquivo","Bloqueio: não reproduz","Bloqueio: problema que voltou"]'), github.event.label.name))
+        (github.event.action == 'labeled' && github.event.label.name == 'Spec Aprovada') ||
+        (github.event.action == 'unlabeled' && contains(fromJSON('["Aguardando Resposta","Bloqueio: mudança que quebra","Bloqueio: segurança ou automação","Bloqueio: apagar arquivo","Bloqueio: não reproduz","Bloqueio: problema que voltou"]'), github.event.label.name))
       )
     runs-on: ubuntu-latest
     permissions:

@@ -162,10 +162,10 @@ test('com todas as etiquetas exigidas a checagem passa e só lê', async () => {
 })
 
 test('etiqueta de bloqueio faltando faz a checagem parar e listar o nome', async () => {
-  const names = REQUIRED_LABELS.filter((name) => name !== 'aguardando resposta')
+  const names = REQUIRED_LABELS.filter((name) => name !== 'Aguardando Resposta')
   const { restore } = routeFetch([labelsRoute(names)])
   try {
-    await assert.rejects(assertRequiredLabels('token', 'a/b'), (error) => /Faltam etiquetas no repositório: aguardando resposta\./.test(error.message))
+    await assert.rejects(assertRequiredLabels('token', 'a/b'), (error) => /Faltam etiquetas no repositório: Aguardando Resposta\./.test(error.message))
   } finally {
     restore()
   }
@@ -343,7 +343,7 @@ function pullsRoute(pulls) {
 }
 
 function specPullNode(issueNumber, overrides = {}) {
-  return { number: 500 + issueNumber, head: { ref: `feat/${issueNumber}-especificacao`, repo: { full_name: 'a/b' } }, labels: [{ name: 'só especificação' }], ...overrides }
+  return { number: 500 + issueNumber, head: { ref: `feat/${issueNumber}-especificacao`, repo: { full_name: 'a/b' } }, labels: [{ name: 'Spec' }], ...overrides }
 }
 
 const NEW_MARK_BY_BOT = { body: '<!-- jerry-classificacao: nova -->\n\nTamanho definido pelo agente de issues: M.', author: { login: 'claude', resourcePath: '/apps/claude' } }
@@ -359,14 +359,14 @@ async function selectOnApi(routes) {
 }
 
 test('a seleção pede os pull requests abertos e retoma a M aprovada pela branch e pelo pull request dele', async () => {
-  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([specPullNode(7)])])
+  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([specPullNode(7)])])
   assert.deepEqual(result.outputs, { pr_issue: 7, reason: 'Retomada da issue 7: a especificação foi aprovada.', stage: 'build', spec_branch: 'feat/7-especificacao', spec_pull: 507 })
   assert.ok(calls.some((call) => call.url.includes('/pulls?state=open')))
 })
 
 test('pull request de especificação de repositório apagado, sem head.repo, não conta na retomada', async () => {
   const fork = specPullNode(7, { head: { ref: 'feat/7-especificacao', repo: null } })
-  const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
+  const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
   assert.equal(result.outputs.pr_issue, '')
   assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
@@ -382,7 +382,7 @@ test('M antiga sem a marca nova não entra na fila pela API', async () => {
   assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
-for (const label of ['só especificação', 'especificação aprovada']) {
+for (const label of ['Spec', 'Spec Aprovada']) {
   test(`sem a etiqueta "${label}" o modo agent para antes de buscar as issues`, async () => {
     const names = REQUIRED_LABELS.filter((name) => name !== label)
     const { calls, restore } = routeFetch([labelsRoute(names), issuesRoute([]), BRANCHES_ROUTE, PULLS_ROUTE])

@@ -16,12 +16,12 @@ const REPOSITORY = 'o/r'
 const LINK = 'https://github.com/o/r/actions/runs/1'
 const API = `https://api.github.com/repos/${REPOSITORY}/issues`
 const ISSUE = 5
-const WAITING = 'aguardando resposta'
+const WAITING = 'Aguardando Resposta'
 const BLOCK_SECURITY = 'Bloqueio: segurança ou automação'
 const BLOCK_DELETE = 'Bloqueio: apagar arquivo'
 const SIX_PARTS = ['O que entendi', 'O que encontrei e por que parei', 'Decisão necessária', 'Opções', 'Recomendação', 'Como responder']
 const blocksOf = (...labels) => labels.map((label) => ({ label, reason: `Motivo de ${label}.` }))
-const askedBefore = [{ user: { login: 'github-actions[bot]', type: 'Bot' }, body: '<!-- jerry-bloqueio: aguardando resposta -->' }]
+const askedBefore = [{ user: { login: 'github-actions[bot]', type: 'Bot' }, body: '<!-- jerry-bloqueio: Aguardando Resposta -->' }]
 const originalFetch = globalThis.fetch
 const originalEnv = {
   ISSUE_COMMENT_TOKEN: process.env.ISSUE_COMMENT_TOKEN,
@@ -224,12 +224,12 @@ test('"bloqueado" sem bloqueio nenhum é recusado', async () => {
 
 test('decisão sem a etiqueta de espera é recusada', async () => {
   const context = await publish(blocked({ blocks: blocksOf(BLOCK_SECURITY), decision }))
-  assert.match(context.error.message, /sem a etiqueta aguardando resposta/)
+  assert.match(context.error.message, /sem a etiqueta Aguardando Resposta/)
 })
 
 test('espera sem decisão é recusada', async () => {
   const context = await publish(blocked({ blocks: blocksOf(WAITING) }))
-  assert.match(context.error.message, /aguardando resposta" sem decisão/)
+  assert.match(context.error.message, /Aguardando Resposta" sem decisão/)
 })
 
 test('decisão sem opções é recusada antes de qualquer escrita', async () => {
@@ -293,13 +293,13 @@ const bothRefuse = { [APP_TOKEN]: 403, [WORKFLOW_TOKEN]: 403 }
 const removals = (calls) => calls.filter((call) => call.method === 'DELETE').map((call) => decodeURIComponent(call.url.split('/labels/')[1]))
 const question = (overrides = {}) => blocked({ blocks: blocksOf(WAITING), decision, ...overrides })
 
-test('pergunta que não sai retira a "aguardando resposta" posta nesta execução', async () => {
+test('pergunta que não sai retira a "Aguardando Resposta" posta nesta execução', async () => {
   const context = await publish(question(), { commentStatusByToken: bothRefuse })
   assert.match(context.error.message, /respondeu 403/)
   assert.deepEqual(removals(context.calls), [WAITING])
 })
 
-test('"aguardando resposta" que já existia não é retirada na falha', async () => {
+test('"Aguardando Resposta" que já existia não é retirada na falha', async () => {
   const context = await publish(question(), { labels: ['Size: P', WAITING], commentStatusByToken: bothRefuse })
   assert.notEqual(context.error, undefined)
   assert.deepEqual(removals(context.calls), [])
@@ -329,7 +329,7 @@ test('comentário grande demais é recusado antes de qualquer etiqueta', async (
   assert.equal(context.calls.filter((call) => call.method !== 'GET').length, 0)
 })
 
-test('"aguardando resposta" posta à mão recebe a pergunta, sem falar em repetição', async () => {
+test('"Aguardando Resposta" posta à mão recebe a pergunta, sem falar em repetição', async () => {
   const context = await publish(question(), { labels: ['Size: P', WAITING] })
   const [body] = commentBodies(context.calls)
   assert.match(body, /### Opções/)
@@ -405,7 +405,7 @@ test('o main reconhece o trabalho guardado pelo arquivo do pacote', () => {
 
 test('na M retomada, uma pergunta nova para de novo e promete a retomada', async () => {
   useTokens()
-  const calls = useStubbedGitHub(['Size: M', 'especificação aprovada'], {}, askedBefore)
+  const calls = useStubbedGitHub(['Size: M', 'Spec Aprovada'], {}, askedBefore)
   const checkDir = h.tempDir('pergunta')
   const text = JSON.stringify(question({ size: 'Size: M', decision: { ...decision, question: 'Pergunta que surgiu na retomada?' } }))
   await publishAgentResult({ text, issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })

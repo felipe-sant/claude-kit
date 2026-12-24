@@ -1,16 +1,17 @@
 const SIZE_LABELS = ['Size: PP', 'Size: P', 'Size: M', 'Size: G', 'Size: XG']
 const SMALL_SIZE_LABELS = ['Size: PP', 'Size: P']
 const SPEC_SIZE_LABELS = ['Size: M', 'Size: G']
+const WAITING_LABEL = 'Aguardando Resposta'
 const BLOCK_LABELS = [
-  'aguardando resposta',
+  WAITING_LABEL,
   'Bloqueio: mudança que quebra',
   'Bloqueio: segurança ou automação',
   'Bloqueio: apagar arquivo',
   'Bloqueio: não reproduz',
   'Bloqueio: problema que voltou'
 ]
-const SPEC_ONLY_LABEL = 'só especificação'
-const SPEC_APPROVED_LABEL = 'especificação aprovada'
+const SPEC_ONLY_LABEL = 'Spec'
+const SPEC_APPROVED_LABEL = 'Spec Aprovada'
 const SPEC_LABELS = [SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL]
 const REQUIRED_LABELS = [...SIZE_LABELS, ...BLOCK_LABELS, ...SPEC_LABELS]
 const CLASSIFICATION_MARK = 'Tamanho definido pelo agente de issues'
@@ -25,7 +26,7 @@ const AGENT_COMMENT_FILE = 'agent-comment.json'
 const SPEC_PULL_SENTENCES = {
   draft: 'O pull request da especificação continua aberto, em rascunho.',
   ready: 'O pull request da especificação continua aberto e já não é rascunho.',
-  closed: 'Não há pull request de especificação aberto para esta issue: ele foi fechado ou perdeu a etiqueta "só especificação".',
+  closed: `Não há pull request de especificação aberto para esta issue: ele foi fechado ou perdeu a etiqueta "${SPEC_ONLY_LABEL}".`,
   duplicated: 'Há mais de um pull request de especificação aberto para esta issue.',
   gone: 'A branch da especificação não existe mais no GitHub: não há o que retomar.',
   unknown: 'Não foi possível conferir o pull request da especificação.'
@@ -38,6 +39,7 @@ module.exports = {
   SIZE_LABELS,
   SMALL_SIZE_LABELS,
   SPEC_SIZE_LABELS,
+  WAITING_LABEL,
   BLOCK_LABELS,
   SPEC_ONLY_LABEL,
   SPEC_APPROVED_LABEL,

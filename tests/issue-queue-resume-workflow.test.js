@@ -106,7 +106,7 @@ test('robô, issue fechada, outra etiqueta ou a ação trocada não conferem a f
     { sender: 'Bot' },
     { state: 'closed' },
     { label: 'bug' },
-    { label: 'aguardando resposta' },
+    { label: 'Aguardando Resposta' },
     { action: 'unlabeled' },
     { action: 'unlabeled', label: 'Bloqueio: apagar arquivo', sender: 'Bot' },
     { action: 'unlabeled', label: 'Bloqueio: apagar arquivo', state: 'closed' },

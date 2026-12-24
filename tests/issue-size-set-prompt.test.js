@@ -46,7 +46,7 @@ for (const [name, phrase] of Object.entries(guards)) {
   })
 }
 
-for (const label of ['`Size: PP`', '`Size: P`', '`Size: M`', '`Size: G`', '`Size: XG`', '`aguardando resposta`', '`Bloqueio: mudança que quebra`', '`Bloqueio: segurança ou automação`', '`Bloqueio: apagar arquivo`', '`Bloqueio: não reproduz`', '`Bloqueio: problema que voltou`']) {
+for (const label of ['`Size: PP`', '`Size: P`', '`Size: M`', '`Size: G`', '`Size: XG`', '`Aguardando Resposta`', '`Bloqueio: mudança que quebra`', '`Bloqueio: segurança ou automação`', '`Bloqueio: apagar arquivo`', '`Bloqueio: não reproduz`', '`Bloqueio: problema que voltou`']) {
   test(`as instruções trazem a etiqueta exata ${label}`, () => {
     assert.ok(prompt().includes(label), `faltou: ${label}`)
   })
@@ -66,7 +66,7 @@ const reviewGuards = {
   'referência do P': 'até 3 arquivos e cerca de 60 linhas',
   'referência do M': 'até 10 arquivos e cerca de 300 linhas',
   'referência do XG': 'migração, fluxo inteiro ou mais de um repositório',
-  'só a decisão usa só aguardando resposta': 'Quando só falta a decisão, use apenas `aguardando resposta`',
+  'só a decisão usa só Aguardando Resposta': 'Quando só falta a decisão, use apenas `Aguardando Resposta`',
   'cada bloqueio com etiqueta e motivo': 'cada item com `label` (a etiqueta) e `reason`',
   'no máximo 5 opções': 'no máximo 5',
   'não repor bloqueio liberado nem repetir pergunta': 'não reponha bloqueio liberado nem repita pergunta já respondida',

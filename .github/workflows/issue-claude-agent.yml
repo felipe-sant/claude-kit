@@ -131,7 +131,7 @@ jobs:
         run: |
           mkdir -p "$CHECK_DIR"
           git ls-remote origin refs/heads/main | cut -f1 > "$CHECK_DIR/main"
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "aguardando resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")' > "$CHECK_DIR/labels-$PR_ISSUE"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "Aguardando Resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")' > "$CHECK_DIR/labels-$PR_ISSUE"
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE/comments" --jq "[.[] | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" > "$CHECK_DIR/marks-pages"
           awk '{total += $1} END {print total + 0}' "$CHECK_DIR/marks-pages" > "$CHECK_DIR/marks"
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open" --jq "[.[] | select(.user.login == \"claude[bot]\" or ((.body // \"\") | contains(\"$PULL_REQUEST_LINE\")))] | length" > "$CHECK_DIR/agent-pulls-pages"
@@ -416,8 +416,8 @@ jobs:
           done
           if [ "$STAGE" = "build" ] && [ "$DELIVERED" = "yes" ]; then pulls_for_issue=1; fi
           size_labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:"))] | join(",")')
-          blocks_now=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(. == "aguardando resposta" or startswith("Bloqueio: "))] | length')
-          others=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "aguardando resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")')
+          blocks_now=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(. == "Aguardando Resposta" or startswith("Bloqueio: "))] | length')
+          others=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "Aguardando Resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")')
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE/comments" --jq "[.[] | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" > "$CHECK_DIR/marks-pages"
           marks=$(awk '{total += $1} END {print total + 0}' "$CHECK_DIR/marks-pages")
           echo "Issue $PR_ISSUE: etiquetas de tamanho=$size_labels, comentários de classificação=$marks"

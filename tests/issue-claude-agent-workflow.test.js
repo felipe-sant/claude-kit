@@ -292,7 +292,7 @@ test('os nomes de tamanho e de bloqueio da conferência final são os do vocabul
   const step = stepOf(job('publish'), 'Conferência final')
   const sizesInStep = [...new Set([...step.matchAll(/"(Size: [A-Z]+)"/g)].map((match) => match[1]))].sort()
   assert.deepEqual(sizesInStep, [...SIZE_LABELS].sort())
-  assert.ok(step.includes('"aguardando resposta"'))
+  assert.ok(step.includes('"Aguardando Resposta"'))
   assert.ok(step.includes('startswith("Bloqueio: ")'))
   assert.equal(BLOCK_LABELS.filter((label) => label.startsWith('Bloqueio: ')).length, 5)
 })

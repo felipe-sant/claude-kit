@@ -106,7 +106,7 @@ test('aceita só as issues Size: PP e Size: P', () => {
 
 test('recusa a issue pequena que ganhou etiqueta de bloqueio', () => {
   assert.match(checkSize(['Size: P', 'Bloqueio: mudança que quebra']), /bloqueio/)
-  assert.match(checkSize(['Size: PP', 'aguardando resposta']), /bloqueio/)
+  assert.match(checkSize(['Size: PP', 'Aguardando Resposta']), /bloqueio/)
 })
 
 test('com resultado de parada no pacote não abre nada, mesmo sem ler o resultado', () => {
@@ -477,7 +477,7 @@ test('sem resultado de parada, a mesma branch com issue PP abre o pull request',
 })
 
 test('bloqueio posto pelo dono durante o trabalho impede o pull request e o envio da branch', async () => {
-  await assertRefused(buildPackage(), /tem etiqueta de bloqueio/, { labels: ['Size: P', 'aguardando resposta'] })
+  await assertRefused(buildPackage(), /tem etiqueta de bloqueio/, { labels: ['Size: P', 'Aguardando Resposta'] })
 })
 
 const SYNC_CHANGE = { ...NOTE, 'bin/ai-sync.js': 'x\n' }
@@ -599,7 +599,7 @@ test('a especificação de uma M abre rascunho com etiqueta e sem fechar a issue
   assert.match(payload.body, /Issue: #95/)
   const label = result.calls.find((call) => call.url.endsWith('/issues/1/labels'))
   assert.equal(label.method, 'POST')
-  assert.deepEqual(JSON.parse(label.body), { labels: ['só especificação'] })
+  assert.deepEqual(JSON.parse(label.body), { labels: ['Spec'] })
 })
 
 test('o topo da especificação de uma M explica como aprovar, pedir ajuste e recusar', async () => {
@@ -607,7 +607,7 @@ test('o topo da especificação de uma M explica como aprovar, pedir ajuste e re
   const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
   const payload = JSON.parse(result.created[0].body)
   assert.match(payload.body, /^> \*\*Só especificação/)
-  assert.match(payload.body, /especificação aprovada/)
+  assert.match(payload.body, /etiqueta "Spec Aprovada"/)
   assert.match(payload.body, /pedir ajuste/)
   assert.match(payload.body, /feche este pull request/)
   assert.doesNotMatch(payload.body, /segue com o time/)
@@ -683,7 +683,7 @@ test('rascunho recusado pelo GitHub na especificação falha com o motivo do ras
 
 const CONTINUATION_BRANCH = 'feat/95-algo'
 const BUILD_ENV = { STAGE: 'build', SPEC_BRANCH: CONTINUATION_BRANCH, SPEC_PULL: '1' }
-const APPROVED_LABELS = ['Size: M', 'especificação aprovada']
+const APPROVED_LABELS = ['Size: M', 'Spec Aprovada']
 
 function specPullRequest(overrides = {}) {
   return {
@@ -692,7 +692,7 @@ function specPullRequest(overrides = {}) {
     html_url: 'https://github.com/dono/repo/pull/1',
     draft: true,
     head: { ref: CONTINUATION_BRANCH, repo: { full_name: 'dono/repo' } },
-    labels: [{ name: 'só especificação' }],
+    labels: [{ name: 'Spec' }],
     ...overrides
   }
 }
@@ -767,7 +767,7 @@ test('a M aprovada envia o código à mesma branch e atualiza o mesmo pull reque
 test('a retomada recusa quando a issue perdeu a aprovação, sem enviar nada', async () => {
   const context = continuationPackage()
   const result = await publish(context, { labels: ['Size: M'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
-  assert.match(result.outcome.message, /especificação aprovada/)
+  assert.match(result.outcome.message, /etiqueta "Spec Aprovada"/)
   assert.deepEqual(remoteBranchesOf(context), [CONTINUATION_BRANCH, 'main'])
   assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
 })
@@ -849,7 +849,7 @@ test('falha ao tirar a etiqueta de especificação pede a retirada da aprovaçã
   assert.equal(result.outcome, null, result.outcome && result.outcome.message)
   assert.match(result.output, /delivered=yes/)
   assert.match(result.output, /release_approval=yes/)
-  assert.match(result.output, /notes=.*só especificação/)
+  assert.match(result.output, /notes=.*etiqueta "Spec"/)
   assert.equal(result.calls.filter((call) => call.method === 'DELETE' && call.url.includes('/issues/95/labels/')).length, 0)
 })
 
@@ -910,13 +910,13 @@ test('se o título e a descrição não atualizam, a etiqueta e o rascunho ficam
   assert.equal(result.calls.filter((call) => call.url.endsWith('/graphql')).length, 0)
   assert.match(result.output, /delivered=yes/)
   assert.match(result.output, /release_approval=yes/)
-  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação.*pronto/)
+  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*etiqueta "Spec".*pronto/)
 })
 
 test('a retomada recusa quando o tamanho foi trocado durante o trabalho, sem enviar nada', async () => {
   const context = continuationPackage()
   const before = remoteHead(context)
-  const result = await publish(context, { labels: ['Size: G', 'especificação aprovada'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  const result = await publish(context, { labels: ['Size: G', 'Spec Aprovada'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
   assert.match(result.outcome.message, /virou Size: G: a tarefa segue com o time/)
   assert.match(result.output, /resume_end=team/)
   assert.equal(remoteHead(context), before)
@@ -1525,7 +1525,7 @@ test('com a branch apagada, a retomada diz que não há o que retomar, sem manda
   repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`)
   const result = await resumeWith(context)
   assert.match(result.outcome.message, /não existe mais no GitHub: o pull request não foi atualizado/)
-  assert.doesNotMatch(result.outcome.message, /especificação aprovada/)
+  assert.doesNotMatch(result.outcome.message, /Spec Aprovada/)
   assert.equal(outputValue(result, 'spec_pull_state'), 'gone')
 })
 
