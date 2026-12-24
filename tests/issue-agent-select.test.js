@@ -461,3 +461,27 @@ test('a seleção pula a issue com falha comentada hoje e volta a ela se a falha
   assert.equal((await select(failed('2026-12-24T12:00:00Z'))).pr_issue, '')
   assert.equal((await select(failed('2026-12-23T12:00:00Z'))).pr_issue, 7)
 })
+
+const HISTORY_REASON = 'Não deu para ler o que já foi tentado hoje, por isso nada começou. Rode de novo mais tarde, ou peça a issue pelo número.'
+
+for (const [script, extraEnv] of [['select-issues.js', {}], ['queue-continuation.js', { AGENT_OUTCOME: 'success', PR_ISSUE: '7', STAGE: 'small', GITHUB_RUN_ID: '1' }]]) {
+  test(`sem conseguir ler as tentativas, ${script} termina com erro e põe no resumo um motivo sem endereço técnico`, () => {
+    const dir = h.tempDir('historico-')
+    const preload = path.join(dir, 'fetch.js')
+    const summary = path.join(dir, 'summary')
+    h.write(preload, `global.fetch = async (url) => {
+  if (url.includes('/actions/')) return { ok: false, status: 404, json: async () => ({}) }
+  const body = url.includes('/labels') ? ${JSON.stringify(REQUIRED_LABELS.map((name) => ({ name })))}
+    : url.includes('/graphql') ? { data: { repository: { issues: { nodes: [], pageInfo: { hasNextPage: false } } } } }
+    : []
+  return { ok: true, status: 200, json: async () => body }
+}
+`)
+    const env = { PATH: process.env.PATH, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'a/b', GITHUB_STEP_SUMMARY: summary, ...extraEnv }
+    const args = ['--require', preload, path.join(h.repoRoot, '.github', 'issue-agent', script)]
+    const run = spawnSync(process.execPath, script === 'select-issues.js' ? [...args, 'agent'] : args, { env, cwd: dir, encoding: 'utf8' })
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /respondeu 404/)
+    assert.equal(fs.readFileSync(summary, 'utf8'), `${HISTORY_REASON}\n`)
+  })
+}

@@ -186,6 +186,38 @@ test('pull request de especificação cuja issue já fechou continua contando no
   assert.equal(select([issue()], { pulls }).prIssue, '')
 })
 
+const WAITING_REASON = 'Há 3 pull requests esperando você: #2901, #2902, #2903.'
+
+test('com 3 esperando e a M aprovada já tentada hoje, o motivo diz também quando ela volta', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const pulls = [...waitingThree(), jerrySpecPull(approved.number)]
+  const expected = `${WAITING_REASON} A especificação aprovada da issue ${approved.number} já foi tentada hoje: ela volta amanhã, ou antes por pedido manual.`
+  assert.equal(select([approved], { pulls, tried: tried([approved.number, 'build']) }).reason, expected)
+  const failed = { ...approved, comments: [failureComment('2026-12-24T12:00:00Z')] }
+  assert.equal(select([failed], { pulls, dayStart: DAY_START }).reason, expected)
+})
+
+test('com 3 esperando e a M aprovada bloqueada, o motivo cita o bloqueio junto do pull request dela', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada', 'aguardando resposta', 'Bloqueio: apagar arquivo'] })
+  const own = jerrySpecPull(approved.number)
+  const result = select([approved], { pulls: [jerryPull(901), jerryPull(902), own] })
+  assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number} (a issue ${approved.number} tem etiqueta de bloqueio: aguardando resposta, Bloqueio: apagar arquivo).`)
+})
+
+test('fila só com issues bloqueadas diz que elas esperam o dono e quais são', () => {
+  const small = issue({ labels: ['Size: P', 'aguardando resposta'] })
+  const medium = issue({ labels: ['Size: M', 'Bloqueio: apagar arquivo'] })
+  const ignored = [
+    issue({ labels: ['Size: XG', 'aguardando resposta'] }),
+    issue({ labels: ['aguardando resposta'] }),
+    issue({ labels: ['Size: P', 'aguardando resposta'], assignees: ['x'] }),
+    issue({ labels: ['Size: G', 'especificação aprovada', 'aguardando resposta'] })
+  ]
+  const result = select([medium, small, ...ignored])
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, `Há issues esperando você, com etiqueta de bloqueio: #${small.number}, #${medium.number}.`)
+})
+
 const NOT_FROM_JERRY = [
   ['de pessoa, sem a frase', { body: 'Correção.' }],
   ['de cópia de terceiros', { fromRepo: false }],

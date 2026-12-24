@@ -33,6 +33,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_WAITING_PULLS = 3
 const TRIED_REASON = 'As issues que restam já foram tentadas hoje e voltam amanhã.'
 const EMPTY_QUEUE_REASON = 'Nenhuma issue PP, P, M ou G na fila.'
+const HISTORY_REASON = 'Não deu para ler o que já foi tentado hoje, por isso nada começou. Rode de novo mais tarde, ou peça a issue pelo número.'
 const MEDIUM_SIZE = 'Size: M'
 const LARGE_SIZE = 'Size: G'
 const EXTRA_LARGE_SIZE = 'Size: XG'
@@ -249,12 +250,33 @@ function isWaitingOwner(pull, issues) {
   return sizeOf(issue) === MEDIUM_SIZE && blocksOf(issue).length > 0
 }
 
+function blockedNote(pull, issues) {
+  if (!pull.labels.includes(SPEC_ONLY_LABEL)) return ''
+  const number = Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
+  const issue = issues.find((candidate) => candidate.number === number)
+  if (!issue || !isApproved(issue) || blocksOf(issue).length === 0) return ''
+  return ` (a issue ${number} tem etiqueta de bloqueio: ${blocksOf(issue).join(', ')})`
+}
+
 function waitingPulls(pulls, issues) {
   return pulls.filter((pull) => isJerryPull(pull) && isWaitingOwner(pull, issues))
 }
 
-function waitingReason(waiting) {
-  return `Há ${waiting.length} pull requests esperando você: ${waiting.map((pull) => `#${pull.number}`).join(', ')}.`
+function waitingReason(waiting, issues, postponed) {
+  const listed = waiting.map((pull) => `#${pull.number}${blockedNote(pull, issues)}`).join(', ')
+  const later = postponed.map((issue) => ` A especificação aprovada da issue ${issue.number} já foi tentada hoje: ela volta amanhã, ou antes por pedido manual.`)
+  return `Há ${waiting.length} pull requests esperando você: ${listed}.${later.join('')}`
+}
+
+function isBlockedCandidate(issue) {
+  const sized = isSmallSized(issue) || (isSpecSized(issue) && !(sizeOf(issue) === LARGE_SIZE && isApproved(issue)))
+  return isBaseEligible(issue) && sized && blocksOf(issue).length > 0
+}
+
+function emptyReason(issues) {
+  const blocked = issues.filter(isBlockedCandidate).sort(byOldest)
+  if (blocked.length === 0) return EMPTY_QUEUE_REASON
+  return `Há issues esperando você, com etiqueta de bloqueio: ${blocked.map((issue) => `#${issue.number}`).join(', ')}.`
 }
 
 function pairKey(number, stage) {
@@ -271,11 +293,11 @@ function automaticChoice({ issues, branches, pulls, specPulls, openNumbers, spec
   const [approved] = build.filter(untried).sort(byUntriedThenOldest)
   if (approved) return choiceFor(approved, specPulls)
   const waiting = waitingPulls(pulls, issues)
-  if (waiting.length >= MAX_WAITING_PULLS) return noChoice(waitingReason(waiting))
+  if (waiting.length >= MAX_WAITING_PULLS) return noChoice(waitingReason(waiting, issues, build))
   const queued = issues.filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls, specFiles))
   const [next] = queued.filter(untried).sort(byUntriedThenOldest)
   if (next) return choiceFor(next, specPulls)
-  return noChoice(build.length + queued.length > 0 ? TRIED_REASON : EMPTY_QUEUE_REASON)
+  return noChoice(build.length + queued.length > 0 ? TRIED_REASON : emptyReason(issues))
 }
 
 function selectAgent({ issues, branches, requested, tried = new Set(), dayStart = null, pulls = [], specFiles = [] }) {
@@ -459,6 +481,19 @@ function triedSince(jobs, dayStart) {
   })
 }
 
+async function readingAttempts(reading) {
+  try {
+    return await reading
+  } catch (error) {
+    throw Object.assign(error, { summary: HISTORY_REASON })
+  }
+}
+
+function reportFailure(error) {
+  console.error(error.message)
+  if (error.summary && process.env.GITHUB_STEP_SUMMARY) writeSummary(process.env.GITHUB_STEP_SUMMARY, error.summary)
+}
+
 async function fetchRunPairs(token, repository, runId) {
   return triedSince(await fetchRunJobs(token, repository, runId), new Date(0))
 }
@@ -487,7 +522,7 @@ async function runSelection({ mode, token, repository, requested = null, now = n
   }
   const branches = await fetchBranches(token, repository)
   const pulls = await fetchOpenPulls(token, repository)
-  const tried = isAutomaticRequest(requested) ? await fetchTriedToday(token, repository, now) : new Set()
+  const tried = isAutomaticRequest(requested) ? await readingAttempts(fetchTriedToday(token, repository, now)) : new Set()
   for (const pair of knownTried) tried.add(pair)
   const selection = selectAgent({ issues, branches, pulls, requested, tried, dayStart: brasiliaDayStart(now), specFiles })
   const outputs = {
@@ -523,7 +558,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(error.message)
+    reportFailure(error)
     process.exit(1)
   })
 }
@@ -546,6 +581,8 @@ module.exports = {
   assertRequiredLabels,
   fetchTriedToday,
   fetchRunPairs,
+  readingAttempts,
+  reportFailure,
   pairKey,
   writeOutputs,
   writeSummary,

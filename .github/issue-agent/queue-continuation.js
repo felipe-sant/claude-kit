@@ -1,5 +1,5 @@
 const { setTimeout: sleep } = require('node:timers/promises')
-const { runSelection, fetchRunPairs, pairKey, writeOutputs, writeSummary, readMergedSpecFiles } = require('./select-issues')
+const { runSelection, fetchRunPairs, readingAttempts, reportFailure, pairKey, writeOutputs, writeSummary, readMergedSpecFiles } = require('./select-issues')
 
 const LIMIT_REASON = 'A fila não segue agora: o limite de uso do Claude foi atingido.'
 const NO_REPORT_REASON = 'A fila não segue agora: o agente falhou sem deixar relatório.'
@@ -15,7 +15,7 @@ function stopReason({ agentOutcome, mergeFailure, reported, limitReached }) {
 
 async function wasRecorded({ token, repository, runId, pair, wait }) {
   for (let read = 1; ; read += 1) {
-    if ((await fetchRunPairs(token, repository, runId)).includes(pair)) return true
+    if ((await readingAttempts(fetchRunPairs(token, repository, runId))).includes(pair)) return true
     if (read === RECORD_READS) return false
     await wait(RECORD_WAIT_MS)
   }
@@ -53,7 +53,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(error.message)
+    reportFailure(error)
     process.exitCode = 1
   })
 }
