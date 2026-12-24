@@ -18,6 +18,8 @@ const NEW_CLASSIFICATION_MARK = '<!-- jerry-classificacao: nova -->'
 const RECOGNIZED_AUTHORS = ['claude[bot]', 'github-actions[bot]', 'jerry-the-helper[bot]']
 const FAILURE_MARK = '<!-- issue-agent-falha -->'
 const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
+const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
+const ANNOUNCE_JOB_PATTERN = /^Anúncio #([1-9][0-9]*) \((spec|build|small)\)$/
 const WORKFLOW_REFUSED_FILE = 'workflow-refused'
 const AGENT_COMMENT_FILE = 'agent-comment.json'
 const SPEC_PULL_SENTENCES = {
@@ -44,6 +46,8 @@ module.exports = {
   CLASSIFICATION_MARK,
   NEW_CLASSIFICATION_MARK,
   RECOGNIZED_AUTHORS,
+  PULL_REQUEST_LINE,
+  ANNOUNCE_JOB_PATTERN,
   FAILURE_MARK,
   RESOLVED_MARK,
   WORKFLOW_REFUSED_FILE,

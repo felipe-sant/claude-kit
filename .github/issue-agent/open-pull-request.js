@@ -4,14 +4,13 @@ const { spawnSync } = require('node:child_process')
 const { request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
-const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
+const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE, PULL_REQUEST_LINE } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
 const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
 const { neutralizeMentions, neutralizeText } = require('./decision-message')
 const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
-const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
 const DESCRIPTION_FILE = 'pull-request-body.md'
 const BRANCHES_FILE = 'branches.json'
 const BUNDLE_FILE = 'work.bundle'

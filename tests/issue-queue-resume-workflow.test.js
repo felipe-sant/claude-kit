@@ -7,8 +7,7 @@ const { jobBlock, topLevel } = require('./issue-workflow-helpers')
 const vocabulary = require('../.github/issue-agent/issue-vocabulary.js')
 
 const readQueueWorkflow = () => fs.readFileSync(path.join(h.repoRoot, '.github', 'workflows', 'issue-queue-resume.yml'), 'utf8')
-const openPullRequest = fs.readFileSync(path.join(h.repoRoot, '.github', 'issue-agent', 'open-pull-request.js'), 'utf8')
-const PULL_REQUEST_LINE = openPullRequest.match(/PULL_REQUEST_LINE = '([^']+)'/)[1]
+const { PULL_REQUEST_LINE } = vocabulary
 const PULL_REQUEST_JOB = 'pull-request-closed'
 const LABEL_JOB = 'label-changed'
 const JOBS = [PULL_REQUEST_JOB, LABEL_JOB]

@@ -11,7 +11,9 @@ const {
   NEW_CLASSIFICATION_MARK,
   RECOGNIZED_AUTHORS,
   FAILURE_MARK,
-  RESOLVED_MARK
+  RESOLVED_MARK,
+  PULL_REQUEST_LINE,
+  ANNOUNCE_JOB_PATTERN
 } = require('./issue-vocabulary')
 
 const MAX_CLASSIFY = 10
@@ -27,7 +29,10 @@ const ISSUE_NUMBER_PATTERN = /#(\d+)/g
 const AGENT_JOB_NAME = 'Agente'
 const AGENT_WORKFLOW_FILE = 'issue-claude-agent.yml'
 const BRASILIA_OFFSET_MS = 3 * 60 * 60 * 1000
-const DAY_USED_REASON = 'Já houve um trabalho hoje, no horário de Brasília: a próxima issue fica para o dia seguinte ou para um pedido manual.'
+const DAY_MS = 24 * 60 * 60 * 1000
+const MAX_WAITING_PULLS = 3
+const TRIED_REASON = 'As issues que restam já foram tentadas hoje e voltam amanhã.'
+const EMPTY_QUEUE_REASON = 'Nenhuma issue PP, P, M ou G na fila.'
 const MEDIUM_SIZE = 'Size: M'
 const LARGE_SIZE = 'Size: G'
 const EXTRA_LARGE_SIZE = 'Size: XG'
@@ -232,25 +237,53 @@ function isAutomaticRequest(requested) {
   return requested === null || requested.trim() === ''
 }
 
-function automaticChoice(issues, branches, specPulls, openNumbers, specFiles) {
-  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isBuildReady(issue, specPulls)).sort(byUntriedThenOldest)
-  if (build.length > 0) return choiceFor(build[0], specPulls)
-  const queued = issues
-    .filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls, specFiles))
-    .sort(byUntriedThenOldest)
-  if (queued.length === 0) return noChoice('Nenhuma issue PP, P, M ou G na fila.')
-  return choiceFor(queued[0], specPulls)
+function isJerryPull(pull) {
+  return pull.fromRepo && SPEC_BRANCH_PATTERN.test(pull.branch) && (pull.body || '').split('\n').some((line) => line.trim() === PULL_REQUEST_LINE)
 }
 
-function selectAgent({ issues, branches, requested, ranToday = false, pulls = [], specFiles = [] }) {
+function isWaitingOwner(pull, issues) {
+  if (!pull.labels.includes(SPEC_ONLY_LABEL)) return true
+  const number = Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
+  const issue = issues.find((candidate) => candidate.number === number)
+  if (!issue || !isApproved(issue)) return true
+  return sizeOf(issue) === MEDIUM_SIZE && blocksOf(issue).length > 0
+}
+
+function waitingPulls(pulls, issues) {
+  return pulls.filter((pull) => isJerryPull(pull) && isWaitingOwner(pull, issues))
+}
+
+function waitingReason(waiting) {
+  return `Há ${waiting.length} pull requests esperando você: ${waiting.map((pull) => `#${pull.number}`).join(', ')}.`
+}
+
+function pairKey(number, stage) {
+  return `${number}:${stage}`
+}
+
+function failedSince(issue, dayStart) {
+  return dayStart !== null && issue.comments.some((comment) => isUnresolvedFailure(comment) && new Date(comment.updatedAt) >= dayStart)
+}
+
+function automaticChoice({ issues, branches, pulls, specPulls, openNumbers, specFiles, tried, dayStart }) {
+  const untried = (issue) => !tried.has(pairKey(issue.number, choiceFor(issue, specPulls).stage)) && !failedSince(issue, dayStart)
+  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isBuildReady(issue, specPulls))
+  const [approved] = build.filter(untried).sort(byUntriedThenOldest)
+  if (approved) return choiceFor(approved, specPulls)
+  const waiting = waitingPulls(pulls, issues)
+  if (waiting.length >= MAX_WAITING_PULLS) return noChoice(waitingReason(waiting))
+  const queued = issues.filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls, specFiles))
+  const [next] = queued.filter(untried).sort(byUntriedThenOldest)
+  if (next) return choiceFor(next, specPulls)
+  return noChoice(build.length + queued.length > 0 ? TRIED_REASON : EMPTY_QUEUE_REASON)
+}
+
+function selectAgent({ issues, branches, requested, tried = new Set(), dayStart = null, pulls = [], specFiles = [] }) {
   const requestedText = requested === null ? '' : requested.trim()
   const openNumbers = new Set(issues.filter((issue) => !issue.isPullRequest).map((issue) => issue.number))
   const specPulls = specPullsOf(pulls)
 
-  if (isAutomaticRequest(requested)) {
-    if (ranToday) return noChoice(DAY_USED_REASON)
-    return automaticChoice(issues, branches, specPulls, openNumbers, specFiles)
-  }
+  if (isAutomaticRequest(requested)) return automaticChoice({ issues, branches, pulls, specPulls, openNumbers, specFiles, tried, dayStart })
 
   if (!REQUESTED_ISSUE_PATTERN.test(requestedText)) return noChoice('O número informado não é válido: use só dígitos, como 76.')
   const number = Number(requestedText)
@@ -310,7 +343,7 @@ const ISSUES_QUERY = `query($owner: String!, $name: String!, $cursor: String) {
         assignees(first: 1) { totalCount }
         labels(first: 50) { nodes { name } }
         closedByPullRequestsReferences(first: 1, includeClosedPrs: true) { totalCount }
-        comments(last: ${PAGE_SIZE}) { nodes { body author { login resourcePath } } }
+        comments(last: ${PAGE_SIZE}) { nodes { body updatedAt author { login resourcePath } } }
       }
     }
   }
@@ -331,7 +364,7 @@ function normalizeIssue(node) {
     labels: node.labels.nodes.map((label) => label.name),
     linkedPullRequests: node.closedByPullRequestsReferences.totalCount,
     body: node.body || '',
-    comments: node.comments.nodes.map((comment) => ({ author: normalizeAuthor(comment.author), body: comment.body }))
+    comments: node.comments.nodes.map((comment) => ({ author: normalizeAuthor(comment.author), body: comment.body, updatedAt: comment.updatedAt }))
   }
 }
 
@@ -361,6 +394,7 @@ function normalizePull(pull, repository) {
     number: pull.number,
     branch: pull.head.ref,
     labels: pull.labels.map((label) => label.name),
+    body: pull.body || '',
     fromRepo: pull.head.repo !== null && pull.head.repo.full_name === repository
   }
 }
@@ -398,30 +432,49 @@ async function fetchAgentRunsSince(token, repository, dayStart) {
 }
 
 async function fetchRunJobs(token, repository, runId) {
-  const payload = await request(token, `${API_URL}/repos/${repository}/actions/runs/${runId}/jobs?per_page=${PAGE_SIZE}`)
-  if (!payload || !Array.isArray(payload.jobs)) throw new Error(`A API do GitHub não devolveu os trabalhos da execução ${runId}.`)
-  return payload.jobs
-}
-
-function isStartedAgentJob(job) {
-  return job.name === AGENT_JOB_NAME && job.conclusion !== 'skipped'
-}
-
-async function hasAgentWorkToday(token, repository, currentRunId, now) {
-  const runs = await fetchAgentRunsSince(token, repository, brasiliaDayStart(now))
-  for (const run of runs) {
-    if (String(run.id) === String(currentRunId)) continue
-    const jobs = await fetchRunJobs(token, repository, run.id)
-    if (jobs.some(isStartedAgentJob)) return true
+  const jobs = []
+  for (let page = 1; ; page += 1) {
+    const payload = await request(token, `${API_URL}/repos/${repository}/actions/runs/${runId}/jobs?filter=all&per_page=${PAGE_SIZE}&page=${page}`)
+    if (!payload || !Array.isArray(payload.jobs)) throw new Error(`A API do GitHub não devolveu os trabalhos da execução ${runId}.`)
+    jobs.push(...payload.jobs)
+    if (payload.jobs.length < PAGE_SIZE) return jobs
   }
-  return false
+}
+
+function isStartedJob(job) {
+  return job.conclusion !== 'skipped'
+}
+
+function attemptEnd(announce, jobs) {
+  const agent = jobs.find((job) => job.name === AGENT_JOB_NAME && job.run_attempt === announce.run_attempt && isStartedJob(job))
+  return (agent || announce).completed_at
+}
+
+function triedSince(jobs, dayStart) {
+  return jobs.flatMap((job) => {
+    const match = job.name.match(ANNOUNCE_JOB_PATTERN)
+    if (!match || !isStartedJob(job)) return []
+    const end = attemptEnd(job, jobs)
+    return !end || new Date(end) >= dayStart ? [pairKey(match[1], match[2])] : []
+  })
+}
+
+async function fetchTriedToday(token, repository, now) {
+  const dayStart = brasiliaDayStart(now)
+  const runs = await fetchAgentRunsSince(token, repository, new Date(dayStart.getTime() - DAY_MS))
+  const tried = new Set()
+  for (const run of runs) {
+    const jobs = await fetchRunJobs(token, repository, run.id)
+    for (const pair of triedSince(jobs, dayStart)) tried.add(pair)
+  }
+  return tried
 }
 
 function readMergedSpecFiles() {
   return fs.existsSync(SPECS_FOLDER) ? fs.readdirSync(SPECS_FOLDER) : []
 }
 
-async function runSelection({ mode, token, repository, requested = null, runId, now = new Date(), specFiles = [] }) {
+async function runSelection({ mode, token, repository, requested = null, now = new Date(), specFiles = [] }) {
   await assertRequiredLabels(token, repository)
   const issues = await fetchIssues(token, repository)
   if (mode === 'size-set') {
@@ -430,8 +483,8 @@ async function runSelection({ mode, token, repository, requested = null, runId, 
   }
   const branches = await fetchBranches(token, repository)
   const pulls = await fetchOpenPulls(token, repository)
-  const ranToday = isAutomaticRequest(requested) && (await hasAgentWorkToday(token, repository, runId, now))
-  const selection = selectAgent({ issues, branches, pulls, requested, ranToday, specFiles })
+  const tried = isAutomaticRequest(requested) ? await fetchTriedToday(token, repository, now) : new Set()
+  const selection = selectAgent({ issues, branches, pulls, requested, tried, dayStart: brasiliaDayStart(now), specFiles })
   const outputs = {
     pr_issue: selection.prIssue,
     reason: selection.reason,
@@ -454,7 +507,6 @@ async function main() {
     token,
     repository,
     requested: process.env.REQUESTED_ISSUE ?? null,
-    runId: process.env.GITHUB_RUN_ID,
     now: new Date(),
     specFiles: readMergedSpecFiles()
   })
@@ -489,6 +541,6 @@ module.exports = {
   isBuildReady,
   runSelection,
   assertRequiredLabels,
-  hasAgentWorkToday,
+  fetchTriedToday,
   MAX_CLASSIFY
 }

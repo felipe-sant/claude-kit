@@ -60,7 +60,7 @@ test('a Issue Claude Agent não dispara por issue nem por chamada de outro workf
 
 test('a marca do comentário e a linha do pull request são iguais nos scripts e nas duas automações', () => {
   const mark = vocabulary.match(/CLASSIFICATION_MARK = '([^']+)'/)[1]
-  const line = openPullRequest.match(/PULL_REQUEST_LINE = '([^']+)'/)[1]
+  const line = vocabulary.match(/PULL_REQUEST_LINE = '([^']+)'/)[1]
   for (const [name, text] of both) {
     assert.ok(text.includes(`CLASSIFICATION_MARK: ${mark}`), name)
     assert.ok(text.includes(`PULL_REQUEST_LINE: ${line}`), name)
@@ -127,7 +127,7 @@ test('o script de abertura é chamado pela automação e existe', () => {
 })
 
 test('a linha fixa do pull request é a mesma no script de abertura e na automação', () => {
-  const line = openPullRequest.match(/PULL_REQUEST_LINE = '([^']+)'/)[1]
+  const line = vocabulary.match(/PULL_REQUEST_LINE = '([^']+)'/)[1]
   assert.ok(claudeAgent.includes(`PULL_REQUEST_LINE: ${line}`))
 })
 
