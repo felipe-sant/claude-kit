@@ -76,4 +76,4 @@ O relatório diz quantos achados foram descartados (no time, quem informa é a o
 
 Se um problema se repete em várias revisões, proponha uma regra ou uma checagem automática.
 
-Escreva os comentários como manda o `pull-request-standard` (`.claude/rules/pull-request-standard.md`). Não aprove com achado que bloqueia em aberto.
+Escreva os comentários como manda o `pull-request-standard` (`.claude/rules/pull-request-standard.md`). Não aprove com achado que bloqueia em aberto; o derrubado na verificação não está em aberto.
