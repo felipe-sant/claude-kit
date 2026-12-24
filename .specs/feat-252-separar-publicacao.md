@@ -217,7 +217,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração na publicação e no empacotador, unitário na automação. Falha primeiro: "nome com caractere fora do permitido é recusado sem ser repetido no motivo". Muda porque a regra mudou (RN-13): o teste da limpeza que fixa o comando exato de exclusão.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-workflow.test.js tests/issue-claude-agent-package-work.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (0d6205a). Falhou antes: "nome com caractere fora do permitido é recusado sem ser repetido no motivo". Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T7: Cobrir com teste o que já funciona
 
@@ -231,7 +231,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração. Como o comportamento já existe, a prova é por mutação: forçar o envio, retirar a credencial e engolir o erro da criação.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (64d405f). Prova por mutação: forçar o envio, retirar a credencial e engolir o erro da criação derrubam cada um o seu teste. Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T8: Reconhecer nota de mudança com acento no nome
 
@@ -245,7 +245,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração. Falha primeiro: "nota de mudança com acento no nome é reconhecida". Incluir um caso com renomeação e nota na mesma branch.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (594deb4). Falhou antes: "nota de mudança com acento no nome é reconhecida". Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T9: Reconhecer a desistência do agente
 
@@ -259,7 +259,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração na publicação e unitário na automação. Falha primeiro: "com comentário do agente e sem descrição, nada é enviado e a publicação termina bem". Cobrir também sem comentário, com troca de tamanho nos dois casos e com comentário mais descrição. Mudam porque a regra mudou (RN-12): os testes que fixam o registro depois da abertura e a ordem dos passos da publicação.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-workflow.test.js tests/issue-final-check-refs.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (5e2f5c1). Falhou antes: "com comentário do agente e sem descrição, nada é enviado e a publicação termina bem". Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T10: Dar mensagem simples quando o envio ou o pacote falha
 
@@ -273,7 +273,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração. Falha primeiro: "envio recusado grava uma frase simples, sem a resposta do git". Mudam porque a regra mudou (RN-14): os testes de envio recusado, de pacote ausente e de pacote de commits ilegível, se o texto que conferem mudar.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (bbeaa4c). Falhou antes: "envio recusado grava uma frase simples, sem a resposta do git". Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T11: Ignorar comando barrado que não é texto
 
@@ -287,7 +287,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário. Falha primeiro: "comando barrado que não é texto é ignorado e o acompanhamento é atualizado".
 - Gate: `node --test tests/issue-claude-agent-progress-comment.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
-- Status: pendente
+- Status: feita (b94abbe). Falhou antes: "comando barrado que não é texto é ignorado e o acompanhamento é atualizado". Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ### T12: Gravar a lista de branches por último no pacote
 
@@ -301,7 +301,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração. Falha primeiro: "se o pacote de commits falha, o relatório fica e a lista de branches não é gravada".
 - Gate: `node --test tests/issue-claude-agent-package-work.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
-- Status: pendente
+- Status: feita (18acfa7). Falhou antes: "se o pacote de commits falha, o relatório fica e a lista de branches não é gravada". Gate final da fase, em 18acfa7, relatado pelo dev: lint ok, `npm test` com 1062 testes sem falhas e `ai-sync --check` ok; o `actionlint` não rodou, por não estar instalado. Gate por tarefa não relatado. Sem typecheck no projeto.
 
 ## Dúvidas
 
