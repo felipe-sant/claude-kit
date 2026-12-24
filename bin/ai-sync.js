@@ -13,12 +13,14 @@ let force = false
 let teams = null
 let format = null
 let testFilter = null
+let webGuidance = null
+let chromeExtensions = null
 let typeRequest = null
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--web-guidance | --no-web-guidance] [--chrome-extensions | --no-chrome-extensions] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--no-web-guidance não ativa o plugin de guias de tela nos projetos web, retira o que o kit pôs e guarda a escolha; --web-guidance a desfaz e repõe o que falta.\n--chrome-extensions libera a skill de extensões do Chrome, retirando o bloqueio que o kit pôs, e guarda a escolha; --no-chrome-extensions a desfaz.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
@@ -27,6 +29,10 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--no-format') format = false
   else if (args[i] === '--test-filter') testFilter = true
   else if (args[i] === '--no-test-filter') testFilter = false
+  else if (args[i] === '--web-guidance') webGuidance = true
+  else if (args[i] === '--no-web-guidance') webGuidance = false
+  else if (args[i] === '--chrome-extensions') chromeExtensions = true
+  else if (args[i] === '--no-chrome-extensions') chromeExtensions = false
   else if (args[i] === '--force') force = true
   else if (args[i] === '--type') typeRequest = { value: args[i + 1]?.startsWith('-') ? undefined : args[++i] }
   else target = path.resolve(args[i])
@@ -317,7 +323,18 @@ function addsContent(name) {
 
 const FORMAT_STACK = 'format'
 const TEST_FILTER_STACK = 'test-filter'
+const WEB_STACK = 'web'
 const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
+
+const isWebItem = (group, name) => Boolean(catalog[group]?.[name]?.applies.includes(WEB_STACK))
+
+const hasWebItems = (chosen) => groups.some((group) => (chosen[group] || []).some((name) => isWebItem(group, name)))
+
+function withoutWebItems(base) {
+  const result = { ...base }
+  for (const group of groups) result[group] = (base[group] || []).filter((name) => !isWebItem(group, name))
+  return result
+}
 
 function autoConfig(stacks) {
   const result = {}
@@ -364,6 +381,8 @@ const formatWasOn = storedManifest.options?.format === true
 const formatOn = format === null ? formatWasOn : format
 const testFilterWasOn = storedManifest.options?.testFilter === true
 const testFilterOn = testFilter === null ? testFilterWasOn : testFilter
+const webGuidanceOn = webGuidance === null ? storedManifest.options?.webGuidance !== false : webGuidance
+const chromeExtensionsOn = chromeExtensions === null ? storedManifest.options?.chromeExtensions === true : chromeExtensions
 const optionStacks = [...(formatOn ? [FORMAT_STACK] : []), ...(testFilterOn ? [TEST_FILTER_STACK] : [])]
 
 const profileFile = profile ? path.join(root, 'profiles', `${profile}.json`) : null
@@ -387,6 +406,8 @@ if (profile) {
   detected = detectStacks()
   config = autoConfig([...detected, ...activeNames])
 }
+const projectHasScreens = hasWebItems(config)
+if (!webGuidanceOn) config = withoutWebItems(config)
 
 const crypto = require('crypto')
 
@@ -1222,7 +1243,7 @@ function sameManifestContent(current, content) {
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
-  const chosen = { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}), ...(repoType?.saved ? { type: repoType.name } : {}) }
+  const chosen = { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}), ...(webGuidanceOn ? {} : { webGuidance: false }), ...(chromeExtensionsOn ? { chromeExtensions: true } : {}), ...(repoType?.saved ? { type: repoType.name } : {}) }
   const options = Object.keys(chosen).length > 0 ? chosen : undefined
   const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
@@ -1408,6 +1429,7 @@ function printType() {
 }
 
 printType()
+if (!projectHasScreens && (webGuidance !== null || chromeExtensions !== null)) console.log('\nAs opções de guias de tela não têm efeito neste projeto, que não é web; a escolha vale se ele ganhar telas.')
 if (profile) {
   console.log(`\nPerfil "${profile}" aplicado em ${target} (sem detecção de stack)`)
 } else {
