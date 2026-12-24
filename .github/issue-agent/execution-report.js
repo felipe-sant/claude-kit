@@ -8,8 +8,17 @@ const OUTPUT_NAME = 'claude-execution-output.json'
 const DATA_NAME = 'report-data.json'
 const AGENT_TOOLS = ['Agent', 'Task']
 const REVIEWER_AGENT = 'reviewer'
-const BACKGROUND_STATUS = 'async_launched'
-const NO_REPORT_PATTERN = /^\s*(async agent launched|the subagent ended without delivering)/i
+const FINISHED_STATUS = 'completed'
+const HAND_BACK_FRAME = /^\[Subagent hand-back\][\s\S]*?The report follows:/m
+const INTERRUPTION_NOTICE = /agent terminated early due to an api error|stopped at its \d+-turn limit/i
+const FAILED_REPORT_PATTERNS = [
+  /^async agent launched/i,
+  /^the subagent ended without delivering/i,
+  /^agent terminated early due to an api error/i,
+  /^api error:/i,
+  /^\(subagent completed but returned no output\.\)/i,
+  /^[^\n]{0,120}?(?<!["'`])stopped at its \d+-turn limit/i
+]
 const LIMIT_PATTERN = /usage limit|limit reached|rate limit|limite de uso|hit your .*limit|\d+-hour limit|weekly limit/i
 const TOKEN_PATTERNS = [
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
@@ -53,10 +62,11 @@ function mainBlocks(messages, type) {
   return messages
     .filter((message) => message && message.type === type && !message.parent_tool_use_id && Array.isArray(message.message?.content))
     .flatMap((message) => message.message.content.map((block) => ({ block, message })))
+    .filter(({ block }) => block)
 }
 
 function isReviewCall(block) {
-  return block.type === 'tool_use' && AGENT_TOOLS.includes(block.name) && block.input?.subagent_type === REVIEWER_AGENT && block.input.run_in_background !== true
+  return block.type === 'tool_use' && AGENT_TOOLS.includes(block.name) && block.input?.subagent_type === REVIEWER_AGENT
 }
 
 function resultText(content) {
@@ -64,16 +74,24 @@ function resultText(content) {
   return Array.isArray(content) ? content.map((part) => part?.text || '').join('\n') : ''
 }
 
-function hasFinished({ block, message }) {
+function hasReport(text) {
+  const frame = HAND_BACK_FRAME.exec(text)
+  const notes = frame ? text.slice(0, frame.index) : ''
+  const report = (frame ? text.slice(frame.index + frame[0].length) : text).trim()
+  return report !== '' && !INTERRUPTION_NOTICE.test(notes) && !FAILED_REPORT_PATTERNS.some((pattern) => pattern.test(report))
+}
+
+function hasFinished({ block, message }, askedForBackground) {
   if (block.is_error === true) return false
-  if (message.tool_use_result?.status === BACKGROUND_STATUS) return false
-  return !NO_REPORT_PATTERN.test(resultText(block.content))
+  const status = message.tool_use_result?.status
+  if (status !== FINISHED_STATUS && (status !== undefined || askedForBackground)) return false
+  return hasReport(resultText(block.content))
 }
 
 function reviewerWasCalled(messages) {
   if (!Array.isArray(messages)) return false
-  const calls = new Set(mainBlocks(messages, 'assistant').filter(({ block }) => isReviewCall(block)).map(({ block }) => block.id))
-  return mainBlocks(messages, 'user').some((entry) => entry.block.type === 'tool_result' && calls.has(entry.block.tool_use_id) && hasFinished(entry))
+  const calls = new Map(mainBlocks(messages, 'assistant').filter(({ block }) => isReviewCall(block)).map(({ block }) => [block.id, block.input.run_in_background === true]))
+  return mainBlocks(messages, 'user').some((entry) => entry.block.type === 'tool_result' && calls.has(entry.block.tool_use_id) && hasFinished(entry, calls.get(entry.block.tool_use_id)))
 }
 
 function buildReportData(messages) {
