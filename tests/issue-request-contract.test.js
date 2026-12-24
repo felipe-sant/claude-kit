@@ -7,6 +7,7 @@ const contract = require(path.join(h.repoRoot, '.github', 'issue-agent', 'reques
 
 const MARKED = [
   ['no começo', '@jerry-the-helper atualiza'],
+  ['no fim da frase, com ponto', 'Atualiza, @jerry-the-helper.'],
   ['no meio da frase', 'Pode olhar, @jerry-the-helper?'],
   ['com outra caixa', '@Jerry-The-Helper atualiza'],
   ['sozinho', '  @jerry-the-helper  \n']

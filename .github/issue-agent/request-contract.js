@@ -1,4 +1,4 @@
-const MENTION_PATTERN = /(?<![\w-])@jerry-the-helper(?![\w.-])/i
+const MENTION_PATTERN = /(?<![\w-])@jerry-the-helper(?![\w-])/i
 const HIDDEN_PATTERN = /<!--[\s\S]*?(?:-->|$)/g
 const CODE_PATTERN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g
 const QUOTE_PATTERN = /^\s*>.*$/gm
