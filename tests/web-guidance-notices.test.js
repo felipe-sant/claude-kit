@@ -255,3 +255,13 @@ test('h.run não lê a configuração pessoal de quem roda os testes', () => {
     process.env.HOME = previous
   }
 })
+
+test('com a origem de outro lugar escrita no nome alternativo não há instrução de instalar', () => {
+  const settings = JSON.stringify({
+    additionalMarketplaces: { googlechrome: { source: { source: 'github', repo: 'alguem/outro' } } },
+    enabledPlugins: { [PLUGIN]: true }
+  })
+  const output = sync(core(), project({ [SETTINGS]: settings }))
+
+  assert.ok(!output.includes(INSTALL), output)
+})

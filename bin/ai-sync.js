@@ -327,6 +327,7 @@ const WEB_STACK = 'web'
 const WEB_SETTINGS = 'web-guidance'
 const WEB_PREFIX = 'webGuidance.'
 const MWG_CONFIG = '.mwgrc'
+const MARKETPLACE_KEYS = ['extraKnownMarketplaces', 'additionalMarketplaces']
 const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
 
 const isWebItem = (group, name) => Boolean(catalog[group]?.[name]?.applies.includes(WEB_STACK))
@@ -1240,6 +1241,30 @@ function createGroupSlot(settings, groupName, key, recommended, isEquivalent) {
   })
 }
 
+const marketplaceKey = (settings) => MARKETPLACE_KEYS.find((key) => settings[key] !== undefined) || MARKETPLACE_KEYS[0]
+
+function createMarketplaceSlot(settings, name, recommended) {
+  const idPath = `${MARKETPLACE_KEYS[0]}.${name}`
+  const valueAt = (key) => settings[key]?.[name]
+  const isKitAt = (key) => valueAt(key) !== undefined && appliedSettings.has(`${WEB_PREFIX}${idPath}.${hookId(valueAt(key))}`)
+  const writeKey = marketplaceKey(settings)
+  const readKey = () => (webGuidance === false || !(config.settings || []).includes(WEB_SETTINGS) ? MARKETPLACE_KEYS.find(isKitAt) || writeKey : writeKey)
+  return createSlot(`${readKey()}.${name}`, idPath, recommended, {
+    read: () => valueAt(readKey()),
+    write: (value) => {
+      settings[writeKey] = { ...settings[writeKey], [name]: value }
+    },
+    drop: () => MARKETPLACE_KEYS.filter(isKitAt).forEach((key) => dropFromGroup(settings, key, name)),
+    isEquivalent: (current) => sameMarketplaceOrigin(current, recommended)
+  })
+}
+
+const hasForeignMarketplace = (settings, name, recommended) =>
+  MARKETPLACE_KEYS.some((key) => {
+    const value = settings[key]?.[name]
+    return value !== undefined && !appliedSettings.has(`${WEB_PREFIX}${MARKETPLACE_KEYS[0]}.${name}.${hookId(value)}`) && !sameMarketplaceOrigin(value, recommended)
+  })
+
 function createDenySlot(settings, rule) {
   const owned = (item) => appliedSettings.has(`${WEB_PREFIX}permissions.deny.${hookId(item)}`)
   const position = () => {
@@ -1266,14 +1291,15 @@ function webGuidanceParts(settings, template) {
   const [marketName, marketplace] = Object.entries(template.extraKnownMarketplaces)[0]
   const [pluginKey, enabled] = Object.entries(template.enabledPlugins)[0]
   const valid = {
-    market: isUnsetOr(settings.extraKnownMarketplaces, isPlainObject),
+    market: isUnsetOr(settings[marketplaceKey(settings)], isPlainObject),
     plugin: isUnsetOr(settings.enabledPlugins, isPlainObject),
     deny: isUnsetOr(settings.permissions, (permissions) => isPlainObject(permissions) && isUnsetOr(permissions.deny, Array.isArray))
   }
   return {
     pluginKey,
     valid,
-    market: valid.market && createGroupSlot(settings, 'extraKnownMarketplaces', marketName, marketplace, (current) => sameMarketplaceOrigin(current, marketplace)),
+    market: valid.market && createMarketplaceSlot(settings, marketName, marketplace),
+    isForeignMarketplace: () => hasForeignMarketplace(settings, marketName, marketplace),
     plugin: valid.plugin && createGroupSlot(settings, 'enabledPlugins', pluginKey, enabled, (current) => current === enabled),
     deny: valid.deny && createDenySlot(settings, template.permissions.deny[0])
   }
@@ -1301,12 +1327,12 @@ function applyWebSlot(slot, { canAdd, restore }) {
 }
 
 function installWebGuidance(settings, template) {
-  const { pluginKey, valid, market, plugin, deny } = webGuidanceParts(settings, template)
-  for (const [part, name] of [['market', 'extraKnownMarketplaces'], ['plugin', 'enabledPlugins'], ['deny', 'permissions']]) {
+  const { pluginKey, valid, market, plugin, deny, isForeignMarketplace } = webGuidanceParts(settings, template)
+  for (const [part, name] of [['market', marketplaceKey(settings)], ['plugin', 'enabledPlugins'], ['deny', 'permissions']]) {
     if (!valid[part]) warnSettings(`"${name}" está em um formato inesperado; não mexi nele.`)
   }
 
-  const conflict = market && market.read() !== undefined && !market.isOwned() && !market.isEquivalent()
+  const conflict = Boolean(market) && isForeignMarketplace()
   if (conflict) warnSettings(`a origem "${originOf(pluginKey)}" já aponta para outro lugar; não declarei o plugin de guias de tela.`)
   const otherOrigin = citedPlugins(settings, pluginKey).some(([key]) => key !== pluginKey)
   const canDeclare = Boolean(market && plugin) && !conflict && !otherOrigin
@@ -1484,8 +1510,10 @@ function isKitPluginInstallable(pluginKey) {
   const projectSettings = parseJsonFile(settingsFile) || {}
   if (projectSettings.enabledPlugins?.[pluginKey] !== true) return false
   const [marketName, marketplace] = Object.entries(readJson(path.join(root, catalog.settings[WEB_SETTINGS].path)).extraKnownMarketplaces)[0]
-  const declared = projectSettings.extraKnownMarketplaces?.[marketName]
-  return declared === undefined || sameMarketplaceOrigin(declared, marketplace)
+  return MARKETPLACE_KEYS.every((key) => {
+    const declared = projectSettings[key]?.[marketName]
+    return declared === undefined || sameMarketplaceOrigin(declared, marketplace)
+  })
 }
 
 function printWebGuidanceNotice() {

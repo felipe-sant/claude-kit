@@ -442,3 +442,69 @@ test('a anotação do bloqueio não impede outro modelo do kit de entregar chave
 
   assert.deepEqual(settings(target), { extraKnownMarketplaces: { [MARKET]: { source: SOURCE } }, enabledPlugins: { [PLUGIN]: true }, permissions: { defaultMode: 'plan' } })
 })
+
+const ALIAS = 'additionalMarketplaces'
+const CANONICAL = 'extraKnownMarketplaces'
+const THEIRS = { b: { source: { source: 'git', url: 'u' } } }
+const OURS = { [MARKET]: { source: SOURCE } }
+
+test('com só o nome alternativo das origens o kit grava nele e não cria o outro', () => {
+  const source = core()
+  const target = project({ [ALIAS]: THEIRS, enabledPlugins: { 'a@b': true } })
+  sync(source, target)
+
+  assert.deepEqual(settings(target), { [ALIAS]: { ...THEIRS, ...OURS }, enabledPlugins: { 'a@b': true, [PLUGIN]: true }, permissions: { deny: [DENY] } })
+  assert.deepEqual(ours(target), ENTRIES)
+  assertStable(source, target)
+
+  sync(source, target, '--no-web-guidance')
+  assert.deepEqual(settings(target), { [ALIAS]: THEIRS, enabledPlugins: { 'a@b': true } })
+})
+
+test('com as duas grafias o kit grava só na que vale', () => {
+  const source = core()
+  const target = project({ [ALIAS]: THEIRS, [CANONICAL]: { c: THEIRS.b } })
+  sync(source, target)
+
+  assert.deepEqual(settings(target)[CANONICAL], { c: THEIRS.b, ...OURS })
+  assert.deepEqual(settings(target)[ALIAS], THEIRS)
+})
+
+for (const written of [ALIAS, CANONICAL]) {
+  test(`origem de mesmo nome em outro lugar escrita em ${written}, com as duas grafias, impede o plugin e avisa`, () => {
+    const source = core()
+    const other = { [MARKET]: { source: { source: 'github', repo: 'alguem/outro' } } }
+    const initial = { [ALIAS]: {}, [CANONICAL]: {}, [written]: other }
+    const target = project(initial)
+    const output = sync(source, target)
+
+    assert.deepEqual(settings(target), initial)
+    assert.match(output, /origem "googlechrome" .*outro lugar/)
+  })
+}
+
+test('quem troca uma grafia pela outra depois de instalado não perde nada, e desligar retira a entrada de onde estiver', () => {
+  const source = core()
+  const target = project()
+  sync(source, target)
+  edit(target, (value) => {
+    value[ALIAS] = { ...value[CANONICAL], ...THEIRS }
+    delete value[CANONICAL]
+  })
+  assertStable(source, target)
+
+  sync(source, target, '--no-web-guidance')
+  assert.deepEqual(settings(target), { [ALIAS]: THEIRS })
+})
+
+test('desligar retira a entrada do kit da grafia ignorada quando a pessoa cria a outra depois', () => {
+  const source = core()
+  const target = project({ [ALIAS]: THEIRS })
+  sync(source, target)
+  edit(target, (value) => {
+    value[CANONICAL] = { c: THEIRS.b }
+  })
+  sync(source, target, '--no-web-guidance')
+
+  assert.deepEqual(settings(target), { [ALIAS]: THEIRS, [CANONICAL]: { c: THEIRS.b } })
+})
