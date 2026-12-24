@@ -60,7 +60,7 @@ Retomada:
 - RN-12: Na M aprovada, o Jerry continua na mesma branch e no mesmo pull request. Fonte: issue #254.
 - RN-13: Ao terminar, o pull request perde o aviso e a etiqueta "só especificação" e passa a fechar a issue. Só sai de rascunho com revisão e validação confirmadas, sem mudança de risco e sem bloqueio em aberto; senão, continua rascunho com o aviso do motivo. Fonte: decisão do team-lead (D-02).
 - RN-14: Na G aprovada, o time continua na mesma branch e no mesmo pull request. O Jerry não a retoma. Fonte: issue #254.
-- RN-15: Se a retomada falha por motivo técnico ou a publicação é recusada, a automação retira "especificação aprovada" e explica como tentar de novo. Sem isso, a mesma M falharia todo dia e, por ter prioridade, pararia a fila. Fonte: proposta desta especificação (D-03).
+- RN-15: Se a retomada falha por motivo técnico ou a publicação é recusada, a automação retira "especificação aprovada" e explica como tentar de novo. Sem isso, a mesma M falharia todo dia e, por ter prioridade, pararia a fila. A exceção é a recusa de RN-32, em que a aprovação fica, porque a issue já está bloqueada. Fonte: proposta desta especificação (D-03).
 - RN-16: Mudança nos arquivos de automação que a trava da #253 não envia continua sem ser enviada, também na M. A especificação avisa isso ao dono antes da aprovação. Fonte: regra da #253; o aviso é proposta desta especificação.
 
 O que o Jerry pega:
@@ -83,7 +83,7 @@ Ajustes depois da revisão:
 - RN-29: Menção a pessoas na descrição não notifica ninguém, em nenhum pull request do Jerry, inclusive o de especificação. Fonte: regra da #253, estendida ao de especificação.
 - RN-30: Quando o Jerry para e deixa trabalho guardado, o comentário avisa o prazo de 7 dias. A frase que diz como ele retoma vale para PP, P, M e G, não para XG. Fonte: regra da #253, estendida às M e G.
 - RN-31: A correção pedida pelo qa volta ao revisor antes da publicação. Fonte: ajuste pedido depois da revisão.
-- RN-32: Na retomada, a recusa por mexer nas automações do GitHub também põe "Bloqueio: segurança ou automação" na issue. O comentário diz o motivo, que o time precisa fazer a mudança e que tirar o bloqueio não resolve. Fonte: decisão da orchestrator (D-07), no modelo da D-12 da #253, para o usuário conferir.
+- RN-32: Na retomada, a recusa por mexer nas automações do GitHub põe "Bloqueio: segurança ou automação" na issue, com o mesmo comentário usado fora da retomada: o motivo, que o time precisa fazer a mudança e que tirar o bloqueio não resolve. A aprovação continua na issue. Fonte: decisão da orchestrator (D-07), no modelo da D-12 da #253, para o usuário conferir.
 
 ### Issues antigas entre o merge e a reclassificação
 
@@ -124,7 +124,7 @@ Retomada:
 - CA-16: QUANDO a G é aprovada ENTÃO o sistema NÃO DEVE retomá-la e, no pedido manual, DEVE dizer que ela segue com o time. Cobre RN-14.
 - CA-17: QUANDO alguém altera a branch enquanto o Jerry trabalha ENTÃO o sistema NÃO DEVE sobrescrever a alteração, NÃO DEVE mudar o pull request e DEVE dizer o motivo. Cobre RN-12, RN-15.
 - CA-18: QUANDO a aprovação é retirada, o tamanho muda ou um bloqueio é posto durante o trabalho ENTÃO o sistema NÃO DEVE publicar. Cobre RN-10, RN-12.
-- CA-19: QUANDO a retomada falha por motivo técnico, atinge o limite de uso ou é recusada na publicação ENTÃO o sistema DEVE retirar "especificação aprovada" e explicar como tentar de novo. Bloqueio e tamanho corrigido não retiram a aprovação. Cobre RN-15.
+- CA-19: QUANDO a retomada falha por motivo técnico, atinge o limite de uso ou é recusada na publicação ENTÃO o sistema DEVE retirar "especificação aprovada" e explicar como tentar de novo. Bloqueio, inclusive o de CA-45, e tamanho corrigido não retiram a aprovação. Cobre RN-15.
 - CA-20: QUANDO a retomada para sem entregar ENTÃO o sistema DEVE manter a branch e o pull request de especificação como estavam. Cobre RN-12, RN-15.
 - CA-21: QUANDO o código é enviado ao pull request que já existia ENTÃO o sistema DEVE enviá-lo pelo aplicativo do Jerry, se ele tiver a permissão opcional, para as checagens rodarem. Sem ela, DEVE enviar pela automação do GitHub e pedir na issue que o dono escolha "Approve workflows to run" no pull request. Cobre RN-13.
 
@@ -156,7 +156,7 @@ Ajustes depois da revisão:
 - CA-42: QUANDO o Jerry para e deixou trabalho guardado ENTÃO o comentário DEVE avisar o prazo de 7 dias. Sem trabalho guardado, NÃO DEVE falar em recuperar. Cobre RN-30.
 - CA-43: QUANDO um bloqueio é explicado em PP, P, M ou G ENTÃO o comentário DEVE dizer quais etiquetas tirar para o Jerry retomar. Em XG, NÃO DEVE prometer a retomada. Cobre RN-27, RN-30.
 - CA-44: QUANDO o qa reprova algo e o Jerry corrige ENTÃO as instruções DEVEM mandar a correção de volta ao revisor antes de publicar. Cobre RN-31.
-- CA-45: QUANDO a retomada é recusada por mexer nas automações do GitHub ENTÃO o sistema DEVE pôr "Bloqueio: segurança ou automação" na issue, com o comentário de RN-32, além de retirar a aprovação. Cobre RN-15, RN-32.
+- CA-45: QUANDO a retomada é recusada por mexer nas automações do GitHub ENTÃO o sistema DEVE pôr "Bloqueio: segurança ou automação" na issue, com o comentário de RN-32, NÃO DEVE enviar nada e DEVE manter a aprovação. Cobre RN-15, RN-32.
 
 ## Critérios de sucesso
 
@@ -210,7 +210,7 @@ Contratos entre as partes:
 - **Marca do ponto publicado**: o corpo do pull request de especificação guarda, em marca oculta, o commit publicado. A retomada compara a especificação desse commit com a da branch aprovada.
 - **Nome da branch**: `specBranchProblem` é a única conferência na retomada, usada antes do Claude e na publicação, com a mesma regra da fase `spec`.
 - **Cópia da automação**: leva também o script de `scripts/` de que a automação depende.
-- **Recusa por automação em `build`**: retira a aprovação e põe "Bloqueio: segurança ou automação", com o comentário da D-12 da #253 (D-07). Implementação em confirmação pelo dev.
+- **Recusa por automação em `build`**: põe "Bloqueio: segurança ou automação", com o comentário da D-12 da #253, e mantém a aprovação (D-07).
 
 ## Plano de execução
 
@@ -219,7 +219,7 @@ Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase tod
 - Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5
 - Fase 2 (sequencial, ajustes depois da revisão): T6
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
-- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Para a Fase 2, o resultado do gate não foi relatado.
+- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em d85a50f: 1499 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok.
 
 A automação só fica coerente com as seis tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
 
@@ -341,14 +341,14 @@ A automação só fica coerente com as seis tarefas juntas e só vale a partir d
   - Item 12, pergunta com linha em branco reconhecida como repetida: 929c221.
   - Item 13, testes do registro dos bloqueios liberados e do aviso dos 7 dias a partir do pacote: 5b4bf87.
   - Regras da #253 nas M, G e retomada: merge 459c2ea, menção neutralizada no pull request de especificação em 586a82b e testes em 5b4bf87.
-  - D-07, bloqueio na issue quando a retomada mexe nas automações: implementação em confirmação pelo dev.
+  - D-07, bloqueio na issue quando a retomada mexe nas automações: d85a50f.
   - Correção achada na junção: a cópia da automação não levava um script de que ela passou a depender, e o empacotamento falharia em toda execução: 3bca951.
 - Atende: RN-06, RN-13, RN-21 a RN-32, CA-13, CA-21, CA-29 a CA-45
 - Pronto quando: cada entrega tem teste e o gate passa.
 - Teste: unitário e integração, com repositório local e API simulada.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: em-andamento. Entregas com commit acima feitas; falta o dev confirmar a D-07 e relatar a evidência final da tarefa.
+- Status: feita (commits acima). Gate relatado pelo dev em d85a50f: 1499 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Sem typecheck no projeto.
 
 ## Passos do dono
 
@@ -376,4 +376,4 @@ Só falta o usuário escolher a permissão opcional de D-05, que não impede o c
 - D-04: Aceita. O pedido manual pode pegar M ou G antiga, começando pela especificação.
 - D-05: Mudou. Não há disparo manual das checagens: a retomada é enviada pelo aplicativo, se ele tiver a permissão opcional, ou pela automação do GitHub, com um clique do dono para aprovar as checagens (CA-21). Dar ou não a permissão é decisão do usuário, ainda em aberto; o recomendado é começar sem ela.
 - D-06: Aceita. Sem a confirmação do qa na M, o pull request sai marcado como "sem validação".
-- D-07: Respondida pela orchestrator, para o usuário conferir. Sim: na retomada, a recusa por mexer nas automações do GitHub também põe "Bloqueio: segurança ou automação" na issue, com o comentário da D-12 da #253 (RN-32).
+- D-07: Respondida pela orchestrator, para o usuário conferir. Sim: na retomada, a recusa por mexer nas automações do GitHub também põe "Bloqueio: segurança ou automação" na issue, com o comentário da D-12 da #253 (RN-32). A aprovação continua na issue. Feito em d85a50f.
