@@ -351,3 +351,9 @@ test('comando barrado que não é texto é ignorado e o acompanhamento é atuali
   assert.match(buildEndMessage({ ...base, ...readReportData(dir) }), /terminou sem fazer nada/)
   h.cleanup()
 })
+
+test('o aviso diz que a revisão automática não foi confirmada', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false })
+  assert.match(message, /A revisão automática não foi confirmada/)
+  assert.doesNotMatch(message, /revisor foi chamado/)
+})

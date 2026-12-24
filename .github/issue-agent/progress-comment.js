@@ -32,7 +32,7 @@ function buildStartMessage(runUrl) {
 
 function describeOutcome(state) {
   if (state.pullRequestUrl) {
-    const warning = state.reviewed === false ? ' Ele está sem revisão: não foi confirmado que o revisor foi chamado.' : ''
+    const warning = state.reviewed === false ? ' Ele está sem revisão. A revisão automática não foi confirmada.' : ''
     return `O agente de issues abriu o pull request: ${state.pullRequestUrl}${warning}`
   }
   if (state.agentOutcome !== 'success') {

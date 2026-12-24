@@ -421,7 +421,7 @@ test('sem o token do dono, ou com ele vazio, a criação usa o token padrão', a
   }
 })
 
-const WARNING = '> **Sem revisão:** a automação não confirmou que o revisor foi chamado nesta execução. Revise com mais atenção.'
+const WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
 
 async function publishedPayload(report) {
   const result = await publish(buildPackage({ report }))
