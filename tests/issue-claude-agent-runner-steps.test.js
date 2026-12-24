@@ -1,0 +1,50 @@
+const { test, after } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const h = require('./helpers')
+const { readWorkflow, jobBlock } = require('./issue-workflow-helpers')
+
+after(h.cleanup)
+
+const agentJob = jobBlock(readWorkflow('issue-claude-agent.yml'), 'agent')
+
+function stepBlock(name) {
+  const lines = agentJob.split('\n')
+  const start = lines.findIndex((line) => line.trim() === `- name: ${name}`)
+  const end = lines.findIndex((line, index) => index > start && /^ {6}- /.test(line))
+  return lines.slice(start, end)
+}
+
+function scriptOf(name) {
+  const block = stepBlock(name)
+  const run = block.findIndex((line) => line.trim() === 'run: |')
+  return block.slice(run + 1).map((line) => line.slice(10)).join('\n')
+}
+
+function automationDirOf(name, runnerTemp) {
+  const declared = stepBlock(name).join('\n').match(/AUTOMATION_DIR: \$\{\{ runner\.temp \}\}(\S+)/)[1]
+  return `${runnerTemp}${declared}`
+}
+
+function runStep(name, cwd, env) {
+  return spawnSync('bash', ['-eo', 'pipefail', '-c', scriptOf(name)], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' })
+}
+
+function copiedAutomation() {
+  const runnerTemp = h.tempDir('runner')
+  const result = runStep('Cópia da automação', h.repoRoot, { AUTOMATION_DIR: automationDirOf('Cópia da automação', runnerTemp) })
+  assert.equal(result.status, 0, result.stderr)
+  return runnerTemp
+}
+
+test('os passos que rodam a partir da cópia da automação conseguem carregar os scripts', () => {
+  const runnerTemp = copiedAutomation()
+  for (const [step, script] of [['Relatório da execução', 'execution-report.js'], ['Pacote do trabalho', 'package-work.js']]) {
+    const file = path.join(automationDirOf(step, runnerTemp), script)
+    assert.ok(fs.existsSync(file), file)
+    const loaded = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(file)})`], { cwd: runnerTemp, encoding: 'utf8' })
+    assert.equal(loaded.status, 0, loaded.stderr)
+  }
+})

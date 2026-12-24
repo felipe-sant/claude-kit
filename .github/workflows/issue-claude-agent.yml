@@ -145,10 +145,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Cópia da automação
         env:
-          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
         run: |
-          mkdir -p "$AUTOMATION_DIR"
+          mkdir -p "$AUTOMATION_DIR" "$AUTOMATION_DIR/../../scripts"
           cp -R .github/issue-agent/. "$AUTOMATION_DIR"
+          cp scripts/changeset-note.js "$AUTOMATION_DIR/../../scripts"
       - name: Contexto filtrado da issue
         run: node .github/issue-agent/issue-context.js "$CONTEXT_DIR" "$PR_ISSUE"
         env:
@@ -216,7 +217,7 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
           REPORT_DIR: ${{ runner.temp }}/execution-report
-          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTION_TOKEN: ${{ steps.claude.outputs.github_token }}
@@ -236,7 +237,7 @@ jobs:
           CHECK_DIR: ${{ runner.temp }}/issue-check
           REPORT_DIR: ${{ runner.temp }}/execution-report
           PACKAGE_DIR: ${{ runner.temp }}/issue-package
-          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
         run: node "$AUTOMATION_DIR/package-work.js" "$PACKAGE_DIR" "$PR_ISSUE" "$CONTEXT_DIR" "$REPORT_DIR"
       - name: Envio do pacote
         if: always() && steps.claude.outcome != 'skipped'
