@@ -87,6 +87,21 @@ test('sem a foto das branches de antes o script falha', () => {
   assert.match(result.stdout, /Falta a foto das branches/)
 })
 
+test('o resultado de parada do agente vai no pacote, junto da branch e da descrição', () => {
+  const context = scenario({ branches: [{ name: 'fix/95-algo' }], body: 'descrição\n' })
+  h.write(path.join(context.contextDir, 'agent-result.json'), '{"kind":"stopped"}\n')
+  assert.equal(context.run().status, 0)
+  assert.equal(context.read('agent-result.json'), '{"kind":"stopped"}\n')
+  assert.equal(context.read('pull-request-body.md'), 'descrição\n')
+})
+
+test('resultado de parada que é atalho para outro arquivo não entra no pacote', () => {
+  const context = scenario({ branches: [{ name: 'fix/95-algo' }] })
+  fs.symlinkSync(path.join(context.workspace, 'README.md'), path.join(context.contextDir, 'agent-result.json'))
+  assert.equal(context.run().status, 0)
+  assert.equal(context.has('agent-result.json'), false)
+})
+
 test('se o pacote de commits falha, o relatório fica e a lista de branches não é gravada', () => {
   const context = scenario({ branches: [{ name: 'fix/95-algo' }], body: 'descrição\n', report: '{"denied":["x"]}' })
   fs.mkdirSync(path.join(context.outDir, 'work.bundle'), { recursive: true })

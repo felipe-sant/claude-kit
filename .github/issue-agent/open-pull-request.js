@@ -3,7 +3,12 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
-const { AGENT_COMMENTED_FILE } = require('./progress-comment')
+const { AGENT_RESULT_FILE } = require('./publish-agent-result')
+const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
+const { riskReasons, noteTypeOf } = require('./risk-check')
+const { neutralizeMentions } = require('./decision-message')
+const { WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
+const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -21,9 +26,22 @@ const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
 const UNREVIEWED_WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
 const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
 const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
+const RISK_SUFFIX = ' (mudança de risco)'
+const RISK_WARNING_PREFIX = '> **Mudança de risco:** '
+const RISK_WARNING_SUFFIX = '. Revise antes de marcar como pronto.'
+const RISK_SEPARATOR = '; '
+const WORKFLOW_FOLDER = '.github/workflows/'
+const ARTIFACT_NAME = 'pacote-do-agente'
+const ARTIFACT_DAYS = 7
+const UNPROCESSABLE_STATUS = 422
+const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
+const CATALOG_FILE = path.join(__dirname, '..', '..', 'catalog.json')
+const SIZE_PREFIX = 'Size:'
+const GENERATED_SOURCE_FOLDER = 'rules/'
+const COPIED_STATUSES = ['added', 'modified']
+const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
-const SIZE_SMALL = 'Size: P'
 const SECTIONS = ['O que muda', 'Como foi verificado', 'Observações']
 const CLOSING_PATTERN = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*(?:https?:\/\/\S+\/issues\/\d+|(?:[\w.-]+\/[\w.-]+)?#\d+)/i
 const COMMIT_TYPES = {
@@ -79,7 +97,10 @@ function buildTitle(branch, issueNumber, issueTitle) {
 }
 
 function checkSize(labels) {
-  return labels.includes(SIZE_SMALL) ? '' : `A issue deixou de ser ${SIZE_SMALL}: o pull request não foi aberto.`
+  if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi aberto.'
+  const sizes = labels.filter((label) => label.startsWith(SIZE_PREFIX))
+  if (sizes.length !== 1) return 'A issue precisa ter exatamente uma etiqueta de tamanho: o pull request não foi aberto.'
+  return SMALL_SIZE_LABELS.includes(sizes[0]) ? '' : `A issue deixou de ser ${SMALL_SIZE_LABELS.join(' ou ')}: o pull request não foi aberto.`
 }
 
 function hasChangesetNote(files) {
@@ -125,6 +146,7 @@ async function createPullRequest(token, url, payload) {
   }
   if (response.ok) return response.json()
   const apiMessage = await readApiMessage(response)
+  if (response.status === UNPROCESSABLE_STATUS && payload.draft) throw new Refusal(`${DRAFT_REFUSAL}${apiMessage ? ` Mensagem da API: ${apiMessage}` : ''}`)
   const detail = apiMessage ? ` Mensagem da API: ${apiMessage}` : ''
   const hint = response.status === FORBIDDEN_STATUS ? ` ${PERMISSION_HINT}` : ''
   throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.${detail}${hint}`)
@@ -169,12 +191,6 @@ function choosePackageBranch(listed, existingBranches, issueNumber) {
   return branch
 }
 
-function agentGaveUp(packageDir) {
-  const commented = path.join(process.env.CHECK_DIR || '', AGENT_COMMENTED_FILE)
-  if (!process.env.CHECK_DIR || !fs.existsSync(commented)) return false
-  return fs.readFileSync(commented, 'utf8').trim() === 'yes' && !fs.existsSync(path.join(packageDir, DESCRIPTION_FILE))
-}
-
 function readDescription(packageDir) {
   const file = path.join(packageDir, DESCRIPTION_FILE)
   if (!fs.existsSync(file)) throw new Refusal('O agente não gravou o arquivo da descrição do pull request.')
@@ -210,17 +226,86 @@ function importBranch(packageDir, branch) {
   return imported
 }
 
-function branchFiles(base, imported) {
-  const fields = git('diff', '--name-status', '-M', '-z', `origin/${base}...${imported}`).split('\0').filter(Boolean)
+function parseNameStatus(output) {
+  const fields = output.split('\0')
   const files = []
-  let position = 0
-  while (position < fields.length) {
-    const status = fields[position][0]
-    const names = status === 'R' || status === 'C' ? 2 : 1
-    files.push({ status: DIFF_STATUSES[status] || 'modified', filename: fields[position + names] })
-    position += names + 1
+  let index = 0
+  while (index < fields.length && fields[index] !== '') {
+    const status = fields[index][0]
+    if (status === 'R') {
+      files.push({ status: DIFF_STATUSES.R, previousFilename: fields[index + 1], filename: fields[index + 2] })
+      index += 3
+    } else {
+      files.push({ status: DIFF_STATUSES[status] || 'modified', filename: fields[index + 1] })
+      index += 2
+    }
   }
   return files
+}
+
+function branchFiles(base, imported) {
+  const result = runGit(['diff', '--name-status', '-z', '-M', `origin/${base}...${imported}`])
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
+  return parseNameStatus(result.stdout)
+}
+
+function touchesWorkflows(files) {
+  return files.some((file) => [file.filename, file.previousFilename].some((name) => name && name.startsWith(WORKFLOW_FOLDER)))
+}
+
+function checkWorkflowFiles(files, runUrl) {
+  if (!touchesWorkflows(files)) return ''
+  return `A mudança mexe nas automações do GitHub, que a automação não consegue enviar. O trabalho está guardado no artefato ${ARTIFACT_NAME} da execução ${runUrl}, por ${ARTIFACT_DAYS} dias.`
+}
+
+function readFileAt(ref, file) {
+  const result = runGit(['show', `${ref}:${file}`])
+  return result.status === 0 ? result.stdout : null
+}
+
+function noteContents(files, imported) {
+  const notes = files.filter((file) => file.status !== 'removed' && NOTE_FILE_PATTERN.test(file.filename))
+  return notes.map((file) => readFileAt(imported, file.filename) || '')
+}
+
+function generatedSources() {
+  const items = Object.values(JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8')).github || {})
+  return new Map(items.filter((item) => item.path.startsWith(GENERATED_SOURCE_FOLDER)).map((item) => [item.target, item.path]))
+}
+
+function isFaithfulCopy(imported, target, source) {
+  const content = readFileAt(imported, target)
+  return content !== null && content === readFileAt(imported, source)
+}
+
+function faithfulCopies(files, imported) {
+  const sources = generatedSources()
+  const changed = files.filter((file) => COPIED_STATUSES.includes(file.status) && sources.has(file.filename))
+  return new Set(changed.filter((file) => isFaithfulCopy(imported, file.filename, sources.get(file.filename))).map((file) => file.filename))
+}
+
+function branchRisks(files, imported) {
+  const notes = noteContents(files, imported)
+  const noteType = notes.map(noteTypeOf).includes('major') ? 'major' : ''
+  const invalidNote = notes.some((content) => !isValidChangesetNote(content))
+  return riskReasons(files, noteType, { invalidNote, generatedCopies: faithfulCopies(files, imported) })
+}
+
+function riskWarning(reasons) {
+  return `${RISK_WARNING_PREFIX}${reasons.join(RISK_SEPARATOR)}${RISK_WARNING_SUFFIX}`
+}
+
+function buildPullRequestBody(description, issueNumber, warnings, risks) {
+  const riskWarnings = risks.length > 0 ? [riskWarning(risks)] : []
+  return [...riskWarnings, ...warnings, buildBody(neutralizeMentions(description), issueNumber)].join('\n\n')
+}
+
+function buildPullRequestTitle(title, reviewed, risks) {
+  return `${title}${reviewed ? '' : UNREVIEWED_TITLE_SUFFIX}${risks.length > 0 ? RISK_SUFFIX : ''}`
+}
+
+function runUrlOf(repository) {
+  return `${process.env.GITHUB_SERVER_URL || SERVER_URL}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`
 }
 
 function pushEnvironment(token) {
@@ -252,14 +337,14 @@ async function main() {
   if (!repository) throw new Refusal('Falta a variável GITHUB_REPOSITORY.')
   if (!packageDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do pacote e o número da issue.')
   const issueNumber = Number(issueArgument)
+  if (fs.existsSync(path.join(packageDir, AGENT_RESULT_FILE))) {
+    console.log('O agente gravou um resultado de parada: nada a abrir.')
+    return
+  }
 
   const listed = readPackageBranches(packageDir)
   if (listed.length === 0) {
     console.log(`Nenhuma branch nova da issue ${issueNumber}: nada a abrir.`)
-    return
-  }
-  if (agentGaveUp(packageDir)) {
-    console.log(`O agente explicou na issue ${issueNumber} por que parou e não gravou a descrição: nada a publicar.`)
     return
   }
   const branch = choosePackageBranch(listed, readExistingBranches(issueNumber), issueNumber)
@@ -274,8 +359,15 @@ async function main() {
   const imported = importBranch(packageDir, branch)
   if (Number(git('rev-list', '--count', `origin/${base}..${imported}`)) < 1) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
 
-  const changesetProblem = checkChangesetNote(branchFiles(base, imported), branch)
+  const changedFiles = branchFiles(base, imported)
+  const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
+  const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
+  if (workflowProblem) {
+    fs.writeFileSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE), 'yes\n')
+    throw new Refusal(workflowProblem)
+  }
+  const risks = branchRisks(changedFiles, imported)
 
   pushBranch(token, imported, branch)
 
@@ -284,18 +376,19 @@ async function main() {
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url })
+    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, pull_request_draft: openPulls[0].draft === true, risk_reasons: risks.join(RISK_SEPARATOR) })
     return
   }
 
   const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, {
-    title: `${buildTitle(branch, issueNumber, issue.title)}${reviewed ? '' : UNREVIEWED_TITLE_SUFFIX}`,
+    title: buildPullRequestTitle(buildTitle(branch, issueNumber, issue.title), reviewed, risks),
     head: branch,
     base,
-    body: [...buildWarnings(packageDir, reviewed), buildBody(description, issueNumber)].join('\n\n')
+    body: buildPullRequestBody(description, issueNumber, buildWarnings(packageDir, reviewed), risks),
+    ...(risks.length > 0 ? { draft: true } : {})
   })
   console.log(`Pull request aberto: ${created.html_url}`)
-  recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url })
+  recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
 }
 
 if (require.main === module) {

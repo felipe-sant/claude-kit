@@ -29,7 +29,8 @@ test('o topo não dá nenhuma permissão', () => {
 
 test('as permissões de cada trabalho são exatas e nenhuma escreve conteúdo', () => {
   assert.match(job('select'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n/)
-  assert.match(job('classify'), /permissions:\n\s+contents: read\n\s+issues: write\n\s+pull-requests: read\n\s+id-token: write\n/)
+  assert.match(job('classify'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+id-token: write\n/)
+  assert.match(job('publish'), /permissions:\n\s+contents: read\n\s+issues: write\n/)
   assert.match(job('chain'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+actions: write\n/)
   assert.doesNotMatch(text, /contents: write/)
 })
@@ -51,8 +52,8 @@ test('a classificação só roda com issues para classificar', () => {
 
 test('a ferramenta liberada é exatamente a do contrato', () => {
   const allowed = allowedOf(job('classify'))
-  assert.ok(allowed.includes('--allowedTools "Read,Glob,Grep,Bash(gh issue comment:*),Bash(gh issue edit * --add-label *)"'))
-  for (const forbidden of ['git', 'npm', 'node', 'Agent', 'Skill', 'Edit', 'Write', 'gh pr', '--remove-label']) {
+  assert.ok(allowed.includes('--allowedTools "Read,Glob,Grep,Write"'))
+  for (const forbidden of ['git', 'npm', 'node', 'Agent', 'Skill', 'Edit', 'Bash', 'gh pr', 'gh issue', '--remove-label']) {
     assert.ok(!allowed.includes(forbidden), `não deveria liberar: ${forbidden}`)
   }
 })
@@ -77,7 +78,7 @@ test('a ação do Claude é fixada por SHA, sem github_token e mostrando o relat
 })
 
 test('o checkout não guarda credenciais', () => {
-  for (const name of ['select', 'classify', 'chain']) {
+  for (const name of ['select', 'classify', 'publish', 'chain']) {
     assert.match(job(name), /uses: actions\/checkout@v7\n\s+with:\n(?:\s+.*\n)*?\s+persist-credentials: false/)
   }
 })
@@ -103,18 +104,28 @@ test('o prompt traz classify, a pasta e o link da execução e não usa o agente
   assert.doesNotMatch(block, /agent-prompt\.md|pr_issue|npm ci/)
 })
 
-test('a conferência final roda sempre e confere principal, branches, pull requests e etiquetas', () => {
+test('a conferência final da classificação roda sempre e confere principal, branches e pull requests', () => {
   const block = job('classify')
   const step = block.slice(block.indexOf('name: Conferência final'))
   assert.match(step, /if: always\(\)/)
   assert.match(step, /::error::/)
-  for (const part of ['main', 'branches', 'pulls', 'labels-']) assert.ok(step.includes(part), `faltou conferir: ${part}`)
+  for (const part of ['main', 'branches', 'pulls']) assert.ok(step.includes(part), `faltou conferir: ${part}`)
+  assert.doesNotMatch(step, /labels-|comments/)
+})
+
+test('a publicação confere etiquetas e comentários contra uma foto tirada antes de publicar', () => {
+  const block = job('publish')
+  const step = block.slice(block.indexOf('name: Conferência final'))
+  assert.match(step, /if: always\(\)/)
+  assert.match(step, /::error::/)
+  for (const part of ['labels-', 'comments-', 'sizes-', 'published']) assert.ok(step.includes(part), `faltou conferir: ${part}`)
+  assert.ok(block.indexOf('name: Foto de antes') < block.indexOf('publish-classification.js'))
 })
 
 test('o encadeamento roda mesmo sem classificação, mas não depois de cancelamento', () => {
   const block = job('chain')
-  assert.match(block, /needs: \[select, classify\]/)
-  assert.match(block, /if: \$\{\{ !cancelled\(\) && needs\.select\.result == 'success' && \(needs\.classify\.result == 'success' \|\| needs\.classify\.result == 'skipped'\) \}\}/)
+  assert.match(block, /needs: \[select, classify, publish\]/)
+  assert.match(block, /if: \$\{\{ !cancelled\(\) && needs\.select\.result == 'success' && \(needs\.classify\.result == 'success' \|\| needs\.classify\.result == 'skipped'\) && \(needs\.publish\.result == 'success' \|\| needs\.publish\.result == 'skipped'\) \}\}/)
 })
 
 test('o encadeamento reconsulta o GitHub e só dispara com pr_issue, sem número', () => {
@@ -123,7 +134,7 @@ test('o encadeamento reconsulta o GitHub e só dispara com pr_issue, sem número
   assert.match(block, /if: steps\.agent\.outputs\.pr_issue != ''/)
   assert.match(block, /gh workflow run issue-claude-agent\.yml --repo "\$GITHUB_REPOSITORY" --ref main\n/)
   assert.doesNotMatch(block, /REQUESTED_ISSUE|-f issue|--field/)
-  assert.doesNotMatch(text, /workflow_run|upload-artifact|actions\/cache|workflow_call/)
+  assert.doesNotMatch(text, /workflow_run|actions\/cache|workflow_call/)
 })
 
 test('o arquivo não tem comentários nem interpolação de texto livre', () => {
@@ -134,4 +145,41 @@ test('o arquivo não tem comentários nem interpolação de texto livre', () => 
 
 test('a Issue Size Set não autoriza nenhum bot na ação', () => {
   assert.doesNotMatch(text, /allowed_bots/)
+})
+
+test('a classificação envia só o arquivo de resultado, com a passagem por artefato da #252', () => {
+  const block = job('classify')
+  const step = block.slice(block.indexOf('name: Envio da classificação'))
+  assert.match(step, /uses: actions\/upload-artifact@v4/)
+  assert.match(step, /name: classificacao/)
+  assert.match(step, /path: \$\{\{ runner\.temp \}\}\/issue-agent\/classification\.json\n/)
+  assert.match(step, /if: always\(\) && steps\.claude\.outcome != 'skipped'/)
+  assert.ok(block.indexOf('claude-code-action') < block.indexOf('name: Envio da classificação'))
+})
+
+test('a publicação baixa o resultado, não usa o Claude e tem checkout limpo da principal', () => {
+  const block = job('publish')
+  assert.match(block, /uses: actions\/download-artifact@v4\n\s+with:\n\s+name: classificacao/)
+  assert.match(block, /uses: actions\/checkout@v7\n\s+with:\n\s+ref: main\n/)
+  assert.doesNotMatch(block, /claude-code-action|CLAUDE_CODE_OAUTH_TOKEN|id-token/)
+})
+
+test('a chave do aplicativo só aparece na publicação, em passo próprio que tolera falha', () => {
+  assert.doesNotMatch(job('classify'), /create-github-app-token|APP_PRIVATE_KEY|APP_ID/)
+  const block = job('publish')
+  const step = block.slice(block.indexOf('name: Token de issues'), block.indexOf('name: Publicação da classificação'))
+  assert.match(step, /uses: actions\/create-github-app-token@[0-9a-f]{40}/)
+  assert.match(step, /continue-on-error: true/)
+  assert.match(step, /permission-issues: write/)
+  assert.match(step, /private-key: \$\{\{ secrets\.APP_PRIVATE_KEY \}\}/)
+})
+
+test('o script de publicação roda com o arquivo baixado e recebe o token de issues e o link', () => {
+  const block = job('publish')
+  const step = block.slice(block.indexOf('name: Publicação da classificação'), block.indexOf('name: Conferência final'))
+  assert.match(step, /run: node \.github\/issue-agent\/publish-classification\.js "\$RESULT_DIR\/classification\.json"/)
+  assert.match(step, /ISSUE_COMMENT_TOKEN: \$\{\{ steps\.issues-token\.outputs\.token \}\}/)
+  assert.match(step, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
+  assert.match(step, /RUN_LINK: /)
+  assert.doesNotMatch(step, /ANTHROPIC|CLAUDE/)
 })

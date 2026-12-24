@@ -1,15 +1,17 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
-const { fetchWithRetry } = require('./fetch-with-retry')
+const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
+const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY } = require('./issue-vocabulary')
+const { decisionProblems } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
 const COMMENT_ID_FILE = 'progress-comment-id'
 const AGENT_COMMENTED_FILE = 'agent-commented'
 const REPORT_DATA_FILE = 'report-data.json'
-const FAILURE_MARK = '<!-- issue-agent-falha -->'
-const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
-const AUTOMATION_AUTHOR = 'github-actions[bot]'
+const STOP_RESULT_FILE = 'agent-result.json'
+const BUNDLE_FILE = 'work.bundle'
+const PACKAGE_KEPT = 'O pacote está no artefato pacote-do-agente desta execução e fica guardado por 7 dias.'
 const PAGE_SIZE = 100
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
@@ -30,18 +32,32 @@ function buildStartMessage(runUrl) {
   return `O agente de issues começou a trabalhar nesta issue. Acompanhe a execução: ${runUrl}`
 }
 
+function riskText(state) {
+  if (!state.riskReasons) return ''
+  if (state.pullRequestDraft === false) return ` Há mudança de risco, e o pull request que já estava aberto não é rascunho: ${state.riskReasons}.`
+  return ` Ele saiu como rascunho por mudança de risco: ${state.riskReasons}.`
+}
+
+function describeUnpublishedResult(state) {
+  const branch = state.savedWork ? 'Há uma branch com trabalho.' : 'Não há branch com trabalho.'
+  const decision = state.stopResult.hasDecision ? 'Há uma decisão legível no resultado.' : 'Não há decisão legível no resultado.'
+  return `O agente de issues parou, mas o resultado que ele gravou não pôde ser lido ou publicado. ${branch} ${decision} ${PACKAGE_KEPT}`
+}
+
 function describeOutcome(state) {
   if (state.pullRequestUrl) {
     const warning = state.reviewed === false ? ' Ele está sem revisão. A revisão automática não foi confirmada.' : ''
-    return `O agente de issues abriu o pull request: ${state.pullRequestUrl}${warning}`
+    return `O agente de issues abriu o pull request: ${state.pullRequestUrl}${riskText(state)}${warning}`
   }
+  if (state.stopResult?.present && !state.agentCommented) return describeUnpublishedResult(state)
   if (state.agentOutcome !== 'success') {
     if (state.limitReached) return 'O agente de issues parou porque o limite de uso do Claude foi atingido.'
     const denied = state.denied.length > 0 ? ` Comandos barrados: ${listCommands(state.denied)}.` : ''
     return `O agente de issues falhou durante a execução.${denied}`
   }
   if (state.openOutcome === 'failure') {
-    return `O agente terminou, mas o pull request não foi aberto: ${state.failureReason || 'motivo não informado'}`
+    const recovery = state.savedWork ? ` ${PACKAGE_RECOVERY}` : ''
+    return `O agente terminou, mas o pull request não foi aberto: ${state.failureReason || 'motivo não informado'}${recovery}`
   }
   if (state.agentCommented) return 'O agente de issues terminou sem abrir pull request e explicou o motivo em um comentário nesta issue.'
   if (state.denied.length > 0) {
@@ -66,7 +82,7 @@ function shouldDeleteProgress(state) {
 
 function isUnresolvedFailure(comment) {
   const body = comment.body || ''
-  return comment.user?.login === AUTOMATION_AUTHOR && body.includes(FAILURE_MARK) && !body.includes(RESOLVED_MARK)
+  return RECOGNIZED_AUTHORS.includes(comment.user?.login) && body.includes(FAILURE_MARK) && !body.includes(RESOLVED_MARK)
 }
 
 function buildResolvedBody(body, pullRequestUrl) {
@@ -83,32 +99,20 @@ async function listComments(url) {
 }
 
 async function resolveEarlierFailures(pullRequestUrl) {
-  const issueCommentsUrl = `${commentsUrl()}/${process.env.PR_ISSUE}/comments`
   let comments
   try {
-    comments = await listComments(issueCommentsUrl)
+    comments = await listComments(`${commentsUrl()}/${process.env.PR_ISSUE}/comments`)
   } catch (error) {
     console.log(`::warning::${error.message}`)
     return
   }
   for (const comment of comments.filter(isUnresolvedFailure)) {
     try {
-      await request(process.env.GITHUB_TOKEN, `${commentsUrl()}/comments/${comment.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ body: buildResolvedBody(comment.body, pullRequestUrl) })
-      })
+      await updateIssueComment(comment.id, buildResolvedBody(comment.body, pullRequestUrl))
     } catch (error) {
       console.log(`::warning::${error.message}`)
     }
   }
-}
-
-async function deleteComment(url) {
-  const response = await fetchWithRetry(url, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' }
-  })
-  if (!response.ok) throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.`)
 }
 
 function readFileOr(file, fallback) {
@@ -124,6 +128,20 @@ function readReportData(reportDir) {
   }
 }
 
+function readStopResult(packageDir) {
+  const file = path.join(packageDir, STOP_RESULT_FILE)
+  if (!fs.existsSync(file)) return { present: false, hasDecision: false }
+  try {
+    return { present: true, hasDecision: decisionProblems(JSON.parse(fs.readFileSync(file, 'utf8')).decision).length === 0 }
+  } catch {
+    return { present: true, hasDecision: false }
+  }
+}
+
+function readPackageFacts(packageDir) {
+  return { savedWork: fs.existsSync(path.join(packageDir, BUNDLE_FILE)), stopResult: readStopResult(packageDir) }
+}
+
 function runUrlFromEnv() {
   return `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
 }
@@ -133,10 +151,8 @@ function commentsUrl() {
 }
 
 async function start() {
-  const created = await request(process.env.GITHUB_TOKEN, `${commentsUrl()}/${process.env.PR_ISSUE}/comments`, {
-    method: 'POST',
-    body: JSON.stringify({ body: buildStartMessage(runUrlFromEnv()) })
-  })
+  const created = await createIssueComment(process.env.PR_ISSUE, buildStartMessage(runUrlFromEnv()))
+  fs.mkdirSync(process.env.CHECK_DIR, { recursive: true })
   fs.writeFileSync(path.join(process.env.CHECK_DIR, COMMENT_ID_FILE), String(created.id))
 }
 
@@ -153,14 +169,14 @@ async function end() {
     openOutcome: process.env.OPEN_OUTCOME,
     failureReason: process.env.FAILURE_REASON || '',
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
+    riskReasons: process.env.RISK_REASONS || '',
+    pullRequestDraft: process.env.PULL_REQUEST_DRAFT !== 'false',
+    ...readPackageFacts(process.env.REPORT_DIR),
     ...readReportData(process.env.REPORT_DIR)
   }
-  const commentUrl = `${commentsUrl()}/comments/${fs.readFileSync(idFile, 'utf8').trim()}`
-  if (shouldDeleteProgress(state)) return deleteComment(commentUrl)
-  await request(process.env.GITHUB_TOKEN, commentUrl, {
-    method: 'PATCH',
-    body: JSON.stringify({ body: buildEndMessage(state) })
-  })
+  const commentId = fs.readFileSync(idFile, 'utf8').trim()
+  if (shouldDeleteProgress(state)) return deleteIssueComment(commentId)
+  await updateIssueComment(commentId, buildEndMessage(state))
   if (state.pullRequestUrl) await resolveEarlierFailures(state.pullRequestUrl)
 }
 
@@ -177,4 +193,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { isFailure, FAILURE_MARK, shouldDeleteProgress, buildStartMessage, buildEndMessage, readReportData, COMMENT_ID_FILE, AGENT_COMMENTED_FILE }
+module.exports = { isFailure, FAILURE_MARK, shouldDeleteProgress, buildStartMessage, buildEndMessage, readReportData, readPackageFacts, COMMENT_ID_FILE, AGENT_COMMENTED_FILE }

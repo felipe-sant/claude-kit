@@ -12,7 +12,7 @@ const both = [
   ['Issue Size Set', sizeSet],
   ['Issue Claude Agent', claudeAgent]
 ]
-const script = fs.readFileSync(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'), 'utf8')
+const vocabulary = fs.readFileSync(path.join(h.repoRoot, '.github', 'issue-agent', 'issue-vocabulary.js'), 'utf8')
 
 const NUMBER_LIST = /\$\{?(PR_ISSUE|CLASSIFY)\b/
 const unquotedNumberLists = (text) =>
@@ -59,7 +59,7 @@ test('a Issue Claude Agent não dispara por issue nem por chamada de outro workf
 })
 
 test('a marca do comentário e a linha do pull request são iguais nos scripts e nas duas automações', () => {
-  const mark = script.match(/CLASSIFICATION_MARK = '([^']+)'/)[1]
+  const mark = vocabulary.match(/CLASSIFICATION_MARK = '([^']+)'/)[1]
   const line = openPullRequest.match(/PULL_REQUEST_LINE = '([^']+)'/)[1]
   for (const [name, text] of both) {
     assert.ok(text.includes(`CLASSIFICATION_MARK: ${mark}`), name)

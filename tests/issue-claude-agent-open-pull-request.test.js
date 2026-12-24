@@ -97,10 +97,25 @@ test('aceita menção a issue sem palavra de fechamento', () => {
   assert.equal(validateDescription(`${validDescription}\nVeja a issue #12.`), '')
 })
 
-test('aceita só a issue Size: P', () => {
+test('aceita só as issues Size: PP e Size: P', () => {
   assert.equal(checkSize(['Size: P', 'bug']), '')
+  assert.equal(checkSize(['Size: PP']), '')
   assert.notEqual(checkSize(['Size: M']), '')
   assert.notEqual(checkSize(['bug']), '')
+})
+
+test('recusa a issue pequena que ganhou etiqueta de bloqueio', () => {
+  assert.match(checkSize(['Size: P', 'Bloqueio: mudança que quebra']), /bloqueio/)
+  assert.match(checkSize(['Size: PP', 'aguardando resposta']), /bloqueio/)
+})
+
+test('com resultado de parada no pacote não abre nada, mesmo sem ler o resultado', () => {
+  const packageDir = h.tempDir('pacote-parada')
+  h.write(path.join(packageDir, 'agent-result.json'), '{ isto não é json')
+  const { spawnSync } = require('node:child_process')
+  const result = spawnSync('node', [scriptPath, packageDir, '95'], { encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_TOKEN: 'x', GITHUB_REPOSITORY: 'a/b' } })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /resultado de parada/)
 })
 
 test('recusa vínculo que fecha issue por URL completa ou por repositório', () => {
@@ -221,11 +236,11 @@ after(h2.cleanup)
 
 const NOTE = { '.changeset/nota.md': '---\n---\n' }
 
-function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, seedFiles = {}, prepare, report = '{"reviewed":true}' } = {}) {
+function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, report = '{"reviewed":true}', baseFiles = {}, prepare = null } = {}) {
   const fs = require('node:fs')
   const setup = repo.makeRemote()
-  for (const [file, content] of Object.entries(seedFiles)) repo.commitFile(setup.seed, file, content, `semeia ${file}`)
-  repo.git(setup.seed, 'push', '-q', 'origin', 'main')
+  for (const [file, content] of Object.entries(baseFiles)) repo.commitFile(setup.seed, file, content, `base ${file}`)
+  if (Object.keys(baseFiles).length > 0) repo.git(setup.seed, 'push', '-q', 'origin', 'main')
   const workspace = setup.clone('agente')
   for (const name of branches) {
     repo.git(workspace, 'switch', '-q', '-c', name, 'origin/main')
@@ -264,7 +279,7 @@ async function publish(context, { openToken, labels = ['Size: P'], openPulls = [
   const fs = require('node:fs')
   const { main } = require(scriptPath)
   const output = path.join(context.root, 'saida')
-  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken }
+  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken }
   const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]))
   const setEnv = (entries) => {
     for (const [name, value] of Object.entries(entries)) {
@@ -443,6 +458,121 @@ test('o pull request marcado mantém o vínculo com a issue e a linha fixa do fi
   assert.ok(body.endsWith('Aberto pelo agente de issues.'))
 })
 
+test('resultado de parada junto com descrição e branch válidas não envia a branch nem abre pull request', async () => {
+  const context = buildPackage()
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'agent-result.json'), JSON.stringify({ kind: 'stopped', reason: 'Parei.', blocks: [], size: 'Size: P' }))
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  assert.equal(result.created.length, 0)
+  assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
+})
+
+test('sem resultado de parada, a mesma branch com issue PP abre o pull request', async () => {
+  const result = await publish(buildPackage(), { labels: ['Size: PP'] })
+  assert.equal(result.outcome, null)
+  assert.equal(result.created.length, 1)
+})
+
+test('bloqueio posto pelo dono durante o trabalho impede o pull request e o envio da branch', async () => {
+  await assertRefused(buildPackage(), /tem etiqueta de bloqueio/, { labels: ['Size: P', 'aguardando resposta'] })
+})
+
+const SYNC_CHANGE = { ...NOTE, 'bin/ai-sync.js': 'x\n' }
+
+test('mudança no sincronizador abre o pull request como rascunho com aviso', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE }))
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.draft, true)
+  assert.equal(payload.title, 'Fix :bug: [#95] Algo (mudança de risco)')
+  assert.match(payload.body, /^> \*\*Mudança de risco:\*\* .*sincronizador/)
+  assert.ok(payload.body.includes(buildBody(validDescription, 95)))
+})
+
+test('renomear um arquivo para fora da área sensível, ou para dentro dela, abre rascunho pelo motivo da área', async () => {
+  const outside = await publish(buildPackage({
+    baseFiles: { 'bin/a.js': 'a\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, 'docs'))
+      repo.git(workspace, 'mv', 'bin/a.js', 'docs/a.js')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia para fora')
+    }
+  }))
+  const outsidePayload = JSON.parse(outside.created[0].body)
+  assert.equal(outsidePayload.draft, true)
+  assert.match(outsidePayload.body, /sincronizador/)
+  assert.match(outsidePayload.body, /renomeia um arquivo/)
+
+  const inside = await publish(buildPackage({
+    baseFiles: { 'docs/b.md': 'b\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, 'templates'))
+      repo.git(workspace, 'mv', 'docs/b.md', 'templates/b.md')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia para dentro')
+    }
+  }))
+  const insidePayload = JSON.parse(inside.created[0].body)
+  assert.equal(insidePayload.draft, true)
+  assert.match(insidePayload.body, /modelos de configuração/)
+})
+
+test('mudança de risco sem revisão mostra os dois avisos, com o de risco no topo', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE, report: '{}' }))
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.title, 'Fix :bug: [#95] Algo (sem revisão) (mudança de risco)')
+  assert.match(payload.body, /^> \*\*Mudança de risco:\*\*/)
+  assert.ok(payload.body.indexOf('Mudança de risco') < payload.body.indexOf('Sem revisão'))
+  assert.ok(payload.body.includes(buildBody(validDescription, 95)))
+})
+
+test('mudança em arquivo de automação do GitHub não é enviada e diz onde o trabalho está guardado', async () => {
+  await assertRefused(buildPackage({ files: { ...NOTE, '.github/workflows/outro.yml': 'name: x\n' } }), /artefato pacote-do-agente.*7 dias/)
+  const result = await publish(buildPackage({ files: { ...NOTE, '.github/workflows/outro.yml': 'name: x\n' } }))
+  assert.match(result.outcome.message, /https:\/\/github\.com\/dono\/repo\/actions\/runs\/42/)
+})
+
+test('com pull request já aberto, a saída ainda traz o risco da branch', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE }), { openPulls: [{ html_url: 'https://github.com/dono/repo/pull/7' }] })
+  assert.equal(result.outcome, null)
+  assert.match(result.output, /risk_reasons=.*sincronizador/)
+})
+
+test('mudança comum traz a saída do risco vazia e o pull request sem rascunho', async () => {
+  const result = await publish(buildPackage())
+  assert.match(result.output, /risk_reasons=\n/)
+  assert.equal(JSON.parse(result.created[0].body).draft, undefined)
+})
+
+test('se o GitHub recusar o rascunho, falha com motivo claro e tenta uma única vez', async () => {
+  const result = await publish(buildPackage({ files: SYNC_CHANGE }), { createStatus: 422 })
+  assert.match(result.outcome.message, /rascunho/)
+  assert.equal(result.created.length, 1)
+})
+
+test('com duas notas, uma patch e uma major, o pull request sai como rascunho', async () => {
+  const files = {
+    '.changeset/a-ajuste.md': '---\n"@felipe-sant/claude-kit": patch\n---\n\nAjuste.\n',
+    '.changeset/b-quebra.md': '---\n"@felipe-sant/claude-kit": major\n---\n\nQuebra.\n'
+  }
+  const result = await publish(buildPackage({ files }))
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.draft, true)
+  assert.match(payload.body, /nota de mudança é major/)
+})
+
+test('renomear um arquivo de automação para fora da pasta de automações também não é enviado', async () => {
+  require('node:fs')
+  await assertRefused(buildPackage({
+    baseFiles: { '.github/workflows/x.yml': 'name: x\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, 'docs'))
+      repo.git(workspace, 'mv', '.github/workflows/x.yml', 'docs/x.yml')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia automação')
+    }
+  }), /artefato pacote-do-agente/)
+})
+
 const rawName = (context, name) => require('node:fs').writeFileSync(path.join(context.packageDir, 'branches.json'), JSON.stringify([name]))
 
 test('nome com caractere fora do permitido é recusado sem ser repetido no motivo', async () => {
@@ -524,45 +654,13 @@ test('renomeação e nota de mudança na mesma branch são lidas certo', async (
 test('nota de mudança só renomeada não conta', async () => {
   const context = buildPackage({
     files: {},
-    seedFiles: { '.changeset/antiga.md': '---\n---\n' },
+    baseFiles: { '.changeset/antiga.md': '---\n---\n' },
     prepare: (workspace) => {
       repo.git(workspace, 'mv', '.changeset/antiga.md', '.changeset/renomeada.md')
       repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
     }
   })
   await assertRefused(context, /não traz a nota de mudança/)
-})
-
-const commented = (context) => {
-  require('node:fs').writeFileSync(path.join(context.checkDir, 'agent-commented'), 'yes\n')
-  return context
-}
-
-test('com comentário do agente e sem descrição, nada é enviado e a publicação termina bem', async () => {
-  for (const [branches, labels] of [[['fix/95-algo'], ['Size: P']], [['fix/95-algo'], ['Size: M']], [['fix/95-a', 'feat/95-b'], ['Size: M']]]) {
-    const context = commented(buildPackage({ body: null, branches }))
-    const result = await publish(context, { labels })
-    assert.equal(result.outcome, null)
-    assert.equal(result.created.length, 0)
-    assert.equal(result.output, '')
-    assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
-  }
-})
-
-test('sem comentário e sem descrição continua falhando, inclusive com a troca de tamanho', async () => {
-  await assertRefused(buildPackage({ body: null }), /não gravou o arquivo da descrição/)
-  await assertRefused(buildPackage({ body: null }), /deixou de ser Size: P/, { labels: ['Size: M'] })
-})
-
-test('com comentário e descrição a publicação segue normal, com as conferências', async () => {
-  const published = await publish(commented(buildPackage()))
-  assert.equal(published.created.length, 1)
-  await assertRefused(commented(buildPackage()), /deixou de ser Size: P/, { labels: ['Size: M'] })
-})
-
-test('comentário do agente não esconde pacote que não chegou', async () => {
-  const context = commented(buildPackage({ body: null }))
-  await assertRefused({ ...context, packageDir: path.join(context.root, 'nada') }, /pacote do agente não chegou/)
 })
 
 const NEXT_STEP = /Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução\.$/
@@ -638,4 +736,101 @@ test('com os dois avisos, o de sem revisão vem primeiro', async () => {
   const { title, body } = await bodyWithSignal('', '{"reviewed":false}')
   assert.equal(title, 'Fix :bug: [#95] Algo (sem revisão)')
   assert.equal(body, `${WARNING}\n\n${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
+})
+
+const RULE = 'rules/commit-standard.md'
+const GENERATED = '.github/CONTRIBUTING.md'
+const RULE_BASE = { [RULE]: 'um\n', [GENERATED]: 'um\n' }
+
+async function riskOf(options) {
+  const result = await publish(buildPackage(options))
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  return { draft: payload.draft, body: payload.body }
+}
+
+test('mudança na regra com o arquivo gerado igual não abre rascunho', async () => {
+  const { draft } = await riskOf({ baseFiles: RULE_BASE, files: { ...NOTE, [RULE]: 'dois\n', [GENERATED]: 'dois\n' } })
+  assert.equal(draft, undefined)
+})
+
+test('arquivo gerado editado à mão continua sendo mudança de risco', async () => {
+  const { draft, body } = await riskOf({ baseFiles: RULE_BASE, files: { ...NOTE, [RULE]: 'dois\n', [GENERATED]: 'outra coisa\n' } })
+  assert.equal(draft, true)
+  assert.match(body, /automações do repositório/)
+})
+
+test('catálogo alterado na branch não isenta um arquivo do .github', async () => {
+  const catalog = JSON.stringify({ github: { falso: { path: 'rules/x.md', target: '.github/dependabot.yml' } } })
+  const { draft } = await riskOf({ files: { ...NOTE, 'catalog.json': catalog, 'rules/x.md': 'um\n', '.github/dependabot.yml': 'um\n' } })
+  assert.equal(draft, true)
+})
+
+test('apagar ou renomear o arquivo gerado continua sendo mudança de risco', async () => {
+  for (const change of [['rm', '-q', GENERATED], ['mv', GENERATED, 'GUIA.md']]) {
+    const { draft } = await riskOf({
+      baseFiles: RULE_BASE,
+      prepare: (workspace) => {
+        repo.git(workspace, ...change)
+        repo.git(workspace, 'commit', '-q', '-m', 'muda o gerado')
+      }
+    })
+    assert.equal(draft, true, change[0])
+  }
+})
+
+test('nota fora do formato abre rascunho; a válida e a vazia não', async () => {
+  const invalid = await riskOf({ files: { '.changeset/nota.md': 'sem cabeçalho\n' } })
+  assert.equal(invalid.draft, true)
+  assert.match(invalid.body, /nota de mudança está fora do formato/)
+  const typed = await riskOf({ files: { '.changeset/nota.md': '---\n"@felipe-sant/claude-kit": patch\n---\n\nAjuste.\n' } })
+  assert.equal(typed.draft, undefined)
+  assert.equal((await riskOf({ files: NOTE })).draft, undefined)
+})
+
+test('issue com mais de uma etiqueta de tamanho não recebe o pull request', () => {
+  assert.match(checkSize(['Size: P', 'Size: M']), /exatamente uma etiqueta de tamanho/)
+  assert.match(checkSize(['Size: PP', 'Size: P']), /exatamente uma etiqueta de tamanho/)
+  assert.match(checkSize(['bug']), /exatamente uma etiqueta de tamanho/)
+})
+
+test('pull request já aberto informa se é rascunho', async () => {
+  for (const draft of [true, false]) {
+    const result = await publish(buildPackage({ files: SYNC_CHANGE }), { openPulls: [{ html_url: 'https://github.com/dono/repo/pull/7', draft }] })
+    assert.match(result.output, new RegExp(`pull_request_draft=${draft}\n`))
+  }
+})
+
+test('a recusa por mexer nas automações deixa a marca para o bloqueio, fora do pacote do agente', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage({ files: { ...NOTE, '.github/workflows/outro.yml': 'name: x\n' } })
+  await publish(context)
+  assert.ok(fs.existsSync(path.join(context.checkDir, 'workflow-refused')))
+  const common = buildPackage()
+  await publish(common)
+  assert.equal(fs.existsSync(path.join(common.checkDir, 'workflow-refused')), false)
+})
+
+test('mudança no texto de apoio das notas não conta como nota fora do formato', async () => {
+  const { draft } = await riskOf({ files: { ...NOTE, '.changeset/README.md': 'Como escrever uma nota.\n' } })
+  assert.equal(draft, undefined)
+})
+
+test('arquivo renomeado para o lugar do gerado é mudança de risco mesmo igual à fonte', async () => {
+  const { draft } = await riskOf({
+    baseFiles: { [RULE]: 'um\n', 'docs/guia.md': 'um\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, '.github'), { recursive: true })
+      repo.git(workspace, 'mv', 'docs/guia.md', GENERATED)
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
+    }
+  })
+  assert.equal(draft, true)
+})
+
+test('o corpo do pull request não notifica pessoas e o título fica como está', async () => {
+  const result = await publish(buildPackage({ body: validDescription.replace('Texto do que muda.', 'Falar com @alguem.') }))
+  const payload = JSON.parse(result.created[0].body)
+  assert.doesNotMatch(payload.body, /@alguem/)
+  assert.match(payload.body, /alguem/)
 })

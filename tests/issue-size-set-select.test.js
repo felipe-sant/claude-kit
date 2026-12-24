@@ -54,8 +54,15 @@ test('issue com tamanho P, M ou G nunca é classificada de novo', () => {
   assert.deepEqual(result.classify, [])
 })
 
-test('comentário de classificação do agente impede nova classificação', () => {
-  assert.deepEqual(select([issue({ comments: [agentComment] })]).classify, [])
+test('issue sem etiqueta de tamanho e com comentário de classificação antigo volta a ser classificada', () => {
+  const target = issue({ comments: [agentComment] })
+  assert.deepEqual(select([target]).classify, [target.number])
+})
+
+test('issue com etiqueta PP ou XG nunca é classificada de novo, mesmo com comentário antigo de qualquer autor', () => {
+  const comments = [agentComment, { author: 'github-actions[bot]', body: 'Tamanho definido pelo agente de issues: P' }]
+  const result = select([issue({ labels: ['Size: PP'], comments }), issue({ labels: ['Size: XG'], comments })])
+  assert.deepEqual(result.classify, [])
 })
 
 test('a mesma marca postada por outra pessoa não impede a classificação', () => {
