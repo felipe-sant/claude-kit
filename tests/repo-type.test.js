@@ -690,3 +690,37 @@ for (const [stream, fd] of [['a entrada', '0'], ['a saída', '1']]) {
     assert.ok(output.includes(typeLine('app', 'padrão, sem pergunta em automação')), output)
   })
 }
+
+function mixedCore() {
+  return h.makeCore({
+    types: TYPES,
+    stacks: { react: { description: 'React.', detect: { dependencies: ['react'] } } },
+    items: [{ group: 'rules', name: 'mixed-standard', applies: ['react', 'package'], files: '# Misto\n' }],
+    profiles: { mixed: { agents: [], rules: ['mixed-standard'], skills: [], settings: [], github: [] } }
+  })
+}
+
+const MIXED = '.claude/rules/mixed-standard.md'
+const WITH_REACT = { 'package.json': JSON.stringify({ dependencies: { react: '1' } }) }
+
+for (const [situation, files, type, expected] of [
+  ['só a stack vale', WITH_REACT, 'app', true],
+  ['só o tipo vale', {}, 'package', true],
+  ['nem a stack nem o tipo valem', {}, 'app', false]
+]) {
+  test(`item com stack e tipo, quando ${situation}, ${expected ? 'entra' : 'não entra'}`, () => {
+    const target = h.makeTarget(files)
+
+    sync(mixedCore(), target, '--type', type)
+
+    assert.equal(h.exists(target, MIXED), expected)
+  })
+}
+
+test('item com stack e tipo listado no perfil entra mesmo em outro tipo', () => {
+  const target = h.makeTarget()
+
+  sync(mixedCore(), target, '--type', 'app', '--profile', 'mixed')
+
+  assert.equal(h.exists(target, MIXED), true)
+})

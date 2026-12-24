@@ -48,7 +48,7 @@ Fluxo: o `product-owner` define as regras, um dev chama o `sdd` para a especific
 - O nome do arquivo em `agents/` é igual ao campo `name` do cabeçalho.
 - Todo item citado em `profiles/*.json` precisa estar registrado no `catalog.json`, e todo `path` do catálogo precisa existir. O `node bin/ai-sync.js --check` confere isso.
 - Item novo (agente, regra ou skill) é um arquivo mais uma entrada no `catalog.json`. Item do grupo `github` leva também `target`, dentro de `.github/`, sem repetir o destino de outro item. Item com `applies` `["all"]` ou de stack detectada é aplicado sozinho; só perfis manuais precisam do nome na lista.
-- Todo nome citado em `applies` precisa existir em `stacks` do catálogo ou, só em agentes, regras e skills, em `types`. Stack e tipo nunca têm o mesmo nome.
+- Todo nome citado em `applies` precisa existir em `stacks` do catálogo ou, só em agentes, regras e skills, em `types`. Stack e tipo nunca têm o mesmo nome. Item só de tipos sai do perfil nos outros tipos; item com stack e tipo entra quando qualquer um dos dois vale (ou quando o perfil o lista).
 - O `ai-sync` nunca apaga nem sobrescreve arquivo do usuário: qualquer mudança nele precisa manter essa garantia e ser conferida com arquivo criado, editado e retirado do catálogo.
 - Agente que escreve código leva no prompt a regra de não escrever comentários.
 - Tarefas escritas por agentes usam linguagem simples, que um PO e um QA entendam, sem caminhos de arquivo, código ou detalhes internos.

@@ -102,6 +102,8 @@ Além das tecnologias (as stacks), o `ai-sync` guarda o que o repositório é. C
 | `package` | Pacote publicado. | Nada. As regras de pacote publicado virão depois. |
 | `service` | Serviço. | Nada. |
 
+Agentes, regras e skills podem ser registrados para um tipo. Um item registrado só para tipos entra apenas nos repositórios desses tipos, mesmo que o perfil escolhido o liste. Um item registrado para uma stack e para um tipo entra quando qualquer um dos dois vale; com `--profile`, em que não há detecção de stack, ele também entra quando o perfil o lista.
+
 O tipo é decidido nesta ordem: a opção `--type` da rodada; o tipo já guardado; a descoberta; a pergunta; e, por fim, o padrão.
 
 - **Descoberta:** só o pacote publicado é descoberto, e só no npm: o `package.json` da raiz tem `name` e `version`, não tem `"private": true` e traz pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Pacote em subpasta, Composer, outros gerenciadores e repositório com vários pacotes (`workspaces` no `package.json` ou a chave `packages` no `pnpm-workspace.yaml`; o arquivo só com ajustes não conta) não são descobertos: informe o tipo com `--type`.
