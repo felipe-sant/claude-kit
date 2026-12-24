@@ -115,7 +115,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: os textos saem como propostos; os testes atuais de "Próximo passo" fora da retomada passam sem alteração; gate verde.
 - Teste: unitário. Falham primeiro: pacote ilegível e envio recusado em `build`; falha de rede e resposta 500 sem endereço em `failure_reason` e com endereço no registro.
 - Modelo: padrao
-- Status: pendente
+- Status: feita. Commit 7613285. Gate: 425 testes verdes em 5 arquivos e lint verde. Falharam primeiro 11 testes, como "na retomada, o envio recusado não manda rodar o agente de novo", que saía com "Próximo passo". Prova por mutação no teste da fase de especificação: falhou com o defeito.
 
 ### T2 [P]: Textos 2 e 3
 
