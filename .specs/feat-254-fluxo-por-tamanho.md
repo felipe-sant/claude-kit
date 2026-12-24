@@ -1,6 +1,6 @@
 # Dar ao agente de issues um fluxo completo por tamanho, com especificação nas issues médias e grandes
 
-> Status: aprovada
+> Status: em-andamento
 > O usuário aprovou antecipadamente, sem ter lido o texto (relatado na mensagem que pediu esta especificação).
 > Tipo: funcionalidade
 > Tamanho: grande
@@ -58,7 +58,7 @@ Especificação:
 Retomada:
 
 - RN-12: Na M aprovada, o Jerry continua na mesma branch e no mesmo pull request. Fonte: issue #254.
-- RN-13: Ao terminar, o pull request perde os avisos e a etiqueta "só especificação", passa a fechar a issue e sai de rascunho. Com mudança de risco, continua rascunho com o aviso próprio. Fonte: proposta desta especificação (D-02).
+- RN-13: Ao terminar, o pull request perde o aviso e a etiqueta "só especificação" e passa a fechar a issue. Só sai de rascunho com revisão e validação confirmadas, sem mudança de risco e sem bloqueio em aberto; senão, continua rascunho com o aviso do motivo. Fonte: decisão do team-lead (D-02).
 - RN-14: Na G aprovada, o time continua na mesma branch e no mesmo pull request. O Jerry não a retoma. Fonte: issue #254.
 - RN-15: Se a retomada falha por motivo técnico ou a publicação é recusada, a automação retira "especificação aprovada" e explica como tentar de novo. Sem isso, a mesma M falharia todo dia e, por ter prioridade, pararia a fila. Fonte: proposta desta especificação (D-03).
 - RN-16: Mudança nos arquivos de automação que a trava da #253 não envia continua sem ser enviada, também na M. A especificação avisa isso ao dono antes da aprovação. Fonte: regra da #253; o aviso é proposta desta especificação.
@@ -102,7 +102,7 @@ Retomada:
 
 - CA-11: QUANDO uma M sem bloqueio tem "especificação aprovada" e exatamente um pull request de especificação aberto ENTÃO o sistema DEVE retomá-la antes de qualquer outra issue, na mesma branch e no mesmo pull request. Cobre RN-12, RN-18.
 - CA-12: QUANDO a issue está aprovada, mas não há pull request de especificação aberto, ou há mais de um ENTÃO o sistema NÃO DEVE retomá-la e, no pedido manual, DEVE dizer o motivo. Cobre RN-12.
-- CA-13: QUANDO a retomada termina bem ENTÃO o sistema DEVE atualizar título e descrição, fechar a issue pelo pull request, retirar "só especificação" e tirá-lo de rascunho, salvo mudança de risco. Cobre RN-13.
+- CA-13: QUANDO a retomada termina bem ENTÃO o sistema DEVE atualizar título e descrição, fechar a issue pelo pull request, retirar "só especificação" e tirá-lo de rascunho. Sem revisão ou validação confirmada, com mudança de risco ou com bloqueio em aberto, DEVE mantê-lo como rascunho, com o aviso. Cobre RN-13.
 - CA-14: QUANDO o GitHub recusa tirar o pull request de rascunho ENTÃO o sistema DEVE manter a entrega e avisar na issue que falta marcar como pronto. Cobre RN-13.
 - CA-15: QUANDO a M já foi entregue ENTÃO o sistema NÃO DEVE retomá-la, mesmo com "especificação aprovada" na issue. Se "só especificação" não puder ser retirada do pull request, DEVE retirar a aprovação da issue e avisar. Cobre RN-12.
 - CA-16: QUANDO a G é aprovada ENTÃO o sistema NÃO DEVE retomá-la e, no pedido manual, DEVE dizer que ela segue com o time. Cobre RN-14.
@@ -110,7 +110,7 @@ Retomada:
 - CA-18: QUANDO a aprovação é retirada, o tamanho muda ou um bloqueio é posto durante o trabalho ENTÃO o sistema NÃO DEVE publicar. Cobre RN-10, RN-12.
 - CA-19: QUANDO a retomada falha por motivo técnico, atinge o limite de uso ou é recusada na publicação ENTÃO o sistema DEVE retirar "especificação aprovada" e explicar como tentar de novo. Bloqueio e tamanho corrigido não retiram a aprovação. Cobre RN-15.
 - CA-20: QUANDO a retomada para sem entregar ENTÃO o sistema DEVE manter a branch e o pull request de especificação como estavam. Cobre RN-12, RN-15.
-- CA-21: QUANDO o código é enviado ao pull request que já existia ENTÃO o sistema DEVE disparar as checagens do projeto para o código novo e avisar na issue se não conseguir. Cobre RN-13.
+- CA-21: QUANDO o código é enviado ao pull request que já existia ENTÃO o sistema DEVE enviá-lo pelo aplicativo do Jerry, para as checagens rodarem. Sem a permissão, DEVE enviar pela automação do GitHub e pedir na issue que o dono escolha "Approve workflows to run" no pull request. Cobre RN-13.
 
 O que o Jerry pega:
 
@@ -127,9 +127,9 @@ O que o Jerry pega:
 - Antes do merge: as checagens passam, e testes provam a seleção, os dois tipos de publicação, a retomada e as recusas, com repositório local e API simulada.
 - **Não verificado antes do merge**, e o pull request deve dizer isso em "Como foi verificado":
   - o funcionamento no GitHub Actions, incluindo revisor, segundo revisor, qa e sdd rodando ali;
-  - uma execução longa, com o limite de turnos e o limite de 1h do token do aplicativo usado pelo Claude: só rodando de verdade se confirma;
+  - uma execução longa, com o limite de 300 turnos, o tempo máximo de 120 minutos do trabalho do Jerry (valores iniciais, não medidos) e o limite de 1h do token do aplicativo usado pelo Claude: só rodando de verdade se confirma;
   - se o aplicativo pode tirar o pull request de rascunho;
-  - se as checagens disparadas pela automação contam como as exigidas para o merge;
+  - se as checagens rodam sozinhas depois do envio pelo aplicativo e se, no envio pela automação do GitHub, ficam aguardando a aprovação do dono;
   - se o GitHub aceita o envio da branch depois de juntada com a principal.
 - Depois do merge, acompanhar uma PP ou P, uma M da especificação à entrega e uma G até a aprovação.
 
@@ -167,8 +167,9 @@ Contratos entre as partes:
 - **Marca de classificação nova**: marca oculta, de texto fixo, no comentário de classificação e no de tamanho corrigido. Só vale de autor reconhecido do tipo robô. O texto visível não muda.
 - **Pacote em `build`**: aceita só `spec_branch`, que já existia, e leva os commits além do ponto remoto dela. A branch chega ao Claude já juntada com a principal. Se houver conflito, a execução falha com motivo. Sem essa junção, a branch rodaria com a automação antiga. Se o GitHub recusar o envio, vale RN-15 e o trabalho fica guardado por 7 dias.
 - **Publicação em `spec`**: só dois arquivos novos, `.specs/<branch-com-hífens>.md`, com status `em-revisao`, e a nota vazia.
-- **Ordem em `build`**: reler a issue e o pull request, enviar sem forçar, atualizar título e descrição, retirar "só especificação", tirar de rascunho e disparar as checagens. O que falhar depois do envio vira aviso na issue e não desfaz a entrega. Se a etiqueta não sair, a aprovação é retirada da issue, para a M entregue não ser retomada.
-- **Checagens**: o envio feito pela automação a um pull request já aberto não as dispara sozinho. Por isso `ci.yml` e `changeset-check.yml` ganham disparo manual, e a publicação os aciona na branch, com `actions: write` só nesse trabalho.
+- **Ordem em `build`**: reler a issue e o pull request, enviar sem forçar, atualizar título e descrição, retirar "só especificação" e tirar de rascunho quando RN-13 permitir. O que falhar depois do envio vira aviso na issue e não desfaz a entrega. Se a etiqueta não sair, a aprovação é retirada da issue, para a M entregue não ser retomada.
+- **Checagens**: a retomada é enviada com um token do aplicativo com a permissão Contents de escrita, gerado só na publicação. Sem essa permissão, o envio usa o `GITHUB_TOKEN`, e as execuções ficam aguardando aprovação (docs.github.com/en/actions/concepts/security/github_token, citado pelo dev). `ci.yml` e `changeset-check.yml` não mudam, e não há `actions: write`. Fonte: decisão do team-lead (D-05).
+- **Bloqueio em aberto depois da revisão**: o sinal vem da correção da etapa anterior (#253). Pendente até ela ser trazida para esta branch por merge.
 - **Status da especificação em `build`**: a etiqueta de aprovação é a aprovação do usuário. O sdd passa o status a `aprovada` no começo e a `implementada` depois de o revisor e o qa aprovarem.
 
 ## Plano de execução
@@ -200,7 +201,7 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
 - Teste: unitário, com API simulada. Falha primeiro: "M antiga sem bloqueio e sem a marca nova não entra na fila". Mudam os testes que recusam toda M e G (RN-17).
 - Gate: `node --test "tests/issue-*.test.js"`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit ac7a0a8, correção 813a252). Resultado do gate não informado no relato.
 
 ### T2: Instruções por fase e conferência do qa
 
@@ -214,13 +215,13 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
   2. Em `flow-small.md`, descrever PP e P, com até 3 rodadas e, na P, o segundo revisor.
   3. Em `flow-spec.md`, mandar chamar o sdd, conferir o arquivo gravado e commitar só ele e a nota vazia. Dúvida importante segue "Quando parar". Incluir o aviso de CA-27.
   4. Em `flow-build.md`, mandar trabalhar na branch já preparada, seguir a especificação aprovada e os comentários do dono, revisar como na P, chamar o qa, trocar a nota vazia pela certa e atualizar o status pelo sdd.
-  5. Registrar no relatório se o qa foi chamado e respondeu, com o mesmo critério do revisor, e subir o limite de turnos de 100 para 300.
+  5. Registrar no relatório se o qa foi chamado e respondeu, com o mesmo critério do revisor, e subir o limite de turnos de 100 para 300, com tempo máximo de 120 minutos no trabalho do Jerry. São valores iniciais, não medidos.
 - Atende: RN-01 a RN-06, RN-11, RN-16, CA-01 a CA-04, CA-27
 - Pronto quando: há guarda de texto para cada etapa da tabela, cada fase recebe só o próprio fluxo e nenhuma instrução manda enviar, comentar ou mexer em etiqueta.
 - Teste: unitário no texto e no relatório. Falha primeiro: "o fluxo da P manda um segundo revisor conferir os achados que bloqueiam". Mudam a guarda de uma única rodada (RN-02), as que citam só PP ou P (RN-17) e a de 100 turnos (RN-05).
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit a35a3b6, correção 57da6fc). Resultado do gate não informado no relato.
 
 ### T3: Publicar o pull request de especificação
 
@@ -240,12 +241,12 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
 - Teste: integração, com repositório local e API simulada. Falha primeiro: "a especificação de uma M abre rascunho com etiqueta e sem fechar a issue". Muda o teste que exige nenhum pull request na M (RN-07).
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit f9a69cc, correção 349ad0c). Resultado do gate não informado no relato.
 
 ### T4: Retomar a M aprovada no mesmo pull request
 
 - O quê: preparar a branch, publicar o código no pull request que já existe e tratar a falha.
-- Onde: `.github/issue-agent/package-work.js`, `open-pull-request.js`, `update-spec-pull-request.js` e `release-approval.js` (novos), `progress-comment.js`, `.github/workflows/issue-claude-agent.yml`, `ci.yml`, `changeset-check.yml` e os testes correspondentes.
+- Onde: `.github/issue-agent/package-work.js`, `open-pull-request.js`, `update-spec-pull-request.js` e `release-approval.js` (novos), `progress-comment.js`, `.github/workflows/issue-claude-agent.yml` e os testes correspondentes.
 - Dev: Dev Ops
 - Depende de: T3
 - Reaproveita: `importBranch`, `pushBranch`, `riskReasons`, o aviso "sem revisão" e o token do aplicativo que já existe na publicação.
@@ -253,14 +254,14 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
   1. Antes do Claude, trocar para `spec_branch` e juntar a principal. No pacote e na publicação, aceitar em `build` só essa branch, com commits novos além do ponto remoto.
   2. Antes do envio, reler a issue e o pull request e recusar se deixou de ser M aprovada, sem bloqueio e com um único pull request de especificação. Manter as recusas da #253.
   3. Publicar na ordem do Desenho, tirando de rascunho pela operação própria da API GraphQL (`markPullRequestReadyForReview`) e conferindo o estado devolvido, com os avisos de risco, "sem revisão" e "sem validação" quando couber. Os avisos do que falhou depois do envio vão ao comentário final.
-  4. Acrescentar `workflow_dispatch` às duas checagens e acioná-las na branch depois do envio.
+  4. Enviar a retomada com o token do aplicativo com Contents de escrita e, sem ele, pelo `GITHUB_TOKEN`, com o pedido de "Approve workflows to run" no comentário. Manter o rascunho nos casos de RN-13.
   5. Sem entrega e sem bloqueio nem tamanho corrigido, retirar "especificação aprovada" e explicar no comentário final. Ajustar a conferência final e a limpeza à branch que já existia, que nunca é apagada.
 - Atende: RN-06, RN-10, RN-12, RN-13, RN-15, RN-16, CA-05, CA-11, CA-13 a CA-15, CA-17 a CA-21
-- Pronto quando: há teste para branch alterada no meio, conflito com a principal, aprovação retirada, risco, saída de rascunho recusada ou sem efeito, etiqueta que não sai, disparo recusado, cada tipo de parada e segunda execução depois da entrega. O teste lê de volta a branch no destino.
-- Teste: integração, com repositório local e API simulada, e texto da automação. Falha primeiro: "a M aprovada envia o código à mesma branch e atualiza o mesmo pull request". Mudam as permissões exatas da publicação, por `actions: write` (CA-21), e as conferências que só contam branch nova (RN-12).
+- Pronto quando: há teste para branch alterada no meio, conflito com a principal, aprovação retirada, risco, saída de rascunho recusada ou sem efeito, etiqueta que não sai, envio com e sem a permissão do aplicativo, revisão ou validação não confirmada, cada tipo de parada e segunda execução depois da entrega. O teste lê de volta a branch no destino.
+- Teste: integração, com repositório local e API simulada, e texto da automação. Falha primeiro: "a M aprovada envia o código à mesma branch e atualiza o mesmo pull request". Mudam os testes do token do aplicativo na publicação (CA-21) e as conferências que só contam branch nova (RN-12).
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 79d850f, correção 37b890c. Falta o sinal de bloqueio em aberto, que depende do merge da #253 corrigida). Resultado do gate não informado no relato.
 
 ### T5: Atualizar o guia e criar a nota de mudança
 
@@ -277,7 +278,7 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
 - Teste: nenhum, só texto.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit f8d4959). Resultado do gate não informado no relato.
 
 ## Passos do dono
 
@@ -285,8 +286,8 @@ Nenhum é feito pelo dev. O pull request deve repetir esta lista em "Observaçõ
 
 Antes do merge:
 
-1. Concluir os passos do dono da #253.
-2. Criar as etiquetas "só especificação" e "especificação aprovada", com os nomes exatos. Sem elas, a classificação e o trabalho param com aviso, inclusive para PP e P.
+1. Concluir os passos do dono da #253 e criar, no mesmo roteiro das etiquetas de lá, "só especificação" e "especificação aprovada", com os nomes exatos. Sem elas, a classificação e o trabalho param com aviso, inclusive para PP e P.
+2. Dar ao aplicativo do Jerry a permissão "Contents: Read and write" e aceitá-la na instalação. Sem ela, cada retomada pede que o dono escolha "Approve workflows to run" no pull request.
 
 Depois do merge:
 
@@ -295,15 +296,11 @@ Depois do merge:
 
 ## Dúvidas
 
-Nenhuma impede o começo. Cada uma traz o que as tarefas adotam até haver resposta.
+Nenhuma em aberto. As respostas abaixo são do team-lead, relatadas pelo dev, e ficam para o usuário conferir.
 
-Do product-owner: nenhuma.
-
-Só o usuário responde:
-
-- D-01 (muda o escopo): Para pedir ajuste na especificação, basta editar o arquivo ou comentar na issue antes de aprovar? As tarefas adotam que sim, e o Jerry não refaz a especificação sozinho.
-- D-02 (muda o escopo): Ao fim da M, o pull request pode sair de rascunho sozinho? As tarefas adotam que sim, menos com mudança de risco.
-- D-03 (muda o escopo): Se a retomada falhar, inclusive por limite de uso, a automação pode retirar "especificação aprovada"? As tarefas adotam que sim: o dono a põe de novo para tentar outra vez.
-- D-04: O pedido manual pode pegar M ou G antiga, começando pela especificação? As tarefas adotam que sim.
-- D-05: As checagens do projeto podem ganhar disparo manual, usado pela automação na retomada? Sem isso, o código novo ficaria sem checagem até alguém fechar e reabrir o pull request.
-- D-06: Quando não der para confirmar que o qa foi chamado na M, o pull request pode sair marcado como "sem validação"? As tarefas adotam que sim, como já ocorre com "sem revisão".
+- D-01: Aceita. O dono pede ajuste editando a especificação ou comentando na issue antes de aprovar, e o Jerry não a refaz sozinho.
+- D-02: Aceita com ajuste. A M só sai de rascunho com revisão e validação confirmadas, sem mudança de risco nem bloqueio em aberto (RN-13).
+- D-03: Aceita. A retomada que falha retira "especificação aprovada", e o dono a põe de novo para tentar outra vez.
+- D-04: Aceita. O pedido manual pode pegar M ou G antiga, começando pela especificação.
+- D-05: Mudou. Não há disparo manual das checagens: a retomada é enviada pelo aplicativo (CA-21).
+- D-06: Aceita. Sem a confirmação do qa na M, o pull request sai marcado como "sem validação".
