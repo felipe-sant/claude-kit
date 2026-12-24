@@ -552,27 +552,114 @@ function catalogDestinations() {
   return known
 }
 
+const sameIgnoringCase = (first, second) => first.toLowerCase() === second.toLowerCase()
+
+function namesIn(dir) {
+  try {
+    return fs.readdirSync(path.join(target, dir))
+  } catch {
+    return []
+  }
+}
+
+function isDirectory(rel) {
+  try {
+    return fs.statSync(path.join(target, rel)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function resolveOnDisk(rel) {
+  const segments = rel.split('/').flatMap((segment) => segment.split(path.sep))
+  const keptAsIs = segments[0] === '.claude' ? 1 : 0
+  let actual = segments.slice(0, keptAsIs).join(path.sep)
+  const twinFolders = []
+  for (let index = keptAsIs; index < segments.length; index++) {
+    const expected = segments[index]
+    const names = namesIn(actual || '.')
+    const exact = names.includes(expected)
+    const others = names.filter((name) => name !== expected && sameIgnoringCase(name, expected))
+    const paths = others.map((name) => path.join(actual, name))
+    const expectedPath = path.join(actual, expected)
+    const isFile = index === segments.length - 1
+    if (!isFile) {
+      if (!exact && others.length > 0) return { blocked: 'folder', found: paths, expected: expectedPath }
+      if (others.length > 0) twinFolders.push({ found: paths, expected: expectedPath })
+      actual = expectedPath
+      continue
+    }
+    if (exact || others.length === 0) return { actual: expectedPath, twins: exact ? paths : [], twinFolders }
+    if (others.length > 1) return { blocked: 'many', found: paths, expected: expectedPath, twinFolders }
+    if (isDirectory(paths[0])) return { blocked: 'directory', found: paths, expected: expectedPath, twinFolders }
+    return { actual: paths[0], twins: [], twinFolders }
+  }
+}
+
+const warnedOnce = new Set()
+
+function warnOnce(warning) {
+  if (warnedOnce.has(warning)) return
+  warnedOnce.add(warning)
+  report.warnings.push(warning)
+}
+
+function warnAboutTwins(rel, { twins = [], twinFolders = [] }) {
+  twinFolders.forEach(({ found, expected }) => warnOnce(`${[expected, ...found].join(' e ')}: há duas pastas que só diferem em maiúsculas; a do claude-kit é ${expected}. Fique com uma só.`))
+  if (twins.length > 0) warnOnce(`${[rel, ...twins].join(' e ')}: há dois arquivos que só diferem em maiúsculas; o do claude-kit é ${rel}. Fique com um só.`)
+}
+
+function reportBlocked(rel, { blocked, found, expected }) {
+  if (blocked === 'folder') {
+    warnOnce(`${found.join(' e ')}: a pasta só difere em maiúsculas de ${expected}; não criei, alterei nem removi nada dentro dela. Renomeie para ${expected}.`)
+    return
+  }
+  report.kept.push(...found)
+  if (blocked === 'many') {
+    warnOnce(`${found.join(' e ')}: há mais de um arquivo que só difere em maiúsculas de ${rel}; não mexi em nenhum e não criei outro. Fique com um só.`)
+    return
+  }
+  warnOnce(`${found[0]} (no claude-kit: ${rel}): é uma pasta onde o claude-kit tem um arquivo; não mexi nela e não criei o arquivo.`)
+}
+
+function recordedFor(rel, desired) {
+  if (previous[rel]) return previous[rel]
+  const renamed = Object.keys(previous).find((key) => sameIgnoringCase(key, rel) && !desired.has(key))
+  return renamed && previous[renamed]
+}
+
 function syncFiles() {
   refuseClaudeFolderLinks()
   const desired = desiredFiles()
   const inCatalog = catalogDestinations()
+  const desiredIgnoringCase = new Set([...desired.keys()].map((rel) => rel.toLowerCase()))
 
   for (const [rel, from] of desired) {
-    const dest = path.join(target, rel)
     const sourceHash = hashOf(from)
     const sourceNormalized = normalizedHashOf(from)
-    const recorded = previous[rel]
-    if (leavesSyncedRoot(rel)) {
+    const recorded = recordedFor(rel, desired)
+    const resolved = resolveOnDisk(rel)
+    warnAboutTwins(rel, resolved)
+    if (resolved.blocked) {
       if (recorded) manifest[rel] = recorded
-      report.kept.push(rel)
-      report.warnings.push(`${rel}: ${LINK_WARNING}; não mexi nele.`)
+      reportBlocked(rel, resolved)
+      continue
+    }
+    const { actual } = resolved
+    const dest = path.join(target, actual)
+    const renamed = actual !== rel
+    const label = renamed ? `${actual} (no claude-kit: ${rel})` : rel
+    if (leavesSyncedRoot(actual)) {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: ${LINK_WARNING}; não mexi nele.`)
       continue
     }
     const install = (list) => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
       manifest[rel] = entryOf(sourceHash, sourceNormalized, coreVersion)
-      list.push(rel)
+      list.push(actual)
     }
     const recordedMatchesSource = Boolean(recorded) && recorded.hash === sourceHash
     const completedRecord = () => entryOf(sourceHash, sourceNormalized, recorded.version)
@@ -586,7 +673,7 @@ function syncFiles() {
     const currentNormalized = normalizedHashOf(dest)
     if (currentHash === sourceHash || currentNormalized === sourceNormalized) {
       manifest[rel] = recordedMatchesSource ? completedRecord() : entryOf(sourceHash, sourceNormalized, coreVersion)
-      if (!recorded) report.adopted.push(rel)
+      if (!recorded) report.adopted.push(actual)
       continue
     }
 
@@ -602,30 +689,39 @@ function syncFiles() {
     }
 
     if (!recorded) {
-      report.kept.push(rel)
-      report.warnings.push(`${rel}: já existe um arquivo seu com esse nome; não mexi nele. O claude-kit tem uma versão disponível.`)
+      report.kept.push(actual)
+      const conflict = renamed ? 'que só difere em maiúsculas; não mexi nele e não criei o segundo' : 'com esse nome; não mexi nele'
+      report.warnings.push(`${label}: já existe um arquivo seu ${conflict}. O claude-kit tem uma versão disponível.`)
       continue
     }
 
     manifest[rel] = recordedMatchesSource ? completedRecord() : recorded
-    report.kept.push(rel)
+    report.kept.push(actual)
     const newer = sourceHash !== recorded.hash
     report.warnings.push(
-      `${rel}: você editou este arquivo; não mexi nele.${newer ? ' Há uma versão nova disponível no claude-kit.' : ''}`
+      `${label}: você editou este arquivo; não mexi nele.${newer ? ' Há uma versão nova disponível no claude-kit.' : ''}`
     )
   }
 
   for (const [rel, recorded] of Object.entries(previous)) {
-    if (desired.has(rel)) continue
+    if (desiredIgnoringCase.has(rel.toLowerCase())) continue
     if (!isManagedPath(rel)) {
       report.warnings.push(`${rel}: caminho fora das pastas gerenciadas pelo claude-kit; ignorei a entrada do registro e não mexi no arquivo.`)
       continue
     }
-    const dest = path.join(target, rel)
-    if (leavesSyncedRoot(rel)) {
+    const resolved = resolveOnDisk(rel)
+    if (resolved.blocked) {
       manifest[rel] = recorded
-      report.kept.push(rel)
-      report.warnings.push(`${rel}: saiu do claude-kit, mas ${LINK_WARNING}; não removi.`)
+      reportBlocked(rel, resolved)
+      continue
+    }
+    const { actual } = resolved
+    const dest = path.join(target, actual)
+    const label = actual === rel ? rel : `${actual} (no claude-kit: ${rel})`
+    if (leavesSyncedRoot(actual)) {
+      manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: saiu do claude-kit, mas ${LINK_WARNING}; não removi.`)
       continue
     }
     if (!fs.existsSync(dest)) continue
@@ -633,13 +729,13 @@ function syncFiles() {
     if (untouched) {
       fs.rmSync(dest)
       pruneEmptyDirs(dest)
-      report.removed.push(rel)
+      report.removed.push(actual)
     } else {
-      report.kept.push(rel)
+      report.kept.push(actual)
       report.warnings.push(
         inCatalog.has(rel)
-          ? `${rel}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`
-          : `${rel}: saiu do claude-kit, mas você editou este arquivo; não removi.`
+          ? `${label}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`
+          : `${label}: saiu do claude-kit, mas você editou este arquivo; não removi.`
       )
     }
   }
