@@ -747,7 +747,7 @@ test('rascunho recusado pelo GitHub na especificação falha com o motivo do ras
 
 const CONTINUATION_BRANCH = 'feat/95-algo'
 const BUILD_ENV = { STAGE: 'build', SPEC_BRANCH: CONTINUATION_BRANCH, SPEC_PULL: '1' }
-const APPROVED_LABELS = ['Size: M', 'Spec Aprovada']
+const APPROVED_LABELS = ['Size: M']
 
 function specPullRequest(overrides = {}) {
   return {
@@ -756,7 +756,7 @@ function specPullRequest(overrides = {}) {
     html_url: 'https://github.com/dono/repo/pull/1',
     draft: true,
     head: { ref: CONTINUATION_BRANCH, repo: { full_name: 'dono/repo' } },
-    labels: [{ name: 'Spec' }],
+    labels: [{ name: 'Spec' }, { name: 'Spec Aprovada' }],
     ...overrides
   }
 }
@@ -828,10 +828,11 @@ test('a M aprovada envia o código à mesma branch e atualiza o mesmo pull reque
   assert.match(result.output, /release_approval=no/)
 })
 
-test('a retomada recusa quando a issue perdeu a aprovação, sem enviar nada', async () => {
+test('a retomada recusa quando o pull request perdeu a aprovação, mesmo com a etiqueta na issue, sem enviar nada', async () => {
   const context = continuationPackage()
-  const result = await publish(context, { labels: ['Size: M'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
-  assert.match(result.outcome.message, /etiqueta "Spec Aprovada"/)
+  const pull = specPullRequest({ labels: [{ name: 'Spec' }] })
+  const result = await publish(context, { labels: ['Size: M', 'Spec Aprovada'], stage: 'build', openPulls: [pull], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome.message, 'O pull request perdeu a etiqueta "Spec Aprovada": ele não foi atualizado.')
   assert.deepEqual(remoteBranchesOf(context), [CONTINUATION_BRANCH, 'main'])
   assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
 })
@@ -980,7 +981,7 @@ test('se o título e a descrição não atualizam, a etiqueta e o rascunho ficam
 test('a retomada recusa quando o tamanho foi trocado durante o trabalho, sem enviar nada', async () => {
   const context = continuationPackage()
   const before = remoteHead(context)
-  const result = await publish(context, { labels: ['Size: G', 'Spec Aprovada'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  const result = await publish(context, { labels: ['Size: G'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
   assert.match(result.outcome.message, /virou Size: G: a tarefa segue com o time/)
   assert.match(result.output, /resume_end=team/)
   assert.equal(remoteHead(context), before)

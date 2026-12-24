@@ -483,12 +483,12 @@ function teamSizeOf(labels) {
   return TEAM_SIZE_LABELS.find((label) => labels.includes(label))
 }
 
-function buildRefusal(labels) {
+function buildRefusal(labels, pullLabels) {
   const teamSize = teamSizeOf(labels)
   if (teamSize) return `A issue virou ${teamSize}: a tarefa segue com o time. O pull request não foi atualizado.`
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi atualizado.'
   if (!labels.includes(BUILD_SIZE_LABEL)) return 'A issue deixou de ser M: o pull request não foi atualizado.'
-  if (!labels.includes(SPEC_APPROVED_LABEL)) return `A issue perdeu a etiqueta "${SPEC_APPROVED_LABEL}": o pull request não foi atualizado.`
+  if (!pullLabels.includes(SPEC_APPROVED_LABEL)) return `O pull request perdeu a etiqueta "${SPEC_APPROVED_LABEL}": ele não foi atualizado.`
   return ''
 }
 
@@ -625,7 +625,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const { head: approvedHead, pull: specPull } = found
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
   const labels = issue.labels.map((label) => label.name)
-  const refusal = buildRefusal(labels)
+  const refusal = buildRefusal(labels, specPull.labels.map((label) => label.name))
   if (refusal) {
     if (teamSizeOf(labels)) recordOutputs(process.env.GITHUB_OUTPUT, { resume_end: 'team' })
     throw new Refusal(refusal)

@@ -48,7 +48,7 @@ const PULLS = {
 }
 
 const UNKNOWN_KIND = '::error::O resultado do agente não pode ser publicado: o tipo do resultado não é conhecido.'
-const RELEASE_REFUSED = `::error::A API do GitHub respondeu 500 ao tirar a etiqueta "${APPROVED}" do número 95.`
+const RELEASE_REFUSED = `::error::A API do GitHub respondeu 500 ao tirar a etiqueta "${APPROVED}" do número 7.`
 
 function assertStepsEnded(steps, expectedErrors) {
   assert.equal(steps.length, expectedErrors.length)
@@ -79,11 +79,13 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
             test(`fim da retomada: ${name}`, async () => {
               const { result, refused, endEnv } = scenario(blocked)
               const env = { SPEC_PULL_STATE: gone ? 'gone' : state, ...(failRelease ? { FAIL_LABEL_DELETE: '1' } : {}) }
-              const labels = ['Size: M', APPROVED, ...(blocked && ending !== 'parada' ? [BLOCK] : [])]
+              const labels = ['Size: M', ...(blocked && ending !== 'parada' ? [BLOCK] : [])]
               const done = await resumeEndingConcurrently({ result, refused, env, endEnv, labels })
               const releaseFails = failRelease && (ending === 'automação' || !blocked)
               assertStepsEnded(done.steps, [ending === 'ilegível' ? UNKNOWN_KIND : null, releaseFails ? RELEASE_REFUSED : null, null])
               const comments = done.comments.join('\n')
+              assert.ok(!done.labels.includes(APPROVED))
+              assert.equal(done.pullLabels.includes(APPROVED), done.approval !== 'released')
               const conditional = !gone && done.approval === 'failed' && ending !== 'automação' ? CONDITIONAL_RESUME[state] : undefined
               if (conditional) {
                 assert.ok(comments.includes(conditional), comments)
