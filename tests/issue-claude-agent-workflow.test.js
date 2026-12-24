@@ -259,10 +259,9 @@ test('o agente nunca recebe a leitura de arquivo para publicar e o passo de aber
   assert.doesNotMatch(step, /\$\{\{ (?!secrets\.GITHUB_TOKEN|steps\.app-token\.outputs\.token \|\| secrets\.PR_OPEN_TOKEN|runner\.temp)/)
 })
 
-test('a foto de antes grava as branches da issue e a contagem de comentários do agente', () => {
+test('a foto de antes grava as branches da issue', () => {
   const step = stepOf(job('agent'), 'Foto de antes')
   assert.match(step, /branches-\$PR_ISSUE/)
-  assert.match(step, /agent-comments/)
 })
 
 test('as instruções recebem o caminho do arquivo da descrição do pull request', () => {
@@ -462,7 +461,7 @@ test('a publicação parte de uma cópia limpa da principal, sem guardar credenc
 
 test('os fatos de antes saem de passos anteriores ao agente', () => {
   const header = agentHeader()
-  for (const output of ['main', 'labels', 'marks', 'agent_comments', 'agent_pulls', 'branches']) {
+  for (const output of ['main', 'labels', 'marks', 'agent_pulls', 'branches']) {
     assert.ok(header.includes(`${output}: \${{ steps.before.outputs.${output} }}`), output)
   }
   assert.ok(header.includes('outcome: ${{ steps.claude.outcome }}'))
@@ -516,4 +515,10 @@ test('o passo do agente desliga as tarefas em segundo plano, para esperar o revi
   const block = job('agent')
   const step = block.slice(block.indexOf('id: claude'), block.indexOf('name: Aviso de falha do agente'))
   assert.match(step, /env:\n\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"/)
+})
+
+test('os comentários de classificação são contados por marca, seja quem for o autor', () => {
+  const counts = text.split('\n').filter((line) => line.includes('> "$CHECK_DIR/marks-pages"'))
+  assert.equal(counts.length, 2)
+  for (const line of counts) assert.doesNotMatch(line, /user\.login/)
 })
