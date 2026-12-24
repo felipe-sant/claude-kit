@@ -25,7 +25,7 @@
       "version": "1.5.0"
     },
     ".claude/agents/reviewer.md": {
-      "hash": "0bfa6cbd685db628f7072816e229bf8b1edd538837f1b35c592e1f5e4962e167",
+      "hash": "1eb6dc111197a2daf9507c14170837adf63ab984d69e56d4823acf11e7b856b9",
       "version": "1.5.0"
     },
     ".claude/agents/sdd.md": {
@@ -65,7 +65,7 @@
       "version": "1.5.0"
     },
     ".claude/rules/testing-standard.md": {
-      "hash": "3d262a50ff72bc470b917ce87d91eedd090393145ac9d657b0c88578399dc6f0",
+      "hash": "28752502473b9f90f21217c869473b93a5ff1a0fbc89a39e6e6f1a0825ce3669",
       "version": "1.5.0"
     },
     ".claude/skills/bug-investigation/SKILL.md": {
@@ -93,7 +93,7 @@
       "version": "1.5.0"
     },
     ".claude/skills/tdd/SKILL.md": {
-      "hash": "13ef092707c6f2f38b94fdc107d3e202c2c0f48582e517ba585e1f23b03ba79c",
+      "hash": "bedc15e17636fee95bab7e8ae5f44530e3446038f3c9fd9051f9f6511bc7fc71",
       "version": "1.5.0"
     },
     ".claude/skills/team-setup/SKILL.md": {
