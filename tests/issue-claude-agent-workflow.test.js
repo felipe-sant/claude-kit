@@ -465,3 +465,9 @@ test('os passos da publicação seguem a ordem', () => {
 test('o agente não tem permissão de enviar branch', () => {
   assert.doesNotMatch(allowedOf(job('agent')), /git push/)
 })
+
+test('o passo do agente desliga as tarefas em segundo plano, para esperar o revisor', () => {
+  const block = job('agent')
+  const step = block.slice(block.indexOf('id: claude'), block.indexOf('name: Aviso de falha do agente'))
+  assert.match(step, /env:\n\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"/)
+})

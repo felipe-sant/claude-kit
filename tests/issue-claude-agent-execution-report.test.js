@@ -204,3 +204,11 @@ test('registro que não é uma lista não conta como revisão nem derruba o rela
   assert.equal(reviewed({ type: 'x' }), false)
   assert.equal(reviewed([null, { type: 'assistant' }, { type: 'user', message: { content: 'texto' } }]), false)
 })
+
+test('reviewer que terminou sem entregar o relatório não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ text: '  The subagent ended without delivering a report through SubagentHandback.' })]), false)
+})
+
+test('relatório do reviewer que apenas cita o aviso de segundo plano conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ text: 'O código trata o aviso Async agent launched successfully.' })]), true)
+})

@@ -9,7 +9,7 @@ const DATA_NAME = 'report-data.json'
 const AGENT_TOOLS = ['Agent', 'Task']
 const REVIEWER_AGENT = 'reviewer'
 const BACKGROUND_STATUS = 'async_launched'
-const BACKGROUND_PATTERN = /async agent launched/i
+const NO_REPORT_PATTERN = /^\s*(async agent launched|the subagent ended without delivering)/i
 const LIMIT_PATTERN = /usage limit|limit reached|rate limit|limite de uso|hit your .*limit|\d+-hour limit|weekly limit/i
 const TOKEN_PATTERNS = [
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
@@ -59,10 +59,15 @@ function isReviewCall(block) {
   return block.type === 'tool_use' && AGENT_TOOLS.includes(block.name) && block.input?.subagent_type === REVIEWER_AGENT && block.input.run_in_background !== true
 }
 
+function resultText(content) {
+  if (typeof content === 'string') return content
+  return Array.isArray(content) ? content.map((part) => part?.text || '').join('\n') : ''
+}
+
 function hasFinished({ block, message }) {
   if (block.is_error === true) return false
   if (message.tool_use_result?.status === BACKGROUND_STATUS) return false
-  return !BACKGROUND_PATTERN.test(JSON.stringify(block.content || ''))
+  return !NO_REPORT_PATTERN.test(resultText(block.content))
 }
 
 function reviewerWasCalled(messages) {

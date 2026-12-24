@@ -141,3 +141,33 @@ test('as instruções mandam não enviar a branch, porque a automação envia', 
 test('a descrição é gravada por último, só com tudo pronto', () => {
   assert.ok(prompt().includes('Grave a descrição por último, só com tudo pronto: sem ela, nada é enviado'))
 })
+
+const reviewStep = () => {
+  const text = prompt()
+  return text.slice(text.indexOf('5. Revise a mudança antes de entregá-la'), text.indexOf('6. Nunca envie a branch'))
+}
+
+test('as instruções mandam chamar o reviewer depois das checagens e antes de gravar a descrição', () => {
+  const text = prompt()
+  const checks = text.indexOf('Antes de dar o trabalho por pronto, rode')
+  const review = text.indexOf('5. Revise a mudança antes de entregá-la')
+  const description = text.indexOf('Grave a descrição por último')
+  assert.ok(checks >= 0 && review > checks && description > review, `${checks} ${review} ${description}`)
+})
+
+test('o passo de revisão manda reler a mudança, chamar o reviewer em primeiro plano e esperar', () => {
+  assert.ok(reviewStep().includes('Releia a mudança inteira com `git diff origin/main...HEAD`'))
+  assert.ok(reviewStep().includes('chame o subagente reviewer em primeiro plano e espere a resposta'))
+})
+
+test('o passo de revisão manda corrigir em uma rodada e rodar as checagens de novo', () => {
+  assert.ok(reviewStep().includes('Corrija o que bloqueia em uma única rodada, sem segunda revisão, faça o commit e rode as três checagens de novo'))
+})
+
+test('o passo de revisão avisa os limites do revisor na automação', () => {
+  assert.ok(reviewStep().includes('não crie worktree, não simule o merge e rode um comando por vez, só os liberados'))
+})
+
+test('a descrição conta o resultado da revisão em Como foi verificado', () => {
+  assert.ok(prompt().includes('Conte também se houve revisão, o que ela achou, o que foi corrigido e o que ficou em aberto'))
+})

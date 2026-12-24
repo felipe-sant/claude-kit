@@ -49,12 +49,17 @@ Para a issue do pull request:
 
    Nas notas patch e minor, o arquivo começa com uma linha de três hifens, depois a linha `"@felipe-sant/claude-kit": patch` (ou `minor`), depois outra linha de três hifens, uma linha em branco e uma ou duas linhas em português simples, sem caminho de arquivo nem código, que dizem o que mudou para quem usa o time. Na nota vazia, o arquivo tem só as duas linhas de três hifens, uma em seguida da outra, sem nada entre elas. Inclua a nota de mudança no commit pelo caminho e nunca rode `npx changeset`.
 4. Antes de dar o trabalho por pronto, rode `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Só grave a descrição com os três passando.
-5. Nunca envie a branch: a automação envia a branch e abre o pull request. Deixe os commits na branch local. Grave a descrição por último, só com tudo pronto: sem ela, nada é enviado. Grave a descrição do pull request com a ferramenta de escrita no arquivo da descrição indicado em "Valores desta execução", seguindo a skill `create-pull-request` no formato. Nunca abra o pull request: a automação o abre depois, com o título e o vínculo com a issue.
-6. A descrição traz, nesta ordem, estas três seções, cada uma com o título e um texto sem caminhos de arquivo nem código, em linguagem simples:
+5. Revise a mudança antes de entregá-la. Este passo é obrigatório. Com os commits feitos, faça o que segue:
+   - Releia a mudança inteira com `git diff origin/main...HEAD`.
+   - Depois, chame o subagente reviewer em primeiro plano e espere a resposta. No pedido, diga qual é a issue e o que mudou, e peça que siga sem o que o ambiente não permite: não crie worktree, não simule o merge e rode um comando por vez, só os liberados.
+   - Corrija o que bloqueia em uma única rodada, sem segunda revisão, faça o commit e rode as três checagens de novo.
+   - Se o reviewer falhar ou não responder, siga e diga isso na descrição.
+6. Nunca envie a branch: a automação envia a branch e abre o pull request. Deixe os commits na branch local. Grave a descrição por último, só com tudo pronto: sem ela, nada é enviado. Grave a descrição do pull request com a ferramenta de escrita no arquivo da descrição indicado em "Valores desta execução", seguindo a skill `create-pull-request` no formato. Nunca abra o pull request: a automação o abre depois, com o título e o vínculo com a issue.
+7. A descrição traz, nesta ordem, estas três seções, cada uma com o título e um texto sem caminhos de arquivo nem código, em linguagem simples:
    - `## O que muda`: o que mudou e por quê.
-   - `## Como foi verificado`: o que foi rodado, o resultado e o que não foi testado.
+   - `## Como foi verificado`: o que foi rodado, o resultado e o que não foi testado. Conte também se houve revisão, o que ela achou, o que foi corrigido e o que ficou em aberto.
    - `## Observações`: o que ficou de fora, riscos e o que o revisor deve olhar com atenção.
-7. Não escreva o vínculo `Closes` nem a linha fixa do agente, que a automação acrescenta.
+8. Não escreva o vínculo `Closes` nem a linha fixa do agente, que a automação acrescenta.
 
 ## Se algo der errado
 
