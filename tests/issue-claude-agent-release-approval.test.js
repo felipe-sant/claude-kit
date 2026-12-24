@@ -12,7 +12,7 @@ after(h.cleanup)
 
 const originalFetch = globalThis.fetch
 const ISSUE_URL = 'https://api.github.com/repos/dono/repo/issues/95'
-const RELEASE_URL = `${ISSUE_URL}/labels/especifica%C3%A7%C3%A3o%20aprovada`
+const RELEASE_URL = `${ISSUE_URL}/labels/Spec%20Aprovada`
 
 async function withFetch(handler, action) {
   const calls = []
@@ -39,7 +39,7 @@ test('sem a etiqueta de aprovação não há o que retirar', () => {
 })
 
 test('M aprovada sem bloqueio tem a aprovação retirada, com o nome codificado e o token', async () => {
-  const { result, calls } = await withFetch(handlerFor(['Size: M', 'especificação aprovada']), () => settleApproval('token-x', 'dono/repo', 95))
+  const { result, calls } = await withFetch(handlerFor(['Size: M', 'Spec Aprovada']), () => settleApproval('token-x', 'dono/repo', 95))
   assert.equal(result, RELEASED)
   assert.equal(calls.length, 2)
   assert.equal(calls[1].method, 'DELETE')
@@ -48,19 +48,19 @@ test('M aprovada sem bloqueio tem a aprovação retirada, com o nome codificado 
 })
 
 test('aprovação de M com bloqueio fica na issue, sem chamar a retirada', async () => {
-  const { result, calls } = await withFetch(handlerFor(['Size: M', 'especificação aprovada', 'Bloqueio: mudança que quebra']), () => settleApproval('t', 'dono/repo', 95))
+  const { result, calls } = await withFetch(handlerFor(['Size: M', 'Spec Aprovada', 'Bloqueio: mudança que quebra']), () => settleApproval('t', 'dono/repo', 95))
   assert.equal(result, KEPT)
   assert.equal(calls.filter((call) => call.method === 'DELETE').length, 0)
 })
 
 test('aprovação de issue que já não é M fica na issue, por exemplo depois de um tamanho corrigido', async () => {
-  const { result, calls } = await withFetch(handlerFor(['Size: G', 'especificação aprovada']), () => settleApproval('t', 'dono/repo', 95))
+  const { result, calls } = await withFetch(handlerFor(['Size: G', 'Spec Aprovada']), () => settleApproval('t', 'dono/repo', 95))
   assert.equal(result, KEPT)
   assert.equal(calls.filter((call) => call.method === 'DELETE').length, 0)
 })
 
-test('aprovação de issue com aguardando resposta também fica na issue', () => {
-  assert.equal(approvalDecision(['Size: M', 'especificação aprovada', 'aguardando resposta']), KEPT)
+test('aprovação de issue com Aguardando Resposta também fica na issue', () => {
+  assert.equal(approvalDecision(['Size: M', 'Spec Aprovada', 'Aguardando Resposta']), KEPT)
 })
 
 test('etiqueta que já não está mais na issue não é erro e não chama a retirada', async () => {
@@ -70,12 +70,12 @@ test('etiqueta que já não está mais na issue não é erro e não chama a reti
 })
 
 test('o GitHub responde 404 ao retirar a etiqueta: conta como já retirada', async () => {
-  const { result } = await withFetch(handlerFor(['Size: M', 'especificação aprovada'], 404), () => settleApproval('t', 'dono/repo', 95))
+  const { result } = await withFetch(handlerFor(['Size: M', 'Spec Aprovada'], 404), () => settleApproval('t', 'dono/repo', 95))
   assert.equal(result, RELEASED)
 })
 
 test('erro do GitHub ao retirar a etiqueta é falha com o status', async () => {
-  await withFetch(handlerFor(['Size: M', 'especificação aprovada'], 500), () => assert.rejects(settleApproval('t', 'dono/repo', 95), /500/))
+  await withFetch(handlerFor(['Size: M', 'Spec Aprovada'], 500), () => assert.rejects(settleApproval('t', 'dono/repo', 95), /500/))
 })
 
 test('marcar como pronto confere que o GitHub de fato tirou o rascunho', async () => {
@@ -107,7 +107,7 @@ function releaseRun({ refused }) {
   h.write(stub, `const fs = require('node:fs')
 globalThis.fetch = async (url, options = {}) => {
   if (options.method === 'DELETE') fs.writeFileSync(${JSON.stringify(removed)}, url)
-  const labels = ['Size: M', 'especificação aprovada', 'Bloqueio: segurança ou automação']
+  const labels = ['Size: M', 'Spec Aprovada', 'Bloqueio: segurança ou automação']
   return { ok: true, status: 200, json: async () => ({ labels: labels.map((name) => ({ name })) }) }
 }
 `)

@@ -36,8 +36,8 @@ Para cada número de `classify`:
    - Mudança em mais de um repositório é sempre `Size: XG`. Não contam como outro repositório a wiki do próprio projeto nem a mudança feita só no claude-kit que chega aos outros pelo sincronizador.
    - Na dúvida entre dois tamanhos, escolha o maior.
    - Mexer em automação não muda o tamanho: uma mudança pequena em automação continua `Size: P`, com o bloqueio de segurança ou automação.
-2. Ponha em `blocks` um item para cada motivo que impede o agente de resolver a issue sozinho, cada item com `label` (a etiqueta) e `reason` (o motivo em uma frase simples). Os bloqueios são à parte do tamanho. Quando só falta a decisão, use apenas `aguardando resposta`. Se o contexto mostra um comentário seu de bloqueio cuja etiqueta o dono já retirou, não reponha bloqueio liberado nem repita pergunta já respondida. Pergunta já respondida também não se refaz com outras palavras. Use só estas etiquetas, com o nome exato:
-   - `aguardando resposta`: decisão importante do dono que está em aberto. Exige `decision`.
+2. Ponha em `blocks` um item para cada motivo que impede o agente de resolver a issue sozinho, cada item com `label` (a etiqueta) e `reason` (o motivo em uma frase simples). Os bloqueios são à parte do tamanho. Quando só falta a decisão, use apenas `Aguardando Resposta`. Se o contexto mostra um comentário seu de bloqueio cuja etiqueta o dono já retirou, não reponha bloqueio liberado nem repita pergunta já respondida. Pergunta já respondida também não se refaz com outras palavras. Use só estas etiquetas, com o nome exato:
+   - `Aguardando Resposta`: decisão importante do dono que está em aberto. Exige `decision`.
    - `Bloqueio: mudança que quebra`: mudança que quebra algo que existe. Mudança major pela regra de versão leva o bloqueio "Bloqueio: mudança que quebra": remove ou renomeia um agente, uma regra ou uma skill, muda o fluxo do time ou quebra uma opção do `ai-sync`.
    - `Bloqueio: segurança ou automação`: o bloqueio de workflows, da pasta `.github`, de automações, de permissões e de segredos.
    - `Bloqueio: apagar arquivo`: apagar ou sobrescrever arquivo do usuário. Apagar arquivo do próprio projeto também leva o bloqueio "Bloqueio: apagar arquivo", porque o agente não pode apagar.
@@ -45,14 +45,14 @@ Para cada número de `classify`:
    - `Bloqueio: problema que voltou`: problema que voltou depois de corrigido.
    - Mudar workflows, a pasta `.github`, automações, permissões ou segredos leva o bloqueio "Bloqueio: segurança ou automação".
    - Sem bloqueio, deixe a lista vazia.
-3. Se a issue precisa de uma decisão importante do dono, preencha `decision` e use também `aguardando resposta` em `blocks`. A decisão tem estas partes: `understood`, `found`, `question`, `options`, `recommendation` e `answer`.
+3. Se a issue precisa de uma decisão importante do dono, preencha `decision` e use também `Aguardando Resposta` em `blocks`. A decisão tem estas partes: `understood`, `found`, `question`, `options`, `recommendation` e `answer`.
    - `understood`: o que você entendeu da issue.
    - `found`: o que você encontrou e por que parou.
    - `question`: a decisão necessária, em uma pergunta.
    - `options`: as opções, no máximo 5, cada uma com `name`, `advantages` e `risks`.
    - `recommendation`: a sua recomendação.
    - `answer`: como o dono responde.
-   Sem decisão importante, não preencha `decision` nem use `aguardando resposta`.
+   Sem decisão importante, não preencha `decision` nem use `Aguardando Resposta`.
 4. Grave o resultado em `classification.json`, na pasta de contexto, com a ferramenta de escrita. O arquivo é uma lista JSON com um item por número de `classify`, e cada item tem só estes campos: `number` (número da issue), `size` (etiqueta de tamanho), `reason` (motivo do tamanho, em linguagem simples, sem caminhos de arquivo nem código), `blocks` (lista de bloqueios, cada um com `label` e `reason`), `division` (obrigatório em `Size: XG`) e `decision` (só quando há decisão). Nada de texto fora do arquivo.
 
 O comentário com a marca `Tamanho definido pelo agente de issues` é publicado pela etapa seguinte, a partir de `classification.json`. Você não o escreve.

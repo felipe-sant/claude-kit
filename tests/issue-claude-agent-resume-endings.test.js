@@ -5,10 +5,10 @@ const { resumeEnding } = require('./resume-ending-helpers')
 
 after(h.cleanup)
 
-const APPROVED = 'especificação aprovada'
+const APPROVED = 'Spec Aprovada'
 const SECURITY = 'Bloqueio: segurança ou automação'
 const REMOVED = /A aprovação foi retirada da issue\./
-const RETRY = /Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\./
+const RETRY = /Para tentar de novo, ponha a etiqueta "Spec Aprovada" outra vez\. Aprovada de novo, a retomada acontece sozinha só no dia seguinte \(horário de Brasília\), ou antes por pedido manual com o número da issue\./
 const PULL_OPEN = /O pull request da especificação continua aberto, em rascunho/
 const decision = {
   understood: 'Entendi.',
@@ -39,7 +39,7 @@ test('se a etiqueta de aprovação não sai, o comentário da parada não diz qu
   assert.ok(labels.includes(APPROVED))
   assert.equal(comments.length, 1)
   assert.doesNotMatch(comments[0], REMOVED)
-  assert.match(comments[0], /Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão/)
+  assert.match(comments[0], /Não foi possível retirar a aprovação da issue: tire a etiqueta "Spec Aprovada" à mão/)
 })
 
 test('se o comentário da parada não pode ser editado, o acompanhamento fica e diz o estado da issue', () => {
@@ -51,7 +51,7 @@ test('se o comentário da parada não pode ser editado, o acompanhamento fica e 
 
 for (const [name, result] of [
   ['bloqueio', { kind: 'blocked', reason: 'Mexe em automação.', blocks: blocks(SECURITY), size: 'Size: M' }],
-  ['decisão pendente', { kind: 'blocked', reason: 'Falta decidir.', blocks: blocks('aguardando resposta'), size: 'Size: M', decision }]
+  ['decisão pendente', { kind: 'blocked', reason: 'Falta decidir.', blocks: blocks('Aguardando Resposta'), size: 'Size: M', decision }]
 ]) {
   test(`na retomada com ${name}, o comentário diz que a aprovação continua e que o pull request segue em rascunho`, () => {
     const { labels, comments } = resumeEnding({ result })
@@ -59,6 +59,7 @@ for (const [name, result] of [
     assert.equal(comments.length, 1)
     assert.match(comments[0], /A aprovação continua na issue/)
     assert.match(comments[0], /Para o Jerry retomar, retire/)
+    assert.match(comments[0], /Tirado o bloqueio no mesmo dia desta tentativa, o Jerry só volta a esta issue sozinho no dia seguinte/)
     assert.match(comments[0], PULL_OPEN)
     assert.doesNotMatch(comments[0], REMOVED)
   })
@@ -87,7 +88,7 @@ test('na retomada recusada por automação, o comentário diz que a aprovação 
 
 const NOT_AGAIN = /Não a ponha de novo/
 const TRY_AGAIN = /Para tentar de novo/
-const BY_HAND = /Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão/
+const BY_HAND = /Não foi possível retirar a aprovação da issue: tire a etiqueta "Spec Aprovada" à mão/
 const blockedResult = { kind: 'blocked', reason: 'Mexe em automação.', blocks: blocks(SECURITY), size: 'Size: M' }
 
 for (const [name, result, headline] of [
@@ -173,15 +174,15 @@ test('com a branch apagada, o comentário não manda repor a aprovação', () =>
 
 test('com a branch apagada e a aprovação que ficou por bloqueio, o comentário manda tirar a etiqueta', () => {
   const root = resumeEnding({ result: blockedResult, env: { RESUME_END: 'gone', SPEC_PULL_STATE: '' } })
-  assert.match(root.comments[0], /tire a etiqueta "especificação aprovada", e rode o agente de issues nesta issue de novo/)
+  assert.match(root.comments[0], /tire a etiqueta "Spec Aprovada", e rode o agente de issues nesta issue de novo/)
   assert.doesNotMatch(root.comments[0], /antes de tentar de novo|retoma a mudança/)
 })
 
 test('sem a etiqueta de aprovação, a parada e a recusa do time dizem isso, e só a parada ensina a tentar de novo', () => {
   const plain = resumeEnding({ result: stopped, endEnv: { APPROVAL_RELEASE: 'absent' } })
-  assert.match(plain.comments[0], /A issue já está sem a etiqueta "especificação aprovada"\. Para tentar de novo/)
+  assert.match(plain.comments[0], /A issue já está sem a etiqueta "Spec Aprovada"\. Para tentar de novo/)
   const team = resumeEnding({ result: stopped, env: { RESUME_END: 'team' }, endEnv: { APPROVAL_RELEASE: 'absent' } })
-  assert.match(team.comments[0], /A issue já está sem a etiqueta "especificação aprovada"\./)
+  assert.match(team.comments[0], /A issue já está sem a etiqueta "Spec Aprovada"\./)
   assert.doesNotMatch(team.comments[0], TRY_AGAIN)
 })
 

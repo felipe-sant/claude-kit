@@ -12,11 +12,11 @@ const APP_TOKEN = 'app-token-de-teste-1234567890'
 const REPOSITORY = 'o/r'
 const LINK = 'https://github.com/o/r/actions/runs/1'
 const API = `https://api.github.com/repos/${REPOSITORY}/issues`
-const WAITING = 'aguardando resposta'
+const WAITING = 'Aguardando Resposta'
 const BLOCK_SECURITY = 'Bloqueio: segurança ou automação'
 const BLOCK_DELETE = 'Bloqueio: apagar arquivo'
 const blocksOf = (...labels) => labels.map((label) => ({ label, reason: `Motivo de ${label}.` }))
-const askedBefore = [{ user: { login: 'github-actions[bot]', type: 'Bot' }, body: '<!-- jerry-bloqueio: aguardando resposta -->' }]
+const askedBefore = [{ user: { login: 'github-actions[bot]', type: 'Bot' }, body: '<!-- jerry-bloqueio: Aguardando Resposta -->' }]
 const originalFetch = globalThis.fetch
 const originalEnv = {
   ISSUE_COMMENT_TOKEN: process.env.ISSUE_COMMENT_TOKEN,
@@ -126,7 +126,7 @@ test('XG com divisão sai com a sugestão de divisão no comentário', async () 
   assert.match(commentCallsOf(calls, 5)[0].body.body, /Dividir em: um passo por parte\./)
 })
 
-test('bloqueio com decisão grava "aguardando resposta" e publica as seis partes', async () => {
+test('bloqueio com decisão grava "Aguardando Resposta" e publica as seis partes', async () => {
   const { result, calls } = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision })])
   assert.deepEqual(result.published, [5])
   assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: M', WAITING])
@@ -137,14 +137,14 @@ test('bloqueio com decisão grava "aguardando resposta" e publica as seis partes
   assert.match(body, /Forma B/)
 })
 
-test('decisão sem "aguardando resposta" nas etiquetas é recusada', async () => {
+test('decisão sem "Aguardando Resposta" nas etiquetas é recusada', async () => {
   const { result, calls } = await run([item({ size: 'Size: M', blocks: [], decision })])
   assert.deepEqual(result.published, [])
   assert.equal(result.problems.length, 1)
   assert.equal(calls.filter((call) => call.method === 'POST').length, 0)
 })
 
-test('"aguardando resposta" sem decisão é recusado', async () => {
+test('"Aguardando Resposta" sem decisão é recusado', async () => {
   const { result } = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING) })])
   assert.deepEqual(result.published, [])
   assert.equal(result.problems.length, 1)
@@ -301,7 +301,7 @@ test('issue pedida que não veio no resultado é avisada', async () => {
   assert.deepEqual(result.problems, ['A issue 6 foi pedida e não veio no resultado.'])
 })
 
-test('"aguardando resposta" posta à mão não faz falar em pergunta repetida', async () => {
+test('"Aguardando Resposta" posta à mão não faz falar em pergunta repetida', async () => {
   const { calls } = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision })], [5], { 5: [WAITING] })
   const body = commentCallsOf(calls, 5)[0].body.body
   assert.match(body, /Decisão necessária/)
@@ -316,7 +316,7 @@ test('na reclassificação, bloqueio liberado não volta e é citado com o motiv
   const body = commentCallsOf(calls, 5)[0].body.body
   assert.match(body, /o dono já os tinha liberado/)
   assert.match(body, /ponha a etiqueta de volta/)
-  assert.match(body, /<!-- jerry-bloqueio: aguardando resposta; Bloqueio: segurança ou automação -->/)
+  assert.match(body, /<!-- jerry-bloqueio: Aguardando Resposta; Bloqueio: segurança ou automação -->/)
   assert.match(body, /Decisão necessária/)
   assert.ok(body.includes(`- ${BLOCK_DELETE}: Motivo de ${BLOCK_DELETE}.`))
 })
@@ -333,7 +333,7 @@ test('a frase de retomada vem depois da pergunta e só não promete retomada em 
     const body = commentCallsOf(calls, 5)[0].body.body
     assert.ok(body.indexOf('etiquetas da issue') > body.indexOf('Como responder'), size)
     assert.equal(body.includes('Para o Jerry retomar'), resumes, size)
-    assert.match(body, /retire estas etiquetas da issue: aguardando resposta/i)
+    assert.match(body, /retire estas etiquetas da issue: Aguardando Resposta/i)
   }
 })
 

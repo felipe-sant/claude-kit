@@ -1,13 +1,12 @@
 const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, CLASSIFICATION_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, CLASSIFICATION_MARK, NEW_CLASSIFICATION_MARK, WAITING_LABEL } = require('./issue-vocabulary')
 const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, wasAsked, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
-const WAITING_LABEL = 'aguardando resposta'
 const RELEASED_NOTICE = 'Também foram considerados, mas o dono já os tinha liberado, por isso não foram repostos. Se o motivo ainda valer, ponha a etiqueta de volta:'
 const XG_LABEL = 'Size: XG'
 const SIZE_PREFIX = 'Size:'
@@ -55,8 +54,8 @@ function itemNumberProblems(item, requested) {
 
 function decisionRules(item) {
   const waiting = Array.isArray(item.blocks) && item.blocks.some((block) => block?.label === WAITING_LABEL)
-  if (item.decision === undefined) return waiting ? ['"aguardando resposta" sem decisão'] : []
-  const missingWaiting = waiting ? [] : ['há decisão sem a etiqueta aguardando resposta']
+  if (item.decision === undefined) return waiting ? [`"${WAITING_LABEL}" sem decisão`] : []
+  const missingWaiting = waiting ? [] : [`há decisão sem a etiqueta ${WAITING_LABEL}`]
   return [...decisionProblems(item.decision), ...missingWaiting]
 }
 

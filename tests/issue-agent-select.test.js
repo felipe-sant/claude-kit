@@ -104,7 +104,7 @@ test('resposta GraphQL sem repositório dá erro em português', async () => {
 })
 
 const { REQUIRED_LABELS } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'issue-vocabulary.js'))
-const { runSelection, assertRequiredLabels, hasAgentWorkToday } = require(scriptPath)
+const { runSelection, assertRequiredLabels, fetchTriedToday, normalizeIssue: toIssue } = require(scriptPath)
 
 function routeFetch(routes) {
   const calls = []
@@ -126,7 +126,6 @@ const ISSUES_ROUTE = ['/graphql', () => ({ data: { repository: { issues: { nodes
 const BRANCHES_ROUTE = ['/branches', () => []]
 const PULLS_ROUTE = ['/pulls?state=open', () => []]
 const NOW = new Date('2026-12-24T14:00:00Z')
-const CURRENT_RUN = '900'
 
 function runsRoute(runs) {
   return ['/actions/workflows/issue-claude-agent.yml/runs', () => ({ workflow_runs: runs })]
@@ -140,7 +139,17 @@ function jobsRoute(byRun) {
 }
 
 const agentJob = (overrides = {}) => ({ name: 'Agente', status: 'completed', conclusion: 'success', ...overrides })
-const skippedAgentJob = agentJob({ conclusion: 'skipped' })
+const announceJob = (number, stage, overrides = {}) => ({ name: `Anúncio #${number} (${stage})`, status: 'completed', conclusion: 'success', completed_at: '2026-12-24T10:00:00Z', run_attempt: 1, ...overrides })
+const endedAgentJob = (completedAt, overrides = {}) => agentJob({ completed_at: completedAt, run_attempt: 1, ...overrides })
+
+async function triedWith(jobs, now = NOW, run = { id: 800, created_at: '2026-12-24T10:00:00Z' }) {
+  const { calls, restore } = routeFetch([runsRoute([run]), jobsRoute({ 800: jobs })])
+  try {
+    return { pairs: [...(await fetchTriedToday('token', 'a/b', now))].sort(), calls }
+  } finally {
+    restore()
+  }
+}
 
 test('com todas as etiquetas exigidas a checagem passa e só lê', async () => {
   const { calls, restore } = routeFetch([labelsRoute(REQUIRED_LABELS)])
@@ -153,10 +162,10 @@ test('com todas as etiquetas exigidas a checagem passa e só lê', async () => {
 })
 
 test('etiqueta de bloqueio faltando faz a checagem parar e listar o nome', async () => {
-  const names = REQUIRED_LABELS.filter((name) => name !== 'aguardando resposta')
+  const names = REQUIRED_LABELS.filter((name) => name !== 'Aguardando Resposta')
   const { restore } = routeFetch([labelsRoute(names)])
   try {
-    await assert.rejects(assertRequiredLabels('token', 'a/b'), (error) => /Faltam etiquetas no repositório: aguardando resposta\./.test(error.message))
+    await assert.rejects(assertRequiredLabels('token', 'a/b'), (error) => /Faltam etiquetas no repositório: Aguardando Resposta\./.test(error.message))
   } finally {
     restore()
   }
@@ -177,68 +186,74 @@ test('o modo agent também para antes de buscar as issues quando falta etiqueta'
   const names = REQUIRED_LABELS.filter((name) => name !== 'Size: PP')
   const { calls, restore } = routeFetch([labelsRoute(names), ISSUES_ROUTE, BRANCHES_ROUTE])
   try {
-    await assert.rejects(runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW }), /Size: PP/)
+    await assert.rejects(runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW }), /Size: PP/)
     assert.equal(calls.some((call) => call.url.includes('/graphql')), false)
   } finally {
     restore()
   }
 })
 
-test('um trabalho do agente começado hoje conta para o limite do dia', async () => {
-  const { restore } = routeFetch([runsRoute([{ id: 800, created_at: '2026-12-24T10:00:00Z' }]), jobsRoute({ 800: [agentJob()] })])
-  try {
-    assert.equal(await hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), true)
-  } finally {
-    restore()
-  }
+test('o anúncio de hoje vira a dupla de issue e fase já tentada', async () => {
+  const { pairs, calls } = await triedWith([announceJob(12, 'build'), endedAgentJob('2026-12-24T11:00:00Z')])
+  assert.deepEqual(pairs, ['12:build'])
+  assert.ok(calls.some((call) => call.url.includes('/actions/runs/800/jobs?filter=all')))
 })
 
-test('execução de hoje com o trabalho do agente pulado não conta', async () => {
-  const { restore } = routeFetch([runsRoute([{ id: 800, created_at: '2026-12-24T10:00:00Z' }]), jobsRoute({ 800: [skippedAgentJob] })])
-  try {
-    assert.equal(await hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), false)
-  } finally {
-    restore()
-  }
+test('anúncio pulado, com nome sem valores ou de outro trabalho não conta', async () => {
+  const { pairs } = await triedWith([
+    announceJob(12, 'build', { conclusion: 'skipped' }),
+    { name: 'Anúncio #${{ needs.select.outputs.pr_issue }} (${{ needs.select.outputs.stage }})', status: 'completed', conclusion: 'success' },
+    agentJob({ name: 'Publicação' })
+  ])
+  assert.deepEqual(pairs, [])
 })
 
-test('execução em andamento com o agente rodando conta para o limite do dia', async () => {
-  const running = agentJob({ status: 'in_progress', conclusion: null })
-  const { restore } = routeFetch([runsRoute([{ id: 800, created_at: '2026-12-24T10:00:00Z' }]), jobsRoute({ 800: [running] })])
-  try {
-    assert.equal(await hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), true)
-  } finally {
-    restore()
-  }
+test('a virada do dia vale pelo fim do trabalho do agente: começou ontem e terminou hoje conta', async () => {
+  const run = { id: 800, created_at: '2026-12-23T12:00:00Z' }
+  const jobs = [announceJob(12, 'small', { completed_at: '2026-12-24T02:00:00Z' }), endedAgentJob('2026-12-24T03:00:00Z')]
+  assert.deepEqual((await triedWith(jobs, NOW, run)).pairs, ['12:small'])
 })
 
-test('a própria execução que está fazendo a seleção não conta contra ela mesma', async () => {
-  const { calls, restore } = routeFetch([runsRoute([{ id: 900, created_at: '2026-12-24T10:00:00Z' }]), jobsRoute({ 900: [agentJob()] })])
-  try {
-    assert.equal(await hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), false)
-    assert.equal(calls.some((call) => call.url.includes('/actions/runs/900/jobs')), false)
-  } finally {
-    restore()
-  }
+test('trabalho do agente terminado antes das 03:00 UTC é do dia anterior', async () => {
+  const run = { id: 800, created_at: '2026-12-23T12:00:00Z' }
+  const jobs = [announceJob(12, 'small', { completed_at: '2026-12-24T02:00:00Z' }), endedAgentJob('2026-12-24T02:59:59Z')]
+  assert.deepEqual((await triedWith(jobs, NOW, run)).pairs, [])
 })
 
-test('a virada do dia segue o horário de Brasília: trabalho de antes das 03:00 UTC é do dia anterior', async () => {
-  const lateNight = new Date('2026-12-24T02:30:00Z')
-  const beforeMidnightBrasilia = { id: 800, created_at: '2026-12-23T02:59:00Z' }
-  const { restore } = routeFetch([runsRoute([beforeMidnightBrasilia]), jobsRoute({ 800: [agentJob()] })])
-  try {
-    assert.equal(await hasAgentWorkToday('token', 'a/b', CURRENT_RUN, lateNight), false)
-  } finally {
-    restore()
-  }
+test('sem o trabalho do agente, vale o fim do anúncio', async () => {
+  const skipped = endedAgentJob('2026-12-23T12:00:00Z', { conclusion: 'skipped' })
+  assert.deepEqual((await triedWith([announceJob(12, 'spec'), skipped])).pairs, ['12:spec'])
+  assert.deepEqual((await triedWith([announceJob(12, 'spec', { completed_at: '2026-12-23T12:00:00Z' })])).pairs, [])
 })
 
-test('a virada do dia segue o horário de Brasília: trabalho a partir das 03:00 UTC é do dia atual', async () => {
-  const lateNight = new Date('2026-12-24T02:30:00Z')
-  const startOfBrasiliaDay = { id: 800, created_at: '2026-12-23T03:00:00Z' }
-  const { restore } = routeFetch([runsRoute([startOfBrasiliaDay]), jobsRoute({ 800: [agentJob()] })])
+test('agente ainda rodando conta como hoje, mesmo anunciado ontem', async () => {
+  const run = { id: 800, created_at: '2026-12-23T12:00:00Z' }
+  const jobs = [announceJob(12, 'build', { completed_at: '2026-12-23T12:00:00Z' }), agentJob({ status: 'in_progress', conclusion: null, completed_at: null, run_attempt: 1 })]
+  assert.deepEqual((await triedWith(jobs, NOW, run)).pairs, ['12:build'])
+})
+
+test('cada tentativa da mesma execução casa o anúncio com o agente dela', async () => {
+  const jobs = [
+    announceJob(12, 'build', { completed_at: '2026-12-23T12:00:00Z' }),
+    endedAgentJob('2026-12-23T13:00:00Z'),
+    announceJob(14, 'small', { run_attempt: 2 }),
+    endedAgentJob('2026-12-24T11:00:00Z', { run_attempt: 2 })
+  ]
+  assert.deepEqual((await triedWith(jobs)).pairs, ['14:small'])
+})
+
+test('execução criada há mais de dois dias não é consultada', async () => {
+  const run = { id: 800, created_at: '2026-12-23T02:59:00Z' }
+  const { pairs, calls } = await triedWith([announceJob(12, 'small')], NOW, run)
+  assert.deepEqual(pairs, [])
+  assert.equal(calls.some((call) => call.url.includes('/actions/runs/800/jobs')), false)
+})
+
+test('os trabalhos de uma execução são lidos em todas as páginas', async () => {
+  const filler = Array.from({ length: 100 }, () => agentJob({ name: 'Escolha' }))
+  const { restore } = routeFetch([runsRoute([{ id: 800, created_at: '2026-12-24T10:00:00Z' }]), ['/actions/runs/800/jobs', (url) => ({ jobs: url.endsWith('&page=1') ? filler : [announceJob(12, 'small')] })]])
   try {
-    assert.equal(await hasAgentWorkToday('token', 'a/b', CURRENT_RUN, lateNight), true)
+    assert.deepEqual([...(await fetchTriedToday('token', 'a/b', NOW))], ['12:small'])
   } finally {
     restore()
   }
@@ -249,7 +264,7 @@ test('falha ao consultar as execuções encerra com erro em português', async (
     throw new TypeError('fetch failed')
   })
   try {
-    await assert.rejects(hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), /Não foi possível falar com a API do GitHub/)
+    await assert.rejects(fetchTriedToday('token', 'a/b', NOW), /Não foi possível falar com a API do GitHub/)
   } finally {
     restore()
   }
@@ -258,7 +273,7 @@ test('falha ao consultar as execuções encerra com erro em português', async (
 test('resposta sem a lista de execuções encerra com erro, sem chutar que não houve trabalho', async () => {
   const { restore } = routeFetch([['/actions/workflows/issue-claude-agent.yml/runs', () => ({})]])
   try {
-    await assert.rejects(hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), /execuções do agente/)
+    await assert.rejects(fetchTriedToday('token', 'a/b', NOW), /execuções do agente/)
   } finally {
     restore()
   }
@@ -267,16 +282,28 @@ test('resposta sem a lista de execuções encerra com erro, sem chutar que não 
 test('falha ao ler o trabalho de uma execução encerra com erro', async () => {
   const { restore } = routeFetch([runsRoute([{ id: 800, created_at: '2026-12-24T10:00:00Z' }]), ['/actions/runs/800/jobs', () => ({ status: 404, body: {} })]])
   try {
-    await assert.rejects(hasAgentWorkToday('token', 'a/b', CURRENT_RUN, NOW), /respondeu 404/)
+    await assert.rejects(fetchTriedToday('token', 'a/b', NOW), /respondeu 404/)
   } finally {
     restore()
   }
 })
 
+test('anúncio ou agente que terminou em falha ou cancelado continua contando como tentativa', async () => {
+  for (const conclusion of ['failure', 'cancelled']) {
+    assert.deepEqual((await triedWith([announceJob(12, 'small', { conclusion })])).pairs, ['12:small'], `anúncio ${conclusion}`)
+    assert.deepEqual((await triedWith([announceJob(12, 'small'), endedAgentJob('2026-12-24T11:00:00Z', { conclusion })])).pairs, ['12:small'], `agente ${conclusion}`)
+  }
+})
+
+test('o comentário da issue traz a data de atualização', () => {
+  const node = issueNode(3, ['Size: P'], [{ body: 'x', updatedAt: '2026-12-24T12:00:00Z', author: null }])
+  assert.equal(toIssue(node).comments[0].updatedAt, '2026-12-24T12:00:00Z')
+})
+
 test('pedido manual com número não consulta as execuções do dia', async () => {
   const { calls, restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, PULLS_ROUTE])
   try {
-    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: '7', runId: CURRENT_RUN, now: NOW })
+    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: '7', now: NOW })
     assert.equal(result.outputs.reason, 'A issue 7 não foi encontrada entre as issues abertas: ela não existe, está fechada ou é um pull request.')
     assert.equal(calls.some((call) => call.url.includes('/actions/workflows/')), false)
   } finally {
@@ -284,10 +311,10 @@ test('pedido manual com número não consulta as execuções do dia', async () =
   }
 })
 
-test('pedido automático sem trabalho hoje entrega a saída da fila e lista o motivo quando não há P', async () => {
+test('pedido automático sem nada tentado entrega a saída da fila e lista o motivo quando não há P', async () => {
   const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, PULLS_ROUTE, runsRoute([]), jobsRoute({})])
   try {
-    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW })
+    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW })
     assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue PP, P, M ou G na fila.', stage: '', spec_branch: '', spec_pull: '' })
   } finally {
     restore()
@@ -316,7 +343,7 @@ function pullsRoute(pulls) {
 }
 
 function specPullNode(issueNumber, overrides = {}) {
-  return { number: 500 + issueNumber, head: { ref: `feat/${issueNumber}-especificacao`, repo: { full_name: 'a/b' } }, labels: [{ name: 'só especificação' }], ...overrides }
+  return { number: 500 + issueNumber, head: { ref: `feat/${issueNumber}-especificacao`, repo: { full_name: 'a/b' } }, labels: [{ name: 'Spec' }], ...overrides }
 }
 
 const NEW_MARK_BY_BOT = { body: '<!-- jerry-classificacao: nova -->\n\nTamanho definido pelo agente de issues: M.', author: { login: 'claude', resourcePath: '/apps/claude' } }
@@ -324,7 +351,7 @@ const NEW_MARK_BY_BOT = { body: '<!-- jerry-classificacao: nova -->\n\nTamanho d
 async function selectOnApi(routes) {
   const { calls, restore } = routeFetch([labelsRoute(REQUIRED_LABELS), BRANCHES_ROUTE, runsRoute([]), jobsRoute({}), ...routes])
   try {
-    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW })
+    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW })
     return { result, calls }
   } finally {
     restore()
@@ -332,14 +359,14 @@ async function selectOnApi(routes) {
 }
 
 test('a seleção pede os pull requests abertos e retoma a M aprovada pela branch e pelo pull request dele', async () => {
-  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([specPullNode(7)])])
+  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([specPullNode(7)])])
   assert.deepEqual(result.outputs, { pr_issue: 7, reason: 'Retomada da issue 7: a especificação foi aprovada.', stage: 'build', spec_branch: 'feat/7-especificacao', spec_pull: 507 })
   assert.ok(calls.some((call) => call.url.includes('/pulls?state=open')))
 })
 
 test('pull request de especificação de repositório apagado, sem head.repo, não conta na retomada', async () => {
   const fork = specPullNode(7, { head: { ref: 'feat/7-especificacao', repo: null } })
-  const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
+  const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
   assert.equal(result.outputs.pr_issue, '')
   assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
@@ -355,12 +382,12 @@ test('M antiga sem a marca nova não entra na fila pela API', async () => {
   assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
-for (const label of ['só especificação', 'especificação aprovada']) {
+for (const label of ['Spec', 'Spec Aprovada']) {
   test(`sem a etiqueta "${label}" o modo agent para antes de buscar as issues`, async () => {
     const names = REQUIRED_LABELS.filter((name) => name !== label)
     const { calls, restore } = routeFetch([labelsRoute(names), issuesRoute([]), BRANCHES_ROUTE, PULLS_ROUTE])
     try {
-      await assert.rejects(runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW }), new RegExp(`Faltam etiquetas no repositório: ${label}\\.`))
+      await assert.rejects(runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW }), new RegExp(`Faltam etiquetas no repositório: ${label}\\.`))
       assert.equal(calls.some((call) => call.url.includes('/graphql')), false)
     } finally {
       restore()
@@ -385,3 +412,76 @@ test('a seleção lê a pasta de especificações da principal e não escreve ou
   assert.equal(result.status, 0, result.stdout + result.stderr)
   assert.match(result.stdout, /já tem especificação na principal/)
 })
+
+test('a seleção automática pula a dupla tentada hoje e conta os pull requests do agente pela descrição', async () => {
+  const announced = { id: 800, created_at: '2026-12-24T10:00:00Z' }
+  const jerry = (number) => ({ number, body: 'Aberto pelo agente de issues.', head: { ref: `fix/${number}-x`, repo: { full_name: 'a/b' } }, labels: [] })
+  const run = async (pulls) => {
+    const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), BRANCHES_ROUTE, runsRoute([announced]), jobsRoute({ 800: [announceJob(7, 'small')] }), issuesRoute([issueNode(7, ['Size: P']), issueNode(8, ['Size: P'])]), pullsRoute(pulls)])
+    try {
+      return (await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW })).outputs
+    } finally {
+      restore()
+    }
+  }
+  assert.equal((await run([])).pr_issue, 8)
+  assert.equal((await run([jerry(901), jerry(902), jerry(903)])).reason, 'Há 3 pull requests esperando você: #901, #902, #903.')
+})
+
+const HISTORY_RUNS = '/actions/workflows/issue-claude-agent.yml/runs'
+
+async function automaticSelection(routes) {
+  const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), BRANCHES_ROUTE, PULLS_ROUTE, ...routes])
+  try {
+    return (await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, now: NOW })).outputs
+  } finally {
+    restore()
+  }
+}
+
+test('a seleção encerra com erro, sem escolher, quando as tentativas do dia não podem ser lidas', async () => {
+  const routes = [issuesRoute([issueNode(8, ['Size: P'])]), [HISTORY_RUNS, () => ({ status: 404, body: {} })]]
+  await assert.rejects(automaticSelection(routes), /respondeu 404/)
+})
+
+test('a seleção pula a tentativa que está na segunda página de execuções', async () => {
+  const recent = (id) => ({ id, created_at: '2026-12-24T10:00:00Z' })
+  const firstPage = Array.from({ length: 100 }, (_, index) => recent(index + 1))
+  const routes = [
+    issuesRoute([issueNode(7, ['Size: P']), issueNode(8, ['Size: P'])]),
+    [HISTORY_RUNS, (url) => ({ workflow_runs: url.endsWith('&page=1') ? firstPage : [recent(500)] })],
+    jobsRoute({ 500: [announceJob(7, 'small')] })
+  ]
+  assert.equal((await automaticSelection(routes)).pr_issue, 8)
+})
+
+test('a seleção pula a issue com falha comentada hoje e volta a ela se a falha é de ontem', async () => {
+  const failed = (updatedAt) => issueNode(7, ['Size: P'], [{ body: '<!-- issue-agent-falha -->', updatedAt, author: { login: 'claude', resourcePath: '/apps/claude' } }])
+  const select = (node) => automaticSelection([issuesRoute([node]), runsRoute([]), jobsRoute({})])
+  assert.equal((await select(failed('2026-12-24T12:00:00Z'))).pr_issue, '')
+  assert.equal((await select(failed('2026-12-23T12:00:00Z'))).pr_issue, 7)
+})
+
+const HISTORY_REASON = 'Não deu para ler o que já foi tentado hoje, por isso nada começou. Rode de novo mais tarde, ou peça a issue pelo número.'
+
+for (const [script, extraEnv] of [['select-issues.js', {}], ['queue-continuation.js', { AGENT_OUTCOME: 'success', PR_ISSUE: '7', STAGE: 'small', GITHUB_RUN_ID: '1' }]]) {
+  test(`sem conseguir ler as tentativas, ${script} termina com erro e põe no resumo um motivo sem endereço técnico`, () => {
+    const dir = h.tempDir('historico-')
+    const preload = path.join(dir, 'fetch.js')
+    const summary = path.join(dir, 'summary')
+    h.write(preload, `global.fetch = async (url) => {
+  if (url.includes('/actions/')) return { ok: false, status: 404, json: async () => ({}) }
+  const body = url.includes('/labels') ? ${JSON.stringify(REQUIRED_LABELS.map((name) => ({ name })))}
+    : url.includes('/graphql') ? { data: { repository: { issues: { nodes: [], pageInfo: { hasNextPage: false } } } } }
+    : []
+  return { ok: true, status: 200, json: async () => body }
+}
+`)
+    const env = { PATH: process.env.PATH, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'a/b', GITHUB_STEP_SUMMARY: summary, ...extraEnv }
+    const args = ['--require', preload, path.join(h.repoRoot, '.github', 'issue-agent', script)]
+    const run = spawnSync(process.execPath, script === 'select-issues.js' ? [...args, 'agent'] : args, { env, cwd: dir, encoding: 'utf8' })
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /respondeu 404/)
+    assert.equal(fs.readFileSync(summary, 'utf8'), `${HISTORY_REASON}\n`)
+  })
+}

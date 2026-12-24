@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       issue:
-        description: "Número da issue (vazio: a PP ou P mais antiga da fila)"
+        description: "Número da issue (vazio: a próxima livre da fila)"
         required: false
         type: string
 
@@ -15,6 +15,7 @@ permissions: {}
 concurrency:
   group: issue-agent
   cancel-in-progress: false
+  queue: max
 
 jobs:
   select:
@@ -45,7 +46,7 @@ jobs:
           REQUESTED_ISSUE: ${{ inputs.issue }}
 
   announce:
-    name: Anúncio
+    name: "Anúncio #${{ needs.select.outputs.pr_issue }} (${{ needs.select.outputs.stage }})"
     needs: select
     if: needs.select.outputs.pr_issue != ''
     runs-on: ubuntu-latest
@@ -104,6 +105,8 @@ jobs:
       outcome: ${{ steps.claude.outcome }}
       merge_failure: ${{ steps.merge.outputs.merge_failure }}
       resume_end: ${{ steps.merge.outputs.resume_end }}
+      reported: ${{ steps.report.outputs.reported }}
+      limit_reached: ${{ steps.report.outputs.limit_reached }}
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
       STAGE: ${{ needs.select.outputs.stage }}
@@ -128,7 +131,7 @@ jobs:
         run: |
           mkdir -p "$CHECK_DIR"
           git ls-remote origin refs/heads/main | cut -f1 > "$CHECK_DIR/main"
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "aguardando resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")' > "$CHECK_DIR/labels-$PR_ISSUE"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "Aguardando Resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")' > "$CHECK_DIR/labels-$PR_ISSUE"
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE/comments" --jq "[.[] | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" > "$CHECK_DIR/marks-pages"
           awk '{total += $1} END {print total + 0}' "$CHECK_DIR/marks-pages" > "$CHECK_DIR/marks"
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open" --jq "[.[] | select(.user.login == \"claude[bot]\" or ((.body // \"\") | contains(\"$PULL_REQUEST_LINE\")))] | length" > "$CHECK_DIR/agent-pulls-pages"
@@ -224,6 +227,7 @@ jobs:
           echo "::error::O agente falhou antes de concluir: confira o limite de uso do Claude e o log do passo do agente."
           echo "O agente falhou antes de concluir: confira o limite de uso do Claude e o log do passo do agente." >> "$GITHUB_STEP_SUMMARY"
       - name: Relatório da execução
+        id: report
         if: always() && steps.claude.outputs.execution_file != ''
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
@@ -412,8 +416,8 @@ jobs:
           done
           if [ "$STAGE" = "build" ] && [ "$DELIVERED" = "yes" ]; then pulls_for_issue=1; fi
           size_labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:"))] | join(",")')
-          blocks_now=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(. == "aguardando resposta" or startswith("Bloqueio: "))] | length')
-          others=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "aguardando resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")')
+          blocks_now=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(. == "Aguardando Resposta" or startswith("Bloqueio: "))] | length')
+          others=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "Aguardando Resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")')
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE/comments" --jq "[.[] | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" > "$CHECK_DIR/marks-pages"
           marks=$(awk '{total += $1} END {print total + 0}' "$CHECK_DIR/marks-pages")
           echo "Issue $PR_ISSUE: etiquetas de tamanho=$size_labels, comentários de classificação=$marks"
@@ -473,3 +477,35 @@ jobs:
           SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state || steps.spec-state.outputs.spec_pull_state }}
           RESUME_END: ${{ steps.open.outputs.resume_end || needs.agent.outputs.resume_end }}
         run: node .github/issue-agent/progress-comment.js end
+
+  chain:
+    name: Encadeamento
+    needs: [select, agent, publish]
+    if: ${{ !cancelled() && needs.select.outputs.pr_issue != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: queue
+        run: node .github/issue-agent/queue-continuation.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
+          STAGE: ${{ needs.select.outputs.stage }}
+          AGENT_OUTCOME: ${{ needs.agent.outputs.outcome }}
+          MERGE_FAILURE: ${{ needs.agent.outputs.merge_failure }}
+          REPORTED: ${{ needs.agent.outputs.reported }}
+          LIMIT_REACHED: ${{ needs.agent.outputs.limit_reached }}
+      - if: steps.queue.outputs.pr_issue != ''
+        run: gh workflow run issue-claude-agent.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -3,7 +3,7 @@ const path = require('node:path')
 const { spawnSync, execFile } = require('node:child_process')
 const h = require('./helpers')
 
-const APPROVED = 'especificação aprovada'
+const APPROVED = 'Spec Aprovada'
 
 function fakeGitHub(root, labels) {
   const stateFile = path.join(root, 'github.json')

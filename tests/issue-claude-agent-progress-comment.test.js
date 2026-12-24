@@ -407,7 +407,7 @@ test('falha do agente mostra o motivo que a junção deixou', () => {
 
 test('quando a aprovação foi retirada, o fim diz como tentar de novo', () => {
   const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'released' })
-  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\./)
+  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "Spec Aprovada" outra vez\. Aprovada de novo, a retomada acontece sozinha só no dia seguinte \(horário de Brasília\), ou antes por pedido manual com o número da issue\./)
 })
 
 test('quando a aprovação ficou na issue, o fim diz por que e pede conferência', () => {
@@ -417,7 +417,7 @@ test('quando a aprovação ficou na issue, o fim diz por que e pede conferência
 
 test('quando a aprovação não pôde ser retirada, o fim pede que o dono a tire à mão', () => {
   const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'failed' })
-  assert.match(message, /Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão\./)
+  assert.match(message, /Não foi possível retirar a aprovação da issue: tire a etiqueta "Spec Aprovada" à mão\./)
 })
 
 test('sem retirada da aprovação o fim não fala dela', () => {
@@ -432,7 +432,7 @@ test('com o código já entregue, o fim nunca manda pôr a aprovação de novo',
   assert.match(released, /não a ponha de novo/)
   assert.doesNotMatch(released, /outra vez/)
   const failed = buildEndMessage({ ...DELIVERED, approval: 'failed' })
-  assert.match(failed, /tire a etiqueta "especificação aprovada" da issue à mão: a mudança já foi entregue/)
+  assert.match(failed, /tire a etiqueta "Spec Aprovada" da issue à mão: a mudança já foi entregue/)
 })
 
 
@@ -509,7 +509,7 @@ test('na retomada recusada, o comentário diz que o pull request da especificaç
   assert.match(message, /o código não foi publicado: A branch mudou enquanto o agente trabalhava\./)
   assert.match(message, /O pull request da especificação continua aberto, em rascunho\./)
   assert.match(message, /artefato pacote-do-agente desta execução por 7 dias/)
-  assert.match(message, /ponha a etiqueta "especificação aprovada" outra vez/)
+  assert.match(message, /ponha a etiqueta "Spec Aprovada" outra vez/)
 })
 
 test('fora da retomada, a recusa continua dizendo que o pull request não foi aberto', () => {

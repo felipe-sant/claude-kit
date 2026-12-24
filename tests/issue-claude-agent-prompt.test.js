@@ -30,7 +30,7 @@ const guards = {
   'sync depois da fonte': 'npm run sync',
   'parada: grava o resultado de parada, sem comentar': 'Grave o resultado de parada no arquivo indicado em "Valores desta execução"',
   'parada: o resultado é um JSON com os três tipos': '`kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.',
-  'parada: as etiquetas de bloqueio listadas': '`aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`',
+  'parada: as etiquetas de bloqueio listadas': '`Aguardando Resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`',
   'parada: a decisão traz o campo de entendimento': '"understood"',
   'parada: o tamanho de resized': '`Size: P`, `Size: M`, `Size: G` ou `Size: XG`',
   'parada: dúvida pequena segue pelo caminho mais seguro e registra em Observações': 'Siga pelo caminho mais seguro e registre isso em "Observações" do pull request',
@@ -224,7 +224,7 @@ test('o fluxo de build trabalha na branch já preparada, sem trocar de branch', 
 
 test('o fluxo de build segue a especificação aprovada e os comentários do dono', () => {
   assert.ok(flowOf('build').includes('comentários do dono'))
-  assert.ok(flowOf('build').includes('especificação aprovada'))
+  assert.ok(flowOf('build').includes('Spec Aprovada'))
 })
 
 test('o fluxo de build chama o qa depois da revisão e corrige o que ele reprovar', () => {
@@ -274,8 +274,8 @@ test('o pedido ao reviewer leva o caminho do arquivo de contexto da issue, como 
 
 test('o resultado de parada leva o motivo de cada bloqueio, só a espera quando só falta decidir e até 5 opções', () => {
   const text = prompt()
-  assert.ok(text.includes('"blocks": [{ "label": "aguardando resposta", "reason":'))
-  assert.ok(text.includes('Quando só falta a decisão, use apenas `aguardando resposta`'))
+  assert.ok(text.includes('"blocks": [{ "label": "Aguardando Resposta", "reason":'))
+  assert.ok(text.includes('Quando só falta a decisão, use apenas `Aguardando Resposta`'))
   assert.ok(text.includes('no máximo 5 opções'))
 })
 

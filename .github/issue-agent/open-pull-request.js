@@ -4,14 +4,13 @@ const { spawnSync } = require('node:child_process')
 const { request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
-const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
+const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE, PULL_REQUEST_LINE } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
 const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
 const { neutralizeMentions, neutralizeText } = require('./decision-message')
 const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
-const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
 const DESCRIPTION_FILE = 'pull-request-body.md'
 const BRANCHES_FILE = 'branches.json'
 const BUNDLE_FILE = 'work.bundle'
@@ -53,11 +52,11 @@ const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
 const SPEC_NOTICE = [
   '> **Só especificação:** este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.',
-  '> Para **aprovar**, ponha a etiqueta "especificação aprovada" na issue. O agente de issues retoma a mudança nesta mesma branch e neste pull request.',
+  `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue. O agente de issues retoma a mudança nesta mesma branch e neste pull request.`,
   '> Para **pedir ajuste**, edite o arquivo da especificação nesta branch, ou comente na issue, antes de aprovar. Comentário feito neste pull request não é lido pelo agente.',
   '> Para **recusar**, feche este pull request e apague a branch. A issue volta à fila.'
 ]
-const SPEC_GROUP_NOTICE = '> Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "só especificação" e o "(só especificação)" do título, e marque como pronto para revisão.'
+const SPEC_GROUP_NOTICE = `> Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "${SPEC_ONLY_LABEL}" e o "(só especificação)" do título, e marque como pronto para revisão.`
 const SPEC_STATUS_PATTERN = /^> Status: em-revisao\s*$/m
 const EMPTY_NOTE = '---\n---'
 const SPEC_COMMIT_PATTERN = /<!-- jerry-spec-commit: ([0-9a-f]{40}) -->/

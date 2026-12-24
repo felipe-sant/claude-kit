@@ -1,0 +1,43 @@
+name: Issue Queue Resume
+
+on:
+  pull_request_target:
+    types: [closed]
+  issues:
+    types: [labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  pull-request-closed:
+    name: Pull request fechado
+    if: >-
+      github.event.sender.type == 'User' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.body, 'Aberto pelo agente de issues.')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Confere a fila
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run issue-claude-agent.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  label-changed:
+    name: Etiqueta mudada
+    if: >-
+      github.event.issue.state == 'open' &&
+      github.event.sender.type == 'User' &&
+      (
+        (github.event.action == 'labeled' && github.event.label.name == 'Spec Aprovada') ||
+        (github.event.action == 'unlabeled' && contains(fromJSON('["Aguardando Resposta","Bloqueio: mudança que quebra","Bloqueio: segurança ou automação","Bloqueio: apagar arquivo","Bloqueio: não reproduz","Bloqueio: problema que voltou"]'), github.event.label.name))
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Confere a fila
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run issue-claude-agent.yml --repo "$GITHUB_REPOSITORY" --ref main
