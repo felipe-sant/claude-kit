@@ -73,6 +73,25 @@ test('o agente usa o token de leitura, com limite de tempo e de turnos', () => {
   assert.doesNotMatch(allowed, /gh |git push|git commit|git add/)
 })
 
+test('o agente não refaz os gerados, para a configuração da principal valer durante a sessão', () => {
+  assert.doesNotMatch(job(flow, 'agent').match(/--allowedTools "([^"]*)"/)[1], /sync|ai-sync/)
+})
+
+test('as instruções dizem que a marcação sem texto é pedido de atualizar e que o sync é da automação', () => {
+  assert.match(prompt, /só a marcação, sem mais texto, é um pedido para atualizar a branch/i)
+  assert.match(prompt, /não rode o `npm run sync`/i)
+})
+
+test('o pedido não mexe em etiquetas e fica fora da contagem de tentativas do agente de issues', () => {
+  const scripts = ['request-contract.js', 'request-gate.js', 'request-prepare.js', 'request-publish.js'].map((file) => read('issue-agent', file)).join('')
+  assert.doesNotMatch(scripts, /\/labels|addLabel|removeIssueLabel/)
+  assert.match(read('issue-agent', 'select-issues.js'), /AGENT_WORKFLOW_FILE = 'issue-claude-agent\.yml'/)
+})
+
+test('a publicação só aceita números para o pull request e o comentário', () => {
+  assert.match(read('issue-agent', 'request-publish.js'), /\[PULL_NUMBER, COMMENT_ID\]\.every/)
+})
+
 test('a marcação sozinha dispensa o agente quando não há conflito real nem checagem falha', () => {
   assert.match(job(flow, 'agent'), /needs\.check\.outputs\.bare != 'true' \|\| needs\.prepare\.outputs\.state == 'conflito' \|\| needs\.prepare\.outputs\.checks == 'failure'/)
 })

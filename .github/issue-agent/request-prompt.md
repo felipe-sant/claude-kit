@@ -10,6 +10,8 @@ Responda em português simples, sem caminhos internos desnecessários, sem marca
 
 ## O que você faz nesta fase
 
+Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a branch.
+
 - Atualizar a branch e resolver conflito, quando o pedido pede isso.
 - Responder perguntas sobre o pull request. Pergunta recebe só resposta: não altere nenhum arquivo e diga `update` falso.
 - Mudança no código ou na especificação ainda não é feita: diga no ponto correspondente "Ainda não faço mudanças; por enquanto só atualizo a branch, resolvo conflito e respondo perguntas." e atenda o resto.
@@ -20,7 +22,7 @@ O arquivo `state.json` da pasta da junção lista em `files` os arquivos em conf
 
 - Resolva os conflitos só quando o pedido pede para atualizar. Junte o que os dois lados querem e não deixe marca de conflito.
 - Quando os dois lados mudaram a mesma regra e não dá para saber qual vale, não escolha: deixe como está e registre um ponto `precisa-de-resposta` mostrando as duas versões.
-- Arquivos gerados são refeitos a partir das fontes pela automação: não os junte à mão.
+- Arquivos gerados são refeitos a partir das fontes pela automação: não os junte à mão e não rode o `npm run sync`. A pasta `.claude/` está com a versão da principal durante a sua sessão: falha de teste que só venha dessa diferença não é da junção.
 - Se as checagens falharam por causa da junção, corrija. Rode `npm run lint` e `npm test`.
 
 Não faça commit nem envie: a automação faz o commit, confere e envia.
