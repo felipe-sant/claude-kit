@@ -434,3 +434,19 @@ test('sinais fora do código continuam sendo formatação em arquivo que tem có
 
   assertUntouched(target, reformatted)
 })
+
+const signInAccentedWord = {
+  'letra com acento antes do sublinhado': ['Use maçã_verde_ aqui.', 'maçã_verde_', 'maçã*verde*'],
+  'letra com acento depois do sublinhado': ['Use _verde_água aqui.', '_verde_água', '*verde*água'],
+  'letra com acento depois do negrito': ['Use __verde__água aqui.', '__verde__água', '**verde**água'],
+  'letra com acento decomposto antes do sublinhado': ['Use mac\u0327a\u0303_verde_ aqui.', '_verde_', '*verde*'],
+  'letra de outro alfabeto antes do sublinhado': ['Use слово_тут_ aqui.', '_тут_', '*тут*']
+}
+
+for (const [name, [text, from, to]] of Object.entries(signInAccentedWord)) {
+  test(`sublinhado dentro de palavra conta como edição: ${name}`, () => {
+    const content = lines('# T', '', text)
+
+    assertEditPreserved(content, swapped(content, from, to))
+  })
+}

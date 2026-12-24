@@ -406,8 +406,8 @@ if (repoType && storedType !== undefined && !typeNames.includes(storedType)) {
 
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
-const MARKDOWN_BOLD_UNDERSCORE = /(^|[^\w])__(?=\S)(.+?)(?<=\S)__(?!\w)/g
-const MARKDOWN_EMPHASIS_UNDERSCORE = /(^|[^\w_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g
+const MARKDOWN_BOLD_UNDERSCORE = /(^|[^\p{L}\p{M}\p{N}_])__(?=\S)(.+?)(?<=\S)__(?![\p{L}\p{M}\p{N}_])/gu
+const MARKDOWN_EMPHASIS_UNDERSCORE = /(^|[^\p{L}\p{M}\p{N}_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\p{L}\p{M}\p{N}_])/gu
 const MARKDOWN_BULLET = /^(\s*)[*+]\s/
 const TABLE_SEPARATOR_CELL = /^(:?)-+(:?)$/
 const MARKDOWN_QUOTE_PREFIX = /^(?: {0,3}> ?)*/
