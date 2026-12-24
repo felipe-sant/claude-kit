@@ -534,10 +534,14 @@ function maskCodeSpans(block) {
   const spans = []
   let masked = ''
   let position = 0
+  const mask = (length) => {
+    masked += `${CODE_MARK}${spans.length}${CODE_MARK}`
+    spans.push(block.slice(position, position + length))
+    position += length
+  }
   while (position < block.length) {
     if (block[position] === '\\' && position + 1 < block.length) {
-      masked += block.slice(position, position + 2)
-      position += 2
+      mask(2)
       continue
     }
     if (block[position] !== '`') {
@@ -548,10 +552,7 @@ function maskCodeSpans(block) {
     const run = /^`+/.exec(block.slice(position))[0]
     const closing = new RegExp(`(?<!\`)${run}(?!\`)`).exec(block.slice(position + run.length))
     if (!closing) return null
-    const end = position + run.length + closing.index + run.length
-    masked += `${CODE_MARK}${spans.length}${CODE_MARK}`
-    spans.push(block.slice(position, end))
-    position = end
+    mask(run.length + closing.index + run.length)
   }
   return { masked, spans }
 }
@@ -559,11 +560,9 @@ function maskCodeSpans(block) {
 function normalizeBlock(block) {
   const code = maskCodeSpans(block)
   if (!code) return { text: block, html: MARKDOWN_HTML_CODE.test(block) }
+  if (MARKDOWN_HTML_CODE.test(code.masked)) return { text: block, html: true }
   const normalized = code.masked.split('\n').map(normalizeMarkdownLine).join('\n')
-  return {
-    text: normalized.replace(CODE_PLACEHOLDER, (placeholder, index) => code.spans[Number(index)]),
-    html: MARKDOWN_HTML_CODE.test(code.masked)
-  }
+  return { text: normalized.replace(CODE_PLACEHOLDER, (placeholder, index) => code.spans[Number(index)]) }
 }
 
 function normalizeMarkdown(text) {

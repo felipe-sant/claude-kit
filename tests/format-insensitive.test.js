@@ -416,6 +416,9 @@ const signInCode = {
   'crases em célula de tabela': [lines('| a | b |', '| --- | --- |', '| `x | y` | c |'), '`x | y`', '`x|y`'],
   'separador de tabela entre crases': [lines('| a |', '| --- |', '| `-----` |'), '`-----`', '`---`'],
   'cabeçalho do arquivo': [lines('---', 'paths:', '  - "a"', '---', '', 'Texto'), '  - "a"', '  * "a"'],
+  'bloco de código em HTML sem linha que abra outro bloco': [lines('<pre>', 'rm _cache_ .', '</pre>'), '_cache_', '*cache*'],
+  'bloco de código em HTML no meio do parágrafo': [lines('Veja <code>rm _cache_ .</code> aqui.'), '_cache_', '*cache*'],
+  'sublinhado com barra de escape': [lines('Use \\_a\\_ aqui.'), '\\_a\\_', '\\*a\\*'],
   'bloco de código em HTML': [lines('<pre>', '+ a', '</pre>'), '+ a', '- a']
 }
 
