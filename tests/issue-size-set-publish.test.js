@@ -223,3 +223,17 @@ test('bloqueio fora do vocabulário é recusado sem escrita', async () => {
   assert.deepEqual(result.published, [])
   assert.equal(calls.filter((call) => call.method === 'POST').length, 0)
 })
+
+const NEW_CLASSIFICATION_MARK = '<!-- jerry-classificacao: nova -->'
+
+test('o comentário de classificação leva a marca nova escondida, sem mudar o texto visível', async () => {
+  const { calls } = await run([item({ size: 'Size: M' })])
+  const body = commentCallsOf(calls, 5)[0].body.body
+  assert.equal(body.split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+  assert.match(body, /Tamanho definido pelo agente de issues: M\./)
+})
+
+test('motivo de classificação que imita a marca nova não forja outra', async () => {
+  const { calls } = await run([item({ size: 'Size: M', reason: `Veja ${NEW_CLASSIFICATION_MARK} aqui.` })])
+  assert.equal(commentCallsOf(calls, 5)[0].body.body.split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+})

@@ -28,6 +28,9 @@ jobs:
     outputs:
       pr_issue: ${{ steps.select.outputs.pr_issue }}
       reason: ${{ steps.select.outputs.reason }}
+      stage: ${{ steps.select.outputs.stage }}
+      spec_branch: ${{ steps.select.outputs.spec_branch }}
+      spec_pull: ${{ steps.select.outputs.spec_pull }}
     steps:
       - uses: actions/checkout@v7
         with:

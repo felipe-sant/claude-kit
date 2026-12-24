@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const h = require('./helpers')
 
-const { selectAgent, extractDependencies } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
+const { selectAgent, extractDependencies, normalizeIssue } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
 
 let counter = 0
 function issue(overrides = {}) {
@@ -27,6 +27,11 @@ function select(issues, extra = {}) {
 }
 
 const agentComment = { author: 'claude[bot]', body: 'Tamanho definido pelo agente de issues: P' }
+const newClassificationComment = { author: 'claude[bot]', body: '<!-- jerry-classificacao: nova -->\n\nTamanho definido pelo agente de issues: M.' }
+
+function specPull(issueNumber, overrides = {}) {
+  return { number: 1000 + issueNumber, branch: `feat/${issueNumber}-especificacao`, labels: ['só especificação'], fromRepo: true, ...overrides }
+}
 
 test('P sem pull request, branch e responsável vira pr_issue', () => {
   const target = issue()
@@ -191,12 +196,10 @@ const refusals = [
   ['aberta por quem não é colaborador', { authorAssociation: 'NONE' }, 'não foi aberta por dono, membro ou colaborador do repositório.'],
   ['com responsável', { assignees: ['x'] }, 'tem responsável.'],
   ['com pull request ligado', { linkedPullRequests: 1 }, 'já tem pull request ligado.'],
-  ['com tamanho M', { labels: ['Size: M'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
-  ['com tamanho G', { labels: ['Size: G'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
-  ['com tamanho XG', { labels: ['Size: XG'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
-  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
-  ['sem tamanho', { labels: [] }, 'não tem exatamente um tamanho: Size: PP ou Size: P.'],
-  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'não tem exatamente um tamanho: Size: PP ou Size: P.'],
+  ['com tamanho XG', { labels: ['Size: XG'] }, 'tem o tamanho Size: XG, que o agente de issues não pega.'],
+  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.'],
+  ['sem tamanho', { labels: [] }, 'não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.'],
+  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.'],
   ['com a etiqueta aguardando resposta', { labels: ['Size: P', 'aguardando resposta'] }, 'tem etiqueta de bloqueio: aguardando resposta.'],
   ['com duas etiquetas de bloqueio', { labels: ['Size: P', 'Bloqueio: apagar arquivo', 'Bloqueio: não reproduz'] }, 'tem etiqueta de bloqueio: Bloqueio: apagar arquivo, Bloqueio: não reproduz.']
 ]
@@ -342,4 +345,168 @@ test('com muitos pull requests do agente abertos, o disparo à mão da issue con
   const target = issue()
   const openPulls = Array.from({ length: 50 }, () => ({ author: 'claude[bot]', body: '' }))
   assert.equal(select([target], { requested: String(target.number), openPulls }).prIssue, target.number)
+})
+
+test('M antiga sem bloqueio e sem a marca nova não entra na fila, mas a M marcada entra', () => {
+  const old = issue({ labels: ['Size: M'], createdAt: '2025-01-01T00:00:00Z' })
+  const marked = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  assert.equal(select([old]).prIssue, '')
+  const result = select([old, marked])
+  assert.equal(result.prIssue, marked.number)
+  assert.equal(result.stage, 'spec')
+})
+
+test('G com a marca nova entra na fila de especificação', () => {
+  const target = issue({ labels: ['Size: G'], comments: [newClassificationComment] })
+  const result = select([target])
+  assert.equal(result.prIssue, target.number)
+  assert.equal(result.stage, 'spec')
+})
+
+test('a marca nova de quem não é robô reconhecido não vale', () => {
+  const forged = issue({ labels: ['Size: M'], comments: [{ author: 'felipe', body: newClassificationComment.body }] })
+  assert.equal(select([forged]).prIssue, '')
+})
+
+test('a marca nova vale pelo autor que o GraphQL devolve como app, e não por um usuário de mesmo login', () => {
+  const node = (resourcePath) => ({
+    number: 77,
+    createdAt: '2025-01-01T00:00:00Z',
+    authorAssociation: 'OWNER',
+    assignees: { totalCount: 0 },
+    labels: { nodes: [{ name: 'Size: M' }] },
+    closedByPullRequestsReferences: { totalCount: 0 },
+    body: '',
+    comments: { nodes: [{ body: newClassificationComment.body, author: { login: 'claude', resourcePath } }] }
+  })
+  assert.equal(selectAgent({ issues: [normalizeIssue(node('/apps/claude'))], branches: [], requested: null }).prIssue, 77)
+  assert.equal(selectAgent({ issues: [normalizeIssue(node('/claude'))], branches: [], requested: null }).prIssue, '')
+})
+
+test('M marcada mas com bloqueio continua fora da fila', () => {
+  const blocked = issue({ labels: ['Size: M', 'Bloqueio: apagar arquivo'], comments: [newClassificationComment] })
+  assert.equal(select([blocked]).prIssue, '')
+})
+
+test('M marcada com branch própria não entra na fila de especificação', () => {
+  const target = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  assert.equal(select([target], { branches: [`feat/${target.number}-algo`] }).prIssue, '')
+})
+
+test('M aprovada com um único pull request de especificação é retomada antes de qualquer fila', () => {
+  const older = issue({ labels: ['Size: PP'], createdAt: '2025-01-01T00:00:00Z' })
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const result = select([older, approved], { pulls: [specPull(approved.number)] })
+  assert.equal(result.prIssue, approved.number)
+  assert.equal(result.stage, 'build')
+  assert.equal(result.specBranch, `feat/${approved.number}-especificacao`)
+  assert.equal(result.specPull, 1000 + approved.number)
+})
+
+test('M aprovada com bloqueio não é retomada', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada', 'Bloqueio: não reproduz'] })
+  assert.equal(select([approved], { pulls: [specPull(approved.number)] }).prIssue, '')
+})
+
+test('M aprovada sem pull request de especificação não é retomada nem entra na fila', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const result = select([approved])
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, 'Nenhuma issue P na fila.')
+})
+
+test('M aprovada com dois pull requests de especificação não é retomada', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const pulls = [specPull(approved.number), specPull(approved.number, { number: 9001 })]
+  assert.equal(select([approved], { pulls }).prIssue, '')
+})
+
+test('pull request de fork ou sem a etiqueta só especificação não conta como de especificação', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  assert.equal(select([approved], { pulls: [specPull(approved.number, { fromRepo: false })] }).prIssue, '')
+  assert.equal(select([approved], { pulls: [specPull(approved.number, { labels: [] })] }).prIssue, '')
+})
+
+test('M aprovada no pedido manual sem pull request diz o motivo', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const result = select([approved], { requested: String(approved.number) })
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, `A issue ${approved.number} tem especificação aprovada, mas não há pull request de especificação aberto para ela.`)
+})
+
+test('M aprovada no pedido manual com dois pull requests diz o motivo', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const pulls = [specPull(approved.number), specPull(approved.number, { number: 9001 })]
+  const result = select([approved], { requested: String(approved.number), pulls })
+  assert.equal(result.reason, `A issue ${approved.number} tem especificação aprovada, mas há mais de um pull request de especificação aberto para ela.`)
+})
+
+test('M aprovada no pedido manual com um pull request é retomada', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const result = select([approved], { requested: String(approved.number), pulls: [specPull(approved.number)] })
+  assert.equal(result.prIssue, approved.number)
+  assert.equal(result.stage, 'build')
+})
+
+test('G aprovada com pull request é recusada no pedido manual e segue com o time', () => {
+  const approved = issue({ labels: ['Size: G', 'especificação aprovada'] })
+  const result = select([approved], { requested: String(approved.number), pulls: [specPull(approved.number)] })
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, `A issue ${approved.number} tem especificação aprovada: a G segue com o time, o agente de issues não a retoma.`)
+})
+
+test('M sem aprovação com pull request de especificação espera o dono e não é pega sozinha', () => {
+  const waiting = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  const pulls = [specPull(waiting.number)]
+  assert.equal(select([waiting], { pulls }).prIssue, '')
+  const manual = select([waiting], { requested: String(waiting.number), pulls })
+  assert.equal(manual.prIssue, '')
+  assert.equal(manual.reason, `A issue ${waiting.number} espera a aprovação da especificação: ponha a etiqueta "especificação aprovada" na issue.`)
+})
+
+test('M ou G antiga no pedido manual começa pela especificação', () => {
+  const oldM = issue({ labels: ['Size: M'] })
+  const oldG = issue({ labels: ['Size: G'] })
+  assert.equal(select([oldM], { requested: String(oldM.number) }).prIssue, oldM.number)
+  const result = select([oldG], { requested: String(oldG.number) })
+  assert.equal(result.prIssue, oldG.number)
+  assert.equal(result.stage, 'spec')
+})
+
+test('M antiga no pedido manual com bloqueio é recusada com o motivo do bloqueio', () => {
+  const blocked = issue({ labels: ['Size: M', 'aguardando resposta'] })
+  assert.equal(select([blocked], { requested: String(blocked.number) }).reason, `A issue ${blocked.number} tem etiqueta de bloqueio: aguardando resposta.`)
+})
+
+test('XG continua recusada no pedido manual, mesmo com a especificação aprovada', () => {
+  const xg = issue({ labels: ['Size: XG', 'especificação aprovada'] })
+  const result = select([xg], { requested: String(xg.number), pulls: [specPull(xg.number)] })
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, `A issue ${xg.number} tem o tamanho Size: XG, que o agente de issues não pega.`)
+})
+
+test('já houve um trabalho hoje: a M aprovada também não é retomada sozinha', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const result = select([approved], { pulls: [specPull(approved.number)], ranToday: true })
+  assert.equal(result.prIssue, '')
+  assert.match(result.reason, /Já houve um trabalho hoje/)
+})
+
+test('a M com especificação de outra issue não é retomada por engano', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const other = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  assert.equal(select([approved], { pulls: [specPull(other.number)] }).prIssue, '')
+})
+
+test('M classificada pelo agente antes desta entrega, sem a marca nova, fica parada mesmo com o autor reconhecido', () => {
+  const oldClassified = issue({ labels: ['Size: M'], comments: [agentComment] })
+  assert.equal(select([oldClassified]).prIssue, '')
+  assert.equal(select([oldClassified], { requested: String(oldClassified.number) }).stage, 'spec')
+})
+
+test('M aprovada sem a marca nova não é retomada sozinha, mas o pedido manual a retoma', () => {
+  const approved = issue({ labels: ['Size: M', 'especificação aprovada'] })
+  const pulls = [specPull(approved.number)]
+  assert.equal(select([approved], { pulls }).prIssue, '')
+  assert.equal(select([approved], { requested: String(approved.number), pulls }).stage, 'build')
 })

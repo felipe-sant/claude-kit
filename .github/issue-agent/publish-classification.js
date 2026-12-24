@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, BLOCK_LABELS, CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, BLOCK_LABELS, CLASSIFICATION_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
 const { decisionProblems, decisionMessage, blockMark, removalText, neutralizeMarks, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -96,7 +96,7 @@ function checkItems(list, requested) {
 }
 
 function classificationBody(item, link, waiting) {
-  const parts = [`${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeMarks(item.reason)}`]
+  const parts = [NEW_CLASSIFICATION_MARK, `${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeMarks(item.reason)}`]
   if (item.division) parts.push(`Como dividir: ${neutralizeMarks(item.division)}`)
   if (item.blocks.length > 0) parts.push(blockMark(item.blocks), removalText(item.blocks))
   if (item.decision !== undefined) parts.push(waiting ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))

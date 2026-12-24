@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
+const { SIZE_LABELS, BLOCK_LABELS, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
 const { decisionProblems, decisionMessage, blockMark, removalText, neutralizeMarks, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -88,8 +88,12 @@ function headlineOf(result, currentSize) {
   return 'O agente de issues parou nesta issue e não abriu pull request.'
 }
 
+function classificationMarkOf(result) {
+  return result.kind === 'resized' ? [NEW_CLASSIFICATION_MARK] : []
+}
+
 function commentBody(result, currentSize, waiting, link) {
-  const parts = [headlineOf(result, currentSize), `Motivo: ${neutralizeMarks(result.reason)}`]
+  const parts = [...classificationMarkOf(result), headlineOf(result, currentSize), `Motivo: ${neutralizeMarks(result.reason)}`]
   if (result.blocks.length > 0) parts.push(blockMark(result.blocks), removalText(result.blocks))
   if (result.decision !== undefined) parts.push(waiting ? WAITING_NOTICE : decisionMessage(result.decision))
   parts.push(`Acompanhe a execução: ${link}`)

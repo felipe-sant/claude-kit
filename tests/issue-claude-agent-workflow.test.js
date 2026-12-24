@@ -527,3 +527,10 @@ test('os comentários de classificação são contados por marca, seja quem for 
   assert.equal(counts.length, 2)
   for (const line of counts) assert.doesNotMatch(line, /user\.login/)
 })
+
+test('a seleção expõe a fase e a branch e o pull request da especificação aprovada', () => {
+  const block = job('select')
+  for (const output of ['stage', 'spec_branch', 'spec_pull']) {
+    assert.match(block, new RegExp(`${output}: \\$\\{\\{ steps\\.select\\.outputs\\.${output} \\}\\}`))
+  }
+})

@@ -1,6 +1,16 @@
 const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
-const { SIZE_LABELS, SMALL_SIZE_LABELS, BLOCK_LABELS, REQUIRED_LABELS } = require('./issue-vocabulary')
+const {
+  SIZE_LABELS,
+  SMALL_SIZE_LABELS,
+  SPEC_SIZE_LABELS,
+  BLOCK_LABELS,
+  SPEC_ONLY_LABEL,
+  SPEC_APPROVED_LABEL,
+  REQUIRED_LABELS,
+  NEW_CLASSIFICATION_MARK,
+  RECOGNIZED_AUTHORS
+} = require('./issue-vocabulary')
 
 const MAX_CLASSIFY = 10
 const COLLABORATOR_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR']
@@ -16,6 +26,10 @@ const AGENT_JOB_NAME = 'Agente'
 const AGENT_WORKFLOW_FILE = 'issue-claude-agent.yml'
 const BRASILIA_OFFSET_MS = 3 * 60 * 60 * 1000
 const DAY_USED_REASON = 'Já houve um trabalho hoje, no horário de Brasília: a próxima issue fica para o dia seguinte ou para um pedido manual.'
+const MEDIUM_SIZE = 'Size: M'
+const LARGE_SIZE = 'Size: G'
+const EXTRA_LARGE_SIZE = 'Size: XG'
+const SPEC_BRANCH_PATTERN = /^[a-z]+\/([1-9][0-9]*)-/
 
 function hasSizeLabel(issue) {
   return issue.labels.some((label) => label.startsWith(SIZE_PREFIX))
@@ -78,6 +92,64 @@ function isQueuedSmall(issue, branches, openNumbers) {
   )
 }
 
+function sizeOf(issue) {
+  const sizes = sizesOf(issue)
+  return sizes.length === 1 ? sizes[0] : ''
+}
+
+function isSpecSized(issue) {
+  return SPEC_SIZE_LABELS.includes(sizeOf(issue))
+}
+
+function isApproved(issue) {
+  return issue.labels.includes(SPEC_APPROVED_LABEL)
+}
+
+function isNewClassification(issue) {
+  return issue.comments.some((comment) => RECOGNIZED_AUTHORS.includes(comment.author) && comment.body.includes(NEW_CLASSIFICATION_MARK))
+}
+
+function specPullsOf(pulls) {
+  return pulls
+    .filter((pull) => pull.fromRepo && pull.labels.includes(SPEC_ONLY_LABEL) && SPEC_BRANCH_PATTERN.test(pull.branch))
+    .map((pull) => ({ number: pull.number, branch: pull.branch, issueNumber: Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1]) }))
+}
+
+function specPullsFor(number, specPulls) {
+  return specPulls.filter((pull) => pull.issueNumber === number)
+}
+
+function isBuildReady(issue, specPulls) {
+  return isApproved(issue) && sizeOf(issue) === MEDIUM_SIZE && specPullsFor(issue.number, specPulls).length === 1
+}
+
+function isQueuedSpec(issue, branches, openNumbers, specPulls) {
+  return (
+    isBaseEligible(issue) &&
+    isSpecSized(issue) &&
+    !isApproved(issue) &&
+    blocksOf(issue).length === 0 &&
+    specPullsFor(issue.number, specPulls).length === 0 &&
+    !hasOwnBranch(issue, branches) &&
+    openDependencies(issue, openNumbers).length === 0 &&
+    isNewClassification(issue)
+  )
+}
+
+function noChoice(reason) {
+  return { prIssue: '', reason, stage: '', specBranch: '', specPull: '' }
+}
+
+function choiceFor(issue, specPulls) {
+  const number = issue.number
+  if (isBuildReady(issue, specPulls)) {
+    const [pull] = specPullsFor(number, specPulls)
+    return { prIssue: number, reason: `Retomada da issue ${number}: a especificação foi aprovada.`, stage: 'build', specBranch: pull.branch, specPull: pull.number }
+  }
+  if (isSpecSized(issue)) return { prIssue: number, reason: `Especificação da issue ${number}.`, stage: 'spec', specBranch: '', specPull: '' }
+  return { prIssue: number, reason: `Pull request da issue ${number}.`, stage: 'small', specBranch: '', specPull: '' }
+}
+
 function selectSizeSet({ issues }) {
   const classify = issues
     .filter(isBaseEligible)
@@ -101,12 +173,31 @@ function blockReason(number, blocks) {
 
 function sizeReason(number, issue) {
   const sizes = sizesOf(issue)
-  if (sizes.some((size) => !SMALL_SIZE_LABELS.includes(size))) return `A issue ${number} tem o tamanho Size: M, Size: G ou Size: XG.`
-  if (sizes.length !== 1) return `A issue ${number} não tem exatamente um tamanho: Size: PP ou Size: P.`
+  if (sizes.includes(EXTRA_LARGE_SIZE)) return `A issue ${number} tem o tamanho Size: XG, que o agente de issues não pega.`
+  if (sizes.length !== 1) return `A issue ${number} não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.`
   return ''
 }
 
-function refusalReason(issue, number, branches, openNumbers) {
+function approvedRefusal(number, issue, pullCount) {
+  if (sizeOf(issue) === LARGE_SIZE) return `A issue ${number} tem especificação aprovada: a G segue com o time, o agente de issues não a retoma.`
+  if (pullCount === 0) return `A issue ${number} tem especificação aprovada, mas não há pull request de especificação aberto para ela.`
+  if (pullCount > 1) return `A issue ${number} tem especificação aprovada, mas há mais de um pull request de especificação aberto para ela.`
+  return ''
+}
+
+function smallRefusal(number, issue, branches, openNumbers) {
+  if (hasOwnBranch(issue, branches)) return `A issue ${number} já tem branch própria.`
+  return dependencyReason(number, openDependencies(issue, openNumbers))
+}
+
+function specRefusal(number, issue, branches, openNumbers, specPulls) {
+  const pullCount = specPullsFor(number, specPulls).length
+  if (isApproved(issue)) return approvedRefusal(number, issue, pullCount)
+  if (pullCount > 0) return `A issue ${number} espera a aprovação da especificação: ponha a etiqueta "especificação aprovada" na issue.`
+  return smallRefusal(number, issue, branches, openNumbers)
+}
+
+function refusalReason(issue, number, branches, openNumbers, specPulls) {
   if (!issue || issue.isPullRequest) return `A issue ${number} não foi encontrada entre as issues abertas: ela não existe, está fechada ou é um pull request.`
   if (!COLLABORATOR_ASSOCIATIONS.includes(issue.authorAssociation)) return `A issue ${number} não foi aberta por dono, membro ou colaborador do repositório.`
   if (issue.assignees.length > 0) return `A issue ${number} tem responsável.`
@@ -115,30 +206,40 @@ function refusalReason(issue, number, branches, openNumbers) {
   if (blockMessage !== '') return blockMessage
   const sizeMessage = sizeReason(number, issue)
   if (sizeMessage !== '') return sizeMessage
-  if (hasOwnBranch(issue, branches)) return `A issue ${number} já tem branch própria.`
-  return dependencyReason(number, openDependencies(issue, openNumbers))
+  if (isSpecSized(issue)) return specRefusal(number, issue, branches, openNumbers, specPulls)
+  return smallRefusal(number, issue, branches, openNumbers)
 }
 
 function isAutomaticRequest(requested) {
   return requested === null || requested.trim() === ''
 }
 
-function selectAgent({ issues, branches, requested, ranToday = false }) {
+function automaticChoice(issues, branches, specPulls, openNumbers) {
+  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isNewClassification(issue) && isBuildReady(issue, specPulls)).sort(byOldest)
+  if (build.length > 0) return choiceFor(build[0], specPulls)
+  const queued = issues
+    .filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls))
+    .sort(byOldest)
+  if (queued.length === 0) return noChoice('Nenhuma issue P na fila.')
+  return choiceFor(queued[0], specPulls)
+}
+
+function selectAgent({ issues, branches, requested, ranToday = false, pulls = [] }) {
   const requestedText = requested === null ? '' : requested.trim()
   const openNumbers = new Set(issues.filter((issue) => !issue.isPullRequest).map((issue) => issue.number))
+  const specPulls = specPullsOf(pulls)
 
   if (isAutomaticRequest(requested)) {
-    if (ranToday) return { prIssue: '', reason: DAY_USED_REASON }
-    const queued = issues.filter((issue) => isQueuedSmall(issue, branches, openNumbers)).sort(byOldest)
-    if (queued.length === 0) return { prIssue: '', reason: 'Nenhuma issue P na fila.' }
-    return { prIssue: queued[0].number, reason: `Pull request da issue ${queued[0].number}.` }
+    if (ranToday) return noChoice(DAY_USED_REASON)
+    return automaticChoice(issues, branches, specPulls, openNumbers)
   }
 
-  if (!REQUESTED_ISSUE_PATTERN.test(requestedText)) return { prIssue: '', reason: 'O número informado não é válido: use só dígitos, como 76.' }
+  if (!REQUESTED_ISSUE_PATTERN.test(requestedText)) return noChoice('O número informado não é válido: use só dígitos, como 76.')
   const number = Number(requestedText)
-  const reason = refusalReason(issues.find((issue) => issue.number === number), number, branches, openNumbers)
-  if (reason !== '') return { prIssue: '', reason }
-  return { prIssue: number, reason: `Pull request da issue ${number}.` }
+  const target = issues.find((issue) => issue.number === number)
+  const reason = refusalReason(target, number, branches, openNumbers, specPulls)
+  if (reason !== '') return noChoice(reason)
+  return choiceFor(target, specPulls)
 }
 
 function parseMode(value) {
@@ -237,6 +338,20 @@ async function fetchBranches(token, repository) {
   return branches.map((branch) => branch.name)
 }
 
+function normalizePull(pull, repository) {
+  return {
+    number: pull.number,
+    branch: pull.head.ref,
+    labels: pull.labels.map((label) => label.name),
+    fromRepo: pull.head.repo !== null && pull.head.repo.full_name === repository
+  }
+}
+
+async function fetchOpenPulls(token, repository) {
+  const pulls = await fetchAllPages(token, `${API_URL}/repos/${repository}/pulls?state=open`)
+  return pulls.map((pull) => normalizePull(pull, repository))
+}
+
 async function fetchLabelNames(token, repository) {
   const labels = await fetchAllPages(token, `${API_URL}/repos/${repository}/labels`)
   return labels.map((label) => label.name)
@@ -292,9 +407,17 @@ async function runSelection({ mode, token, repository, requested = null, runId, 
     return { outputs: { classify: selection.classify.join(','), reason: selection.reason }, reason: selection.reason }
   }
   const branches = await fetchBranches(token, repository)
+  const pulls = await fetchOpenPulls(token, repository)
   const ranToday = isAutomaticRequest(requested) && (await hasAgentWorkToday(token, repository, runId, now))
-  const selection = selectAgent({ issues, branches, requested, ranToday })
-  return { outputs: { pr_issue: selection.prIssue, reason: selection.reason }, reason: selection.reason }
+  const selection = selectAgent({ issues, branches, pulls, requested, ranToday })
+  const outputs = {
+    pr_issue: selection.prIssue,
+    reason: selection.reason,
+    stage: selection.stage,
+    spec_branch: selection.specBranch,
+    spec_pull: selection.specPull
+  }
+  return { outputs, reason: selection.reason }
 }
 
 async function main() {

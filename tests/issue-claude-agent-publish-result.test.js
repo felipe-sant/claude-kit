@@ -263,3 +263,23 @@ test('o main sem arquivo de resultado não escreve nada e sai bem', () => {
   assert.equal(result.status, 0, result.stdout + result.stderr)
   assert.equal(result.stdout, '')
 })
+
+const NEW_CLASSIFICATION_MARK = '<!-- jerry-classificacao: nova -->'
+
+test('troca de tamanho leva a marca nova escondida no comentário e mantém o texto visível', async () => {
+  const context = await publish(resized({ size: 'Size: M' }), { labels: ['Size: P'] })
+  assert.equal(commentBodies(context.calls)[0].split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+  assert.match(commentBodies(context.calls)[0], /de P para M/)
+})
+
+test('parada e bloqueio não levam a marca nova', async () => {
+  const stoppedContext = await publish(stopped())
+  const blockedContext = await publish(blocked())
+  assert.doesNotMatch(commentBodies(stoppedContext.calls)[0], /jerry-classificacao/)
+  assert.doesNotMatch(commentBodies(blockedContext.calls)[0], /jerry-classificacao/)
+})
+
+test('motivo de troca de tamanho que imita a marca nova não forja outra', async () => {
+  const context = await publish(resized({ size: 'Size: M', reason: `Veja ${NEW_CLASSIFICATION_MARK} aqui.` }), { labels: ['Size: P'] })
+  assert.equal(commentBodies(context.calls)[0].split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+})
