@@ -22,6 +22,22 @@ npx ai-sync
 
 Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou criou.
 
+### Formatação automática do projeto
+
+Se o seu projeto formata os arquivos a cada commit, isso não conta como edição: o `ai-sync` compara o conteúdo ignorando a formatação e continua atualizando esses arquivos. Contam como só formatação:
+
+- espaços, recuo, linhas em branco e a quebra de linha no fim do arquivo;
+- o tipo de fim de linha (Windows ou Linux) e a marca invisível de início de arquivo;
+- o alinhamento das tabelas do markdown;
+- o sinal dos marcadores de lista sem número (traço, asterisco ou mais);
+- o estilo de ênfase e de negrito (asterisco ou sublinhado).
+
+Qualquer outra diferença, como mudar uma palavra, trocar aspas, acrescentar ponto e vírgula ou mudar a numeração de uma lista, conta como edição e o arquivo é preservado, com o aviso de sempre. Uma edição sua que mexe só na formatação também é tratada como não editada e pode ser substituída por uma versão nova do kit.
+
+Se preferir, configure o formatador do projeto para ignorar os arquivos do kit (a pasta `.claude/` e os arquivos entregues em `.github/`). É opcional.
+
+Um arquivo instalado antes desta versão, reformatado e que o kit mudou desde então, ainda pode mostrar o aviso de edição uma vez. Confira no histórico do git se a diferença é só de formatação; se for, apague o arquivo e rode o `ai-sync` de novo para recriá-lo.
+
 ## Opções
 
 | Opção | O que faz |
