@@ -15,6 +15,7 @@ const PACKAGE_KEPT = 'O pacote está no artefato pacote-do-agente desta execuç�
 const PAGE_SIZE = 100
 const RETRY_DEADLINE = 'Aprovada de novo, a retomada acontece sozinha só no dia seguinte (horário de Brasília), ou antes por pedido manual com o número da issue.'
 const RETRY_NOTE = ` Para tentar de novo, ponha a etiqueta "${SPEC_APPROVED_LABEL}" outra vez. ${RETRY_DEADLINE}`
+const BLOCKS_MAY_LEAVE = 'Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
 
@@ -125,20 +126,20 @@ function restartPulls(cause, kept) {
 function reopenWay(cause, kept, ending) {
   const one = 'deixe um único pull request de especificação aberto'
   if (!kept) return `Para continuar, ${one} e então ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue. ${RETRY_DEADLINE} ${restartPulls(cause, kept)}`
-  const blocks = ending === 'blocked' ? '' : ' Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
+  const blocks = ending === 'blocked' ? '' : ` ${BLOCKS_MAY_LEAVE}`
   return `Para continuar, ${one}.${blocks} ${restartPulls(cause, kept)}`
 }
 
 function restartWay(kept, mayBeBlocked) {
   const release = kept ? ` tire a etiqueta "${SPEC_APPROVED_LABEL}",` : ''
   const way = `Para recomeçar, feche o pull request de especificação, se ainda estiver aberto,${release} e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`
-  return mayBeBlocked ? `${way} As etiquetas de bloqueio da issue também precisam sair.` : way
+  return mayBeBlocked ? `${way} ${BLOCKS_MAY_LEAVE}` : way
 }
 
 function unknownWay(kept) {
   const check = 'confira que há um único pull request de especificação aberto e que a branch existe'
-  if (kept) return `Antes de tentar de novo, ${check}.`
-  return `Para tentar de novo, ${check}, e só então ponha a etiqueta "${SPEC_APPROVED_LABEL}". ${RETRY_DEADLINE}`
+  if (kept) return `Antes de tentar de novo, ${check}. ${BLOCKS_MAY_LEAVE}`
+  return `Para tentar de novo, ${check}, e só então ponha a etiqueta "${SPEC_APPROVED_LABEL}". ${BLOCKS_MAY_LEAVE} ${RETRY_DEADLINE}`
 }
 
 function stillApprovedText(cause) {

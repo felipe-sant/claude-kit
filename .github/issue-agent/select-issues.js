@@ -331,6 +331,10 @@ function writeSummary(file, reason) {
   fs.appendFileSync(file, `${reason}\n`)
 }
 
+function apiError(failure, url, detail = '') {
+  return Object.assign(new Error(`${failure} em ${url}.${detail}`), { publicMessage: `${failure}.${detail}` })
+}
+
 async function request(token, url, options = {}) {
   let response
   try {
@@ -339,9 +343,9 @@ async function request(token, url, options = {}) {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }
     })
   } catch {
-    throw new Error(`Não foi possível falar com a API do GitHub em ${url}.`)
+    throw apiError('Não foi possível falar com a API do GitHub', url)
   }
-  if (!response.ok) throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.`)
+  if (!response.ok) throw apiError(`A API do GitHub respondeu ${response.status}`, url)
   return response.json()
 }
 
@@ -591,6 +595,7 @@ module.exports = {
   normalizeIssue,
   ISSUES_QUERY,
   fetchIssues,
+  apiError,
   request,
   fetchAllPages,
   normalizePull,

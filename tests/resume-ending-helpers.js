@@ -66,20 +66,21 @@ function* resumeSteps({ result, refused = false, env = {}, endEnv = {}, labels =
   const github = fakeGitHub(root, labels)
   const shared = { PATH: process.env.PATH, GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', RUN_LINK: 'https://github.com/dono/repo/actions/runs/42', CHECK_DIR: checkDir, STAGE: 'build', SPEC_PULL_STATE: 'draft', ...env }
   const step = (script, args, extra = {}) => ({ args: ['-r', github.stub, path.join(h.repoRoot, '.github', 'issue-agent', script), ...args], env: { ...shared, ...extra } })
-  yield step('publish-agent-result.js', [path.join(packageDir, 'agent-result.json'), '95'])
-  yield step('release-approval.js', ['95'], { GITHUB_OUTPUT: output })
+  const ran = []
+  ran.push(yield step('publish-agent-result.js', [path.join(packageDir, 'agent-result.json'), '95']))
+  ran.push(yield step('release-approval.js', ['95'], { GITHUB_OUTPUT: output }))
   const approval = fs.readFileSync(output, 'utf8').match(/approval=(\w+)/)[1]
-  yield step('progress-comment.js', ['end'], { REPORT_DIR: packageDir, AGENT_OUTCOME: 'success', OPEN_OUTCOME: refused ? 'failure' : 'success', APPROVAL_RELEASE: approval, ...endEnv })
+  ran.push(yield step('progress-comment.js', ['end'], { REPORT_DIR: packageDir, AGENT_OUTCOME: 'success', OPEN_OUTCOME: refused ? 'failure' : 'success', APPROVAL_RELEASE: approval, ...endEnv }))
   const state = github.read()
-  return { labels: state.labels, comments: state.comments.map((comment) => comment.body), approval }
+  return { labels: state.labels, comments: state.comments.map((comment) => comment.body), approval, steps: ran }
 }
 
 function resumeEnding(options) {
   const steps = resumeSteps(options)
   let next = steps.next()
   while (!next.done) {
-    spawnSync(process.execPath, next.value.args, { env: next.value.env })
-    next = steps.next()
+    const { status, stdout, stderr } = spawnSync(process.execPath, next.value.args, { env: next.value.env, encoding: 'utf8' })
+    next = steps.next({ status, output: `${stdout}${stderr}` })
   }
   return next.value
 }
@@ -89,8 +90,8 @@ async function resumeEndingConcurrently(options) {
   let next = steps.next()
   while (!next.done) {
     const { args, env } = next.value
-    await new Promise((resolve) => execFile(process.execPath, args, { env }, resolve))
-    next = steps.next()
+    const outcome = await new Promise((resolve) => execFile(process.execPath, args, { env }, (error, stdout, stderr) => resolve({ status: error ? error.code : 0, output: `${stdout}${stderr}` })))
+    next = steps.next(outcome)
   }
   return next.value
 }
