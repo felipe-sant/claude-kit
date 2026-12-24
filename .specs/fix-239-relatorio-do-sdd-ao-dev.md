@@ -1,6 +1,6 @@
 # Garantir que o relatório do agente de especificação e do executor chegue ao dev que o chamou
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/239-relatorio-do-sdd-ao-dev
@@ -173,7 +173,7 @@ Todas as tarefas estão feitas e ficam como registro. Os textos de referência d
 - Teste: unitário de conteúdo. Primeiro muda o teste citado em "Onde", que deve falhar com o texto atual. Os testes anteriores ao PR não mudam.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
 - Modelo: padrao.
-- Status: feita (commit 926fd06). Conferido com todas as tarefas aplicadas, no commit 255a9f2: 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck.
+- Status: feita (commit 926fd06). Conferido com todas as tarefas aplicadas, no commit 255a9f2: 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck. Correções da revisão no commit 3da11b4: 2318 testes passaram; lint e ai-sync --check ok; revisão aprovada, sem bloqueio.
 
 ### T5 Agente de especificação envia o relatório ao nome recebido, e a nota de mudança acompanha
 
@@ -187,7 +187,7 @@ Todas as tarefas estão feitas e ficam como registro. Os textos de referência d
 - Teste: unitário de conteúdo. Primeiro mudam os dois testes citados em "Onde", que devem falhar com o texto atual. Os testes anteriores ao PR não mudam.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
 - Modelo: padrao.
-- Status: feita (commit 5fd6dc8). Conferido com todas as tarefas aplicadas, no commit 255a9f2: 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck.
+- Status: feita (commit 5fd6dc8). Conferido com todas as tarefas aplicadas, no commit 255a9f2: 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck. Correções da revisão no commit 3da11b4: 2318 testes passaram; lint e ai-sync --check ok; revisão aprovada, sem bloqueio.
 
 ### T6 Executor envia o relatório por mensagem a quem o chamou
 
@@ -201,7 +201,7 @@ Todas as tarefas estão feitas e ficam como registro. Os textos de referência d
 - Teste: unitário de conteúdo em `tests/team.test.js`: teste novo "o executor envia o relatório por SendMessage só a quem o chamou, como o sdd" e ajuste dos testes do próprio PR sobre os devs e sobre a linha de identificação.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
 - Modelo: padrao.
-- Status: feita (commit 255a9f2; 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck).
+- Status: feita (commit 255a9f2; 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck). Correções da revisão no commit 3da11b4: 2318 testes passaram; lint e ai-sync --check ok; revisão aprovada, sem bloqueio.
 
 ## Dúvidas
 
@@ -213,10 +213,13 @@ Só o usuário responde:
 
 - Se nem a mensagem nem o aviso da orchestrator chegarem, nada chama o dev de volta depois que ele encerra a vez. O ensaio não cobriu esse caso. Basta a orchestrator, já avisada, retomá-lo?
 - O ensaio mostrou que o relatório se perde mesmo com o dev esperando, então parte da causa está na plataforma. Vale abrir outra issue para isso?
-- A classificação desta especificação é funcionalidade, como foi pedido, mas a issue está etiquetada como bug. No fim, o status passa a `implementada` e não `resolvida`. Está certo assim?
 
 Decididas pelo usuário em 2026-12-24:
 
 - A nova redação das RN-01, RN-02, RN-05, RN-06, RN-08 e RN-09 está aprovada.
 - O executor ganha a ferramenta de mandar mensagem, só para entregar o relatório a quem o chamou. Feito na T6.
 - As instruções do executor deixam de dizer que o relatório chega ao dev só como retorno da chamada. Resolvido pela decisão anterior, na T6.
+
+Decidida pela regra de status da especificação:
+
+- O status final segue o campo Tipo do cabeçalho. Como o tipo é funcionalidade, é `implementada`, mesmo com a issue etiquetada como bug.
