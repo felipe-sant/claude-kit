@@ -1,6 +1,6 @@
 # Padrão de containers e entrega contínua para backend
 
-> Status: em-revisao
+> Status: em-andamento (aprovada pelo usuário em 2026-12-23)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/219-padrao-containers
