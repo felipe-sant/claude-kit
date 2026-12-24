@@ -228,3 +228,9 @@ test('sem um único pull request de especificação, o comentário diz o motivo 
   assert.match(comments[0], /não tem um único pull request de especificação aberto/)
   assert.doesNotMatch(comments[0], /continua aberto/)
 })
+
+test('com a branch apagada, o motivo da recusa não é repetido depois da frase sobre a branch', () => {
+  const { comments } = resumeEnding({ env: { SPEC_PULL_STATE: 'gone' }, endEnv: { OPEN_OUTCOME: 'failure', FAILURE_REASON: 'A branch feat/95-algo não existe mais no GitHub: o pull request não foi atualizado.' } })
+  assert.match(comments[0], /o código não foi publicado\. A branch da especificação não existe mais no GitHub/)
+  assert.doesNotMatch(comments[0], /feat\/95-algo/)
+})

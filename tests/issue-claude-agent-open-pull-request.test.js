@@ -1439,8 +1439,9 @@ test('na parada com a branch apagada, a publicação informa que ela sumiu', asy
 test('sem nenhuma branch no pacote, a retomada também informa o estado do pull request', async () => {
   const context = continuationPackage()
   require('node:fs').rmSync(path.join(context.packageDir, 'work.bundle'))
-  require('node:fs').writeFileSync(path.join(context.packageDir, 'branches'), '')
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'branches.json'), '[]')
   const result = await resumeWith(context, { pull: null })
+  assert.equal(result.outcome, null)
   assert.equal(outputValue(result, 'spec_pull_state'), 'closed')
 })
 
