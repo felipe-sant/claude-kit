@@ -15,6 +15,7 @@ Vale ao abrir um pull request e ao escrever qualquer comentário em pull request
 
 - O que muda diz o resultado para quem usa, não a lista de arquivos. Como foi verificado diz o que foi rodado, o resultado e o que não foi testado. Observações traz decisões, riscos e o que o revisor deve olhar com atenção.
 - Escreva em linguagem simples, sem caminhos de arquivo nem código.
+- O pull request já nasce com responsável, que é quem o abre, e com as etiquetas existentes no repositório que combinam com a mudança. Nunca crie etiqueta nova. Sem permissão para definir um deles, abra mesmo assim e diga no relatório o que faltou.
 - Quando o pull request conclui uma issue, inclua `Closes #<número>`.
 
 ## Comentários

@@ -53,7 +53,7 @@
       "version": "2.0.0"
     },
     ".claude/rules/pull-request-standard.md": {
-      "hash": "865577e8ef1481674eef1baaee9c8ca918f0eff40b5d105d4a1b750664ec7ae4",
+      "hash": "c49698ea362db560c828ae886036d47e7b9eda9b3cb63b84e1e411b37ffb1426",
       "version": "2.0.0"
     },
     ".claude/rules/review-standard.md": {
@@ -85,7 +85,7 @@
       "version": "2.0.0"
     },
     ".claude/skills/create-pull-request/SKILL.md": {
-      "hash": "6ce900787a5c66ba61e44403403927d1fe0ec0d1a9e9c1ee40a53266687fd832",
+      "hash": "b37408965b5bd3c1d48065ba6a740872e7b3521b4fda09ec82441a9f6725e793",
       "version": "2.0.0"
     },
     ".claude/skills/documentation/SKILL.md": {

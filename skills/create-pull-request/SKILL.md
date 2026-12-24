@@ -14,8 +14,10 @@ Entrega: um PR aberto no GitHub e o link dele.
 3. Rode o lint e os testes do projeto. Com falha, pare e mostre o erro: PR com checagem quebrada não deve ser aberto.
 4. Confirme com o usuário que pode fazer o push, a menos que ele já tenha pedido. Faça o push com `git push -u origin <branch>`.
 5. Monte o título e a descrição como manda o `pull-request-standard` (`.claude/rules/pull-request-standard.md`).
-6. Abra o PR com `gh pr create --title "<título>" --body "<descrição>"`.
-7. Devolva o link e o estado das checagens se já houver.
+6. Consulte as etiquetas do repositório com `gh label list` e escolha as que combinam com a mudança. Nunca crie etiqueta nova; se nenhuma combinar, siga sem etiqueta.
+7. Abra o PR com `gh pr create --title "<título>" --body "<descrição>" --assignee @me`, somando `--label "<etiqueta>"` para cada etiqueta escolhida.
+8. Se a abertura falhar por falta de permissão para definir responsável ou etiqueta, abra o PR sem o que foi negado, sem insistir.
+9. Devolva o link, o estado das checagens se já houver e o que ficou faltando (responsável ou etiqueta que não pôde ser definido).
 
 ## Cuidados
 
