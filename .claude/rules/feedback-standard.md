@@ -19,7 +19,7 @@ Erro no código do projeto, teste falhando ou dúvida de regra de negócio não 
 ## Como abrir
 
 1. Procure uma issue parecida antes: `gh issue list --repo felipe-sant/claude-kit --state all --search "<palavras-chave>"`. Se já existir uma aberta, comente nela o caso novo (`gh issue comment`) em vez de abrir outra. Se só houver uma fechada, abra uma nova citando a antiga.
-2. Abra com `gh issue create --repo felipe-sant/claude-kit --label bug --title "<título>" --body-file <arquivo>`, usando um arquivo temporário para o corpo.
+2. Abra com `gh issue create --repo felipe-sant/claude-kit --label Bug --title "<título>" --body-file <arquivo>`, usando um arquivo temporário para o corpo.
 3. Escreva o título e o corpo como manda o `issue-standard`, com as quatro seções da issue de bug.
 
 Em "Causa provável", cite o agente, a regra ou a skill e o trecho da instrução (o nome do arquivo no `claude-kit`, como `agents/dev-backend.md`), não do projeto.

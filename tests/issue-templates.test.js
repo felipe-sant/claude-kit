@@ -9,7 +9,11 @@ afterEach(h.cleanup)
 const SOURCE_DIR = 'templates/issue'
 const BUG_FILE = `${SOURCE_DIR}/bug.md`
 const FEATURE_FILE = `${SOURCE_DIR}/feature.md`
-const LABELS_SENTENCE = /use `([^`]+)` para bug e `([^`]+)` para funcionalidade/
+const LABELS_SENTENCE = /a de bug \(`([^`]+)` ou `([^`]+)`\) para bug e a de funcionalidade \(`([^`]+)` ou `([^`]+)`\) para funcionalidade/
+
+function labelNames(value) {
+  return value.split(',').map((name) => name.trim()).sort().join(', ')
+}
 const FORBIDDEN = /tamanho|prioridade|size|priority|<!--/i
 const REQUIRED_HEADER_KEYS = ['about', 'labels', 'name']
 
@@ -42,8 +46,8 @@ function expectations(rule) {
   const corpo = rule.slice(rule.indexOf('## Corpo'))
   const labels = rule.match(LABELS_SENTENCE)
   return {
-    bug: { headings: headings(fenceAfter(corpo, 'Issue de bug')), label: labels ? labels[1] : null },
-    feature: { headings: headings(fenceAfter(corpo, 'Issue de funcionalidade')), label: labels ? labels[2] : null }
+    bug: { headings: headings(fenceAfter(corpo, 'Issue de bug')), label: labels ? labelNames(`${labels[1]}, ${labels[2]}`) : null },
+    feature: { headings: headings(fenceAfter(corpo, 'Issue de funcionalidade')), label: labels ? labelNames(`${labels[3]}, ${labels[4]}`) : null }
   }
 }
 
@@ -57,7 +61,7 @@ function templateErrors(expected, template) {
   else {
     if (JSON.stringify(Object.keys(fields).sort()) !== JSON.stringify(REQUIRED_HEADER_KEYS)) errors.push('o cabeçalho deve ter só name, about e labels')
     if (!fields.name || !fields.about) errors.push('name e about não podem ser vazios')
-    if (fields.labels !== expected.label) errors.push('a etiqueta do modelo não é a da regra')
+    if (labelNames(fields.labels || '') !== expected.label) errors.push('a etiqueta do modelo não é a da regra')
   }
   if (FORBIDDEN.test(template)) errors.push('o modelo tem comentário escondido ou pede tamanho ou prioridade')
   return errors
@@ -81,7 +85,7 @@ test('o cabeçalho dos modelos tem só name, about e labels, com a etiqueta da r
     const fields = header(readRepoFile(file))
     assert.deepEqual(Object.keys(fields).sort(), REQUIRED_HEADER_KEYS)
     assert.ok(fields.name.length > 0 && fields.about.length > 0)
-    assert.equal(fields.labels, rules.label)
+    assert.equal(labelNames(fields.labels), rules.label)
   }
 })
 
@@ -113,7 +117,7 @@ test('a comparação reprova quando a regra ganha, perde ou reordena seções', 
 
 test('a comparação reprova quando a regra troca a etiqueta ou perde a frase das etiquetas', () => {
   const bug = readRepoFile(BUG_FILE)
-  const swapped = expectations(rule.replace('use `bug` para bug', 'use `defeito` para bug'))
+  const swapped = expectations(rule.replace('(`bug` ou `Bug`) para bug', '(`defeito` ou `Defeito`) para bug'))
   const missing = expectations(rule.replace('para funcionalidade', 'para outra coisa'))
 
   assert.ok(templateErrors(swapped.bug, bug).length > 0)
@@ -124,7 +128,7 @@ test('a comparação reprova modelo sem cabeçalho, com campo a mais ou pedindo 
   const bug = readRepoFile(BUG_FILE)
 
   assert.ok(templateErrors(expected.bug, body(bug)).length > 0)
-  assert.ok(templateErrors(expected.bug, bug.replace('labels: bug', 'labels: bug\ntitle: x')).length > 0)
+  assert.ok(templateErrors(expected.bug, bug.replace('labels: Bug, bug', 'labels: Bug, bug\ntitle: x')).length > 0)
   assert.ok(templateErrors(expected.bug, `${bug}\nTamanho:\n`).length > 0)
 })
 
