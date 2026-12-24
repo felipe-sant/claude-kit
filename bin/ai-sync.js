@@ -570,6 +570,14 @@ function isDirectory(rel) {
   }
 }
 
+function isFileInPlaceOfFolder(rel) {
+  return fs.existsSync(path.join(target, rel)) && !isDirectory(rel) && !leavesSyncedRoot(rel)
+}
+
+function isFolderInPlaceOfFile(rel) {
+  return isDirectory(rel) && !leavesSyncedRoot(rel)
+}
+
 function resolveOnDisk(rel) {
   const segments = rel.split('/').flatMap((segment) => segment.split(path.sep))
   const keptAsIs = segments[0] === '.claude' ? 1 : 0
@@ -586,9 +594,11 @@ function resolveOnDisk(rel) {
     if (!isFile) {
       if (!exact && others.length > 0) return { blocked: 'folder', found: paths, expected: expectedPath }
       if (others.length > 0) twinFolders.push({ found: paths, expected: expectedPath })
+      if (exact && isFileInPlaceOfFolder(expectedPath)) return { blocked: 'folder', found: [expectedPath], expected: expectedPath, twinFolders }
       actual = expectedPath
       continue
     }
+    if (exact && isFolderInPlaceOfFile(expectedPath)) return { blocked: 'directory', found: [expectedPath], expected: expectedPath, twins: paths, twinFolders }
     if (exact || others.length === 0) return { actual: expectedPath, twins: exact ? paths : [], twinFolders }
     if (others.length > 1) return { blocked: 'many', found: paths, expected: expectedPath, twinFolders }
     if (isDirectory(paths[0])) return { blocked: 'directory', found: paths, expected: expectedPath, twinFolders }
@@ -623,7 +633,8 @@ function reportBlocked(rel, { blocked, found, expected }) {
     warnOnce(`${found.join(' e ')}: há mais de um arquivo que só difere em maiúsculas de ${rel}; não mexi em nenhum e não criei outro. Fique com um só.`)
     return
   }
-  warnOnce(`${found[0]} (no claude-kit: ${rel}): é uma pasta onde o claude-kit tem um arquivo; não mexi nela e não criei o arquivo.`)
+  const label = found[0] === rel ? rel : `${found[0]} (no claude-kit: ${rel})`
+  warnOnce(`${label}: é uma pasta onde o claude-kit tem um arquivo; não mexi nela e não criei o arquivo.`)
 }
 
 function recordedFor(rel, desired) {

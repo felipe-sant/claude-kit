@@ -386,3 +386,60 @@ test('não pede para renomear um arquivo que está no lugar da pasta', () => {
   mentions(warning, '.github/issue_template', 'é um arquivo', '.github/ISSUE_TEMPLATE', 'Mova ou apague')
   assert.doesNotMatch(warning, /Renomeie/)
 })
+
+for (const args of [[], ['--force']]) {
+  const suffix = args.length ? ' com --force' : ''
+
+  test(`avisa e segue quando há uma pasta com o nome exato no lugar do arquivo${suffix}`, () => {
+    const core = makeKit()
+    const target = h.makeTarget({ [`${TEMPLATE}/meu.md`]: MINE })
+    const result = sync(core, target, ...args)
+    mentions(result.output, TEMPLATE, 'é uma pasta')
+    assert.deepEqual(namesIn(target, TEMPLATE), ['meu.md'])
+    assert.equal(h.read(target, `${TEMPLATE}/meu.md`), MINE)
+    assert.equal(h.read(target, '.claude/agents/qa.md'), 'agente qa\n')
+    assert.equal(recorded(target)[TEMPLATE], undefined)
+  })
+
+  test(`avisa e segue quando há um arquivo com o nome exato no lugar da pasta${suffix}`, () => {
+    const core = makeKit()
+    const target = h.makeTarget({ '.github/ISSUE_TEMPLATE': MINE })
+    const result = sync(core, target, ...args)
+    assert.equal(linesWith(result.output, 'é um arquivo').length, 1, result.output)
+    mentions(result.output, '.github/ISSUE_TEMPLATE', 'é um arquivo', 'Mova ou apague')
+    assert.equal(h.read(target, '.github/ISSUE_TEMPLATE'), MINE)
+    assert.equal(h.read(target, TEMPLATE), KIT)
+    assert.equal(recorded(target)['.github/ISSUE_TEMPLATE/bug.md'], undefined)
+  })
+
+  test(`mantém o registro quando o arquivo instalado virou uma pasta${suffix}`, () => {
+    const core = makeKit()
+    const target = h.makeTarget()
+    sync(core, target)
+    const before = recorded(target)[TEMPLATE]
+    fs.rmSync(path.join(target, TEMPLATE))
+    h.write(path.join(target, TEMPLATE, 'meu.md'), MINE)
+    mentions(sync(core, target, ...args).output, TEMPLATE, 'é uma pasta')
+    assert.deepEqual(recorded(target)[TEMPLATE], before)
+    h.removeItem(core, 'github', 'modelo')
+    mentions(sync(core, target, ...args).output, TEMPLATE, 'é uma pasta')
+    assert.equal(h.read(target, `${TEMPLATE}/meu.md`), MINE)
+    assert.deepEqual(recorded(target)[TEMPLATE], before)
+  })
+
+  test(`mantém o registro quando a pasta instalada virou um arquivo${suffix}`, () => {
+    const core = makeKit()
+    const target = h.makeTarget()
+    sync(core, target)
+    const rel = '.github/ISSUE_TEMPLATE/bug.md'
+    const before = recorded(target)[rel]
+    fs.rmSync(path.join(target, '.github/ISSUE_TEMPLATE'), { recursive: true })
+    h.write(path.join(target, '.github/ISSUE_TEMPLATE'), MINE)
+    mentions(sync(core, target, ...args).output, '.github/ISSUE_TEMPLATE', 'é um arquivo')
+    assert.deepEqual(recorded(target)[rel], before)
+    h.removeItem(core, 'github', 'issues')
+    mentions(sync(core, target, ...args).output, '.github/ISSUE_TEMPLATE', 'é um arquivo')
+    assert.equal(h.read(target, '.github/ISSUE_TEMPLATE'), MINE)
+    assert.deepEqual(recorded(target)[rel], before)
+  })
+}
