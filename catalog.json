@@ -373,6 +373,31 @@
       "applies": ["vitest", "testing-library"],
       "description": "Escreve, roda e depura testes de unidade, de hook e de componente com Vitest e Testing Library."
     },
+    "schema-migration": {
+      "path": "skills/schema-migration",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Migração de banco em etapas, com teste primeiro, prova em banco descartável e conferência no próprio banco."
+    },
+    "container-setup": {
+      "path": "skills/container-setup",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Imagem de container, etapa de migração e ambiente local com banco, com prova do container rodando."
+    },
+    "database-domain": {
+      "path": "skills/database-domain",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Domínio completo com acesso a banco: contrato, falso, real, testes de contrato e de acesso, módulo e documentação."
+    },
+    "log-error-review": {
+      "path": "skills/log-error-review",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Revisão de logs e respostas de erro, provando por teste com valores marcados que nada sensível aparece."
+    },
+    "backend-security-audit": {
+      "path": "skills/backend-security-audit",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Auditoria de segurança do backend do próprio projeto, somente leitura, com achados verificados e caminho de exploração."
+    },
     "nestjs-module": {
       "path": "stacks/nestjs/skills/nestjs-module",
       "applies": ["nestjs"],

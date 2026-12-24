@@ -190,7 +190,8 @@ test('cada padrão de stack se limita aos arquivos da stack e todo padrão é cu
 const generalSkills = ['bug-investigation', 'code-review', 'commit-message', 'create-pull-request', 'documentation', 'non-functional-check', 'tdd', 'team-setup']
 const reduxSkills = ['redux-slice', 'rtk-query-endpoint']
 const conventionSentence = 'Se o projeto já tem uma convenção própria, ela vence esta skill.'
-const stackSkills = { react: ['react-component', 'accessibility-audit', 'exploratory-qa'], nestjs: ['nestjs-module'], 'redux-toolkit': reduxSkills }
+const backendSkills = ['schema-migration', 'container-setup', 'database-domain', 'log-error-review', 'backend-security-audit']
+const stackSkills = { react: ['react-component', 'accessibility-audit', 'exploratory-qa'], nestjs: ['nestjs-module', ...backendSkills], laravel: backendSkills, adonisjs: backendSkills, 'redux-toolkit': reduxSkills }
 
 function skillsOf(target) {
   const dir = path.join(target, '.claude', 'skills')
@@ -215,7 +216,7 @@ test('projeto com React e NestJS recebe as skills das duas stacks', () => {
   })
   sync(target)
 
-  assert.deepEqual(skillsOf(target), [...generalSkills, 'react-component', 'accessibility-audit', 'exploratory-qa', 'nestjs-module'].sort())
+  assert.deepEqual(skillsOf(target), [...generalSkills, 'react-component', 'accessibility-audit', 'exploratory-qa', 'nestjs-module', ...backendSkills].sort())
 })
 
 test('projeto com Redux Toolkit só em dependências de desenvolvimento recebe as skills de Redux', () => {
