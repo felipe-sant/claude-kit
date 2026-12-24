@@ -20,6 +20,7 @@ O que acontece quando o plugin é usado:
 
 - **Baixa e executa código da internet.** A cada uso, o comando do plugin pode baixar e executar a versão mais nova publicada do pacote, com as permissões da pessoa que está usando o Claude. Se a conta de um dos três mantenedores do pacote for invadida, código malicioso pode rodar na máquina.
 - **Traz texto de fora para o agente.** O conteúdo dos guias entra na conversa do agente. Um guia adulterado poderia conter instruções maliciosas.
+- **Os comandos de instalar, atualizar e remover chamam um segundo executor.** Eles rodam um comando `skills ...`, de outro pacote. Qual pacote é baixado não foi confirmado. A regra do kit proíbe o agente de usar esses comandos (RN-26), mas isso é só instrução, não um bloqueio.
 - **Plugin roda com acesso a arquivos e terminal.** A Anthropic não verifica plugins de terceiros.
 
 O que já ajuda: o pacote não tem dependências e é publicado com atestado de procedência, o plugin não traz ganchos nem servidores próprios, e o comando continua pedindo permissão.
@@ -82,7 +83,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-23 (issue): dependência sugerida por guia segue o roteiro de "Dependência nova".
 - RN-24 (issue): sem política de navegadores no projeto, só se usa sem alternativa o recurso já amplamente disponível. Recurso mais novo leva a alternativa descrita no guia.
 - RN-25 (issue): sem plugin, sem internet ou com o uso recusado, o agente trabalha como hoje, sem cobrar nada.
-- RN-26 (proposta técnica): o agente não pede nem grava liberação permanente do comando do plugin, mesmo que o plugin oriente a pedir.
+- RN-26 (proposta técnica): o agente não pede nem grava liberação permanente do comando do plugin, mesmo que o plugin oriente a pedir. Do comando, ele só usa a busca, a leitura e a listagem de guias. Nunca instala, atualiza, remove nem muda as permissões do plugin. Aviso de atualização ou guia bloqueado vira recado ao usuário, nunca comando.
 - RN-27 (issue): a orientação fica em um só lugar, e as skills de componente e de página apontam para ela.
 
 **Transparência**
@@ -125,7 +126,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 
 **Envio de dados de uso**
 
-- CA-24 (RN-17): QUANDO o arquivo do plugin já existe ENTÃO o sistema NÃO DEVE alterá-lo, nem com `--force`. Se for válido e não desligar o envio, DEVE avisar e dizer como desligar.
+- CA-24 (RN-17): QUANDO o arquivo do plugin já existe ENTÃO o sistema NÃO DEVE alterá-lo, nem com `--force`. Se for válido e o envio estiver ligado nele (sem a chave de envio, ou com ela ligada), DEVE avisar e dizer como desligar.
 - CA-25 (RN-17): QUANDO o lugar do arquivo é um atalho para fora da pasta ou quebrado ENTÃO o sistema NÃO DEVE gravar por ele e DEVE avisar.
 - CA-26 (RN-18): QUANDO se usa `--no-web-guidance` ENTÃO o sistema DEVE manter o arquivo e dizer que ele pode ser apagado.
 - CA-27 (RN-19): QUANDO a pessoa apagou o arquivo e o plugin continua ligado no projeto ENTÃO o sistema DEVE criá-lo de novo.
@@ -133,13 +134,13 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 **Permissão, avisos e documentação**
 
 - CA-28 (RN-07): QUANDO qualquer sincronização termina ENTÃO o sistema NÃO DEVE ter criado liberação nem pedido de permissão para os comandos do plugin.
-- CA-29 (RN-28, RN-04): QUANDO os itens são acrescentados, em projeto novo ou que já usava o kit, ENTÃO a saída DEVE listar o que entrou, como desligar, que cada pessoa precisa instalar o plugin uma vez e que as mudanças devem ser commitadas para valer para o time.
+- CA-29 (RN-28, RN-04): QUANDO os itens são acrescentados, em projeto novo ou que já usava o kit, ENTÃO a saída DEVE listar o que entrou, como desligar, que cada pessoa precisa instalar o plugin uma vez e quais arquivos commitar para valer para o time. O arquivo de envio (`.mwgrc`) DEVE ser citado entre eles, com o motivo: numa cópia de trabalho (worktree) sem ele, o envio fica ligado, salvo se a pessoa o desligou para si.
 - CA-30 (RN-28; depende de D4): QUANDO a pessoa desligou o plugin na configuração pessoal dela e o projeto o liga ENTÃO o sistema DEVE avisar e explicar como desligá-lo só para ela, sem alterar a configuração pessoal. Se ela já o desligou na configuração local do projeto, NÃO DEVE avisar.
 - CA-31 (RN-28): QUANDO alguém lê o README ou a ajuda do comando ENTÃO DEVE encontrar as quatro opções. O README DEVE trazer também o que é ativado, a instalação por pessoa, a confiança na origem, o envio desligado e o risco de executar a versão mais recente.
 
 **Uso pelos agentes**
 
-- CA-32 (RN-20 a RN-26): QUANDO a regra de uso é lida ENTÃO ela DEVE conter cada uma dessas orientações e dizer que vence o "obrigatório" do plugin.
+- CA-32 (RN-20 a RN-26): QUANDO a regra de uso é lida ENTÃO ela DEVE conter cada uma dessas orientações e dizer que vence o "obrigatório" do plugin. DEVE também citar pelo nome os comandos permitidos (`search`, `retrieve` e `list`) e os proibidos (`install`, `update`, `uninstall` e os que começam com `set-allow-`), e mandar avisar o usuário quando houver atualização ou guia bloqueado.
 - CA-33 (RN-27, RN-25): QUANDO as skills de componente e de página são lidas ENTÃO DEVEM apontar para a regra "se instalada", sem repetir o conteúdo, e continuar funcionando sem ela.
 
 **Não regressão**
@@ -178,13 +179,14 @@ Base das páginas do Claude Code: https://code.claude.com/docs/en/
 | Origem e plugin do projeto só valem depois de a pessoa confiar na pasta; sem confiança, inclusive com `-p`, a origem é ignorada sem mensagem | [loading](https://code.claude.com/docs/en/plugins/loading.md) |
 | Regras `deny` valem mesmo sem confiança | [permissions](https://code.claude.com/docs/en/permissions.md) |
 | Por chave, a ordem é flag, local, projeto, usuário. `true` no projeto religa o que a pessoa desligou no nível dela; `false` em `.claude/settings.local.json` desliga só para ela | [loading](https://code.claude.com/docs/en/plugins/loading.md) |
-| `ref` aceita tag ou SHA completo (SHA pede 2.1.324+); atualização automática de terceiros vem desligada | [marketplace-reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md) |
+| `ref` aceita tag ou SHA completo (SHA pede 2.1.324+); atualização automática vem desligada para a maioria das origens de terceiros ("off for most other marketplaces") | [marketplace-reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md), [loading](https://code.claude.com/docs/en/plugins/loading.md) |
+| Com a skill atrás da versão mais recente, o CLI imprime "A new SKILL.md is available... Please update" na saída que o agente lê | código do pacote |
 | Plugin instalado carrega do cache, sem rede | [loading](https://code.claude.com/docs/en/plugins/loading.md) |
 | `Skill(nome)` é exato; `skillOverrides` não afeta skill de plugin | [skills](https://code.claude.com/docs/en/skills.md) |
 | `Skill(modern-web-guidance:chrome-extensions)` em `deny` recusa a chamada | teste na 2.1.358 registrado na issue; não está na documentação |
 | Plugins rodam com acesso a arquivos e terminal e a Anthropic não os verifica | [security](https://code.claude.com/docs/en/plugins/security.md) |
 | Marketplace `googlechrome`, plugin `modern-web-guidance`, 1.0.5, tag `v1.0.5` (`f86bda736bdb4cf7391e097b74adb0c2c8b700d0`), duas skills, sem ganchos nem MCP. Há cópia parada (0.0.194) com o mesmo nome de plugin em `claude-plugins-official` | [repositório](https://github.com/GoogleChrome/modern-web-guidance) |
-| O pacote envia instalações, nome do agente, ids de guias e textos de busca; não o prompt bruto. `"telemetry": false` em `.mwgrc` desliga; chave ausente é envio ligado; arquivo inválido desliga. O CLI sobe das pastas a partir da atual até achar `.mwgrc` ou `.git` | README do repositório e código do pacote |
+| O pacote envia instalações, nome do agente, ids de guias e textos de busca; não o prompt bruto. `"telemetry": false` em `.mwgrc` desliga; chave ausente é envio ligado; arquivo inválido desliga. O arquivo do projeto e o pessoal (`~/.mwgrc`) são lidos, e basta um deles desligar: "Telemetry stays off if any of them is set". O CLI sobe das pastas a partir da atual até achar `.mwgrc` ou `.git` | README do repositório e código do pacote |
 | O pacote pede Node 22 ou mais novo e não tem dependências. O plugin manda rodar `npx -y modern-web-guidance@latest` antes de qualquer tarefa de tela e pedir a liberação desse comando | skill do plugin e pacote no npm |
 
 `DISABLE_TELEMETRY` em `env` do `settings.json` não serve: atinge o próprio Claude Code.
@@ -261,7 +263,7 @@ Detalhes:
 | --- | --- |
 | Não existe e o plugin está ligado no projeto | cria `{"telemetry": false}`, sem sobrescrever se surgir no meio do caminho |
 | Existe com `telemetry: false` | nada |
-| Existe, válido, sem `telemetry: false` | avisa |
+| Existe, válido, com `telemetry` ausente ou `true` | avisa, mesmo que o arquivo pessoal desligue o envio, porque o do projeto vale para o time |
 | Existe, inválido | nada; o envio já fica desligado |
 | Não dá para ler (por exemplo, é uma pasta) | avisa que não conseguiu conferir |
 | Atalho para fora da pasta ou quebrado | não grava e avisa |
@@ -283,7 +285,7 @@ Detalhes:
 - Se há pedido de confiança próprio do plugin, além do da pasta e do aviso ao instalar. O README não deve prometer mais que isso.
 - Se o bloqueio da skill continua funcionando em versões diferentes da 2.1.358.
 - Em que versão do npm entrou a idade mínima de pacotes. A opção está na documentação do npm 11; a máquina do dono tem o 10.9.9.
-- Quem vence quando o arquivo pessoal e o do projeto discordam sobre o envio.
+- Qual pacote é baixado pelo segundo executor que os comandos de instalar, atualizar e remover do plugin chamam.
 - Sessões em nuvem da Anthropic não adicionam as origens do repositório, então ali o plugin não deve estar disponível. O efeito não foi testado.
 
 ## Plano de execução
@@ -417,10 +419,11 @@ Do dono do kit:
 - **D2. Vue, Angular e Svelte ficam de fora?** O kit não tem stack para eles. Recomendação: sim, e abrir outra issue se houver interesse.
 - **D3. React Native fica de fora?** Os guias são para navegador. Recomendação: sim. Projeto React Native que também usa `react-dom` (versão web) recebe.
 - **D4. Avisar quem desligou o plugin só para si?** A configuração do projeto o religaria. Recomendação: sim, lendo a configuração pessoal sem alterá-la e ensinando a desligar na configuração local do projeto.
-- **D5. Fixar a versão do plugin?** Recomendação: não. Não fixa o pacote executado, gera aviso de skill desatualizada, e fixar pelo código exato da versão exige Claude Code 2.1.324 ou mais novo.
+- **D5. Fixar a versão do plugin?** Recomendação: não. Não fixa o pacote executado, e fixar pelo código exato da versão exige Claude Code 2.1.324 ou mais novo. Não fixar também não mantém o plugin em dia: a atualização automática vem desligada para terceiros, então ele envelhece na máquina de cada pessoa. Nos dois casos o comando mostra ao agente um aviso para atualizar, que pela RN-26 vira recado ao usuário (ver D12).
 - **D6. Registro recriado: exceção à regra da #92?** Lá você decidiu que configuração igual à do kit passa a contar como do kit. Aqui isso faria `--no-web-guidance` apagar algo que a pessoa pôs. Recomendação: abrir a exceção só para estes itens. O custo é que, depois de recriar o registro, a retirada passa a ser manual, com aviso.
 - **D7. Projeto que deixa de ser web perde o plugin?** Hoje o kit retira arquivos nesse caso, mas não configurações. Recomendação: retirar o que o kit pôs e está igual, para o plugin não ficar ligado sem a regra que o controla.
 - **D8. A regra do kit deve pedir uma versão fixa do pacote no comando?** Recomendação: não nesta entrega. É só instrução, exigiria atualização constante e contraria o comando do plugin.
 - **D9. O risco de segurança descrito acima é aceito com o plugin ligado por padrão?** Recomendação: aceitar com as medidas propostas (permissão sempre pedida, envio desligado e opção de desligar).
 - **D10. Projeto com o plugin desligado recebe o bloqueio e o arquivo de envio desligado?** Pela RN-09, não recebe nada. O efeito é que quem liga o plugin só para si nesse projeto fica com a skill de extensões liberada e o envio ligado. Recomendação: manter a RN-09, porque o projeto recusou o plugin e não deve receber arquivos dele.
 - **D11. Guardar a escolha das opções em projeto sem telas?** Recomendação: sim, como já faz `--format`, para valer se o projeto ganhar telas depois.
+- **D12. Ligar a atualização automática na origem que o kit declara?** A favor: os guias do plugin ficam atuais e o aviso de atualização aparece menos. Contra: texto novo de terceiros entraria nas instruções do agente sozinho, sem ninguém ver. Recomendação: não; cada pessoa atualiza quando quiser.
