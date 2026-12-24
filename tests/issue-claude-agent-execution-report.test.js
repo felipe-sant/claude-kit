@@ -287,3 +287,12 @@ test('itens nulos no registro são ignorados e os demais dados continuam certos'
   ]
   assert.deepEqual(require(scriptPath).buildReportData(messages), { denied: ['Bash: ls'], limitReached: false, reviewed: true })
 })
+
+test('só o rodapé do retorno não conta como relatório, com ou sem moldura', () => {
+  const trailer = 'agentId: abc (use SendMessage to continue this agent)\n<usage>subagent_tokens: 10</usage>'
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n\n${trailer}` })), false)
+  assert.equal(countsAs(reviewReturn({ text: trailer })), false)
+  assert.equal(countsAs(reviewReturn({ text: '<usage>subagent_tokens: 10</usage>' })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('sem achados', '') + `\n${trailer}` })), true)
+  assert.equal(countsAs(reviewReturn({ text: framed('o campo agentId: abc e a marca <usage> são lidos') })), true)
+})

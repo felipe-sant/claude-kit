@@ -10,6 +10,7 @@ const AGENT_TOOLS = ['Agent', 'Task']
 const REVIEWER_AGENT = 'reviewer'
 const FINISHED_STATUS = 'completed'
 const HAND_BACK_FRAME = /^\[Subagent hand-back\][\s\S]*?The report follows:/m
+const RESULT_TRAILER = /^(?:agentId:|<usage>)[\s\S]*/m
 const INTERRUPTION_NOTICE = /agent terminated early due to an api error|stopped at its \d+-turn limit/i
 const FAILED_REPORT_PATTERNS = [
   /^async agent launched/i,
@@ -77,7 +78,8 @@ function resultText(content) {
 function hasReport(text) {
   const frame = HAND_BACK_FRAME.exec(text)
   const notes = frame ? text.slice(0, frame.index) : ''
-  const report = (frame ? text.slice(frame.index + frame[0].length) : text).trim()
+  const body = frame ? text.slice(frame.index + frame[0].length) : text
+  const report = body.replace(RESULT_TRAILER, '').trim()
   return report !== '' && !INTERRUPTION_NOTICE.test(notes) && !FAILED_REPORT_PATTERNS.some((pattern) => pattern.test(report))
 }
 
