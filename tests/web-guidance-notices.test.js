@@ -256,6 +256,46 @@ test('h.run não lê a configuração pessoal de quem roda os testes', () => {
   }
 })
 
+test('falha ao gravar o .mwgrc vira aviso e o registro é gravado', { skip: process.getuid?.() === 0 }, () => {
+  const source = core()
+  const target = project()
+  fs.mkdirSync(path.join(target, '.claude'))
+  fs.chmodSync(target, 0o555)
+  try {
+    const output = sync(source, target)
+
+    assert.match(output, /\.mwgrc: não consegui gravar/)
+    assert.ok(!h.exists(target, '.mwgrc'))
+    sync(source, target, ['--no-web-guidance'])
+    assert.equal(JSON.parse(h.read(target, SETTINGS)).enabledPlugins, undefined)
+  } finally {
+    fs.chmodSync(target, 0o755)
+  }
+})
+
+const HIDES = /\.mwgrc: o arquivo novo esconde .*de cima/
+
+function inRepository(files = {}) {
+  const repository = h.makeTarget({ '.git/HEAD': 'ref: refs/heads/main\n', ...files, 'app/package.json': JSON.stringify({ dependencies: { 'react-dom': '18' } }) })
+  return path.join(repository, 'app')
+}
+
+test('em subpasta de um repositório com .mwgrc acima a saída avisa que o novo esconde o de cima', () => {
+  const output = sync(core(), inRepository({ '.mwgrc': '{"telemetry":false}' }))
+
+  assert.match(output, HIDES)
+})
+
+test('sem .mwgrc acima na subpasta não há aviso', () => {
+  assert.doesNotMatch(sync(core(), inRepository()), HIDES)
+})
+
+test('na raiz do repositório um .mwgrc fora dele não gera aviso', () => {
+  const outer = h.makeTarget({ '.mwgrc': '{}', 'repo/.git/HEAD': 'x', 'repo/package.json': JSON.stringify({ dependencies: { 'react-dom': '18' } }) })
+
+  assert.doesNotMatch(sync(core(), path.join(outer, 'repo')), HIDES)
+})
+
 test('com a origem de outro lugar escrita no nome alternativo não há instrução de instalar', () => {
   const settings = JSON.stringify({
     additionalMarketplaces: { googlechrome: { source: { source: 'github', repo: 'alguem/outro' } } },

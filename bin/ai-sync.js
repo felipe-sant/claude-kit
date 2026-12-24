@@ -1454,10 +1454,24 @@ function createMwgConfig() {
   try {
     fs.writeFileSync(path.join(target, MWG_CONFIG), `${JSON.stringify({ telemetry: false }, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
-    if (error.code !== 'EEXIST') throw error
+    if (error.code !== 'EEXIST') report.warnings.push(`${MWG_CONFIG}: não consegui gravar o arquivo (${error.code}); o envio de dados segue ligado neste projeto.`)
     return
   }
   report.created.push(MWG_CONFIG)
+  if (hidesUpperMwgConfig()) report.warnings.push(`${MWG_CONFIG}: o arquivo novo esconde as escolhas do ${MWG_CONFIG} de cima, no mesmo repositório; copie para ele o que quiser manter.`)
+}
+
+function hidesUpperMwgConfig() {
+  const isRepositoryRoot = (folder) => fs.existsSync(path.join(folder, '.git'))
+  let folder = target
+  let found = false
+  while (!isRepositoryRoot(folder)) {
+    const parent = path.dirname(folder)
+    if (parent === folder) return false
+    folder = parent
+    found = found || fs.existsSync(path.join(folder, MWG_CONFIG))
+  }
+  return found
 }
 
 function syncMwgConfig() {
