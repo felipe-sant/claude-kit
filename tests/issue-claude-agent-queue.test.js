@@ -16,6 +16,8 @@ const job = (name) => jobBlock(workflow, name)
 const NO_REPORT = 'A fila não segue agora: o agente falhou sem deixar relatório.'
 const LIMIT = 'A fila não segue agora: o limite de uso do Claude foi atingido.'
 const success = { agentOutcome: 'success', mergeFailure: '', reported: 'true', limitReached: 'false' }
+const NOT_RECORDED = 'A fila não segue agora: a tentativa desta execução não apareceu no registro do GitHub, e seguir poderia repetir a mesma issue.'
+const RAN = { issueNumber: '7', stage: 'small', runId: '1' }
 
 const ROWS = [
   ['agente terminou bem e a fila deve seguir', success, ''],
@@ -42,34 +44,38 @@ function issueNode(number) {
   return { number, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: P' }] }, closedByPullRequestsReferences: { totalCount: 0 }, comments: { nodes: [] } }
 }
 
-async function continueWith(facts, numbers, tried = []) {
+const announced = (number, stage = 'small') => ({ name: `Anúncio #${number} (${stage})`, status: 'completed', conclusion: 'success', completed_at: NOW.toISOString(), run_attempt: 1 })
+
+async function continueWith(facts, numbers, replies = [[announced(7)]], extra = {}) {
   const { continueQueue } = require(automation('queue-continuation.js'))
   const original = global.fetch
   const calls = []
-  const jobs = tried.map((number) => ({ name: `Anúncio #${number} (small)`, status: 'completed', conclusion: 'success', completed_at: NOW.toISOString(), run_attempt: 1 }))
+  const waits = []
+  let reads = 0
   global.fetch = async (url) => {
     calls.push(url)
     const body = url.includes('/labels') ? vocabulary.REQUIRED_LABELS.map((name) => ({ name }))
       : url.includes('/graphql') ? { data: { repository: { issues: { nodes: numbers.map(issueNode), pageInfo: { hasNextPage: false, endCursor: null } } } } }
       : url.includes('/runs?') ? { workflow_runs: [{ id: 1, created_at: NOW.toISOString() }] }
-      : url.includes('/jobs?') ? { jobs }
+      : url.includes('/jobs?') ? { jobs: replies[Math.min(reads++, replies.length - 1)] }
       : []
     return { ok: true, status: 200, json: async () => body }
   }
   try {
-    return { ...(await continueQueue({ ...facts, token: 'token', repository: REPOSITORY, now: NOW })), calls }
+    const result = await continueQueue({ ...RAN, ...facts, ...extra, token: 'token', repository: REPOSITORY, now: NOW, wait: async (ms) => waits.push(ms) })
+    return { ...result, calls, waits }
   } finally {
     global.fetch = original
   }
 }
 
 test('havendo outra issue livre, o elo aponta a próxima, sem repetir a que acabou de tentar', async () => {
-  const result = await continueWith(success, [7, 8], [7])
+  const result = await continueWith(success, [7, 8])
   assert.equal(result.prIssue, 8)
 })
 
 test('sem issue livre ao terminar, o elo não chama outra execução e diz por quê', async () => {
-  const result = await continueWith(success, [7], [7])
+  const result = await continueWith(success, [7])
   assert.equal(result.prIssue, '')
   assert.equal(result.reason, 'As issues que restam já foram tentadas hoje e voltam amanhã.')
 })
@@ -77,6 +83,63 @@ test('sem issue livre ao terminar, o elo não chama outra execução e diz por q
 test('quando a fila não pode seguir, o elo nem consulta o GitHub', async () => {
   const result = await continueWith({ ...success, agentOutcome: 'failure', limitReached: 'true' }, [7])
   assert.deepEqual([result.prIssue, result.reason, result.calls.length], ['', LIMIT, 0])
+})
+
+test('se a tentativa que acabou de rodar não aparece no registro, o elo para e diz o motivo', async () => {
+  for (const jobs of [[], [announced(8)], [announced(7, 'build')], [{ ...announced(7), name: 'Anúncio' }]]) {
+    const result = await continueWith(success, [7, 8], [jobs])
+    assert.deepEqual([result.prIssue, result.reason], ['', NOT_RECORDED], JSON.stringify(jobs.map((entry) => entry.name)))
+    assert.equal(result.waits.length, 2)
+    assert.equal(result.calls.some((url) => url.includes('/graphql')), false)
+  }
+})
+
+test('o elo espera o registro atrasado com poucas tentativas curtas', async () => {
+  const result = await continueWith(success, [7, 8], [[], [announced(7)]])
+  assert.equal(result.prIssue, 8)
+  assert.deepEqual(result.waits, [5000])
+})
+
+test('a tentativa que terminou antes da virada do dia conta como registrada e não se repete no mesmo elo', async () => {
+  const yesterday = { ...announced(7), completed_at: '2026-12-23T12:00:00Z' }
+  const result = await continueWith(success, [7, 8], [[yesterday]])
+  assert.equal(result.prIssue, 8)
+})
+
+function runScript(env, cwd) {
+  const dir = h.tempDir('queue-cli-')
+  const preload = path.join(dir, 'fetch.js')
+  const output = path.join(dir, 'output')
+  const node = { ...issueNode(7), labels: { nodes: [{ name: 'Size: M' }] }, comments: { nodes: [{ body: vocabulary.NEW_CLASSIFICATION_MARK, author: { login: 'claude', resourcePath: '/apps/claude' } }] } }
+  fs.writeFileSync(preload, `global.fetch = async (url) => {
+  const labels = ${JSON.stringify(vocabulary.REQUIRED_LABELS.map((name) => ({ name })))}
+  if (process.env.FAKE_STATUS) return { ok: false, status: Number(process.env.FAKE_STATUS), json: async () => ({}) }
+  const body = url.includes('/labels') ? labels
+    : url.includes('/graphql') ? { data: { repository: { issues: { nodes: [${JSON.stringify(node)}], pageInfo: { hasNextPage: false } } } } }
+    : url.includes('/runs?') ? { workflow_runs: [] }
+    : url.includes('/jobs?') ? { jobs: [{ name: 'Anúncio #3 (small)', conclusion: 'success', run_attempt: 1 }] }
+    : []
+  return { ok: true, status: 200, json: async () => body }
+}
+`)
+  const base = { PATH: process.env.PATH, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: REPOSITORY, GITHUB_OUTPUT: output, GITHUB_RUN_ID: '1', PR_ISSUE: '3', STAGE: 'small', AGENT_OUTCOME: 'success', ...env }
+  const run = spawnSync(process.execPath, ['--require', preload, automation('queue-continuation.js')], { env: base, cwd: cwd ?? dir, encoding: 'utf8' })
+  return { ...run, output: fs.existsSync(output) ? fs.readFileSync(output, 'utf8') : '' }
+}
+
+test('o elo que não consegue falar com o GitHub termina com erro e não aponta issue', () => {
+  const run = runScript({ FAKE_STATUS: '404' })
+  assert.equal(run.status, 1)
+  assert.match(run.stderr, /respondeu 404/)
+  assert.equal(run.output, '')
+})
+
+test('o elo leva em conta a especificação que já está na principal', () => {
+  const merged = h.tempDir('queue-specs-')
+  h.write(path.join(merged, '.specs', 'feat-7-mudanca.md'), 'x\n')
+  const empty = h.tempDir('queue-empty-')
+  assert.equal(runScript({}, empty).output, 'pr_issue=7\n')
+  assert.equal(runScript({}, merged).output, 'pr_issue=\n')
 })
 
 test('o script do elo escreve a saída e o resumo pelas variáveis do trabalho', () => {
@@ -140,6 +203,9 @@ test('o elo recebe do agente e do relatório os fatos da tabela', () => {
   const block = job('chain')
   for (const [variable, output] of [['AGENT_OUTCOME', 'outcome'], ['MERGE_FAILURE', 'merge_failure'], ['REPORTED', 'reported'], ['LIMIT_REACHED', 'limit_reached']]) {
     assert.ok(block.includes(`${variable}: \${{ needs.agent.outputs.${output} }}`), variable)
+  }
+  for (const [variable, output] of [['PR_ISSUE', 'pr_issue'], ['STAGE', 'stage']]) {
+    assert.ok(block.includes(`${variable}: \${{ needs.select.outputs.${output} }}`), variable)
   }
   assert.match(block, /run: node \.github\/issue-agent\/queue-continuation\.js\n/)
 })

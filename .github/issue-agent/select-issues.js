@@ -459,6 +459,10 @@ function triedSince(jobs, dayStart) {
   })
 }
 
+async function fetchRunPairs(token, repository, runId) {
+  return triedSince(await fetchRunJobs(token, repository, runId), new Date(0))
+}
+
 async function fetchTriedToday(token, repository, now) {
   const dayStart = brasiliaDayStart(now)
   const runs = await fetchAgentRunsSince(token, repository, new Date(dayStart.getTime() - DAY_MS))
@@ -474,7 +478,7 @@ function readMergedSpecFiles() {
   return fs.existsSync(SPECS_FOLDER) ? fs.readdirSync(SPECS_FOLDER) : []
 }
 
-async function runSelection({ mode, token, repository, requested = null, now = new Date(), specFiles = [] }) {
+async function runSelection({ mode, token, repository, requested = null, now = new Date(), specFiles = [], knownTried = [] }) {
   await assertRequiredLabels(token, repository)
   const issues = await fetchIssues(token, repository)
   if (mode === 'size-set') {
@@ -484,6 +488,7 @@ async function runSelection({ mode, token, repository, requested = null, now = n
   const branches = await fetchBranches(token, repository)
   const pulls = await fetchOpenPulls(token, repository)
   const tried = isAutomaticRequest(requested) ? await fetchTriedToday(token, repository, now) : new Set()
+  for (const pair of knownTried) tried.add(pair)
   const selection = selectAgent({ issues, branches, pulls, requested, tried, dayStart: brasiliaDayStart(now), specFiles })
   const outputs = {
     pr_issue: selection.prIssue,
@@ -540,6 +545,8 @@ module.exports = {
   runSelection,
   assertRequiredLabels,
   fetchTriedToday,
+  fetchRunPairs,
+  pairKey,
   writeOutputs,
   writeSummary,
   readMergedSpecFiles,

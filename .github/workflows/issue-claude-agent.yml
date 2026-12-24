@@ -499,6 +499,8 @@ jobs:
         run: node .github/issue-agent/queue-continuation.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
+          STAGE: ${{ needs.select.outputs.stage }}
           AGENT_OUTCOME: ${{ needs.agent.outputs.outcome }}
           MERGE_FAILURE: ${{ needs.agent.outputs.merge_failure }}
           REPORTED: ${{ needs.agent.outputs.reported }}
