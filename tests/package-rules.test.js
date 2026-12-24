@@ -40,6 +40,18 @@ const CONTRACT = {
       'quem tira a marca': /só sai por decisão explícita do dono do pacote/,
       'tipo informado à mão': /informe o tipo à mão, com `--type package`/
     }
+  },
+  'package-versioning-standard': {
+    paths: ['package.json', 'composer.json', 'CHANGELOG.md', '.changeset/**'],
+    headline: ['a regra de versionamento diz quando subir cada número da versão', /quando subir cada número da versão/],
+    points: {
+      'mudança que quebra': /Remover ou renomear algo exportado/,
+      'número maior': /Mudança que quebra quem usa sobe o número MAIOR/,
+      'número menor': /Novidade compatível sobe o número MENOR/,
+      'número de correção': /Correção compatível sobe o número de CORREÇÃO/,
+      'histórico de mudanças': /Toda versão publicada tem uma entrada no histórico de mudanças/,
+      'ferramenta de notas do projeto vence': /ferramenta de notas de versão, ela vence a escrita à mão/
+    }
   }
 }
 

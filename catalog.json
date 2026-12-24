@@ -221,6 +221,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: marca que recusa a publicação enquanto o pacote não está pronto e quem pode tirá-la."
     },
+    "package-versioning-standard": {
+      "path": "rules/package-versioning-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: o que conta como mudança que quebra, quando subir cada número da versão e como registrar o histórico."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],
