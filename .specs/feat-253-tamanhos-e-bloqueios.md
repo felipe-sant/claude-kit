@@ -210,10 +210,18 @@ Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase tod
 
 - Fase 1 (sequencial, concluída): T1 → T2 → T3 → T4 → T5 → T6
 - Evidência da Fase 1, relatada pelo dev e repetida pelo reviewer em fff6f9e: lint ok, `npm test` com 1239 testes sem falhas, `ai-sync --check` ok e actionlint limpo. O gate de cada tarefa não foi relatado. Não há typecheck.
-- Fase 2 (sequencial, correções da revisão): T7 → T8 → T9 → T10 → T11. T12 é só esta especificação e já está feita.
+- Fase 2 (sequencial, correções da revisão, concluída): T7 → T8 → T9 → T10 → T11. T12 é só esta especificação e já está feita.
+- Evidência da Fase 2, relatada pelo dev em 041d851: lint ok, `npm test` com 1332 de 1332 testes, `ai-sync --check` ok e actionlint 1.7.12 sem achados.
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
 
 A automação só fica coerente com as tarefas juntas. Como ela vale a partir da principal, os commits intermediários não afetam execuções reais. Os testes citados como alterados mudam porque a regra mudou, e não para passar. Nenhuma tarefa escreve comentário em código, cria etiqueta, dispara automação ou comenta em issue.
+
+### Escolhas e limites da Fase 2
+
+- A reclassificação retira em silêncio o bloqueio ou a pergunta já liberados. Ela se guia pela etiqueta, mesmo que o motivo novo seja outro.
+- Quando o comentário falha, são desfeitas a "aguardando resposta" e, na classificação, todas as etiquetas postas. A troca de tamanho e a etiqueta da recusa por mudança em automação não são desfeitas.
+- A neutralização de menções a pessoas vale para os comentários, não para o título e a descrição do pull request.
+- Mudaram textos fixados por testes antigos, como manda RN-27.
 
 ## Tarefas
 
@@ -353,7 +361,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário e integração na abertura. Falha primeiro: "arquivo gerado igual à fonte não é mudança de risco".
 - Gate: `node --test tests/issue-claude-agent-risk-check.test.js tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit cac6f8a, mais o teste em 041d851; falharam antes: "mudança na regra com o arquivo gerado igual não abre rascunho" e "major é reconhecido com aspas, com comentário na linha ou depois de outro pacote"; gate final da Fase 2 no plano de execução)
 
 ### T8: Corrigir classificação, bloqueios e perguntas
 
@@ -376,7 +384,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário com API simulada e texto das instruções. Falha primeiro: "classificação com comentário recusado pelos dois autores não deixa etiqueta de tamanho na issue". Testes que mudam: os que usam `blocks` como lista de textos (RN-24) e os que fixam a referência antiga de tamanhos (RN-04).
 - Gate: `node --test tests/issue-claude-agent-select.test.js tests/issue-claude-agent-open-pull-request.test.js tests/issue-size-set-prompt.test.js tests/issue-size-set-publish.test.js tests/issue-claude-agent-prompt.test.js tests/issue-claude-agent-publish-result.test.js tests/issue-agent-context.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 62393d1; falhou antes: "classificação com comentário recusado pelos dois autores não deixa etiqueta de tamanho na issue"; gate final da Fase 2 no plano de execução)
 
 ### T9: Corrigir as mensagens ao dono
 
@@ -397,7 +405,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário e integração na abertura. Falha primeiro: "resultado de parada inválido não diz que o agente terminou sem fazer nada". Mudam os testes que fixam os textos antigos (RN-27).
 - Gate: `node --test "tests/issue-*.test.js"`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 14c9187; falhou antes: "resultado de parada inválido não diz que o agente terminou sem fazer nada"; gate final da Fase 2 no plano de execução)
 
 ### T10: Ajustar a fila
 
@@ -414,7 +422,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário com API simulada e integração na abertura. Falha primeiro: "issue que falhou na última tentativa fica atrás da não tentada mais nova".
 - Gate: `node --test "tests/issue-*.test.js"`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 844e6df; falhou antes: "issue que falhou na última tentativa fica atrás da não tentada mais nova"; gate final da Fase 2 no plano de execução)
 
 ### T11: Fixar a origem da automação e a regra da revisão
 
@@ -431,7 +439,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário sobre o texto da automação e das instruções. Falha primeiro: "todo trabalho com a chave do aplicativo parte da principal".
 - Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-size-set-workflow.test.js tests/issue-claude-agent-prompt.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit e1215a9; falhou antes: "todo trabalho com a chave do aplicativo parte da principal"; gate final da Fase 2 no plano de execução)
 
 ### T12: Escrever o roteiro do dono
 
