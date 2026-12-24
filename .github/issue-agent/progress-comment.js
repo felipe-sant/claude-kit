@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
 const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
-const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY } = require('./issue-vocabulary')
+const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY, AGENT_COMMENT_FILE } = require('./issue-vocabulary')
 const { decisionProblems } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -13,6 +13,8 @@ const STOP_RESULT_FILE = 'agent-result.json'
 const BUNDLE_FILE = 'work.bundle'
 const PACKAGE_KEPT = 'O pacote está no artefato pacote-do-agente desta execução e fica guardado por 7 dias.'
 const PAGE_SIZE = 100
+const RESUMED_PULL_OPEN = 'O pull request da especificação continua aberto, em rascunho, e o código não foi publicado.'
+const RETRY_NOTE = ' Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez.'
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
 
@@ -119,6 +121,49 @@ function shouldDeleteProgress(state) {
   return state.agentCommented && !state.pullRequestUrl
 }
 
+function keptApprovalNote(ending) {
+  if (ending === 'resized') return 'A aprovação continua na issue, mas o agente de issues não retoma a mudança porque ela deixou de ser M: ela segue com o time.'
+  if (ending === 'blocked') return 'A aprovação continua na issue: quando as etiquetas de bloqueio saírem, o agente de issues retoma a mudança.'
+  return 'A aprovação ficou na issue porque ela tem bloqueio ou não é mais M: confira antes de tentar de novo.'
+}
+
+function stoppedApprovalNote(approval, ending) {
+  const retry = ending === 'refused' ? '' : RETRY_NOTE
+  if (approval === 'released') return `A aprovação foi retirada da issue.${retry}`
+  if (approval === 'failed') return `Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão.${retry}`
+  if (approval === 'absent') return `A issue já está sem a etiqueta "especificação aprovada".${retry}`
+  if (approval === 'kept') return keptApprovalNote(ending)
+  return 'Confira se a etiqueta "especificação aprovada" continua na issue.'
+}
+
+function resumedStateNote(approval, ending) {
+  const approvalText = stoppedApprovalNote(approval, ending)
+  return ending === 'refused' ? approvalText : `${RESUMED_PULL_OPEN} ${approvalText}`
+}
+
+function readAgentComment() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(process.env.CHECK_DIR, AGENT_COMMENT_FILE), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+async function closeAgentStop(state, progressId) {
+  if (state.stage !== 'build') return deleteIssueComment(progressId)
+  const comment = readAgentComment()
+  const note = resumedStateNote(state.approval, comment?.ending)
+  if (comment) {
+    try {
+      await updateIssueComment(comment.id, `${comment.body}\n\n${note}`)
+      return deleteIssueComment(progressId)
+    } catch (error) {
+      console.log(`::warning::${error.message}`)
+    }
+  }
+  await updateIssueComment(progressId, `${note} Execução: ${state.runUrl}`)
+}
+
 function isUnresolvedFailure(comment) {
   const body = comment.body || ''
   return RECOGNIZED_AUTHORS.includes(comment.user?.login) && body.includes(FAILURE_MARK) && !body.includes(RESOLVED_MARK)
@@ -217,7 +262,7 @@ async function end() {
     ...readReportData(process.env.REPORT_DIR)
   }
   const commentId = fs.readFileSync(idFile, 'utf8').trim()
-  if (shouldDeleteProgress(state)) return deleteIssueComment(commentId)
+  if (shouldDeleteProgress(state)) return closeAgentStop(state, commentId)
   await updateIssueComment(commentId, buildEndMessage(state))
   if (state.pullRequestUrl) await resolveEarlierFailures(state.pullRequestUrl)
 }
