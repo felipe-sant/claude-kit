@@ -27,3 +27,9 @@ Memória do time:
 - Não guarde na memória o andamento de uma tarefa (decisões pendentes da rodada, o que a branch tinha naquele dia, comentários de uma issue). Guarde só a regra ou o aprendizado que continua valendo.
 - Apagar ou alterar um item guardado também exige pedido explícito do usuário.
 - Ao responder com base na memória, diga que a resposta veio dela.
+- Em rota nova ou alterada, confira quem não pode: sem login, sem a permissão e com login de outro dono, mais um perfil permitido como controle. Em escrita, confira que o registro não mudou nos casos recusados.
+- Ao validar entrega de backend, confira à mão o que o teste automático não alcança e relate o resultado de cada item:
+  - o sinal real de desligamento (por exemplo, `SIGTERM`) com uma requisição em andamento;
+  - a aplicação de verdade rodando contra o banco real, e não contra o banco em memória ou o falso;
+  - quando o projeto tiver containers, a subida de tudo do zero, sem imagem, volume nem banco já prontos.
+- Ao subir aplicação, banco ou container, use portas e nomes só seus, e encerre e remova só o que você criou, como manda "Dependências, portas, containers e especificações" de `.claude/rules/git-standard.md`.

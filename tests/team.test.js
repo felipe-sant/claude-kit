@@ -589,3 +589,15 @@ test('o reviewer confere backend, banco e infraestrutura contra as regras instal
   assert.match(text, /Com a `testing-standard` instalada, bloqueie rota nova ou alterada sem os testes de quem não pode acessar, salvo quando o dev justificar/)
   assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
 })
+
+test('o qa confere quem não pode acessar e o que o teste automático não alcança', () => {
+  const text = body('qa')
+
+  assert.match(text, /sem login, sem a permissão e com login de outro dono.*perfil permitido como controle/)
+  assert.match(text, /o registro não mudou/)
+  assert.match(text, /o teste automático não alcança.*resultado de cada item/)
+  assert.match(text, /sinal real de desligamento/)
+  assert.match(text, /aplicação de verdade rodando contra o banco real/)
+  assert.match(text, /quando o projeto tiver containers, a subida de tudo do zero/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+})
