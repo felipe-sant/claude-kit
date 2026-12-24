@@ -466,6 +466,12 @@ test('o agente não tem permissão de enviar branch', () => {
   assert.doesNotMatch(allowedOf(job('agent')), /git push/)
 })
 
+test('o passo do agente desliga as tarefas em segundo plano, para esperar o revisor', () => {
+  const block = job('agent')
+  const step = block.slice(block.indexOf('id: claude'), block.indexOf('name: Aviso de falha do agente'))
+  assert.match(step, /env:\n\s+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"/)
+})
+
 test('a limpeza apaga a branch com o nome codificado e a barra preservada', () => {
   const fs = require('node:fs')
   const os = require('node:os')
@@ -496,4 +502,12 @@ test('a limpeza apaga a branch com o nome codificado e a barra preservada', () =
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['repos/dono/repo/git/refs/heads/fix/95-a%23b', 'repos/dono/repo/git/refs/heads/fix/95-corre%C3%A7%C3%A3o'])
   fs.rmSync(dir, { recursive: true })
+})
+
+test('as instruções recebem o caminho do arquivo do aviso de bloqueio em aberto, o mesmo que a publicação lê', () => {
+  const block = job('agent')
+  const step = block.slice(block.indexOf('id: prompt'), block.indexOf('id: claude'))
+  const { REVIEW_BLOCKED_FILE } = require('../.github/issue-agent/open-pull-request')
+  assert.match(step, /- Arquivo do aviso de bloqueio em aberto: %s/)
+  assert.ok(step.includes(`"$CONTEXT_DIR/${REVIEW_BLOCKED_FILE}"`))
 })

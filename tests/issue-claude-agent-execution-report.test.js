@@ -123,10 +123,10 @@ test('grava só a versão filtrada e o resumo sem o segredo', () => {
 test('os dados do relatório trazem os comandos barrados e se o limite de uso foi atingido', () => {
   const { buildReportData } = require(scriptPath)
   const limit = [{ type: 'result', is_error: true, result: 'Claude AI usage limit reached|1700000000' }]
-  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true })
+  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true, reviewed: false })
   const denied = [{ type: 'result', is_error: false, result: 'ok', permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }]
-  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false })
-  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false })
+  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false, reviewed: false })
+  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false, reviewed: false })
 })
 
 test('a execução grava o arquivo de dados do relatório ao lado da saída filtrada', () => {
@@ -136,7 +136,7 @@ test('a execução grava o arquivo de dados do relatório ao lado da saída filt
   const { result, outputDir } = runScript(source)
   assert.equal(result.status, 0)
   const data = JSON.parse(fs.readFileSync(path.join(outputDir, 'saida', 'report-data.json'), 'utf8'))
-  assert.deepEqual(data, { denied: ['Agent'], limitReached: false })
+  assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false })
   fs.rmSync(outputDir, { recursive: true })
   fs.rmSync(dir, { recursive: true })
 })
@@ -153,4 +153,146 @@ test('reconhece as mensagens reais de limite de uso do Claude', () => {
     assert.equal(buildReportData([{ type: 'result', is_error: true, result }]).limitReached, true, result)
   }
   assert.equal(buildReportData([{ type: 'result', is_error: true, result: 'Erro qualquer de rede' }]).limitReached, false)
+})
+
+const reviewCall = ({ id = 't1', type = 'reviewer', name = 'Agent', parent = null, background } = {}) => ({
+  type: 'assistant',
+  parent_tool_use_id: parent,
+  message: { content: [{ type: 'tool_use', id, name, input: { subagent_type: type, prompt: 'revise', ...(background === undefined ? {} : { run_in_background: background }) } }] }
+})
+
+const reviewReturn = ({ id = 't1', isError, status = 'completed', text = 'sem achados' } = {}) => ({
+  type: 'user',
+  parent_tool_use_id: null,
+  message: { content: [{ type: 'tool_result', tool_use_id: id, ...(isError === undefined ? {} : { is_error: isError }), content: [{ type: 'text', text }] }] },
+  ...(status === null ? {} : { tool_use_result: { status } })
+})
+
+const reviewed = (messages) => require(scriptPath).buildReportData(messages).reviewed
+
+test('chamada ao reviewer pelo agente principal com retorno sem erro conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn()]), true)
+  assert.equal(reviewed([reviewCall({ name: 'Task' }), reviewReturn({ status: null })]), true)
+})
+
+test('com várias chamadas basta uma com retorno sem erro', () => {
+  assert.equal(reviewed([reviewCall({ id: 'a' }), reviewReturn({ id: 'a', isError: true }), reviewCall({ id: 'b' }), reviewReturn({ id: 'b' })]), true)
+})
+
+test('sem chamada ao reviewer não conta como revisão', () => {
+  assert.equal(reviewed([]), false)
+  assert.equal(reviewed([reviewCall({ type: 'sdd' }), reviewReturn()]), false)
+})
+
+test('chamada com erro, barrada ou sem resposta não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ isError: true })]), false)
+  assert.equal(reviewed([reviewCall()]), false)
+  assert.equal(reviewed([reviewCall(), reviewReturn({ id: 'outro' })]), false)
+})
+
+test('reviewer posto em segundo plano não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ status: 'async_launched' })]), false)
+  assert.equal(reviewed([reviewCall({ background: true }), reviewReturn({ status: null })]), false)
+  assert.equal(reviewed([reviewCall(), reviewReturn({ status: null, text: 'Async agent launched successfully.' })]), false)
+})
+
+test('chamada feita por um subagente não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall({ parent: 'pai' }), reviewReturn()]), false)
+})
+
+test('registro que não é uma lista não conta como revisão nem derruba o relatório', () => {
+  assert.equal(reviewed({ type: 'x' }), false)
+  assert.equal(reviewed([null, { type: 'assistant' }, { type: 'user', message: { content: 'texto' } }]), false)
+})
+
+test('reviewer que terminou sem entregar o relatório não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ text: '  The subagent ended without delivering a report through SubagentHandback.' })]), false)
+})
+
+test('relatório do reviewer que apenas cita o aviso de segundo plano conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ text: 'O código trata o aviso Async agent launched successfully.' })]), true)
+})
+
+const HAND_BACK = '[Subagent hand-back] The text below is the final report of a subagent this session delegated to. The harness indents every line of the report. The report follows:'
+const framed = (report, notes = '') => `${notes}${HAND_BACK}\n${report.split('\n').map((line) => `  ${line}`).join('\n')}`
+const API_ERROR = 'Agent terminated early due to an API error: overloaded. Everything below is PARTIAL output recovered from the agent before it was cut off. The agent did NOT finish its task'
+const TURN_LIMIT = 'Agent "revisão" stopped at its 1-turn limit before finishing. The text below is PARTIAL output; treat it as incomplete.'
+const NO_OUTPUT = '(Subagent completed but returned no output.)'
+const withContent = (content) => ({ type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: 't1', ...(content === undefined ? {} : { content }) }] }, tool_use_result: { status: 'completed' } })
+const countsAs = (result) => reviewed([reviewCall(), result])
+
+test('retorno sem conteúdo não conta como revisão', () => {
+  assert.equal(countsAs(withContent(undefined)), false)
+})
+
+test('retorno com texto vazio não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: '  \n ' })), false)
+})
+
+test('retorno com lista vazia não conta como revisão', () => {
+  assert.equal(countsAs(withContent([])), false)
+})
+
+test('moldura sem relatório depois dela não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n` })), false)
+})
+
+test('estado informado e diferente de concluído não conta como revisão', () => {
+  for (const status of ['remote_launched', 'teammate_spawned', 'async_launched', 'qualquer']) {
+    assert.equal(countsAs(reviewReturn({ status })), false, status)
+  }
+})
+
+test('revisor interrompido por erro de API não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: `${API_ERROR}\n\nachado parcial` })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('achado parcial', `${API_ERROR}\n\n`) })), false)
+})
+
+test('revisor que terminou sem saída não conta como revisão, com ou sem moldura', () => {
+  assert.equal(countsAs(reviewReturn({ text: NO_OUTPUT })), false)
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n  ${NO_OUTPUT}\nagentId: abc` })), false)
+})
+
+test('revisor parado no limite de turnos não conta, mesmo com relatório parcial', () => {
+  assert.equal(countsAs(reviewReturn({ text: `${TURN_LIMIT}\n\nachado parcial` })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('achado parcial', `${TURN_LIMIT}\n\n`) })), false)
+})
+
+test('retorno que é um erro de API não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: 'API Error: 529 overloaded' })), false)
+})
+
+test('relatório na moldura normal conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: framed('sem achados que bloqueiam') })), true)
+})
+
+test('relatório legítimo que só cita frases de falha conta como revisão', () => {
+  const quoted = `O código recusa "${NO_OUTPUT}", "API Error:" e o aviso de parada.\nAgent terminated early due to an API error é tratado.\nstopped at its 1-turn limit before finishing também.`
+  assert.equal(countsAs(reviewReturn({ text: framed(quoted) })), true)
+  assert.equal(countsAs(reviewReturn({ text: 'Achado: o texto "stopped at its 1-turn limit" é tratado, assim como API Error: e Agent terminated early due to an API error.' })), true)
+})
+
+test('chamada em segundo plano que voltou concluída e com relatório conta como revisão', () => {
+  assert.equal(reviewed([reviewCall({ background: true }), reviewReturn()]), true)
+})
+
+test('itens nulos no registro são ignorados e os demais dados continuam certos', () => {
+  const messages = [
+    null,
+    { type: 'assistant', message: { content: [null] } },
+    { type: 'user', message: { content: [null] } },
+    reviewCall(),
+    reviewReturn(),
+    { type: 'result', is_error: false, permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }
+  ]
+  assert.deepEqual(require(scriptPath).buildReportData(messages), { denied: ['Bash: ls'], limitReached: false, reviewed: true })
+})
+
+test('só o rodapé do retorno não conta como relatório, com ou sem moldura', () => {
+  const trailer = 'agentId: abc (use SendMessage to continue this agent)\n<usage>subagent_tokens: 10</usage>'
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n\n${trailer}` })), false)
+  assert.equal(countsAs(reviewReturn({ text: trailer })), false)
+  assert.equal(countsAs(reviewReturn({ text: '<usage>subagent_tokens: 10</usage>' })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('sem achados', '') + `\n${trailer}` })), true)
+  assert.equal(countsAs(reviewReturn({ text: framed('o campo agentId: abc e a marca <usage> são lidos') })), true)
 })

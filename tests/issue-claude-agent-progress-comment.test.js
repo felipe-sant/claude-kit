@@ -191,7 +191,7 @@ function failureComment(id, extra = {}) {
   return { id, user: { login: AUTOMATION }, body: `O agente de issues falhou durante a execução.\n\n${FAILURE_MARK}`, ...extra }
 }
 
-function runEndWithPull({ comments, failListing = false, failEditId = 0, pullRequestUrl = PULL_URL }) {
+function runEndWithPull({ comments, failListing = false, failEditId = 0, pullRequestUrl = PULL_URL, report = null }) {
   const fs = require('node:fs')
   const os = require('node:os')
   const { spawnSync } = require('node:child_process')
@@ -217,6 +217,7 @@ function runEndWithPull({ comments, failListing = false, failEditId = 0, pullReq
     ].join('\n')
   )
   fs.writeFileSync(path.join(dir, 'progress-comment-id'), '777')
+  if (report !== null) fs.writeFileSync(path.join(dir, 'report-data.json'), report)
   const result = spawnSync(process.execPath, ['--require', stub, scriptPath, 'end'], {
     encoding: 'utf8',
     env: {
@@ -301,6 +302,42 @@ test('sem pull request aberto nenhum comentário é listado', () => {
   assert.ok(!calls.some((call) => call.method === 'GET'))
 })
 
+const PULL = 'https://github.com/o/r/pull/3'
+
+test('pull request sem revisão confirmada é avisado no fim, sem ser tratado como falha', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false })
+  assert.ok(message.includes(PULL))
+  assert.match(message, /sem revisão/)
+  assert.ok(!message.includes(FAILURE_MARK))
+})
+
+test('com revisão confirmada o fim não fala em revisão', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: true }), /revisão/)
+})
+
+test('sem pull request o fim não fala em revisão', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, reviewed: false }), /revisão/)
+})
+
+test('o dado de revisão é lido do relatório e só o verdadeiro exato conta', () => {
+  const fs = require('node:fs')
+  const { readReportData } = require(scriptPath)
+  const dir = h.tempDir('relatorio')
+  for (const [content, expected] of [['{"reviewed":true}', true], ['{"reviewed":"true"}', false], ['{}', false], ['lixo', false]]) {
+    fs.writeFileSync(path.join(dir, 'report-data.json'), content)
+    assert.equal(readReportData(dir).reviewed, expected, content)
+  }
+  h.cleanup()
+})
+
+const endBody = (report) => runEndWithPull({ comments: [], report }).calls.find((call) => call.method === 'PATCH' && call.url.endsWith('/777')).body
+
+test('o passo do fim avisa sem revisão a partir do relatório do pacote', () => {
+  assert.match(endBody(null), /sem revisão/)
+  assert.match(endBody('{"reviewed":false}'), /sem revisão/)
+  assert.doesNotMatch(endBody('{"reviewed":true}'), /sem revisão/)
+})
+
 test('comando barrado que não é texto é ignorado e o acompanhamento é atualizado', () => {
   const fs = require('node:fs')
   const { readReportData } = require(scriptPath)
@@ -313,4 +350,10 @@ test('comando barrado que não é texto é ignorado e o acompanhamento é atuali
   fs.writeFileSync(path.join(dir, 'report-data.json'), '{"denied":[1]}')
   assert.match(buildEndMessage({ ...base, ...readReportData(dir) }), /terminou sem fazer nada/)
   h.cleanup()
+})
+
+test('o aviso diz que a revisão automática não foi confirmada', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false })
+  assert.match(message, /A revisão automática não foi confirmada/)
+  assert.doesNotMatch(message, /revisor foi chamado/)
 })

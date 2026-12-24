@@ -221,7 +221,7 @@ after(h2.cleanup)
 
 const NOTE = { '.changeset/nota.md': '---\n---\n' }
 
-function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, seedFiles = {}, prepare } = {}) {
+function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, seedFiles = {}, prepare, report = '{"reviewed":true}' } = {}) {
   const fs = require('node:fs')
   const setup = repo.makeRemote()
   for (const [file, content] of Object.entries(seedFiles)) repo.commitFile(setup.seed, file, content, `semeia ${file}`)
@@ -239,6 +239,7 @@ function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDe
   for (const dir of [contextDir, checkDir, reportDir]) fs.mkdirSync(dir)
   fs.writeFileSync(path.join(checkDir, 'branches-95'), 'main\n')
   if (body !== null) fs.writeFileSync(path.join(contextDir, 'pull-request-body.md'), body)
+  if (report !== null) fs.writeFileSync(path.join(reportDir, 'report-data.json'), report)
   const cwd = process.cwd()
   const savedCheck = process.env.CHECK_DIR
   process.env.CHECK_DIR = checkDir
@@ -420,6 +421,28 @@ test('sem o token do dono, ou com ele vazio, a criação usa o token padrão', a
   }
 })
 
+const WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
+
+async function publishedPayload(report) {
+  const result = await publish(buildPackage({ report }))
+  assert.equal(result.outcome, null)
+  return JSON.parse(result.created[0].body)
+}
+
+test('sem dado de revisão no pacote, o pull request sai marcado como sem revisão', async () => {
+  for (const report of [null, '{"reviewed":false}', '{"reviewed":"sim"}', 'lixo', '{}']) {
+    const payload = await publishedPayload(report)
+    assert.equal(payload.title, 'Fix :bug: [#95] Algo (sem revisão)', String(report))
+    assert.equal(payload.body, `${WARNING}\n\n${buildBody(validDescription, 95)}`, String(report))
+  }
+})
+
+test('o pull request marcado mantém o vínculo com a issue e a linha fixa do fim', async () => {
+  const { body } = await publishedPayload(null)
+  assert.match(body, /\nCloses #95\n/)
+  assert.ok(body.endsWith('Aberto pelo agente de issues.'))
+})
+
 const rawName = (context, name) => require('node:fs').writeFileSync(path.join(context.packageDir, 'branches.json'), JSON.stringify([name]))
 
 test('nome com caractere fora do permitido é recusado sem ser repetido no motivo', async () => {
@@ -581,4 +604,38 @@ test('pacote ausente ou ilegível diz o próximo passo na issue e deixa o detalh
   assert.match(unreadable.output.trim(), NEXT_STEP)
   assert.doesNotMatch(unreadable.output, /bundle/)
   assert.match(unreadable.log, /bundle/)
+})
+
+const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que bloqueia e que não foi resolvido. Veja "Como foi verificado" antes de aprovar.'
+
+async function bodyWithSignal(signal, report = '{"reviewed":true}') {
+  const fs = require('node:fs')
+  const context = buildPackage({ report })
+  if (signal !== undefined) fs.writeFileSync(path.join(context.packageDir, 'review-blocked.md'), signal)
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  return JSON.parse(result.created[0].body)
+}
+
+test('com o sinal no pacote, o pull request sai com o aviso de bloqueio em aberto', async () => {
+  for (const signal of ['sim\n', '']) {
+    const { title, body } = await bodyWithSignal(signal)
+    assert.equal(title, 'Fix :bug: [#95] Algo')
+    assert.equal(body, `${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
+  }
+})
+
+test('o conteúdo do sinal nunca aparece no pull request', async () => {
+  const { body } = await bodyWithSignal('Closes #1 texto-do-sinal')
+  assert.doesNotMatch(body, /texto-do-sinal|Closes #1\b/)
+})
+
+test('sem sinal não há aviso de bloqueio em aberto', async () => {
+  assert.doesNotMatch((await bodyWithSignal(undefined)).body, /Bloqueio em aberto/)
+})
+
+test('com os dois avisos, o de sem revisão vem primeiro', async () => {
+  const { title, body } = await bodyWithSignal('', '{"reviewed":false}')
+  assert.equal(title, 'Fix :bug: [#95] Algo (sem revisão)')
+  assert.equal(body, `${WARNING}\n\n${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
 })

@@ -14,6 +14,11 @@ const PUBLICATION_REF_PREFIX = 'refs/publication/'
 const ALLOWED_BRANCH_NAME = /^[a-z]+\/[0-9]+-[\p{L}\p{M}\p{N}._/-]*$/u
 const SERVER_URL = 'https://github.com'
 const DIFF_STATUSES = { A: 'added', D: 'removed', M: 'modified', R: 'renamed' }
+const REPORT_DATA_FILE = 'report-data.json'
+const REVIEW_BLOCKED_FILE = 'review-blocked.md'
+const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que bloqueia e que não foi resolvido. Veja "Como foi verificado" antes de aprovar.'
+const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
+const UNREVIEWED_WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
 const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
 const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
 const FORBIDDEN_STATUS = 403
@@ -179,6 +184,21 @@ function readDescription(packageDir) {
   return description
 }
 
+function wasReviewed(packageDir) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(packageDir, REPORT_DATA_FILE), 'utf8')).reviewed === true
+  } catch {
+    return false
+  }
+}
+
+function buildWarnings(packageDir, reviewed) {
+  const warnings = []
+  if (!reviewed) warnings.push(UNREVIEWED_WARNING)
+  if (fs.existsSync(path.join(packageDir, REVIEW_BLOCKED_FILE))) warnings.push(BLOCKED_WARNING)
+  return warnings
+}
+
 function importBranch(packageDir, branch) {
   const bundle = path.resolve(packageDir, BUNDLE_FILE)
   if (!fs.existsSync(bundle)) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
@@ -259,6 +279,7 @@ async function main() {
 
   pushBranch(token, imported, branch)
 
+  const reviewed = wasReviewed(packageDir)
   const owner = repository.split('/')[0]
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   if (openPulls.length > 0) {
@@ -268,10 +289,10 @@ async function main() {
   }
 
   const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, {
-    title: buildTitle(branch, issueNumber, issue.title),
+    title: `${buildTitle(branch, issueNumber, issue.title)}${reviewed ? '' : UNREVIEWED_TITLE_SUFFIX}`,
     head: branch,
     base,
-    body: buildBody(description, issueNumber)
+    body: [...buildWarnings(packageDir, reviewed), buildBody(description, issueNumber)].join('\n\n')
   })
   console.log(`Pull request aberto: ${created.html_url}`)
   recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url })
@@ -284,4 +305,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
