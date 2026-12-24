@@ -53,7 +53,7 @@ const SPEC_GROUP_SIZE_LABEL = 'Size: G'
 const SPEC_NOTICE_OPENING = '> **Só especificação:**'
 const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue.`
 const SPEC_AGENT_RESUMES = 'O agente de issues retoma a mudança nesta mesma branch e neste pull request.'
-const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" na issue, o pull request sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título.`
+const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" na issue, o pull request sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título. Se o código foi enviado antes da aprovação, o pull request sai do rascunho no envio seguinte.`
 const specNotice = (isGroup) => [
   `${SPEC_NOTICE_OPENING} este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.`,
   `${SPEC_APPROVAL} ${isGroup ? SPEC_TEAM_CONTINUES : SPEC_AGENT_RESUMES}`,
