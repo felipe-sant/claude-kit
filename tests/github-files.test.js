@@ -635,3 +635,10 @@ test('com --force, um link circular no lugar do projeto não impede o arquivo do
   assert.equal(result.status, 0, result.output)
   assert.equal(h.read(target, CONTRIBUTING), '# Contribuir\n')
 })
+
+test('--check reprova lista de lugares do GitHub em item de pasta', () => {
+  const result = checkWith({ a: { ...validItem, path: 'github', target: '.github/ISSUE_TEMPLATE', alternatives: ['CONTRIBUTING.md'] } })
+
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /github\/a: "alternatives" só vale em item de arquivo único/)
+})

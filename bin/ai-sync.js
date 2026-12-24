@@ -44,8 +44,15 @@ function normalizedGithubTarget(destination) {
   return path.posix.normalize(destination.replace(/\\/g, '/'))
 }
 
-function alternativesErrors(name, alternatives) {
+function isFolderSource(item) {
+  const source = item.path && path.join(root, item.path)
+  return Boolean(source) && fs.existsSync(source) && fs.statSync(source).isDirectory()
+}
+
+function alternativesErrors(name, item) {
   const prefix = `github/${name}: "alternatives"`
+  const { alternatives } = item
+  if (isFolderSource(item)) return [`${prefix} só vale em item de arquivo único`]
   if (!Array.isArray(alternatives) || alternatives.length === 0 || alternatives.some((entry) => typeof entry !== 'string' || entry === '')) {
     return [`${prefix} deve ser uma lista de caminhos`]
   }
@@ -63,7 +70,7 @@ function githubTargetErrors(items) {
   const seen = new Set()
   const owners = new Map()
   for (const [name, item] of Object.entries(items)) {
-    if (item.alternatives !== undefined) errors.push(...alternativesErrors(name, item.alternatives))
+    if (item.alternatives !== undefined) errors.push(...alternativesErrors(name, item))
     if (!item.target) {
       errors.push(`github/${name}: falta "target"`)
       continue
