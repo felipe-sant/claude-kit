@@ -68,6 +68,10 @@
       "hash": "984dbe31c060eeeb3b209bacd3b59ad7b15d5d00f5692e24db307eb62b22e8bd",
       "version": "2.0.0"
     },
+    ".claude/rules/package-types-standard.md": {
+      "hash": "d239e3f0fcf7fdd0abdbfbe93990e6748f76a80389a9074266f2158487a9946e",
+      "version": "2.0.0"
+    },
     ".claude/rules/package-versioning-standard.md": {
       "hash": "d860038ec257bd13c67238f5be19690cd41cbe5e9e336b511b30040959a96aa7",
       "version": "2.0.0"

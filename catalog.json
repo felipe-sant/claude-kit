@@ -231,6 +231,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: o que é exportado, como mudar sem quebrar e como avisar sobre o que vai sair."
     },
+    "package-types-standard": {
+      "path": "rules/package-types-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: tipos gerados do código e formato do código publicado declarado em cada ponto de entrada."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],

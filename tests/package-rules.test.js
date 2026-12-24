@@ -63,6 +63,16 @@ const CONTRACT = {
       'obsoleto antes de remover': /Antes de remover algo, marque-o como obsoleto e avise quem usa/,
       'prazo do aviso': /pelo menos uma versão de novidade compatível antes da versão que remove/
     }
+  },
+  'package-types-standard': {
+    paths: ['package.json', 'tsconfig*.json', '**/*.ts', '**/*.d.ts'],
+    headline: ['a regra de tipos exige tipos gerados do código', /gerados do próprio código/],
+    points: {
+      'tipos gerados do código': /são gerados do próprio código, no build, e nunca escritos à mão/,
+      'formato declarado': /O pacote declara o formato do código publicado/,
+      'tipos por ponto de entrada': /Cada ponto de entrada diz onde estão os seus tipos/,
+      'pacote sem código tipado': /declara o formato e dispensa os arquivos de tipos/
+    }
   }
 }
 
