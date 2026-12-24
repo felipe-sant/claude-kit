@@ -1,6 +1,6 @@
 # Garantir que o relatório do agente de especificação e do executor chegue ao dev que o chamou
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/239-relatorio-do-sdd-ao-dev
@@ -221,7 +221,7 @@ Todas as tarefas estão feitas e ficam como registro. Os textos de referência d
 - Teste: unitário de conteúdo em `tests/team.test.js`: teste novo "em time, a orchestrator diz a cada integrante o próprio nome, exatamente como o criou", visto falhar antes da mudança.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
 - Modelo: economico.
-- Status: feita (commit 5362129; 2319 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck). Falta a conferência do reviewer.
+- Status: feita (commit 5362129; 2319 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck). Revisão aprovada no commit 587c777, sem bloqueio. Gate completo depois de juntar a branch principal (commit 70f98be): 2343 testes passaram; lint, ai-sync --check e npm pack --dry-run ok.
 
 ## Dúvidas
 
@@ -231,8 +231,12 @@ Para o product-owner:
 
 Só o usuário responde:
 
-- Se nem a mensagem nem o aviso da orchestrator chegarem, nada chama o dev de volta depois que ele encerra a vez. O ensaio não cobriu esse caso. Basta a orchestrator, já avisada, retomá-lo?
-- O ensaio mostrou que o relatório se perde mesmo com o dev esperando, então parte da causa está na plataforma. Vale abrir outra issue para isso?
+- Nenhuma.
+
+Encerradas em 2026-12-24, conforme repassado pelo Dev Back 3:
+
+- Se nem a mensagem nem o aviso da orchestrator chegarem, nada chama o dev de volta depois que ele encerra a vez. Decisão da orchestrator: basta ela, já avisada, retomar o dev. O ensaio não cobriu esse caso.
+- Parte da causa está na plataforma, porque o relatório se perde mesmo com o dev esperando. Esse ponto fica com o usuário, fora desta issue.
 
 Decididas pelo usuário em 2026-12-24:
 
@@ -243,4 +247,4 @@ Decididas pelo usuário em 2026-12-24:
 
 Decidida pela regra de status da especificação:
 
-- O status final segue o campo Tipo do cabeçalho. Como o tipo é funcionalidade, será `implementada`, depois da conferência do reviewer, mesmo com a issue etiquetada como bug.
+- O status final segue o campo Tipo do cabeçalho. Como o tipo é funcionalidade, é `implementada`, registrado depois da aprovação do reviewer, mesmo com a issue etiquetada como bug.
