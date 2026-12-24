@@ -25,7 +25,7 @@ Vale para toda consulta de projeto de backend com banco relacional. Se o projeto
 - Resultado cortado por limite nunca é apresentado como se fosse completo: a resposta diz que há mais, ou traz o total quando ele é barato.
 
 **Dados de outras pessoas**
-- Todo dado que pertence a alguém é filtrado pelo dono em toda consulta, inclusive em totais, contagens, buscas, exportações e relatórios. O filtro vem da pessoa autenticada, nunca de um parâmetro que ela envia.
+- Todo dado que pertence a alguém é filtrado pelo dono em toda consulta, inclusive em totais, contagens, buscas, exportações e relatórios. O filtro vem da pessoa autenticada, ou de um parâmetro conferido pela autorização.
 - Exclusão lógica é respeitada em todos os caminhos de leitura: listas, buscas, totais, junções e exportações. Prefira um ponto único (escopo ou visão) a repetir a condição.
 
 **Busca por texto**
