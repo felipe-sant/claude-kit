@@ -1,6 +1,6 @@
 # Conferir o kit antes de publicar e explicar como se adaptar a uma versão que quebra
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/281-conferir-antes-de-publicar
@@ -14,7 +14,7 @@ Hoje as checagens rodam só no pull request, e a publicação confia que nada mu
 
 ## Regras
 
-RN-01 a RN-05 vêm da issue #281. As demais são proposta da orchestrator, a confirmar pelo usuário na aprovação.
+RN-01 a RN-05 vêm da issue #281. As demais são proposta da orchestrator, aprovadas pelo usuário em 2026-12-24.
 
 - RN-01: Só publica se os testes, a checagem de estilo e a conferência do conteúdo do pacote passarem na mesma execução.
 - RN-02: Se uma checagem falhar, nada é publicado, nenhuma versão é marcada e dá para tentar de novo depois da correção.
@@ -61,7 +61,7 @@ RN-01 a RN-05 vêm da issue #281. As demais são proposta da orchestrator, a con
 
 Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteúdo sincronizado.
 
-- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P], T4 [P]. T2 espera a resposta de D-01, e T3, a de D-02.
+- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P], T4 [P]. A T3 já está feita.
 - Gate de fase: `npm run lint`, `npm test`, `node bin/ai-sync.js --check`, `npm pack --dry-run` e o `actionlint` 1.7.12 com as opções do CI. O projeto não tem typecheck, build nem formatador.
 
 ## Tarefas
@@ -89,7 +89,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
 - O quê: completar só a entrada 2.0.0 com o texto abaixo.
 - Onde: `CHANGELOG.md`.
 - Dev: dev-devops. Modelo: economico.
-- Depende de: resposta de D-01.
+- Depende de: nada (D-01 respondida).
 - Reaproveita: a entrada existente. O título é de nível 3, porque o extrator de notas corta no de nível 2, e não começa por número, porque a ferramenta insere a versão nova antes do primeiro título numerado.
 - Atende: RN-04; CA-10.
 - Pronto quando: o texto está na entrada 2.0.0, nenhuma outra linha mudou e `extractChangelogSection` devolve a seção com ele.
@@ -97,7 +97,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
 - Gate: `node --test tests/release-scripts.test.js` e `npm run lint`.
 - Status: pendente
 
-Texto proposto:
+Texto aprovado:
 
 ```
 ### Como se adaptar ao vir da 1.5
@@ -113,15 +113,15 @@ Texto proposto:
 - O quê: acrescentar a frase abaixo ao item sobre o arquivo da nota de mudança.
 - Onde: `.claude/CLAUDE.md`.
 - Dev: dev-devops. Modelo: economico.
-- Depende de: autorização do usuário em D-02.
+- Depende de: nada (autorizada em D-02).
 - Reaproveita: o validador das notas, que já aceita corpo de várias linhas.
 - Atende: RN-05; CA-11.
 - Pronto quando: a frase está no item, sem outra mudança no arquivo.
 - Teste: nenhum, é texto.
 - Gate: `npm run lint` e `npm test`.
-- Status: pendente
+- Status: feita, no commit cc9b18a, pela orchestrator
 
-Frase proposta: "Na nota `major`, o corpo também diz como se adaptar: o que quem usa precisa fazer ao atualizar, ou que basta atualizar e rodar o `ai-sync`; aí ele pode passar de duas linhas."
+Frase aprovada: "Na nota `major`, o corpo também diz como se adaptar: o que quem usa precisa fazer ao atualizar, ou que basta atualizar e rodar o `ai-sync`; aí ele pode passar de duas linhas."
 
 ### T4 [P] Nota de mudança vazia
 
@@ -138,14 +138,12 @@ Frase proposta: "Na nota `major`, o corpo também diz como se adaptar: o que que
 
 ## Dúvidas
 
-Do product-owner: nenhuma.
+Nenhuma em aberto. O usuário respondeu em 2026-12-24, ao aprovar a especificação:
 
-Só o usuário responde:
-
-- D-01: A regra de versionamento diz para não editar à mão o que a ferramenta de notas gera, e a issue pede mudar a entrada da 2.0.0. Pode editar? Recomendação: sim, só essa entrada antiga.
-- D-02: Autoriza acrescentar a frase da T3 às orientações do projeto?
-- D-03: O Release v2.0.0 no GitHub não muda sozinho. Quer colar o texto lá? Nenhum agente mexe nele.
-- D-04: Esta mudança entra antes do pull request #259, para a 2.1.0 já sair conferida? Recomendação: sim.
-- D-05: Basta usar o mesmo commit, ou o arquivo publicado precisa ser exatamente o que foi checado? A segunda opção exige passar o pacote entre as etapas, com duas ações novas. Recomendação: basta o mesmo commit.
-- D-06: Hoje a publicação usa o cache de dependências do npm. Ele pode ficar só nas checagens? Recomendação: sim, porque as outras etapas não instalam dependências do projeto e a que publica não receberia nada gravado por outra.
-- D-07: As instruções do agente de issues também explicam como escrever notas, mas o formato que descrevem é o de patch e minor. Elas também devem pedir a adaptação na nota que quebra? A proposta recebida cobre só as orientações gerais, e a T3 segue assim até a resposta.
+- D-01: Pode editar à mão a entrada da 2.0.0 no histórico? Resposta: sim, só essa entrada.
+- D-02: Autoriza acrescentar a frase da T3 às orientações do projeto? Resposta: sim. Já feito no commit cc9b18a.
+- D-03: O Release v2.0.0 no GitHub não muda sozinho. Quer colar o texto lá? Resposta: o usuário cola, se quiser. Nenhum agente mexe nele.
+- D-04: Esta mudança entra antes do pull request #259? Resposta: sim, para a 2.1.0 já sair conferida.
+- D-05: Basta usar o mesmo commit, ou o arquivo publicado precisa ser exatamente o que foi checado? Resposta: basta o mesmo commit.
+- D-06: O cache de dependências do npm pode ficar só nas checagens? Resposta: sim, só nas checagens.
+- D-07: As instruções do agente de issues também devem pedir a adaptação na nota que quebra? Resposta: não, essas instruções não mudam.
