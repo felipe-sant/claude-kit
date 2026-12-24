@@ -502,7 +502,7 @@
     "contributing": {
       "path": "rules/commit-standard.md",
       "target": ".github/CONTRIBUTING.md",
-      "alternatives": ["CONTRIBUTING.md", "CONTRIBUTING", "CONTRIBUTING.txt", "docs/CONTRIBUTING.md", "docs/CONTRIBUTING", "docs/CONTRIBUTING.txt"],
+      "alternatives": ["CONTRIBUTING.md", "CONTRIBUTING", "CONTRIBUTING.txt", "CONTRIBUTING.rst", "docs/CONTRIBUTING.md", "docs/CONTRIBUTING", "docs/CONTRIBUTING.txt", "docs/CONTRIBUTING.rst"],
       "applies": ["all"],
       "description": "Arquivo de contribuição do GitHub com o padrão de branches e commits, da mesma fonte da regra de commit."
     },

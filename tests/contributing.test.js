@@ -88,3 +88,13 @@ test('o catálogo e os perfis do claude-kit passam na checagem', () => {
 
   assert.equal(result.status, 0, result.output)
 })
+
+test('o catálogo real reconhece o arquivo de contribuição em reStructuredText na raiz e em docs', () => {
+  for (const rel of ['CONTRIBUTING.rst', 'docs/contributing.rst']) {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    const result = h.run(h.repoRoot, target)
+
+    assert.equal(h.exists(target, CONTRIBUTING), false, rel)
+    assert.match(result.stdout, new RegExp(`${rel}: o projeto já tem este arquivo`), rel)
+  }
+})
