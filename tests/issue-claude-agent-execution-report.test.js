@@ -1,10 +1,12 @@
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
 const os = require('node:os')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
+
+after(h.cleanup)
 
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'execution-report.js')
 const { redact, deniedCommands, buildSummary } = require(scriptPath)
@@ -76,7 +78,7 @@ test('troca também o cabeçalho basic que carrega x-access-token e o segredo em
 })
 
 function runScript(sourceFile, env = {}) {
-  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'report-'))
+  const outputDir = h.tempDir('report')
   const summaryFile = path.join(outputDir, 'summary.md')
   const result = spawnSync(process.execPath, [scriptPath, sourceFile, path.join(outputDir, 'saida')], {
     env: { ...process.env, GITHUB_STEP_SUMMARY: summaryFile, ...env },
@@ -87,26 +89,23 @@ function runScript(sourceFile, env = {}) {
 }
 
 test('sem arquivo de entrada publica uma lista vazia e diz que nada foi barrado', () => {
-  const { result, published, summaryFile, outputDir } = runScript(path.join(os.tmpdir(), 'nao-existe.json'))
+  const { result, published, summaryFile } = runScript(path.join(os.tmpdir(), 'nao-existe.json'))
   assert.equal(result.status, 0)
   assert.equal(fs.readFileSync(published, 'utf8'), '[]')
   assert.match(fs.readFileSync(summaryFile, 'utf8'), /Nenhum comando foi barrado/)
-  fs.rmSync(outputDir, { recursive: true })
 })
 
 test('com JSON inválido publica o texto filtrado e não derruba o passo', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const dir = h.tempDir('entrada')
   const source = path.join(dir, 'entrada.json')
   fs.writeFileSync(source, 'quebrado com segredoDeTesteLongo1')
-  const { result, published, outputDir } = runScript(source, { GITHUB_TOKEN: 'segredoDeTesteLongo1' })
+  const { result, published } = runScript(source, { GITHUB_TOKEN: 'segredoDeTesteLongo1' })
   assert.equal(result.status, 0)
   assert.equal(fs.readFileSync(published, 'utf8'), 'quebrado com ***')
-  fs.rmSync(outputDir, { recursive: true })
-  fs.rmSync(dir, { recursive: true })
 })
 
 test('grava só a versão filtrada e o resumo sem o segredo', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const dir = h.tempDir('entrada')
   const source = path.join(dir, 'entrada.json')
   const messages = [{ type: 'result', permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'echo segredoDeTesteLongo1' } }] }]
   fs.writeFileSync(source, JSON.stringify(messages))
@@ -116,8 +115,6 @@ test('grava só a versão filtrada e o resumo sem o segredo', () => {
   assert.doesNotMatch(fs.readFileSync(summaryFile, 'utf8'), /segredoDeTesteLongo1/)
   assert.match(fs.readFileSync(summaryFile, 'utf8'), /echo \*\*\*/)
   assert.deepEqual(fs.readdirSync(path.join(outputDir, 'saida')).sort(), ['claude-execution-output.json', 'report-data.json'])
-  fs.rmSync(outputDir, { recursive: true })
-  fs.rmSync(dir, { recursive: true })
 })
 
 test('os dados do relatório trazem os comandos barrados e se o limite de uso foi atingido', () => {
@@ -130,15 +127,13 @@ test('os dados do relatório trazem os comandos barrados e se o limite de uso fo
 })
 
 test('a execução grava o arquivo de dados do relatório ao lado da saída filtrada', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const dir = h.tempDir('entrada')
   const source = path.join(dir, 'entrada.json')
   fs.writeFileSync(source, JSON.stringify([{ type: 'result', is_error: false, permission_denials: [{ tool_name: 'Agent', tool_input: {} }] }]))
   const { result, outputDir } = runScript(source)
   assert.equal(result.status, 0)
   const data = JSON.parse(fs.readFileSync(path.join(outputDir, 'saida', 'report-data.json'), 'utf8'))
   assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false, validated: false })
-  fs.rmSync(outputDir, { recursive: true })
-  fs.rmSync(dir, { recursive: true })
 })
 
 test('reconhece as mensagens reais de limite de uso do Claude', () => {
@@ -225,25 +220,21 @@ test('o relatório diz se o qa foi chamado e respondeu, pelo mesmo critério do 
 })
 
 test('o resumo da execução diz se o qa foi chamado e respondeu', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const dir = h.tempDir('entrada')
   const source = path.join(dir, 'entrada.json')
   fs.writeFileSync(source, JSON.stringify([qaCall(), reviewReturn()]))
-  const { result, summaryFile, outputDir } = runScript(source)
+  const { result, summaryFile } = runScript(source)
   assert.equal(result.status, 0)
   assert.match(fs.readFileSync(summaryFile, 'utf8'), /QA chamado e respondeu: sim/)
-  fs.rmSync(outputDir, { recursive: true })
-  fs.rmSync(dir, { recursive: true })
 })
 
 test('o resumo diz não quando o qa não foi chamado', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const dir = h.tempDir('entrada')
   const source = path.join(dir, 'entrada.json')
   fs.writeFileSync(source, JSON.stringify([]))
-  const { result, summaryFile, outputDir } = runScript(source)
+  const { result, summaryFile } = runScript(source)
   assert.equal(result.status, 0)
   assert.match(fs.readFileSync(summaryFile, 'utf8'), /QA chamado e respondeu: não/)
-  fs.rmSync(outputDir, { recursive: true })
-  fs.rmSync(dir, { recursive: true })
 })
 
 

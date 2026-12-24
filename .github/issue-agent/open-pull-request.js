@@ -4,7 +4,7 @@ const { spawnSync } = require('node:child_process')
 const { request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
-const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE, PULL_REQUEST_LINE } = require('./issue-vocabulary')
+const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_COMMIT_PATTERN, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE, PULL_REQUEST_LINE } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
 const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
 const { neutralizeMentions, neutralizeText } = require('./decision-message')
@@ -50,16 +50,18 @@ const RESUMED_NOTE_UNCONFIRMED_READY = 'O pull request já não é rascunho, mas
 const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request: tire-a à mão.`
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
-const SPEC_NOTICE = [
+const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue.`
+const SPEC_AGENT_RESUMES = 'O agente de issues retoma a mudança nesta mesma branch e neste pull request.'
+const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "${SPEC_ONLY_LABEL}" e o "(só especificação)" do título, e marque como pronto para revisão.`
+const specNotice = (isGroup) => [
   '> **Só especificação:** este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.',
-  `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue. O agente de issues retoma a mudança nesta mesma branch e neste pull request.`,
+  `${SPEC_APPROVAL} ${isGroup ? SPEC_TEAM_CONTINUES : SPEC_AGENT_RESUMES}`,
   '> Para **pedir ajuste**, edite o arquivo da especificação nesta branch, ou comente na issue, antes de aprovar. Comentário feito neste pull request não é lido pelo agente.',
-  '> Para **recusar**, feche este pull request e apague a branch. A issue volta à fila.'
+  '> Para **recusar**, feche este pull request e apague a branch. A issue volta à fila.',
+  '> **Atenção:** mesclar só a especificação fecha a issue. Só faça o merge depois que o código estiver neste pull request.'
 ]
-const SPEC_GROUP_NOTICE = `> Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "${SPEC_ONLY_LABEL}" e o "(só especificação)" do título, e marque como pronto para revisão.`
 const SPEC_STATUS_PATTERN = /^> Status: em-revisao\s*$/m
 const EMPTY_NOTE = '---\n---'
-const SPEC_COMMIT_PATTERN = /<!-- jerry-spec-commit: ([0-9a-f]{40}) -->/
 const SPEC_CHANGED_WARNING = '> **Atenção:** A especificação mudou depois de publicada para aprovação: confira se o que foi aprovado é o que está nela.'
 const SPEC_UNKNOWN_WARNING = '> **Atenção:** Não foi possível conferir se a especificação mudou depois de publicada para aprovação.'
 const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
@@ -71,7 +73,7 @@ const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
 const SECTIONS = ['O que muda', 'Como foi verificado', 'Observações']
-const CLOSING_PATTERN = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*(?:https?:\/\/\S+\/issues\/\d+|(?:[\w.-]+\/[\w.-]+)?#\d+)/i
+const CLOSING_PATTERN = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*(?:https?:\/\/\S+\/issues\/\d+|(?:[\w.-]+\/[\w.-]+)?#\d+|GH-\d+)/i
 const COMMIT_TYPES = {
   fix: 'Fix :bug:',
   feat: 'Feat :sparkles:',
@@ -110,6 +112,13 @@ function validateDescription(text) {
   if (positions[0] >= positions[1] || positions[1] >= positions[2]) return `As seções da descrição do pull request estão fora de ordem: ${SECTIONS.join(', ')}.`
   if (CLOSING_PATTERN.test(text)) return 'A descrição do pull request não pode fechar issue: o vínculo é montado pela automação.'
   return ''
+}
+
+function stripOwnClosing(text, issueNumber, repository) {
+  const name = (repository || '').replace(/[.]/g, '\\.')
+  const reference = `(?:(?:${name})?#|GH-|https?://github\\.com/${name}/issues/)${issueNumber}`
+  const ownClosingLine = `^[ \\t]*(?:(?:[-*+]|\\d+\\.)[ \\t]+)?(\\*\\*|__)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \\t]*${reference}\\.?\\1\\.?[ \\t]*$\\r?\\n?`
+  return text.replace(new RegExp(ownClosingLine, 'gim'), '')
 }
 
 function buildBody(text, issueNumber) {
@@ -240,10 +249,10 @@ function choosePackageBranch(listed, existingBranches, issueNumber) {
   return branch
 }
 
-function readDescription(packageDir) {
+function readDescription(packageDir, issueNumber) {
   const file = path.join(packageDir, DESCRIPTION_FILE)
   if (!fs.existsSync(file)) throw new Refusal('O agente não gravou o arquivo da descrição do pull request.')
-  const description = fs.readFileSync(file, 'utf8')
+  const description = stripOwnClosing(fs.readFileSync(file, 'utf8'), issueNumber, process.env.GITHUB_REPOSITORY)
   const problem = validateDescription(description)
   if (problem) throw new Refusal(problem)
   return description
@@ -362,8 +371,8 @@ function buildSpecBody(text, issueNumber, isGroup, specCommit) {
   const split = sectionPositions(trimmed)[1]
   const head = trimmed.slice(0, split).trimEnd()
   const tail = trimmed.slice(split).trimEnd()
-  const notice = (isGroup ? [...SPEC_NOTICE, SPEC_GROUP_NOTICE] : SPEC_NOTICE).join('\n>\n')
-  return `${notice}\n\n${head}\n\n<!-- jerry-spec-commit: ${specCommit} -->\nIssue: #${issueNumber}\n\n${tail}\n\n${PULL_REQUEST_LINE}`
+  const notice = specNotice(isGroup).join('\n>\n')
+  return `${notice}\n\n${head}\n\n<!-- jerry-spec-commit: ${specCommit} -->\nCloses #${issueNumber}\n\n${tail}\n\n${PULL_REQUEST_LINE}`
 }
 
 function buildSpecPullRequestBody(description, issueNumber, isGroup, risks, specCommit) {
@@ -612,7 +621,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
     if (teamSizeOf(labels)) recordOutputs(process.env.GITHUB_OUTPUT, { resume_end: 'team' })
     throw new Refusal(refusal)
   }
-  const description = readDescription(packageDir)
+  const description = readDescription(packageDir, issueNumber)
   const base = (await request(token, `${API_URL}/repos/${repository}`)).default_branch
   const imported = importBranch(packageDir, branch)
   assertDescendsFrom(approvedHead, imported, branch)
@@ -680,7 +689,7 @@ async function main() {
   const sizeProblem = checkSize(issueLabels, stage)
   if (sizeProblem) throw new Refusal(sizeProblem)
 
-  const description = readDescription(packageDir)
+  const description = readDescription(packageDir, issueNumber)
 
   const base = (await request(token, `${API_URL}/repos/${repository}`)).default_branch
   const imported = importBranch(packageDir, branch)
