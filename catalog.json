@@ -93,6 +93,21 @@
       "description": "Padrão de estilo de código, ligado só pela opção --format (nunca detectado)."
     }
   },
+  "types": {
+    "app": {
+      "description": "Aplicação.",
+      "default": true
+    },
+    "package": {
+      "description": "Pacote publicado.",
+      "detect": {
+        "publishable": true
+      }
+    },
+    "service": {
+      "description": "Serviço."
+    }
+  },
   "agents": {
     "product-owner": {
       "path": "agents/product-owner.md",

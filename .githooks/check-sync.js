@@ -40,7 +40,13 @@ function exportHead(destination) {
   return extraction.status === 0
 }
 
+function copyPackageFile(exported, destination) {
+  const source = path.join(exported, 'package.json')
+  if (fs.existsSync(source)) fs.copyFileSync(source, path.join(destination, 'package.json'))
+}
+
 function syncSucceeds(exported, destination) {
+  copyPackageFile(exported, destination)
   const result = spawnSync('node', [path.join(exported, 'bin', 'ai-sync.js'), destination, '--profile', 'tooling'], { encoding: 'utf8' })
   return result.status === 0
 }

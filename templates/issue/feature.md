@@ -1,7 +1,7 @@
 ---
 name: Funcionalidade
 about: Pedir algo novo ou uma melhoria.
-labels: enhancement
+labels: Feat, enhancement
 ---
 
 ## O que se quer

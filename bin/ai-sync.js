@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const fs = require('fs')
 const path = require('path')
+const tty = require('tty')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
@@ -12,11 +13,12 @@ let force = false
 let teams = null
 let format = null
 let testFilter = null
+let typeRequest = null
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
@@ -26,6 +28,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--test-filter') testFilter = true
   else if (args[i] === '--no-test-filter') testFilter = false
   else if (args[i] === '--force') force = true
+  else if (args[i] === '--type') typeRequest = { value: args[i + 1]?.startsWith('-') ? undefined : args[++i] }
   else target = path.resolve(args[i])
 }
 
@@ -64,19 +67,47 @@ function githubTargetErrors(items) {
   return errors
 }
 
+const TYPE_GROUPS = ['agents', 'rules', 'skills']
+const TYPE_DETECT_KEYS = ['publishable']
+
+function typeErrors(types, stackNames) {
+  const errors = []
+  const defaults = Object.values(types).filter((type) => type.default === true)
+  if (defaults.length !== 1) errors.push('types: é preciso ter exatamente um tipo padrão ("default": true)')
+  for (const [name, type] of Object.entries(types)) {
+    if (!type.description) errors.push(`types/${name}: falta "description"`)
+    if (stackNames.includes(name)) errors.push(`types/${name}: já existe uma stack com esse nome`)
+    for (const key of Object.keys(type.detect || {})) {
+      if (!TYPE_DETECT_KEYS.includes(key)) errors.push(`types/${name}: chave desconhecida em "detect": ${key}`)
+    }
+  }
+  return errors
+}
+
+function appliesError(group, name, applied, stackNames, typeNames) {
+  if (applied === 'all' || stackNames.includes(applied)) return null
+  if (!typeNames.includes(applied)) {
+    return `${group}/${name}: ${typeNames.length ? `"${applied}" não está em "stacks" nem em "types"` : `stack "${applied}" não está em "stacks"`}`
+  }
+  if (TYPE_GROUPS.includes(group)) return null
+  return `${group}/${name}: só agentes, regras e skills podem ser ligados a um tipo ("${applied}")`
+}
+
 function runCheck() {
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
   const groups = ['agents', 'rules', 'skills', 'settings', 'github', 'hooks']
   const knownStacks = Object.keys(catalog.stacks || {})
-  const errors = []
+  const knownTypes = Object.keys(catalog.types || {})
+  const errors = catalog.types ? typeErrors(catalog.types, knownStacks) : []
   const warnings = []
 
   for (const group of groups) {
     for (const [name, item] of Object.entries(catalog[group] || {})) {
       if (!fs.existsSync(path.join(root, item.path))) errors.push(`${group}/${name}: ${item.path} não existe`)
       if (!Array.isArray(item.applies) || item.applies.length === 0) errors.push(`${group}/${name}: falta "applies"`)
-      for (const a of item.applies || []) {
-        if (a !== 'all' && !knownStacks.includes(a)) errors.push(`${group}/${name}: stack "${a}" não está em "stacks"`)
+      for (const applied of item.applies || []) {
+        const error = appliesError(group, name, applied, knownStacks, knownTypes)
+        if (error) errors.push(error)
       }
       if (!item.description) errors.push(`${group}/${name}: falta "description"`)
     }
@@ -118,6 +149,18 @@ const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf
 const fileGroups = ['agents', 'rules', 'skills', 'github', 'hooks']
 const groups = [...fileGroups, 'settings']
 const ignoredDirs = new Set(['node_modules', 'vendor', 'dist', 'build', 'coverage'])
+const types = catalog.types || {}
+const typeNames = Object.keys(types)
+const acceptedTypes = typeNames.join(', ') || 'nenhum'
+
+function refuseUnknownType() {
+  if (typeRequest === null || typeNames.includes(typeRequest.value)) return
+  const problem = typeRequest.value === undefined ? 'Falta o tipo depois de --type.' : `Tipo "${typeRequest.value}" não é aceito.`
+  console.error(`${problem} Tipos aceitos: ${acceptedTypes}.`)
+  process.exit(1)
+}
+
+refuseUnknownType()
 
 function readJson(file) {
   try {
@@ -163,6 +206,115 @@ function detectStacks() {
     .map(([name]) => name)
 }
 
+const PUBLISH_SIGNALS = ['publishConfig', 'files', 'bin', 'exports']
+
+const PNPM_PACKAGES_KEY = /^(["']?)packages\1[ \t]*:/m
+const PNPM_FLOW_MAPPING = /^[ \t]*\{/m
+
+function pnpmListsPackages() {
+  const file = path.join(target, 'pnpm-workspace.yaml')
+  if (!fs.existsSync(file)) return false
+  try {
+    const content = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    return PNPM_PACKAGES_KEY.test(content) || PNPM_FLOW_MAPPING.test(content)
+  } catch {
+    return true
+  }
+}
+
+function declaresSeveralPackages(pkg) {
+  return pkg.workspaces !== undefined || pnpmListsPackages()
+}
+
+function isPublishablePackage() {
+  const pkg = readJson(path.join(target, 'package.json')) || {}
+  const isPublic = Boolean(pkg.name && pkg.version) && pkg.private !== true
+  return isPublic && PUBLISH_SIGNALS.some((signal) => pkg[signal] !== undefined) && !declaresSeveralPackages(pkg)
+}
+
+function discoverType() {
+  return typeNames.find((name) => types[name].detect?.publishable === true && isPublishablePackage())
+}
+
+const STDIN = 0
+const STDOUT = 1
+const NEWLINE = 10
+const BUSY_INPUT_WAIT_MS = 20
+const CI_OFF_VALUES = ['', '0', 'false']
+
+function isRunningInCi() {
+  return !CI_OFF_VALUES.includes(process.env.CI || '')
+}
+
+function hasPersonAtTerminal() {
+  return tty.isatty(STDIN) && tty.isatty(STDOUT) && !isRunningInCi()
+}
+
+function readInputByte(byte) {
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  for (;;) {
+    try {
+      return fs.readSync(STDIN, byte, 0, 1, null)
+    } catch (error) {
+      if (error.code !== 'EAGAIN') return 0
+      Atomics.wait(pause, 0, 0, BUSY_INPUT_WAIT_MS)
+    }
+  }
+}
+
+function readInputLine() {
+  const bytes = []
+  const byte = Buffer.alloc(1)
+  while (readInputByte(byte) === 1) {
+    if (byte[0] === NEWLINE) return Buffer.from(bytes).toString('utf8')
+    bytes.push(byte[0])
+  }
+  return bytes.length > 0 ? Buffer.from(bytes).toString('utf8') : null
+}
+
+function askType(fallback) {
+  for (;;) {
+    fs.writeSync(STDOUT, `Qual é o tipo deste repositório? (${acceptedTypes}) [${fallback}]: `)
+    const line = readInputLine()
+    if (line === null) {
+      fs.writeSync(STDOUT, '\n')
+      return null
+    }
+    const answer = line.trim() || fallback
+    if (typeNames.includes(answer)) return answer
+    fs.writeSync(STDOUT, `Tipo "${answer}" não é aceito. Tipos aceitos: ${acceptedTypes}.\n`)
+  }
+}
+
+function decideType(storedType) {
+  if (typeNames.length === 0) return null
+  if (typeRequest) return { name: typeRequest.value, origin: 'informado', saved: true }
+  if (typeNames.includes(storedType)) return { name: storedType, origin: 'guardado', saved: true }
+  const discovered = discoverType()
+  if (discovered) return { name: discovered, origin: 'descoberto', saved: true }
+  const fallback = typeNames.find((name) => types[name].default === true)
+  if (!hasPersonAtTerminal()) return { name: fallback, origin: 'padrão, sem pergunta em automação', saved: false }
+  const answered = askType(fallback)
+  if (answered) return { name: answered, origin: 'respondido', saved: true }
+  return { name: fallback, origin: 'padrão, sem resposta', saved: false }
+}
+
+function belongsToAnotherType(item, current) {
+  return Boolean(item) && item.applies.every((applied) => typeNames.includes(applied)) && !item.applies.includes(current)
+}
+
+function withoutOtherTypes(base, current) {
+  const result = { ...base }
+  for (const group of groups) {
+    result[group] = (base[group] || []).filter((name) => !belongsToAnotherType(catalog[group]?.[name], current))
+  }
+  return result
+}
+
+function addsContent(name) {
+  return groups.some((group) => Object.values(catalog[group] || {}).some((item) => !item.applies.includes('all') && item.applies.includes(name)))
+}
+
 const FORMAT_STACK = 'format'
 const TEST_FILTER_STACK = 'test-filter'
 const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
@@ -188,33 +340,6 @@ function withStackItems(base, stack) {
   return result
 }
 
-const manifestPath = path.join(target, '.claude', 'claude-kit.lock.json')
-const legacyManifestPath = path.join(target, '.claude', 'claude-core.lock.json')
-const storedManifest = readJson(fs.existsSync(manifestPath) ? manifestPath : legacyManifestPath)
-const formatWasOn = storedManifest.options?.format === true
-const formatOn = format === null ? formatWasOn : format
-const testFilterWasOn = storedManifest.options?.testFilter === true
-const testFilterOn = testFilter === null ? testFilterWasOn : testFilter
-const optionStacks = [...(formatOn ? [FORMAT_STACK] : []), ...(testFilterOn ? [TEST_FILTER_STACK] : [])]
-
-let config
-let detected = []
-if (profile) {
-  const profileFile = path.join(root, 'profiles', `${profile}.json`)
-  if (!fs.existsSync(profileFile)) {
-    const available = fs.readdirSync(path.join(root, 'profiles')).map((f) => f.replace('.json', ''))
-    console.error(`Perfil "${profile}" não existe. Disponíveis: ${available.join(', ')}`)
-    process.exit(1)
-  }
-  config = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
-  config = optionStacks.reduce(withStackItems, config)
-} else {
-  detected = detectStacks()
-  config = autoConfig([...detected, ...optionStacks])
-}
-
-const crypto = require('crypto')
-
 const manifestFile = path.join(target, '.claude', 'claude-kit.lock.json')
 const legacyManifestFile = path.join(target, '.claude', 'claude-core.lock.json')
 const previousManifestFile = fs.existsSync(manifestFile) ? manifestFile : legacyManifestFile
@@ -232,6 +357,39 @@ if (previousManifestFile === legacyManifestFile && fs.existsSync(legacyManifestF
   console.error('O registro antigo (.claude/claude-core.lock.json) não pôde ser lido. Corrija ou remova esse arquivo e rode de novo; nada foi copiado.')
   process.exit(1)
 }
+const manifestPath = path.join(target, '.claude', 'claude-kit.lock.json')
+const legacyManifestPath = path.join(target, '.claude', 'claude-core.lock.json')
+const storedManifest = readJson(fs.existsSync(manifestPath) ? manifestPath : legacyManifestPath)
+const formatWasOn = storedManifest.options?.format === true
+const formatOn = format === null ? formatWasOn : format
+const testFilterWasOn = storedManifest.options?.testFilter === true
+const testFilterOn = testFilter === null ? testFilterWasOn : testFilter
+const optionStacks = [...(formatOn ? [FORMAT_STACK] : []), ...(testFilterOn ? [TEST_FILTER_STACK] : [])]
+
+const profileFile = profile ? path.join(root, 'profiles', `${profile}.json`) : null
+if (profile && !fs.existsSync(profileFile)) {
+  const available = fs.readdirSync(path.join(root, 'profiles')).map((f) => f.replace('.json', ''))
+  console.error(`Perfil "${profile}" não existe. Disponíveis: ${available.join(', ')}`)
+  process.exit(1)
+}
+
+const storedType = storedManifest.options?.type
+const repoType = decideType(storedType)
+const activeNames = [...optionStacks, ...(repoType ? [repoType.name] : [])]
+
+let config
+let detected = []
+if (profile) {
+  config = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
+  config = activeNames.reduce(withStackItems, config)
+  if (repoType) config = withoutOtherTypes(config, repoType.name)
+} else {
+  detected = detectStacks()
+  config = autoConfig([...detected, ...activeNames])
+}
+
+const crypto = require('crypto')
+
 const previousManifest = fs.existsSync(previousManifestFile) ? readJson(previousManifestFile) : {}
 const coreVersion = readJson(path.join(root, 'package.json')).version || '0.0.0'
 const previous = previousManifest.files || {}
@@ -241,6 +399,10 @@ const settingsReport = { created: false, added: [], removed: [], suggested: [], 
 const previousSettings = new Set(previousManifest.settings?.applied || [])
 const appliedSettings = new Set(previousSettings)
 const manifestWasRecreated = !fs.existsSync(manifestFile) && !fs.existsSync(legacyManifestFile)
+
+if (repoType && storedType !== undefined && !typeNames.includes(storedType)) {
+  report.warnings.push(`.claude/claude-kit.lock.json: o tipo guardado "${storedType}" não é mais aceito; usei ${repoType.name}.`)
+}
 
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
@@ -661,11 +823,12 @@ function applySettings() {
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
-  const options = optionStacks.length > 0 ? { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}) } : undefined
+  const chosen = { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}), ...(repoType?.saved ? { type: repoType.name } : {}) }
+  const options = Object.keys(chosen).length > 0 ? chosen : undefined
   const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
   const migrating = fs.existsSync(legacyManifestFile)
-  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && optionStacks.length === 0 && current === '')
+  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !options && current === '')
   if (!unchanged || (migrating && !fs.existsSync(manifestFile))) {
     fs.mkdirSync(path.dirname(manifestFile), { recursive: true })
     fs.writeFileSync(manifestFile, content)
@@ -700,6 +863,10 @@ function printSettingsReport() {
   }
 }
 
+function typeChanged() {
+  return Boolean(repoType) && typeNames.includes(storedType) && storedType !== repoType.name
+}
+
 function printReport() {
   const sections = [
     ['Criados', report.created],
@@ -715,7 +882,7 @@ function printReport() {
     list.forEach((f) => console.log(`  ${f}`))
   }
   const settingsChanged = settingsReport.created || settingsReport.added.length > 0 || settingsReport.removed.length > 0
-  if (Object.values(report).every((l) => l.length === 0) && !settingsChanged) console.log('Tudo em dia, nada mudou.')
+  if (Object.values(report).every((l) => l.length === 0) && !settingsChanged && !typeChanged()) console.log('Tudo em dia, nada mudou.')
   printSettingsReport()
   const agentsDir = path.join('.claude', 'agents') + path.sep
   const agentsChanged = [...report.created, ...report.updated, ...report.overwritten, ...report.removed].some((f) => f.startsWith(agentsDir))
@@ -835,11 +1002,18 @@ else if (formatWasOn) console.log('\nPadrão de estilo de código desligado (--n
 const testFilterInstalled = testFilterOn && [readJson(settingsFile).hooks?.PreToolUse].flat().some(isTestFilterEntry)
 if (testFilterInstalled) console.log('\nFiltro de testes ligado (para desligar, use --no-test-filter).')
 else if (testFilterWasOn && !testFilterOn) console.log('\nFiltro de testes desligado (--no-test-filter).')
+function printType() {
+  if (!repoType) return
+  const line = `Tipo do repositório: ${repoType.name} (${repoType.origin}). Para mudar, use --type <tipo>.`
+  console.log(typeChanged() ? `Tipo do repositório mudou de ${storedType} para ${repoType.name}.\n${line}` : line)
+}
+
+printType()
 if (profile) {
   console.log(`\nPerfil "${profile}" aplicado em ${target} (sem detecção de stack)`)
 } else {
   console.log(`\nStacks detectadas: ${detected.length ? detected.join(', ') : 'nenhuma'}`)
-  if (detected.length === 0 && !formatOn) console.log('Nenhuma stack reconhecida: foi aplicado só o que vale para qualquer projeto.')
+  if (detected.length === 0 && !formatOn && !(repoType && addsContent(repoType.name))) console.log('Nenhuma stack reconhecida: foi aplicado só o que vale para qualquer projeto.')
   console.log(`Aplicado em ${target}`)
 }
 console.log('Para montar o time, abra o Claude e rode /team-setup')
