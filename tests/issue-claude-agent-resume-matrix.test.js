@@ -13,11 +13,12 @@ const APPROVED = 'especificação aprovada'
 const BLOCK = 'Bloqueio: apagar arquivo'
 const PROMISE = /Para o Jerry retomar|o agente de issues retoma|Jerry retoma|Para tentar de novo, ponha|pode retomar a mudança sozinho/
 const STILL_APPROVED = 'A aprovação continua na issue: não foi possível retirá-la.'
+const PRAZO = 'Aprovada de novo, a retomada acontece sozinha só no dia seguinte (horário de Brasília), ou antes por pedido manual com o número da issue.'
 const BY_HAND_TO_STOP = 'Para não retomar, tire a etiqueta "especificação aprovada" da issue à mão.'
 const CONDITIONAL_RESUME = {
-  closed: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança. ${BY_HAND_TO_STOP}`,
-  duplicated: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança. ${BY_HAND_TO_STOP}`,
-  unknown: `${STILL_APPROVED} Confira o pull request de especificação: com um único aberto e a branch presente, o Jerry retoma a mudança. ${BY_HAND_TO_STOP}`
+  closed: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual. ${BY_HAND_TO_STOP}`,
+  duplicated: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual. ${BY_HAND_TO_STOP}`,
+  unknown: `${STILL_APPROVED} Confira o pull request de especificação: com um único aberto e a branch presente, o Jerry retoma a mudança a partir de amanhã, ou antes por pedido manual. ${BY_HAND_TO_STOP}`
 }
 const RESTART_PULLS = {
   closed: /Para recomeçar, feche o pull request(,| e) apague a branch/,
@@ -93,6 +94,7 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
                 assert.match(comments, /deixe um único pull request de especificação aberto/)
                 assert.match(comments, RESTART_PULLS[state])
                 assert.equal(/então ponha a etiqueta/.test(comments), !kept)
+                assert.equal(comments.includes(PRAZO), !kept)
                 assert.equal(/(apague a branch|apague as branches deles) e tire a etiqueta/.test(comments), kept)
                 if (done.labels.includes(BLOCK)) assert.match(comments, /etiquetas de bloqueio[^.]*sair/)
               }

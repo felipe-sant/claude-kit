@@ -407,7 +407,7 @@ test('falha do agente mostra o motivo que a junção deixou', () => {
 
 test('quando a aprovação foi retirada, o fim diz como tentar de novo', () => {
   const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'released' })
-  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\./)
+  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\. Aprovada de novo, a retomada acontece sozinha só no dia seguinte \(horário de Brasília\), ou antes por pedido manual com o número da issue\./)
 })
 
 test('quando a aprovação ficou na issue, o fim diz por que e pede conferência', () => {

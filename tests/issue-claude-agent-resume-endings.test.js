@@ -8,7 +8,7 @@ after(h.cleanup)
 const APPROVED = 'especificação aprovada'
 const SECURITY = 'Bloqueio: segurança ou automação'
 const REMOVED = /A aprovação foi retirada da issue\./
-const RETRY = /Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\./
+const RETRY = /Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\. Aprovada de novo, a retomada acontece sozinha só no dia seguinte \(horário de Brasília\), ou antes por pedido manual com o número da issue\./
 const PULL_OPEN = /O pull request da especificação continua aberto, em rascunho/
 const decision = {
   understood: 'Entendi.',
