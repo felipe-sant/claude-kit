@@ -533,3 +533,112 @@ test('o dev-mobile cita só as regras e skills de frontend que valem para tela d
   assert.match(text, /e `accessibility-standard` \(desta, siga só o que vale para aplicativo: tamanho mínimo de toque, texto alternativo e contraste\)/)
   assert.match(text, /Use as skills de estado, se estiverem instaladas/)
 })
+
+test('o dev de banco segue as regras de banco, diz a etapa do esquema e entrega cedo o contrato ao backend', () => {
+  const text = body('dev-database')
+
+  for (const rule of ['database-access-standard', 'schema-migration-standard', 'query-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /etapa da entrega, a ordem de publicação.*como desfazer, ou que não dá para desfazer/)
+  assert.match(text, /Combinação com o backend.*contrato de acesso aos dados.*commita.*avisa o caminho/s)
+  assert.match(text, /O dev de backend escreve a versão falsa/)
+  assert.match(text, /você também escreve a bateria de testes de contrato que roda contra a implementação real e a falsa/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+})
+
+test('o dev de backend segue as regras de backend, testa a ação repetida e aponta para a combinação com o banco', () => {
+  const text = body('dev-backend')
+
+  for (const rule of ['database-access-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /ação que possa ser repetida.*teste desse caso/)
+  assert.match(text, /testes de quem não pode acessar.*ou por que não se aplicam/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /Combinação com o backend.*`\.claude\/agents\/dev-database\.md`/)
+  assert.doesNotMatch(text, /interface ou classe abstrata do repositório/)
+})
+
+test('o dev-fullstack segue as mesmas regras de backend do dev de backend', () => {
+  const text = body('dev-fullstack')
+
+  for (const rule of ['database-access-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /ação que possa ser repetida.*teste desse caso/)
+  assert.match(text, /testes de quem não pode acessar.*ou por que não se aplicam/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /Combinação com o backend.*`\.claude\/agents\/dev-database\.md`/)
+})
+
+test('o dev de infraestrutura segue a regra de containers, mede a imagem e prova a saúde', () => {
+  const text = body('dev-devops')
+
+  for (const rule of ['container-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /tamanho da imagem antes e depois.*justificativa.*saudável/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+})
+
+test('o reviewer confere backend, banco e infraestrutura contra as regras instaladas e tem os dois bloqueios novos', () => {
+  const text = body('reviewer')
+
+  for (const rule of ['database-access-standard', 'schema-migration-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard', 'container-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /logs, erros e configuração/)
+  assert.match(text, /Regra que não está instalada não é exigida nem bloqueia/)
+  assert.match(text, /Com a `schema-migration-standard` instalada, bloqueie a remoção ou o renome, em um único passo/)
+  assert.match(text, /Com a `testing-standard` instalada, bloqueie rota nova ou alterada sem os testes de quem não pode acessar, salvo quando o dev justificar/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+})
+
+test('o qa confere quem não pode acessar e o que o teste automático não alcança', () => {
+  const text = body('qa').split('\nRegras:\n')[1].split('\nMemória do time:\n')[0]
+
+  assert.match(text, /sem login, sem a permissão e com login de outro dono.*perfil permitido como controle/)
+  assert.match(text, /o registro não mudou/)
+  assert.match(text, /o teste automático não alcança.*resultado de cada item/)
+  assert.match(text, /sinal real de desligamento/)
+  assert.match(text, /aplicação de verdade rodando contra o banco real/)
+  assert.match(text, /quando o projeto tiver containers, a subida de tudo do zero/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+})
+
+test('o sdd inclui critérios de repetição e concorrência quando a regra está instalada', () => {
+  const text = body('sdd')
+
+  assert.match(text, /Com a `concurrency-standard` instalada.*grava dados ou dispara avisos.*ação repetida.*duas ações ao mesmo tempo/)
+})
+
+const backendSkillsByAgent = {
+  'dev-database': ['schema-migration', 'database-domain'],
+  'dev-devops': ['container-setup'],
+  'dev-backend': ['database-domain', 'log-error-review'],
+  'dev-fullstack': ['database-domain', 'log-error-review'],
+  reviewer: ['backend-security-audit', 'log-error-review']
+}
+
+test('os agentes citam as skills de backend, cada uma se estiver instalada', () => {
+  for (const [name, skills] of Object.entries(backendSkillsByAgent)) {
+    const lines = body(name).split('\n')
+    for (const skill of skills) {
+      assert.ok(catalog.skills[skill], `${skill} deve existir no catálogo`)
+      const line = lines.find((text) => text.includes('`' + skill + '`'))
+      assert.ok(line, `${name} deve citar ${skill}`)
+      assert.match(line, /se estiver(em)? instaladas?/, `${name} só usa ${skill} se estiver instalada`)
+    }
+  }
+})
+
+test('o reviewer não usa a auditoria de segurança no lugar da revisão da mudança', () => {
+  assert.match(body('reviewer'), /`backend-security-audit`, se estiver instalada.*auditoria.*não para revisar uma mudança/)
+})
+
+test('o reviewer relata os testes da revisão de logs antes de descartar a worktree descartável', () => {
+  assert.match(body('reviewer'), /`log-error-review`.*Relate no relatório os testes que escreveu e só então descarte essa worktree.*exceção/)
+})
+
+test('o dev de banco segue a combinação com o backend no lugar dos passos da skill de domínio', () => {
+  assert.match(body('dev-database'), /dev de backend na tarefa, vale a "Combinação com o backend", e não os passos da `database-domain` sobre o acesso falso e as rotas/)
+})

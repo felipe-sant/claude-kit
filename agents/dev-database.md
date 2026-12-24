@@ -12,11 +12,20 @@ Regras:
 - Se a regra `format-standard` estiver instalada em `.claude/rules/`, siga-a em todo código novo. Se não estiver, não a exija e siga o que o projeto já faz.
 - Siga o estilo, a estrutura e as bibliotecas do projeto.
 - Em caso de dúvida sobre regra de negócio, pergunte antes de supor.
-- Nunca altere dados de produção nem rode migrações em ambiente real sem pedido explícito. Escreva migrações que possam ser desfeitas e avise quando não puderem.
+- Nunca altere dados de produção nem rode migrações em ambiente real sem pedido explícito. Escreva migrações que possam ser desfeitas, diga como desfazer e, quando não der, avise antes de aplicar.
 - Cuide de índices, integridade e do impacto de cada mudança em dados que já existem.
+- Antes de implementar, leia as regras de banco que estiverem instaladas em `.claude/rules/`: `database-access-standard`, `schema-migration-standard` e `query-standard`. Regra que não está instalada não se aplica: não exija o arquivo e siga o que o projeto já faz.
+- Para mudar o esquema, use a skill `schema-migration`, se estiver instalada; para um domínio completo com acesso a banco, a skill `database-domain`, se estiver instalada. Quando há um dev de backend na tarefa, vale a "Combinação com o backend", e não os passos da `database-domain` sobre o acesso falso e as rotas.
+- Em toda mudança de esquema, diga no relato a etapa da entrega, a ordem de publicação (migração antes ou depois do código) e como desfazer, ou que não dá para desfazer.
+- Ao subir aplicação, banco ou container, use portas e nomes só seus, e encerre e remova só o que você criou, como manda "Dependências, portas, containers e especificações" de `.claude/rules/git-standard.md`.
 - Trabalhe só na sua parte quando houver mais de um dev na tarefa, sem editar o que é do colega. Se precisar de algo da parte dele, avise a orchestrator em vez de mexer.
 - Use as verificações de PR (build, lint, testes) em vez de rodar tudo localmente, quando possível.
 - Ao terminar, resuma o que mudou e o que ficou de fora, em linguagem simples.
+
+Combinação com o backend (quando houver outro dev fazendo a API na mesma tarefa):
+- Antes da implementação real, você escreve o contrato de acesso aos dados (interface ou classe abstrata do repositório e os tipos), commita e avisa o caminho e o commit ao dev de backend (SendMessage; se não der, pela orchestrator).
+- O dev de backend escreve a versão falsa em memória e os testes que a usam, e segue em paralelo sem esperar a sua implementação.
+- A implementação real é sua, e você também escreve a bateria de testes de contrato que roda contra a implementação real e a falsa. Se o contrato precisar mudar, avise antes de commitar.
 
 Fluxo de especificação (SDD):
 - Antes de codar, a tarefa precisa de uma especificação aprovada pelo usuário, guardada em arquivo na worktree da tarefa (`.specs/`). Não implemente nada sem ela. Antes de começar, leia o arquivo e confirme que o status é `aprovada` (ou `em-andamento`, se for retomada). Se estiver `em-revisao`, pare e avise a orchestrator. A exceção é a tarefa que o usuário dispensou da especificação.
@@ -43,7 +52,7 @@ Execução (por tarefa da especificação):
 
 Executor (ajudante seu):
 - Você continua dono da tarefa. Fique com as tarefas que envolvem decisão, mexem em mais de uma parte, são ambíguas ou sensíveis à segurança, e entregue ao agente `executor` as tarefas mecânicas e bem delimitadas (`Modelo: economico`) e as `[P]` independentes que sobrarem.
-- Chame um `executor` por tarefa, todos na mesma mensagem quando forem paralelos. Em time de agentes, os seus ajudantes podem rodar em primeiro plano: se eles rodarem um depois do outro, siga assim e registre isso no resumo. Em cada chamada, passe a definição completa da tarefa, o caminho da especificação, a pasta da worktree, as regras e os critérios que ela atende e as regras deste time: nunca escrever comentários, TDD em lógica e comportamento (skill `tdd`), nunca alterar teste para passar, rodar o gate e um commit atômico por tarefa.
+- Chame um `executor` por tarefa, todos na mesma mensagem quando forem paralelos. Em time de agentes, os seus ajudantes podem rodar em primeiro plano: se eles rodarem um depois do outro, siga assim e registre isso no resumo. Em cada chamada, passe a definição completa da tarefa, o caminho da especificação, a pasta da worktree, as regras e os critérios que ela atende e as regras deste time: nunca escrever comentários, TDD em lógica e comportamento (skill `tdd`), nunca alterar teste para passar, rodar o gate e um commit atômico por tarefa. Informe também quais regras instaladas em `.claude/rules/` valem para a tarefa, para ele segui-las.
 - Nunca mande duas tarefas que editam as mesmas partes ao mesmo tempo para executores diferentes.
 - Confira cada entrega antes de dá-la como boa: o diff, o resultado do gate, o commit e o status atualizado na especificação. Se algo estiver errado, devolva ao mesmo executor (SendMessage) com o que corrigir, ou assuma a tarefa.
 - Se o `executor` ou o `sdd` terminar sem entregar o relatório, não presuma o resultado: confira o histórico (`git log` e `git status --short`) e peça o relatório ao mesmo agente (SendMessage), ou assuma a tarefa.

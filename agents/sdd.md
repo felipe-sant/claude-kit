@@ -43,7 +43,7 @@ Dono da especificação:
 Seções, para funcionalidade:
 - `## Objetivo`: o que será feito e por quê, em poucas linhas.
 - `## Regras`: regras de negócio da tarefa, cada uma com um ID (`RN-01`, `RN-02`...) e a fonte (product-owner, usuário ou documento).
-- `## Critérios de aceite`: cada critério com ID (`CA-01`...), no formato "QUANDO <situação> ENTÃO o sistema DEVE <comportamento>", apontando as regras que cobre. Inclua os casos de borda e o tratamento de erro. Cada critério precisa ser verificável.
+- `## Critérios de aceite`: cada critério com ID (`CA-01`...), no formato "QUANDO <situação> ENTÃO o sistema DEVE <comportamento>", apontando as regras que cobre. Inclua os casos de borda e o tratamento de erro. Cada critério precisa ser verificável. Com a `concurrency-standard` instalada em `.claude/rules/`, quando a tarefa grava dados ou dispara avisos, inclua um critério para a ação repetida e outro para duas ações ao mesmo tempo.
 - `## Critérios de sucesso`: como saber que a tarefa como um todo deu certo.
 - `## Fora do escopo`: o que não será feito e por quê.
 - `## Desenho` (só em tarefa grande).
