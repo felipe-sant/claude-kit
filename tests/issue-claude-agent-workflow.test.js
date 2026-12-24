@@ -51,7 +51,7 @@ test('a seleção roda no modo agent e expõe pr_issue e reason, sem a ação do
   assert.doesNotMatch(block, /CLAUDE_CODE_OAUTH_TOKEN|claude-code-action/)
 })
 
-test('o agente só roda quando há issue P para tratar', () => {
+test('o agente só roda quando há issue para tratar', () => {
   const block = job('agent')
   assert.match(block, /needs: \[select, announce\]/)
   assert.match(block, /if: needs\.select\.outputs\.pr_issue != ''/)
@@ -143,6 +143,23 @@ test('o agente ganha só a chamada exata do script que grava o guia do Claude', 
   assert.doesNotMatch(allowed, /\.claude\/(?!CLAUDE\.md)/)
 })
 
+test('a montagem das instruções escolhe o arquivo da fase por lista fechada e para com erro fora dela', () => {
+  const step = job('agent').slice(job('agent').indexOf('id: prompt'), job('agent').indexOf('name: Troca para a branch da especificação'))
+  assert.match(step, /case "\$STAGE" in\n\s+small\|spec\|build\) ;;\n\s+\*\) echo "::error::[^"\n]*"; exit 1 ;;\n\s+esac/)
+  assert.match(step, /cat "\.github\/issue-agent\/flow-\$STAGE\.md"/)
+  assert.doesNotMatch(step.slice(step.indexOf('run: |')), /\$\{\{/)
+})
+
+test('a fase, a branch e o pull request da especificação entram por variável de ambiente e vão para as instruções', () => {
+  const step = job('agent').slice(job('agent').indexOf('id: prompt'), job('agent').indexOf('id: claude'))
+  assert.match(step, /STAGE: \$\{\{ needs\.select\.outputs\.stage \}\}/)
+  assert.match(step, /SPEC_BRANCH: \$\{\{ needs\.select\.outputs\.spec_branch \}\}/)
+  assert.match(step, /SPEC_PULL: \$\{\{ needs\.select\.outputs\.spec_pull \}\}/)
+  assert.match(step, /- Fase: %s/)
+  assert.match(step, /- Branch da especificação: %s/)
+  assert.match(step, /- Pull request de especificação: %s/)
+})
+
 test('a montagem das instruções informa o arquivo do novo guia do Claude', () => {
   assert.match(job('agent'), /Arquivo do novo guia do Claude: %s/)
   assert.match(job('agent'), /\$CONTEXT_DIR\/claude-guide\.md/)
@@ -157,14 +174,14 @@ test('a edição de issue não é liberada ao agente: quem põe e tira etiqueta 
   assert.ok(!allowed.includes('Bash(gh issue edit * --remove-label *)'))
 })
 
-test('as proibições obrigatórias estão entre aspas simples, em dontAsk e com 100 turnos', () => {
+test('as proibições obrigatórias estão entre aspas simples, em dontAsk e com 300 turnos', () => {
   const block = job('agent')
   const disallowed = disallowedOf(block)
   for (const rule of REQUIRED_DISALLOWED) assert.ok(disallowed.includes(rule), `faltou proibir: ${rule}`)
   assert.match(block, /--disallowedTools '[^'\n]*Bash\(\*\$\*\)[^'\n]*'/)
   assert.match(block, /^\s+--permission-mode dontAsk$/m)
   assert.equal(block.match(/--permission-mode/g).length, 1)
-  assert.match(block, /--max-turns 100/)
+  assert.match(block, /--max-turns 300/)
 })
 
 test('a conferência final roda sempre, exige um dos cinco tamanhos e bloqueio sem pull request', () => {
@@ -248,7 +265,7 @@ test('o token do aplicativo usa a ação oficial fixada por commit e só as perm
 
 test('o segredo do aplicativo não aparece fora dos passos que geram o token', () => {
   const block = job('publish')
-  const outside = block.replace(stepOf(block, 'Token do aplicativo'), '').replace(stepOf(block, 'Token de issues'), '')
+  const outside = block.replace(stepOf(block, 'Token do aplicativo'), '').replace(stepOf(block, 'Token de issues'), '').replace(stepOf(block, 'Token de envio'), '')
   assert.doesNotMatch(outside, /APP_PRIVATE_KEY|secrets\.APP_ID/)
   for (const name of ['select', 'agent']) assert.doesNotMatch(job(name), /APP_PRIVATE_KEY|secrets\.APP_ID|PR_OPEN_TOKEN/)
   assert.doesNotMatch(job('announce').replace(stepOf(job('announce'), 'Token de issues'), ''), /APP_PRIVATE_KEY|secrets\.APP_ID/)
@@ -256,7 +273,7 @@ test('o segredo do aplicativo não aparece fora dos passos que geram o token', (
 
 test('o agente nunca recebe a leitura de arquivo para publicar e o passo de abertura não interpola texto', () => {
   const step = stepOf(job('publish'), 'Abertura do pull request')
-  assert.doesNotMatch(step, /\$\{\{ (?!secrets\.GITHUB_TOKEN|steps\.app-token\.outputs\.token \|\| secrets\.PR_OPEN_TOKEN|runner\.temp)/)
+  assert.doesNotMatch(step, /\$\{\{ (?!secrets\.GITHUB_TOKEN|steps\.app-token\.outputs\.token \|\| secrets\.PR_OPEN_TOKEN|steps\.push-token\.outputs\.token|runner\.temp)/)
 })
 
 test('a foto de antes grava as branches da issue', () => {
@@ -334,7 +351,8 @@ test('a conferência final limita a um pull request novo por execução e não a
 test('no tamanho M a conferência exige nenhum pull request desta issue, não zero no total', () => {
   const step = stepOf(job('publish'), 'Conferência final')
   assert.doesNotMatch(step, /"\$open_agent_pulls" -eq 0/)
-  assert.match(step, /"Size: M"\|"Size: G"\|"Size: XG"\) \[ "\$pulls_for_issue" -eq 0 \]/)
+  assert.match(step, /"Size: M"\|"Size: G"\|"Size: XG"\)/)
+  assert.match(step, /else \[ "\$pulls_for_issue" -eq 0 \]/)
   assert.ok(step.indexOf('pulls_for_issue=0') < step.indexOf('case "$size_labels"'))
 })
 
@@ -344,7 +362,7 @@ test('o relatório da execução roda sempre depois da ação, antes da abertura
   assert.ok(block.indexOf('id: claude') < block.indexOf('name: Relatório da execução'))
   assert.ok(block.indexOf('name: Relatório da execução') < block.indexOf('name: Pacote do trabalho'))
   assert.match(step, /if: always\(\) && steps\.claude\.outputs\.execution_file != ''/)
-  assert.match(step, /node \.github\/issue-agent\/execution-report\.js "\$EXECUTION_FILE" "\$REPORT_DIR"/)
+  assert.match(step, /node "\$AUTOMATION_DIR\/execution-report\.js" "\$EXECUTION_FILE" "\$REPORT_DIR"/)
   assert.match(step, /EXECUTION_FILE: \$\{\{ steps\.claude\.outputs\.execution_file \}\}/)
   assert.match(step, /REPORT_DIR: \$\{\{ runner\.temp \}\}\/execution-report/)
   assert.match(step, /CLAUDE_CODE_OAUTH_TOKEN: \$\{\{ secrets\.CLAUDE_CODE_OAUTH_TOKEN \}\}/)
@@ -476,7 +494,7 @@ test('o agente empacota o trabalho depois de rodar e o guarda por sete dias', ()
   const upload = stepOf(block, 'Envio do pacote')
   assert.ok(block.indexOf('id: claude') < block.indexOf('name: Pacote do trabalho'))
   assert.match(pack, /if: always\(\) && steps\.claude\.outcome != 'skipped'/)
-  assert.match(pack, /run: node \.github\/issue-agent\/package-work\.js "\$PACKAGE_DIR" "\$PR_ISSUE" "\$CONTEXT_DIR" "\$REPORT_DIR"/)
+  assert.match(pack, /run: node "\$AUTOMATION_DIR\/package-work\.js" "\$PACKAGE_DIR" "\$PR_ISSUE" "\$CONTEXT_DIR" "\$REPORT_DIR"/)
   assert.match(upload, /uses: actions\/upload-artifact@v4/)
   assert.match(upload, /name: pacote-do-agente/)
   assert.match(upload, /retention-days: 7/)
@@ -485,6 +503,13 @@ test('o agente empacota o trabalho depois de rodar e o guarda por sete dias', ()
 test('o fim do acompanhamento recebe o motivo do rascunho da abertura do pull request', () => {
   const step = stepOf(job('publish'), 'Fim do acompanhamento')
   assert.match(step, /RISK_REASONS: \$\{\{ steps\.open\.outputs\.risk_reasons \}\}/)
+})
+
+test('a publicação recebe a fase da seleção no ambiente do trabalho, e a conferência aceita só a especificação de M ou G com um pull request', () => {
+  const publish = job('publish')
+  assert.match(publish, /STAGE: \$\{\{ needs\.select\.outputs\.stage \}\}/)
+  const check = stepOf(publish, 'Conferência final')
+  assert.match(check, /\{ \[ "\$STAGE" = "spec" \] \|\| \[ "\$STAGE" = "build" \]; \} && \[ "\$pulls_for_issue" -eq 1 \]/)
 })
 
 test('a publicação baixa o pacote sem falhar quando ele não existe', () => {
@@ -527,6 +552,89 @@ test('os comentários de classificação são contados por marca, seja quem for 
   assert.equal(counts.length, 2)
   for (const line of counts) assert.doesNotMatch(line, /user\.login/)
 })
+
+test('a seleção expõe a fase e a branch e o pull request da especificação aprovada', () => {
+  const block = job('select')
+  for (const output of ['stage', 'spec_branch', 'spec_pull']) {
+    assert.match(block, new RegExp(`${output}: \\$\\{\\{ steps\\.select\\.outputs\\.${output} \\}\\}`))
+  }
+})
+
+test('nenhum trabalho tem permissão de escrever nas ações', () => {
+  assert.doesNotMatch(text, /actions: write/)
+})
+
+test('o token de envio é pedido só na retomada, só com conteúdo, e não derruba a publicação', () => {
+  const step = stepOf(job('publish'), 'Token de envio')
+  assert.match(step, /if: needs\.agent\.outputs\.outcome == 'success' && needs\.select\.outputs\.stage == 'build'/)
+  assert.match(step, /continue-on-error: true/)
+  assert.match(step, /permission-contents: write/)
+  assert.doesNotMatch(step, /permission-pull-requests|permission-issues/)
+  assert.match(stepOf(job('publish'), 'Abertura do pull request'), /PUSH_TOKEN: \$\{\{ steps\.push-token\.outputs\.token \}\}/)
+  assert.doesNotMatch(job('agent'), /PUSH_TOKEN|push-token/)
+})
+
+test('o trabalho do agente tem tempo máximo', () => {
+  assert.match(job('agent'), /^ {4}timeout-minutes: 120$/m)
+})
+
+test('a automação do agente é copiada da principal antes de a branch da especificação ser trocada', () => {
+  const block = job('agent')
+  const copy = stepOf(block, 'Cópia da automação')
+  assert.match(copy, /cp -R \.github\/issue-agent\/\. "\$AUTOMATION_DIR"/)
+  assert.ok(block.indexOf('name: Cópia da automação') < block.indexOf('name: Troca para a branch da especificação'))
+  assert.match(stepOf(block, 'Relatório da execução'), /node "\$AUTOMATION_DIR\/execution-report\.js"/)
+})
+
+test('na M aprovada a branch da especificação é trocada e juntada com a principal, depois das instruções e antes do agente', () => {
+  const block = job('agent')
+  const step = stepOf(block, 'Troca para a branch da especificação')
+  assert.match(step, /if: needs\.select\.outputs\.stage == 'build'/)
+  assert.match(step, /specBranchProblem/)
+  assert.match(step, /git checkout -q -B "\$SPEC_BRANCH" "origin\/\$SPEC_BRANCH"/)
+  assert.match(step, /git -c user\.name=.+ -c user\.email=.+ merge -q --no-edit origin\/main/)
+  assert.match(step, /merge --abort/)
+  assert.match(step, /merge_failure=/)
+  assert.match(step, /merged-head/)
+  assert.doesNotMatch(step, /\$\{\{ (?:needs|steps)\.[^}]*\}\}\s*$/m)
+  assert.ok(block.indexOf('id: prompt') < block.indexOf('name: Troca para a branch da especificação'))
+  assert.ok(block.indexOf('name: Troca para a branch da especificação') < block.indexOf('id: claude'))
+})
+
+test('o resultado da junção chega à publicação e ao comentário do fim', () => {
+  assert.match(job('agent'), /merge_failure: \$\{\{ steps\.merge\.outputs\.merge_failure \}\}/)
+  assert.match(stepOf(job('publish'), 'Fim do acompanhamento'), /MERGE_FAILURE: \$\{\{ needs\.agent\.outputs\.merge_failure \}\}/)
+})
+
+test('a publicação recebe a branch e o pull request da especificação no ambiente', () => {
+  const block = job('publish')
+  assert.match(block, /SPEC_BRANCH: \$\{\{ needs\.select\.outputs\.spec_branch \}\}/)
+  assert.match(block, /SPEC_PULL: \$\{\{ needs\.select\.outputs\.spec_pull \}\}/)
+})
+
+test('a abertura do pull request tem id e o fim recebe as notas do que falhou depois do envio', () => {
+  const block = job('publish')
+  assert.match(stepOf(block, 'Abertura do pull request'), /id: open/)
+  assert.match(stepOf(block, 'Fim do acompanhamento'), /DELIVERY_NOTES: \$\{\{ steps\.open\.outputs\.notes \}\}/)
+  assert.match(stepOf(block, 'Fim do acompanhamento'), /APPROVAL_RELEASE: \$\{\{ steps\.release\.outputs\.approval \}\}/)
+})
+
+test('na M aprovada a conferência conta o pull request de especificação aberto como o da entrega', () => {
+  const check = stepOf(job('publish'), 'Conferência final')
+  assert.match(check, /if \[ "\$STAGE" = "build" \] && \[ "\$DELIVERED" = "yes" \]; then pulls_for_issue=1; fi/)
+})
+
+test('a retirada da aprovação roda só na fase build, quando nada foi entregue nem bloqueado, depois da limpeza', () => {
+  const block = job('publish')
+  const step = stepOf(block, 'Retirada da aprovação')
+  assert.match(step, /id: release/)
+  assert.match(step, /if: always\(\) && needs\.select\.outputs\.stage == 'build' && \(steps\.open\.outputs\.delivered != 'yes' \|\| steps\.open\.outputs\.release_approval == 'yes'\)/)
+  assert.match(step, /run: node \.github\/issue-agent\/release-approval\.js "\$PR_ISSUE"/)
+  assert.match(step, /CHECK_DIR: \$\{\{ runner\.temp \}\}\/issue-check/)
+  assert.ok(block.indexOf('name: Limpeza') < block.indexOf('name: Retirada da aprovação'))
+  assert.ok(block.indexOf('name: Retirada da aprovação') < block.indexOf('name: Fim do acompanhamento'))
+})
+
 
 test('a limpeza apaga a branch com o nome codificado e a barra preservada', () => {
   const fs = require('node:fs')

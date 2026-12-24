@@ -123,10 +123,10 @@ test('grava só a versão filtrada e o resumo sem o segredo', () => {
 test('os dados do relatório trazem os comandos barrados e se o limite de uso foi atingido', () => {
   const { buildReportData } = require(scriptPath)
   const limit = [{ type: 'result', is_error: true, result: 'Claude AI usage limit reached|1700000000' }]
-  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true, reviewed: false })
+  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true, reviewed: false, validated: false })
   const denied = [{ type: 'result', is_error: false, result: 'ok', permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }]
-  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false, reviewed: false })
-  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false, reviewed: false })
+  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false, reviewed: false, validated: false })
+  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false, reviewed: false, validated: false })
 })
 
 test('a execução grava o arquivo de dados do relatório ao lado da saída filtrada', () => {
@@ -136,7 +136,7 @@ test('a execução grava o arquivo de dados do relatório ao lado da saída filt
   const { result, outputDir } = runScript(source)
   assert.equal(result.status, 0)
   const data = JSON.parse(fs.readFileSync(path.join(outputDir, 'saida', 'report-data.json'), 'utf8'))
-  assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false })
+  assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false, validated: false })
   fs.rmSync(outputDir, { recursive: true })
   fs.rmSync(dir, { recursive: true })
 })
@@ -213,6 +213,40 @@ test('relatório do reviewer que apenas cita o aviso de segundo plano conta como
   assert.equal(reviewed([reviewCall(), reviewReturn({ text: 'O código trata o aviso Async agent launched successfully.' })]), true)
 })
 
+const qaCall = (options = {}) => reviewCall({ ...options, type: 'qa' })
+
+test('o relatório diz se o qa foi chamado e respondeu, pelo mesmo critério do revisor', () => {
+  const { buildReportData } = require(scriptPath)
+  assert.equal(buildReportData([qaCall(), reviewReturn()]).validated, true)
+  assert.equal(buildReportData([reviewCall(), reviewReturn()]).validated, false)
+  assert.equal(buildReportData([qaCall(), reviewReturn({ isError: true })]).validated, false)
+  assert.equal(buildReportData([qaCall({ parent: 'pai' }), reviewReturn()]).validated, false)
+  assert.equal(buildReportData([qaCall({ background: true }), reviewReturn({ status: null })]).validated, false)
+})
+
+test('o resumo da execução diz se o qa foi chamado e respondeu', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const source = path.join(dir, 'entrada.json')
+  fs.writeFileSync(source, JSON.stringify([qaCall(), reviewReturn()]))
+  const { result, summaryFile, outputDir } = runScript(source)
+  assert.equal(result.status, 0)
+  assert.match(fs.readFileSync(summaryFile, 'utf8'), /QA chamado e respondeu: sim/)
+  fs.rmSync(outputDir, { recursive: true })
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('o resumo diz não quando o qa não foi chamado', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const source = path.join(dir, 'entrada.json')
+  fs.writeFileSync(source, JSON.stringify([]))
+  const { result, summaryFile, outputDir } = runScript(source)
+  assert.equal(result.status, 0)
+  assert.match(fs.readFileSync(summaryFile, 'utf8'), /QA chamado e respondeu: não/)
+  fs.rmSync(outputDir, { recursive: true })
+  fs.rmSync(dir, { recursive: true })
+})
+
+
 const HAND_BACK = '[Subagent hand-back] The text below is the final report of a subagent this session delegated to. The harness indents every line of the report. The report follows:'
 const framed = (report, notes = '') => `${notes}${HAND_BACK}\n${report.split('\n').map((line) => `  ${line}`).join('\n')}`
 const API_ERROR = 'Agent terminated early due to an API error: overloaded. Everything below is PARTIAL output recovered from the agent before it was cut off. The agent did NOT finish its task'
@@ -285,7 +319,7 @@ test('itens nulos no registro são ignorados e os demais dados continuam certos'
     reviewReturn(),
     { type: 'result', is_error: false, permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }
   ]
-  assert.deepEqual(require(scriptPath).buildReportData(messages), { denied: ['Bash: ls'], limitReached: false, reviewed: true })
+  assert.deepEqual(require(scriptPath).buildReportData(messages), { denied: ['Bash: ls'], limitReached: false, reviewed: true, validated: false })
 })
 
 test('só o rodapé do retorno não conta como relatório, com ou sem moldura', () => {
@@ -296,3 +330,34 @@ test('só o rodapé do retorno não conta como relatório, com ou sem moldura', 
   assert.equal(countsAs(reviewReturn({ text: framed('sem achados', '') + `\n${trailer}` })), true)
   assert.equal(countsAs(reviewReturn({ text: framed('o campo agentId: abc e a marca <usage> são lidos') })), true)
 })
+
+const trailerOnly = 'agentId: abc (use SendMessage to continue this agent)\n<usage>subagent_tokens: 10</usage>'
+const sharedCases = [
+  ['retorno sem conteúdo', {}, withContent(undefined), false],
+  ['lista vazia', {}, withContent([]), false],
+  ['texto vazio', {}, reviewReturn({ text: '  \n ' }), false],
+  ['chamada com erro', {}, reviewReturn({ isError: true }), false],
+  ['segundo plano sem estado', { background: true }, reviewReturn({ status: null }), false],
+  ['segundo plano que voltou concluído', { background: true }, reviewReturn(), true],
+  ['estado de lançamento remoto', {}, reviewReturn({ status: 'remote_launched' }), false],
+  ['estado de colega criado', {}, reviewReturn({ status: 'teammate_spawned' }), false],
+  ['aviso de agente lançado', {}, reviewReturn({ status: null, text: 'Async agent launched successfully.' }), false],
+  ['fim sem relatório', {}, reviewReturn({ text: 'The subagent ended without delivering a report through SubagentHandback.' }), false],
+  ['erro de API antes do fim', {}, reviewReturn({ text: framed('achado parcial', `${API_ERROR}\n\n`) }), false],
+  ['erro de API como retorno', {}, reviewReturn({ text: 'API Error: 529 overloaded' }), false],
+  ['sem saída na moldura', {}, reviewReturn({ text: `${HAND_BACK}\n  ${NO_OUTPUT}\nagentId: abc` }), false],
+  ['limite de turnos', {}, reviewReturn({ text: framed('achado parcial', `${TURN_LIMIT}\n\n`) }), false],
+  ['moldura sem relatório', {}, reviewReturn({ text: `${HAND_BACK}\n` }), false],
+  ['só o rodapé', {}, reviewReturn({ text: `${HAND_BACK}\n\n${trailerOnly}` }), false],
+  ['relatório na moldura', {}, reviewReturn({ text: framed('sem achados') }), true],
+  ['relatório que cita avisos de falha', {}, reviewReturn({ text: framed('O código trata API Error: e Async agent launched.\nAgent terminated early due to an API error também.') }), true]
+]
+
+for (const [agent, field] of [['reviewer', 'reviewed'], ['qa', 'validated']]) {
+  test(`o ${agent} só conta quando terminou e entregou o relatório`, () => {
+    const { buildReportData } = require(scriptPath)
+    for (const [name, call, result, expected] of sharedCases) {
+      assert.equal(buildReportData([reviewCall({ type: agent, ...call }), result])[field], expected, name)
+    }
+  })
+}

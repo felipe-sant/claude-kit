@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { SIZE_LABELS, CLASSIFICATION_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
 const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, wasAsked, isFilledText } = require('./decision-message')
@@ -92,7 +92,7 @@ function checkItems(list, requested) {
 }
 
 function classificationBody({ item, released, link, repeated }) {
-  const parts = [`${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeText(item.reason)}`]
+  const parts = [NEW_CLASSIFICATION_MARK, `${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeText(item.reason)}`]
   if (item.division) parts.push(`Como dividir: ${neutralizeText(item.division)}`)
   if (item.blocks.length > 0) parts.push(blockMark(labelsOf(item.blocks)), blockReasonsText(item.blocks))
   if (item.decision !== undefined) parts.push(repeated ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))

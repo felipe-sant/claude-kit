@@ -1,5 +1,6 @@
 const SIZE_LABELS = ['Size: PP', 'Size: P', 'Size: M', 'Size: G', 'Size: XG']
 const SMALL_SIZE_LABELS = ['Size: PP', 'Size: P']
+const SPEC_SIZE_LABELS = ['Size: M', 'Size: G']
 const BLOCK_LABELS = [
   'aguardando resposta',
   'Bloqueio: mudança que quebra',
@@ -8,12 +9,47 @@ const BLOCK_LABELS = [
   'Bloqueio: não reproduz',
   'Bloqueio: problema que voltou'
 ]
-const REQUIRED_LABELS = [...SIZE_LABELS, ...BLOCK_LABELS]
+const SPEC_ONLY_LABEL = 'só especificação'
+const SPEC_APPROVED_LABEL = 'especificação aprovada'
+const SPEC_LABELS = [SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL]
+const REQUIRED_LABELS = [...SIZE_LABELS, ...BLOCK_LABELS, ...SPEC_LABELS]
 const CLASSIFICATION_MARK = 'Tamanho definido pelo agente de issues'
+const NEW_CLASSIFICATION_MARK = '<!-- jerry-classificacao: nova -->'
 const RECOGNIZED_AUTHORS = ['claude[bot]', 'github-actions[bot]', 'jerry-the-helper[bot]']
 const FAILURE_MARK = '<!-- issue-agent-falha -->'
 const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
 const WORKFLOW_REFUSED_FILE = 'workflow-refused'
+const AGENT_COMMENT_FILE = 'agent-comment.json'
+const SPEC_PULL_SENTENCES = {
+  draft: 'O pull request da especificação continua aberto, em rascunho.',
+  ready: 'O pull request da especificação continua aberto e já não é rascunho.',
+  closed: 'Não há pull request de especificação aberto para esta issue: ele foi fechado ou perdeu a etiqueta "só especificação".',
+  duplicated: 'Há mais de um pull request de especificação aberto para esta issue.',
+  gone: 'A branch da especificação não existe mais no GitHub: não há o que retomar.',
+  unknown: 'Não foi possível conferir o pull request da especificação.'
+}
+const DEAD_END_STATES = ['closed', 'duplicated', 'gone', 'unknown']
+const resumeStateOf = (env) => (env.RESUME_END === 'gone' ? 'gone' : env.SPEC_PULL_STATE || '')
 const PACKAGE_RECOVERY = 'O trabalho está guardado no artefato pacote-do-agente desta execução por 7 dias. Para recuperar, baixe o artefato na página da execução e traga a branch do arquivo work.bundle com git fetch.'
 
-module.exports = { SIZE_LABELS, SMALL_SIZE_LABELS, BLOCK_LABELS, REQUIRED_LABELS, CLASSIFICATION_MARK, RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, WORKFLOW_REFUSED_FILE, PACKAGE_RECOVERY }
+module.exports = {
+  SIZE_LABELS,
+  SMALL_SIZE_LABELS,
+  SPEC_SIZE_LABELS,
+  BLOCK_LABELS,
+  SPEC_ONLY_LABEL,
+  SPEC_APPROVED_LABEL,
+  SPEC_LABELS,
+  REQUIRED_LABELS,
+  CLASSIFICATION_MARK,
+  NEW_CLASSIFICATION_MARK,
+  RECOGNIZED_AUTHORS,
+  FAILURE_MARK,
+  RESOLVED_MARK,
+  WORKFLOW_REFUSED_FILE,
+  AGENT_COMMENT_FILE,
+  SPEC_PULL_SENTENCES,
+  resumeStateOf,
+  DEAD_END_STATES,
+  PACKAGE_RECOVERY
+}

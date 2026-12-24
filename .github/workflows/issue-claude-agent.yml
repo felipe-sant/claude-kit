@@ -28,6 +28,9 @@ jobs:
     outputs:
       pr_issue: ${{ steps.select.outputs.pr_issue }}
       reason: ${{ steps.select.outputs.reason }}
+      stage: ${{ steps.select.outputs.stage }}
+      spec_branch: ${{ steps.select.outputs.spec_branch }}
+      spec_pull: ${{ steps.select.outputs.spec_pull }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -84,6 +87,7 @@ jobs:
   agent:
     name: Agente
     needs: [select, announce]
+    timeout-minutes: 120
     if: needs.select.outputs.pr_issue != '' && !cancelled()
     runs-on: ubuntu-latest
     permissions:
@@ -98,8 +102,12 @@ jobs:
       agent_pulls: ${{ steps.before.outputs.agent_pulls }}
       branches: ${{ steps.before.outputs.branches }}
       outcome: ${{ steps.claude.outcome }}
+      merge_failure: ${{ steps.merge.outputs.merge_failure }}
+      resume_end: ${{ steps.merge.outputs.resume_end }}
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
+      STAGE: ${{ needs.select.outputs.stage }}
+      SPEC_BRANCH: ${{ needs.select.outputs.spec_branch }}
       CLASSIFICATION_MARK: Tamanho definido pelo agente de issues
       PULL_REQUEST_LINE: Aberto pelo agente de issues.
     steps:
@@ -136,6 +144,13 @@ jobs:
             cat "$CHECK_DIR/branches-$PR_ISSUE"
             echo "BRANCHES_END"
           } >> "$GITHUB_OUTPUT"
+      - name: Cópia da automação
+        env:
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
+        run: |
+          mkdir -p "$AUTOMATION_DIR" "$AUTOMATION_DIR/../../scripts"
+          cp -R .github/issue-agent/. "$AUTOMATION_DIR"
+          cp scripts/changeset-note.js "$AUTOMATION_DIR/../../scripts"
       - name: Contexto filtrado da issue
         run: node .github/issue-agent/issue-context.js "$CONTEXT_DIR" "$PR_ISSUE"
         env:
@@ -145,13 +160,49 @@ jobs:
         name: Montagem das instruções
         env:
           CONTEXT_DIR: ${{ runner.temp }}/issue-agent
+          STAGE: ${{ needs.select.outputs.stage }}
+          SPEC_BRANCH: ${{ needs.select.outputs.spec_branch }}
+          SPEC_PULL: ${{ needs.select.outputs.spec_pull }}
         run: |
+          case "$STAGE" in
+            small|spec|build) ;;
+            *) echo "::error::Fase desconhecida: $STAGE"; exit 1 ;;
+          esac
           {
             echo "text<<PROMPT_END"
             cat .github/issue-agent/agent-prompt.md
-            printf '\n## Valores desta execução\n\n- pr_issue: %s\n- Pasta do contexto filtrado: %s\n- Arquivo da descrição do pull request: %s\n- Arquivo do resultado de parada: %s\n- Arquivo do novo guia do Claude: %s\n- Arquivo do aviso de bloqueio em aberto: %s\n- Link da execução: %s\n' "$PR_ISSUE" "$CONTEXT_DIR" "$CONTEXT_DIR/pull-request-body.md" "$CONTEXT_DIR/agent-result.json" "$CONTEXT_DIR/claude-guide.md" "$CONTEXT_DIR/review-blocked.md" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            cat ".github/issue-agent/flow-$STAGE.md"
+            printf '\n## Valores desta execução\n\n- pr_issue: %s\n- Fase: %s\n- Branch da especificação: %s\n- Pull request de especificação: %s\n- Pasta do contexto filtrado: %s\n- Arquivo da descrição do pull request: %s\n- Arquivo do resultado de parada: %s\n- Arquivo do novo guia do Claude: %s\n- Arquivo do aviso de bloqueio em aberto: %s\n- Link da execução: %s\n' "$PR_ISSUE" "$STAGE" "$SPEC_BRANCH" "$SPEC_PULL" "$CONTEXT_DIR" "$CONTEXT_DIR/pull-request-body.md" "$CONTEXT_DIR/agent-result.json" "$CONTEXT_DIR/claude-guide.md" "$CONTEXT_DIR/review-blocked.md" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
+      - name: Troca para a branch da especificação
+        id: merge
+        if: needs.select.outputs.stage == 'build'
+        env:
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+        run: |
+          if ! refusal=$(node -e 'const { specBranchProblem } = require(process.env.AUTOMATION_DIR + "/open-pull-request.js"); const problem = specBranchProblem(process.env.SPEC_BRANCH, Number(process.env.PR_ISSUE)); if (problem) { console.log(problem); process.exit(1) }'); then
+            refusal=${refusal:-Não foi possível conferir o nome da branch da especificação.}
+            echo "merge_failure=$refusal" >> "$GITHUB_OUTPUT"
+            echo "::error::$refusal"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/remotes/origin/$SPEC_BRANCH" > /dev/null; then
+            refusal="A branch $SPEC_BRANCH não existe mais no GitHub: não há o que retomar. Para recomeçar, feche o pull request de especificação, se ainda estiver aberto, e rode o agente de issues nesta issue de novo, para ele escrever outra especificação."
+            echo "merge_failure=$refusal" >> "$GITHUB_OUTPUT"
+            echo "resume_end=gone" >> "$GITHUB_OUTPUT"
+            echo "::error::$refusal"
+            exit 1
+          fi
+          git checkout -q -B "$SPEC_BRANCH" "origin/$SPEC_BRANCH"
+          if ! git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" merge -q --no-edit origin/main; then
+            git merge --abort
+            echo "merge_failure=A branch da especificação não pôde ser juntada com a principal: resolva o conflito à mão." >> "$GITHUB_OUTPUT"
+            echo "::error::A branch da especificação não pôde ser juntada com a principal."
+            exit 1
+          fi
+          git rev-parse HEAD > "$CHECK_DIR/merged-head"
       - id: claude
         uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b
         env:
@@ -162,7 +213,7 @@ jobs:
           display_report: true
           allowed_bots: github-actions
           claude_args: |
-            --max-turns 100
+            --max-turns 300
             --add-dir ${{ runner.temp }}/issue-agent
             --allowedTools "Read,Glob,Grep,Edit,Write,Agent,Skill,Bash(git add:*),Bash(git commit:*),Bash(git switch:*),Bash(git checkout -b:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git branch:*),Bash(git show:*),Bash(git rev-parse:*),Bash(npm ci),Bash(npm run lint),Bash(npm test),Bash(npm run sync),Bash(node bin/ai-sync.js:*),Bash(node .github/issue-agent/apply-claude-guide.js),Bash(gh pr list:*)"
             --disallowedTools 'Bash(*$*),Bash(*`*),Bash(*environ*),Bash(*/proc/*),Bash(*--body-file*),Bash(*--file*),Bash(*--template*),Bash(* -F*),Bash(* -T *),Bash(env:*),Bash(printenv:*),Bash(export:*),Bash(set:*),Bash(declare:*),Bash(cat *environ*),Bash(head *environ*),Bash(tail *environ*),Bash(echo *TOKEN*),Bash(printf *TOKEN*),Read(//proc/**),Bash(gh issue edit *--title*),Bash(gh issue edit *--body*),Bash(gh issue edit *--add-assignee*),Bash(gh issue edit *--remove-assignee*),Bash(gh issue edit *--add-project*),Bash(gh issue edit *--remove-project*),Bash(gh issue edit *--milestone*),Bash(gh pr merge:*),Bash(gh issue view:*),Bash(gh api:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --force-with-lease:*),Bash(git push origin main:*),Bash(git push origin HEAD:main:*)'
@@ -177,10 +228,11 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
           REPORT_DIR: ${{ runner.temp }}/execution-report
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTION_TOKEN: ${{ steps.claude.outputs.github_token }}
-        run: node .github/issue-agent/execution-report.js "$EXECUTION_FILE" "$REPORT_DIR"
+        run: node "$AUTOMATION_DIR/execution-report.js" "$EXECUTION_FILE" "$REPORT_DIR"
       - name: Saída da execução
         if: always() && steps.claude.outputs.execution_file != ''
         uses: actions/upload-artifact@v4
@@ -196,7 +248,8 @@ jobs:
           CHECK_DIR: ${{ runner.temp }}/issue-check
           REPORT_DIR: ${{ runner.temp }}/execution-report
           PACKAGE_DIR: ${{ runner.temp }}/issue-package
-        run: node .github/issue-agent/package-work.js "$PACKAGE_DIR" "$PR_ISSUE" "$CONTEXT_DIR" "$REPORT_DIR"
+          AUTOMATION_DIR: ${{ runner.temp }}/issue-automation/.github/issue-agent
+        run: node "$AUTOMATION_DIR/package-work.js" "$PACKAGE_DIR" "$PR_ISSUE" "$CONTEXT_DIR" "$REPORT_DIR"
       - name: Envio do pacote
         if: always() && steps.claude.outcome != 'skipped'
         uses: actions/upload-artifact@v4
@@ -217,6 +270,9 @@ jobs:
       pull-requests: write
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
+      STAGE: ${{ needs.select.outputs.stage }}
+      SPEC_BRANCH: ${{ needs.select.outputs.spec_branch }}
+      SPEC_PULL: ${{ needs.select.outputs.spec_pull }}
       CLASSIFICATION_MARK: Tamanho definido pelo agente de issues
       PULL_REQUEST_LINE: Aberto pelo agente de issues.
     steps:
@@ -279,15 +335,31 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           permission-pull-requests: write
           permission-contents: read
+      - name: Token de envio
+        id: push-token
+        if: needs.agent.outputs.outcome == 'success' && needs.select.outputs.stage == 'build'
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
       - name: Abertura do pull request
         id: open
         if: needs.agent.outputs.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_OPEN_TOKEN: ${{ steps.app-token.outputs.token || secrets.PR_OPEN_TOKEN }}
+          PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
           PACKAGE_DIR: ${{ runner.temp }}/issue-publish
           CHECK_DIR: ${{ runner.temp }}/issue-check
         run: node .github/issue-agent/open-pull-request.js "$PACKAGE_DIR" "$PR_ISSUE"
+      - name: Estado do pull request da especificação
+        id: spec-state
+        if: always() && needs.select.outputs.stage == 'build' && steps.open.outcome == 'skipped'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/issue-agent/open-pull-request.js --spec-pull-state "$PR_ISSUE"
       - name: Resultado do agente
         if: always()
         env:
@@ -295,6 +367,8 @@ jobs:
           ISSUE_COMMENT_TOKEN: ${{ steps.issues-token.outputs.token }}
           CHECK_DIR: ${{ runner.temp }}/issue-check
           PACKAGE_DIR: ${{ runner.temp }}/issue-publish
+          SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state || steps.spec-state.outputs.spec_pull_state }}
+          RESUME_END: ${{ needs.agent.outputs.resume_end }}
           RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/issue-agent/publish-agent-result.js "$PACKAGE_DIR/agent-result.json" "$PR_ISSUE"
       - name: Conferência final
@@ -303,6 +377,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHECK_DIR: ${{ runner.temp }}/issue-check
           AGENT_OUTCOME: ${{ needs.agent.outputs.outcome }}
+          DELIVERED: ${{ steps.open.outputs.delivered }}
         run: |
           failures=0
           fail() { echo "::error::$1"; failures=$((failures + 1)); }
@@ -335,6 +410,7 @@ jobs:
               fail "A branch $branch foi enviada sem pull request aberto."
             fi
           done
+          if [ "$STAGE" = "build" ] && [ "$DELIVERED" = "yes" ]; then pulls_for_issue=1; fi
           size_labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:"))] | join(",")')
           blocks_now=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(. == "aguardando resposta" or startswith("Bloqueio: "))] | length')
           others=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_ISSUE" --jq '[.labels[].name | select(startswith("Size:") | not) | select(. == "aguardando resposta" or startswith("Bloqueio: ") | not)] | sort | join(",")')
@@ -343,7 +419,7 @@ jobs:
           echo "Issue $PR_ISSUE: etiquetas de tamanho=$size_labels, comentários de classificação=$marks"
           case "$size_labels" in
             "Size: PP"|"Size: P") ;;
-            "Size: M"|"Size: G"|"Size: XG") [ "$pulls_for_issue" -eq 0 ] || fail "A issue $PR_ISSUE virou $size_labels mas há pull request do agente aberto para ela." ;;
+            "Size: M"|"Size: G"|"Size: XG") if { [ "$STAGE" = "spec" ] || [ "$STAGE" = "build" ]; } && [ "$pulls_for_issue" -eq 1 ]; then :; else [ "$pulls_for_issue" -eq 0 ] || fail "A issue $PR_ISSUE virou $size_labels mas há pull request do agente aberto para ela."; fi ;;
             *) fail "A issue $PR_ISSUE deveria ter exatamente uma etiqueta de tamanho, entre PP e XG." ;;
           esac
           [ "$blocks_now" -eq 0 ] || [ "$pulls_for_issue" -eq 0 ] || fail "A issue $PR_ISSUE tem bloqueio e há pull request do agente aberto para ela."
@@ -371,6 +447,13 @@ jobs:
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$encoded"
             fi
           done
+      - name: Retirada da aprovação
+        id: release
+        if: always() && needs.select.outputs.stage == 'build' && (steps.open.outputs.delivered != 'yes' || steps.open.outputs.release_approval == 'yes')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+        run: node .github/issue-agent/release-approval.js "$PR_ISSUE"
       - name: Fim do acompanhamento
         if: always()
         env:
@@ -384,4 +467,9 @@ jobs:
           FAILURE_REASON: ${{ steps.open.outputs.failure_reason }}
           PULL_REQUEST_DRAFT: ${{ steps.open.outputs.pull_request_draft }}
           RISK_REASONS: ${{ steps.open.outputs.risk_reasons }}
+          DELIVERY_NOTES: ${{ steps.open.outputs.notes }}
+          MERGE_FAILURE: ${{ needs.agent.outputs.merge_failure }}
+          APPROVAL_RELEASE: ${{ steps.release.outputs.approval }}
+          SPEC_PULL_STATE: ${{ steps.open.outputs.spec_pull_state || steps.spec-state.outputs.spec_pull_state }}
+          RESUME_END: ${{ steps.open.outputs.resume_end || needs.agent.outputs.resume_end }}
         run: node .github/issue-agent/progress-comment.js end

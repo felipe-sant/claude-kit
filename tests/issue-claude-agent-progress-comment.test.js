@@ -369,6 +369,73 @@ test('o passo do fim recebe o motivo do risco da abertura do pull request', () =
   assert.match(calls.find((call) => call.method === 'PATCH' && call.url.endsWith('/777')).body, /rascunho.*mexe no sincronizador/)
 })
 
+test('o fim de um pull request de especificação diz que ele aguarda a aprovação do dono, sem aviso de revisão', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: 'https://github.com/o/r/pull/3', stage: 'spec' })
+  assert.match(message, /pull request de especificação/)
+  assert.match(message, /aguarda a aprovação do dono/)
+  assert.doesNotMatch(message, /sem revisão|rascunho/)
+})
+
+test('a especificação aberta sem a etiqueta avisa o dono no comentário', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, stage: 'spec', openOutcome: 'failure', failureReason: 'A etiqueta não entrou. Ponha-a à mão.' })
+  assert.ok(message.includes(PULL))
+  assert.ok(message.includes('Ponha-a à mão.'))
+})
+
+test('na fase build, com o código enviado, o fim diz que o pull request recebeu o código', () => {
+  const message = buildEndMessage({ ...base, stage: 'build', pullRequestUrl: 'https://github.com/o/r/pull/9', reviewed: true, validated: true, notes: '' })
+  assert.match(message, /enviou o código da mudança para o pull request: https:\/\/github\.com\/o\/r\/pull\/9/)
+  assert.doesNotMatch(message, /<!-- issue-agent-falha -->/)
+})
+
+test('na fase build, os avisos do que falhou depois do envio vão ao fim, sem dizer que a entrega caiu', () => {
+  const message = buildEndMessage({ ...base, stage: 'build', pullRequestUrl: 'https://github.com/o/r/pull/9', reviewed: true, validated: true, notes: 'Falta marcar o pull request como pronto para revisão.' })
+  assert.match(message, /Falta marcar o pull request como pronto para revisão\./)
+  assert.doesNotMatch(message, /<!-- issue-agent-falha -->/)
+})
+
+test('na fase build sem validação do qa, o fim avisa que o pull request está sem validação', () => {
+  const message = buildEndMessage({ ...base, stage: 'build', pullRequestUrl: 'https://github.com/o/r/pull/9', reviewed: true, validated: false, notes: '' })
+  assert.match(message, /sem validação/)
+})
+
+test('falha do agente mostra o motivo que a junção deixou', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', failureReason: 'A branch da especificação não pôde ser juntada com a principal.' })
+  assert.match(message, /juntada com a principal/)
+  assert.match(message, /<!-- issue-agent-falha -->/)
+})
+
+test('quando a aprovação foi retirada, o fim diz como tentar de novo', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'released' })
+  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "especificação aprovada" outra vez\./)
+})
+
+test('quando a aprovação ficou na issue, o fim diz por que e pede conferência', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'kept' })
+  assert.match(message, /A aprovação ficou na issue porque ela tem bloqueio ou não é mais M/)
+})
+
+test('quando a aprovação não pôde ser retirada, o fim pede que o dono a tire à mão', () => {
+  const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'failed' })
+  assert.match(message, /Não foi possível retirar a aprovação da issue: tire a etiqueta "especificação aprovada" à mão\./)
+})
+
+test('sem retirada da aprovação o fim não fala dela', () => {
+  assert.doesNotMatch(buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'absent' }), /aprovação/)
+  assert.doesNotMatch(buildEndMessage({ ...base, agentOutcome: 'failure' }), /aprovação/)
+})
+
+const DELIVERED = { ...base, pullRequestUrl: PULL, stage: 'build', reviewed: true, validated: true }
+
+test('com o código já entregue, o fim nunca manda pôr a aprovação de novo', () => {
+  const released = buildEndMessage({ ...DELIVERED, approval: 'released' })
+  assert.match(released, /não a ponha de novo/)
+  assert.doesNotMatch(released, /outra vez/)
+  const failed = buildEndMessage({ ...DELIVERED, approval: 'failed' })
+  assert.match(failed, /tire a etiqueta "especificação aprovada" da issue à mão: a mudança já foi entregue/)
+})
+
+
 test('comando barrado que não é texto é ignorado e o acompanhamento é atualizado', () => {
   const fs = require('node:fs')
   const { readReportData } = require(scriptPath)
@@ -432,4 +499,29 @@ test('lê do pacote o que há guardado e se a decisão do resultado é legível'
   assert.deepEqual(readPackageFacts(dir), { savedWork: true, stopResult: { present: true, hasDecision: false } })
   h.write(path.join(dir, 'agent-result.json'), JSON.stringify({ decision: { understood: 'a', found: 'b', question: 'c', options: [{ name: 'd', advantages: 'e', risks: 'f' }], recommendation: 'g', answer: 'h' } }))
   assert.equal(readPackageFacts(dir).stopResult.hasDecision, true)
+})
+
+const notDelivered = (stage) => buildEndMessage({ ...base, stage, pullRequestUrl: '', agentOutcome: 'success', openOutcome: 'failure', savedWork: true, approval: stage === 'build' ? 'released' : '', specPullState: stage === 'build' ? 'draft' : '', failureReason: 'A branch mudou enquanto o agente trabalhava.' })
+
+test('na retomada recusada, o comentário diz que o pull request da especificação continua aberto, que o código não foi publicado e o que fazer', () => {
+  const message = notDelivered('build')
+  assert.doesNotMatch(message, /pull request não foi aberto/)
+  assert.match(message, /o código não foi publicado: A branch mudou enquanto o agente trabalhava\./)
+  assert.match(message, /O pull request da especificação continua aberto, em rascunho\./)
+  assert.match(message, /artefato pacote-do-agente desta execução por 7 dias/)
+  assert.match(message, /ponha a etiqueta "especificação aprovada" outra vez/)
+})
+
+test('fora da retomada, a recusa continua dizendo que o pull request não foi aberto', () => {
+  for (const stage of ['small', 'spec']) {
+    const message = notDelivered(stage)
+    assert.match(message, /o pull request não foi aberto: A branch mudou/, stage)
+    assert.doesNotMatch(message, /continua aberto/, stage)
+  }
+})
+
+test('na retomada sem revisão confirmada, o aviso diz que a revisão automática não foi confirmada', () => {
+  const message = buildEndMessage({ ...DELIVERED, reviewed: false })
+  assert.match(message, /sem revisão: a revisão automática não foi confirmada/)
+  assert.doesNotMatch(message, /revisor foi chamado/)
 })

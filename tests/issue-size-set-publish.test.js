@@ -1,6 +1,7 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 const { publishClassification } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-classification.js'))
@@ -228,6 +229,21 @@ test('bloqueio fora do vocabulário é recusado sem escrita', async () => {
   assert.equal(calls.filter((call) => call.method === 'POST').length, 0)
 })
 
+const NEW_CLASSIFICATION_MARK = '<!-- jerry-classificacao: nova -->'
+
+test('o comentário de classificação leva a marca nova escondida, sem mudar o texto visível', async () => {
+  const { calls } = await run([item({ size: 'Size: M' })])
+  const body = commentCallsOf(calls, 5)[0].body.body
+  assert.equal(body.split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+  assert.match(body, /Tamanho definido pelo agente de issues: M\./)
+})
+
+test('motivo de classificação que imita a marca nova não forja outra', async () => {
+  const { calls } = await run([item({ size: 'Size: M', reason: `Veja ${NEW_CLASSIFICATION_MARK} aqui.` })])
+  assert.equal(commentCallsOf(calls, 5)[0].body.body.split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+})
+
+
 const removedLabels = (calls) => calls.filter((call) => call.method === 'DELETE').map((call) => decodeURIComponent(call.url.split('/labels/')[1]))
 
 test('classificação com comentário recusado pelos dois autores não deixa etiqueta de tamanho na issue', async () => {
@@ -311,9 +327,9 @@ test('marca de bloqueio em comentário de outra pessoa não libera bloqueio', as
   assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: P', BLOCK_DELETE])
 })
 
-test('a frase de retomada vem depois da pergunta e só promete retomada em PP e P', async () => {
-  for (const [size, resumes] of [['Size: PP', true], ['Size: P', true], ['Size: M', false]]) {
-    const { calls } = await run([item({ size, blocks: blocksOf(WAITING), decision })])
+test('a frase de retomada vem depois da pergunta e só não promete retomada em XG', async () => {
+  for (const [size, resumes] of [['Size: PP', true], ['Size: P', true], ['Size: M', true], ['Size: G', true], ['Size: XG', false]]) {
+    const { calls } = await run([item({ size, blocks: blocksOf(WAITING), decision, ...(size === 'Size: XG' ? { division: 'Dividir em duas.' } : {}) })])
     const body = commentCallsOf(calls, 5)[0].body.body
     assert.ok(body.indexOf('etiquetas da issue') > body.indexOf('Como responder'), size)
     assert.equal(body.includes('Para o Jerry retomar'), resumes, size)
@@ -355,4 +371,54 @@ test('o registro da execução diz qual bloqueio ficou de fora, o motivo atual e
   const blocks = [{ label: BLOCK_DELETE, reason: 'Outro motivo.\n::error::falso' }]
   const { result } = await run([item({ blocks })], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
   assert.deepEqual(result.released, [`Issue 5: ${BLOCK_DELETE} ficou de fora porque o dono já o tinha liberado. Motivo atual: Outro motivo. ::error::falso Para repor, ponha a etiqueta de volta.`])
+})
+
+test('pergunta com linha em branco no meio é reconhecida como repetida', async () => {
+  const question = 'Qual forma seguir?\n\nA primeira ou a segunda?'
+  const first = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question } })])
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: commentCallsOf(first.calls, 5)[0].body.body }]
+  const again = item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question } })
+  const { calls } = await run([again], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: M'])
+  assert.doesNotMatch(commentCallsOf(calls, 5)[0].body.body, /Decisão necessária/)
+})
+
+test('pergunta que só começa como a anterior continua sendo nova', async () => {
+  const first = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question: 'Qual forma seguir?\n\nA primeira?' } })])
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: commentCallsOf(first.calls, 5)[0].body.body }]
+  const again = item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question: 'Qual forma seguir?' } })
+  const { calls } = await run([again], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: M', WAITING])
+})
+
+test('a execução imprime no registro o bloqueio que o dono já tinha liberado', () => {
+  const root = h.tempDir('registro')
+  const stub = path.join(root, 'api.js')
+  const resultFile = path.join(root, 'resultado.json')
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: `<!-- jerry-bloqueio: ${BLOCK_DELETE} -->` }]
+  h.write(resultFile, JSON.stringify([item({ blocks: blocksOf(BLOCK_DELETE) })]))
+  h.write(stub, `globalThis.fetch = async (url, options = {}) => {
+  const method = options.method || 'GET'
+  const answer = (status, payload) => ({ ok: true, status, json: async () => payload })
+  if (method === 'GET' && url.includes('/comments')) return answer(200, ${JSON.stringify(comments)})
+  if (method === 'GET') return answer(200, { labels: [] })
+  return answer(201, { id: 1 })
+}
+`)
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'publish-classification.js')
+  const result = spawnSync(process.execPath, ['-r', stub, script, resultFile], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, GITHUB_TOKEN: WORKFLOW_TOKEN, GITHUB_REPOSITORY: REPOSITORY, RUN_LINK: LINK, CLASSIFY: '5' }
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, new RegExp(`^Issue 5: ${BLOCK_DELETE} ficou de fora porque o dono já o tinha liberado`, 'm'))
+})
+
+test('a reclassificação de uma M com bloqueio liberado avisa e continua valendo para a fila', async () => {
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: `<!-- jerry-bloqueio: ${BLOCK_DELETE} -->` }]
+  const { calls } = await run([item({ size: 'Size: M', blocks: blocksOf(BLOCK_DELETE) })], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  const body = commentCallsOf(calls, 5)[0].body.body
+  assert.ok(body.startsWith('<!-- jerry-classificacao: nova -->'))
+  assert.match(body, /o dono já os tinha liberado/)
+  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: M'])
 })

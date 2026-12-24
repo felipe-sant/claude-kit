@@ -124,6 +124,7 @@ function labelsRoute(names) {
 
 const ISSUES_ROUTE = ['/graphql', () => ({ data: { repository: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } })]
 const BRANCHES_ROUTE = ['/branches', () => []]
+const PULLS_ROUTE = ['/pulls?state=open', () => []]
 const NOW = new Date('2026-12-24T14:00:00Z')
 const CURRENT_RUN = '900'
 
@@ -273,7 +274,7 @@ test('falha ao ler o trabalho de uma execução encerra com erro', async () => {
 })
 
 test('pedido manual com número não consulta as execuções do dia', async () => {
-  const { calls, restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE])
+  const { calls, restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, PULLS_ROUTE])
   try {
     const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: '7', runId: CURRENT_RUN, now: NOW })
     assert.equal(result.outputs.reason, 'A issue 7 não foi encontrada entre as issues abertas: ela não existe, está fechada ou é um pull request.')
@@ -284,11 +285,103 @@ test('pedido manual com número não consulta as execuções do dia', async () =
 })
 
 test('pedido automático sem trabalho hoje entrega a saída da fila e lista o motivo quando não há P', async () => {
-  const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, runsRoute([]), jobsRoute({})])
+  const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, PULLS_ROUTE, runsRoute([]), jobsRoute({})])
   try {
     const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW })
-    assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue PP ou P na fila.' })
+    assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue PP, P, M ou G na fila.', stage: '', spec_branch: '', spec_pull: '' })
   } finally {
     restore()
   }
+})
+
+function issueNode(number, labels, comments = []) {
+  return {
+    number,
+    createdAt: '2025-01-01T00:00:00Z',
+    body: '',
+    authorAssociation: 'OWNER',
+    assignees: { totalCount: 0 },
+    labels: { nodes: labels.map((name) => ({ name })) },
+    closedByPullRequestsReferences: { totalCount: 0 },
+    comments: { nodes: comments }
+  }
+}
+
+function issuesRoute(nodes) {
+  return ['/graphql', () => ({ data: { repository: { issues: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } } })]
+}
+
+function pullsRoute(pulls) {
+  return ['/pulls?state=open', () => pulls]
+}
+
+function specPullNode(issueNumber, overrides = {}) {
+  return { number: 500 + issueNumber, head: { ref: `feat/${issueNumber}-especificacao`, repo: { full_name: 'a/b' } }, labels: [{ name: 'só especificação' }], ...overrides }
+}
+
+const NEW_MARK_BY_BOT = { body: '<!-- jerry-classificacao: nova -->\n\nTamanho definido pelo agente de issues: M.', author: { login: 'claude', resourcePath: '/apps/claude' } }
+
+async function selectOnApi(routes) {
+  const { calls, restore } = routeFetch([labelsRoute(REQUIRED_LABELS), BRANCHES_ROUTE, runsRoute([]), jobsRoute({}), ...routes])
+  try {
+    const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW })
+    return { result, calls }
+  } finally {
+    restore()
+  }
+}
+
+test('a seleção pede os pull requests abertos e retoma a M aprovada pela branch e pelo pull request dele', async () => {
+  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([specPullNode(7)])])
+  assert.deepEqual(result.outputs, { pr_issue: 7, reason: 'Retomada da issue 7: a especificação foi aprovada.', stage: 'build', spec_branch: 'feat/7-especificacao', spec_pull: 507 })
+  assert.ok(calls.some((call) => call.url.includes('/pulls?state=open')))
+})
+
+test('pull request de especificação de repositório apagado, sem head.repo, não conta na retomada', async () => {
+  const fork = specPullNode(7, { head: { ref: 'feat/7-especificacao', repo: null } })
+  const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
+  assert.equal(result.outputs.pr_issue, '')
+  assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
+})
+
+test('a marca nova de robô reconhecido, lida pelo GraphQL, libera a M antiga para a especificação', async () => {
+  const { result } = await selectOnApi([issuesRoute([issueNode(8, ['Size: M'], [NEW_MARK_BY_BOT])]), pullsRoute([])])
+  assert.deepEqual(result.outputs, { pr_issue: 8, reason: 'Especificação da issue 8.', stage: 'spec', spec_branch: '', spec_pull: '' })
+})
+
+test('M antiga sem a marca nova não entra na fila pela API', async () => {
+  const { result } = await selectOnApi([issuesRoute([issueNode(9, ['Size: M'], [{ body: 'comentário comum', author: null }])]), pullsRoute([])])
+  assert.equal(result.outputs.pr_issue, '')
+  assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
+})
+
+for (const label of ['só especificação', 'especificação aprovada']) {
+  test(`sem a etiqueta "${label}" o modo agent para antes de buscar as issues`, async () => {
+    const names = REQUIRED_LABELS.filter((name) => name !== label)
+    const { calls, restore } = routeFetch([labelsRoute(names), issuesRoute([]), BRANCHES_ROUTE, PULLS_ROUTE])
+    try {
+      await assert.rejects(runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW }), new RegExp(`Faltam etiquetas no repositório: ${label}\\.`))
+      assert.equal(calls.some((call) => call.url.includes('/graphql')), false)
+    } finally {
+      restore()
+    }
+  })
+}
+
+test('a seleção lê a pasta de especificações da principal e não escreve outra para a issue que já tem', () => {
+  const root = h.tempDir('selecao')
+  const stub = path.join(root, 'api.js')
+  const issue = { number: 7, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: M' }] }, closedByPullRequestsReferences: { totalCount: 0 }, comments: { nodes: [] } }
+  h.write(stub, `globalThis.fetch = async (url) => {
+  const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
+  if (url.endsWith('/graphql')) return answer({ data: { repository: { issues: { pageInfo: { hasNextPage: false }, nodes: [${JSON.stringify(issue)}] } } } })
+  if (url.includes('/labels')) return answer(${JSON.stringify(REQUIRED_LABELS.map((name) => ({ name })))})
+  return answer([])
+}
+`)
+  h.write(path.join(root, '.specs', 'feat-7-algo.md'), '# Algo\n')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js')
+  const result = spawnSync(process.execPath, ['-r', stub, script, 'agent'], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'a/b', REQUESTED_ISSUE: '7' } })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /já tem especificação na principal/)
 })

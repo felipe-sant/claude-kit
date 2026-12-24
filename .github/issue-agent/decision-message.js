@@ -1,11 +1,12 @@
-const { BLOCK_LABELS, SMALL_SIZE_LABELS } = require('./issue-vocabulary')
+const { BLOCK_LABELS, SMALL_SIZE_LABELS, SPEC_SIZE_LABELS } = require('./issue-vocabulary')
 
 const MAX_TEXT_LENGTH = 4000
 const MAX_OPTIONS = 5
 const MAX_COMMENT_LENGTH = 65536
+const SPEC_ONLY_SIZE = 'Size: G'
 const MENTION_PATTERN = /@(?=[A-Za-z0-9])/g
 const UNLINKED_AT = '@\u200b'
-const QUESTION_SECTION_PATTERN = /### Decisão necessária\n\n([^]*?)(?:\n\n|$)/g
+const QUESTION_SECTION_PATTERN = /### Decisão necessária\n\n([^]*?)(?=\n\n### Opções\n|$)/g
 const BLOCK_MARK_PATTERN = /<!-- jerry-bloqueio: ([^]*?) -->/g
 const BLOCK_SEPARATOR = '; '
 const TEXT_FIELDS = ['understood', 'found', 'question', 'recommendation', 'answer']
@@ -91,8 +92,9 @@ function findBlockMarks(body) {
 
 function removalText(blocks, size) {
   const labels = blocks.join(', ')
-  if (!SMALL_SIZE_LABELS.includes(size)) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}.`
-  return `Para o Jerry retomar, retire estas etiquetas da issue: ${labels}. Ele só retoma quando nenhuma delas estiver na issue.`
+  if (![...SMALL_SIZE_LABELS, ...SPEC_SIZE_LABELS].includes(size)) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}.`
+  const goal = size === SPEC_ONLY_SIZE ? ' e entregar a especificação' : ''
+  return `Para o Jerry retomar${goal}, retire estas etiquetas da issue: ${labels}. Ele só retoma quando nenhuma delas estiver na issue.`
 }
 
 module.exports = { MAX_TEXT_LENGTH, MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, findBlockMarks, removalText, neutralizeText, neutralizeMentions, wasAsked, isFilledText }

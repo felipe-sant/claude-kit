@@ -268,6 +268,27 @@ test('o main sem arquivo de resultado não escreve nada e sai bem', () => {
   assert.equal(result.stdout, '')
 })
 
+const NEW_CLASSIFICATION_MARK = '<!-- jerry-classificacao: nova -->'
+
+test('troca de tamanho leva a marca nova escondida no comentário e mantém o texto visível', async () => {
+  const context = await publish(resized({ size: 'Size: M' }), { labels: ['Size: P'] })
+  assert.equal(commentBodies(context.calls)[0].split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+  assert.match(commentBodies(context.calls)[0], /de P para M/)
+})
+
+test('parada e bloqueio não levam a marca nova', async () => {
+  const stoppedContext = await publish(stopped())
+  const blockedContext = await publish(blocked())
+  assert.doesNotMatch(commentBodies(stoppedContext.calls)[0], /jerry-classificacao/)
+  assert.doesNotMatch(commentBodies(blockedContext.calls)[0], /jerry-classificacao/)
+})
+
+test('motivo de troca de tamanho que imita a marca nova não forja outra', async () => {
+  const context = await publish(resized({ size: 'Size: M', reason: `Veja ${NEW_CLASSIFICATION_MARK} aqui.` }), { labels: ['Size: P'] })
+  assert.equal(commentBodies(context.calls)[0].split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+})
+
+
 const bothRefuse = { [APP_TOKEN]: 403, [WORKFLOW_TOKEN]: 403 }
 const removals = (calls) => calls.filter((call) => call.method === 'DELETE').map((call) => decodeURIComponent(call.url.split('/labels/')[1]))
 const question = (overrides = {}) => blocked({ blocks: blocksOf(WAITING), decision, ...overrides })
@@ -380,4 +401,102 @@ test('o main reconhece o trabalho guardado pelo arquivo do pacote', () => {
   h.write(path.join(packageDir, 'work.bundle'), 'x')
   assert.equal(hasSavedWork(path.join(packageDir, AGENT_RESULT_FILE)), true)
   assert.equal(hasSavedWork(path.join(h.tempDir('sem-trabalho'), AGENT_RESULT_FILE)), false)
+})
+
+test('na M retomada, uma pergunta nova para de novo e promete a retomada', async () => {
+  useTokens()
+  const calls = useStubbedGitHub(['Size: M', 'especificação aprovada'], {}, askedBefore)
+  const checkDir = h.tempDir('pergunta')
+  const text = JSON.stringify(question({ size: 'Size: M', decision: { ...decision, question: 'Pergunta que surgiu na retomada?' } }))
+  await publishAgentResult({ text, issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+  assert.deepEqual(labelBodies(calls), [[WAITING]])
+  const [body] = commentBodies(calls)
+  assert.match(body, /Pergunta que surgiu na retomada\?/)
+  assert.match(body, /Para o Jerry retomar/)
+})
+
+function runScriptMain(script, args, env, issueLabels) {
+  const root = h.tempDir('principal')
+  const posted = path.join(root, 'comentario')
+  const stub = path.join(root, 'api.js')
+  h.write(stub, `const fs = require('node:fs')
+globalThis.fetch = async (url, options = {}) => {
+  const method = options.method || 'GET'
+  const answer = (status, payload) => ({ ok: true, status, json: async () => payload })
+  if (method === 'POST' && url.endsWith('/comments')) fs.writeFileSync(${JSON.stringify(posted)}, JSON.parse(options.body).body)
+  if (method === 'GET' && url.includes('/comments')) return answer(200, [])
+  if (method === 'GET') return answer(200, { labels: ${JSON.stringify(issueLabels)}.map((name) => ({ name })) })
+  return answer(201, { id: 1 })
+}
+`)
+  const result = spawnSync(process.execPath, ['-r', stub, path.join(h.repoRoot, '.github', 'issue-agent', script), ...args], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, GITHUB_TOKEN: WORKFLOW_TOKEN, GITHUB_REPOSITORY: REPOSITORY, RUN_LINK: LINK, CHECK_DIR: root, ...env }
+  })
+  return { result, body: fs.existsSync(posted) ? fs.readFileSync(posted, 'utf8') : '' }
+}
+
+function stoppedInPackage(withBundle) {
+  const packageDir = h.tempDir('pacote')
+  const resultFile = path.join(packageDir, AGENT_RESULT_FILE)
+  h.write(resultFile, JSON.stringify({ kind: 'stopped', reason: 'Não consegui terminar.', blocks: [], size: 'Size: M' }))
+  if (withBundle) h.write(path.join(packageDir, 'work.bundle'), 'pacote')
+  return runScriptMain('publish-agent-result.js', [resultFile, String(ISSUE)], {}, ['Size: M'])
+}
+
+test('com trabalho no pacote, o comentário da parada avisa dos 7 dias e leva a marca de falha', () => {
+  const { result, body } = stoppedInPackage(true)
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(body, /por 7 dias/)
+  assert.match(body, /<!-- issue-agent-falha -->/)
+})
+
+test('sem trabalho no pacote, o comentário da parada não fala em recuperar', () => {
+  const { result, body } = stoppedInPackage(false)
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.doesNotMatch(body, /7 dias/)
+  assert.match(body, /<!-- issue-agent-falha -->/)
+})
+
+test('na G, a frase de retomada promete só a especificação', async () => {
+  for (const [size, expected] of [['Size: G', /Para o Jerry retomar e entregar a especificação, retire/], ['Size: M', /Para o Jerry retomar, retire/]]) {
+    useTokens()
+    const calls = useStubbedGitHub([size])
+    const checkDir = h.tempDir('frase')
+    await publishAgentResult({ text: JSON.stringify(blocked({ size })), issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+    assert.match(commentBodies(calls)[0], expected, size)
+  }
+})
+
+function refusalComment(stage) {
+  const checkDir = h.tempDir('recusa-fase')
+  h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
+  const { result, body } = runScriptMain('publish-agent-result.js', [path.join(checkDir, 'sem-resultado.json'), String(ISSUE)], { CHECK_DIR: checkDir, STAGE: stage, SPEC_PULL_STATE: stage === 'build' ? 'draft' : '' }, ['Size: M'])
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  return body
+}
+
+test('na retomada recusada por automação, o comentário diz que o pull request da especificação continua aberto e o código não foi publicado', () => {
+  const body = refusalComment('build')
+  assert.doesNotMatch(body, /pull request não foi aberto/)
+  assert.match(body, /o código não foi publicado/)
+  assert.match(body, /O pull request da especificação continua aberto, em rascunho/)
+  assert.match(body, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
+  assert.match(body, /artefato pacote-do-agente desta execução por 7 dias/)
+  assert.match(body, /<!-- jerry-bloqueio: Bloqueio: segurança ou automação -->/)
+})
+
+test('fora da retomada, a recusa por automação continua dizendo que o pull request não foi aberto', () => {
+  const body = refusalComment('small')
+  assert.match(body, /o pull request não foi aberto/)
+  assert.doesNotMatch(body, /especificação/)
+})
+
+test('na recusa por automação sem pull request de especificação encontrado, o comentário não diz que ele continua aberto', () => {
+  const checkDir = h.tempDir('recusa-sem-pr')
+  h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
+  const { result, body } = runScriptMain('publish-agent-result.js', [path.join(checkDir, 'sem-resultado.json'), String(ISSUE)], { CHECK_DIR: checkDir, STAGE: 'build' }, ['Size: M'])
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(body, /o código não foi publicado/)
+  assert.doesNotMatch(body, /continua aberto/)
 })
