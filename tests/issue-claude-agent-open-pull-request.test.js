@@ -910,3 +910,17 @@ test('se o título e a descrição não atualizam, a etiqueta e o rascunho ficam
   assert.match(result.output, /release_approval=yes/)
   assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação.*pronto/)
 })
+
+test('a retomada recusa quando o tamanho foi trocado durante o trabalho, sem enviar nada', async () => {
+  const context = continuationPackage()
+  const before = remoteHead(context)
+  const result = await publish(context, { labels: ['Size: G', 'especificação aprovada'], stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.match(result.outcome.message, /deixou de ser M/)
+  assert.equal(remoteHead(context), before)
+  assert.equal(result.calls.filter((call) => call.method === 'PATCH').length, 0)
+})
+
+test('a especificação que só altera arquivo existente é recusada', async () => {
+  const context = buildPackage({ files: { [SPEC_FILE]: SPEC_TEXT, 'velho.md': 'novo\n' }, baseFiles: { 'velho.md': 'velho\n' }, branches: ['feat/95-algo'] })
+  await assertRefused(context, /só criar arquivos novos/, { labels: ['Size: M'], stage: 'spec' })
+})
