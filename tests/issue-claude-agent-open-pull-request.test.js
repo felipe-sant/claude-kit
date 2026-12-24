@@ -365,6 +365,40 @@ test('descrição inválida não envia a branch', async () => {
   await assertRefused(buildPackage({ body: `${validDescription}\nCloses #1` }), /não pode fechar issue/)
 })
 
+const closingLines = (body) => (body.match(/closes #95\b/gi) || []).length
+
+test('a linha que é só o vínculo da própria issue é retirada e o pull request sai com um vínculo só', async () => {
+  for (const line of ['Closes #95', 'closes: #95', '  Fixes #95  ', 'Resolved #95']) {
+    const result = await publish(buildPackage({ body: `${validDescription}\n\n${line}\n` }), {})
+    assert.equal(result.outcome, null, line)
+    const created = JSON.parse(result.created[0].body)
+    assert.equal(closingLines(created.body), 1, line)
+    assert.doesNotMatch(created.body, /fixes #95|resolved #95|closes: #95/i, line)
+    assert.ok(created.body.includes('Nada de especial.'), line)
+  }
+})
+
+test('na continuação, a linha do vínculo da própria issue é retirada e o corpo leva um vínculo só', async () => {
+  const context = continuationPackage({ body: `${validDescription}\n\nCloses #95` })
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV })
+  assert.equal(result.outcome, null)
+  const updates = result.calls.filter((call) => call.method === 'PATCH' && call.body && JSON.parse(call.body).body)
+  assert.equal(updates.length, 1)
+  assert.equal(closingLines(JSON.parse(updates[0].body).body), 1)
+})
+
+test('na especificação, a linha do vínculo da própria issue é retirada e o corpo não leva vínculo', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'], body: `${validDescription}\n\nCloses #95` })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
+  assert.equal(result.outcome, null)
+  assert.equal(closingLines(JSON.parse(result.created[0].body).body), 0)
+})
+
+test('vínculo com outra issue ou no meio de uma frase continua recusado', async () => {
+  const refused = ['Closes #9', 'Closes #950', 'Closes #95\nCloses #1', 'Isto closes #95 de vez.', 'Closes #95.', '- Closes #95']
+  for (const text of refused) await assertRefused(buildPackage({ body: `${validDescription}\n${text}` }), /não pode fechar issue/)
+})
+
 test('duas branches novas não são enviadas', async () => {
   await assertRefused(buildPackage({ branches: ['fix/95-a', 'feat/95-b'] }), /mais de uma branch nova/)
 })

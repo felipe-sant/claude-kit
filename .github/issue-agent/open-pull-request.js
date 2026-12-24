@@ -112,6 +112,10 @@ function validateDescription(text) {
   return ''
 }
 
+function stripOwnClosing(text, issueNumber) {
+  return text.replace(new RegExp(`^[ \\t]*(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \\t]*#${issueNumber}[ \\t]*$\\r?\\n?`, 'gim'), '')
+}
+
 function buildBody(text, issueNumber) {
   const trimmed = text.trim()
   const split = sectionPositions(trimmed)[1]
@@ -240,10 +244,10 @@ function choosePackageBranch(listed, existingBranches, issueNumber) {
   return branch
 }
 
-function readDescription(packageDir) {
+function readDescription(packageDir, issueNumber) {
   const file = path.join(packageDir, DESCRIPTION_FILE)
   if (!fs.existsSync(file)) throw new Refusal('O agente não gravou o arquivo da descrição do pull request.')
-  const description = fs.readFileSync(file, 'utf8')
+  const description = stripOwnClosing(fs.readFileSync(file, 'utf8'), issueNumber)
   const problem = validateDescription(description)
   if (problem) throw new Refusal(problem)
   return description
@@ -612,7 +616,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
     if (teamSizeOf(labels)) recordOutputs(process.env.GITHUB_OUTPUT, { resume_end: 'team' })
     throw new Refusal(refusal)
   }
-  const description = readDescription(packageDir)
+  const description = readDescription(packageDir, issueNumber)
   const base = (await request(token, `${API_URL}/repos/${repository}`)).default_branch
   const imported = importBranch(packageDir, branch)
   assertDescendsFrom(approvedHead, imported, branch)
@@ -680,7 +684,7 @@ async function main() {
   const sizeProblem = checkSize(issueLabels, stage)
   if (sizeProblem) throw new Refusal(sizeProblem)
 
-  const description = readDescription(packageDir)
+  const description = readDescription(packageDir, issueNumber)
 
   const base = (await request(token, `${API_URL}/repos/${repository}`)).default_branch
   const imported = importBranch(packageDir, branch)
