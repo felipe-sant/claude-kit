@@ -490,7 +490,8 @@ test('renomeação e nota de mudança na mesma branch são lidas certo', async (
   const context = buildPackage({
     files: NOTE,
     prepare: (workspace) => {
-      repo.git(workspace, 'mv', 'README.md', 'LEIAME.md')
+      require('node:fs').mkdirSync(path.join(workspace, '.a'))
+      repo.git(workspace, 'mv', 'README.md', '.a/LEIAME.md')
       repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
     }
   })
