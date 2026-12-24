@@ -191,7 +191,7 @@ const generalSkills = ['bug-investigation', 'code-review', 'commit-message', 'cr
 const reduxSkills = ['redux-slice', 'rtk-query-endpoint']
 const conventionSentence = 'Se o projeto já tem uma convenção própria, ela vence esta skill.'
 const backendSkills = ['schema-migration', 'container-setup', 'database-domain', 'log-error-review', 'backend-security-audit']
-const stackSkills = { react: ['react-component', 'accessibility-audit', 'exploratory-qa'], nestjs: ['nestjs-module', ...backendSkills], laravel: backendSkills, adonisjs: backendSkills, 'redux-toolkit': reduxSkills }
+const stackSkills = { react: ['react-component', 'react-page', 'accessibility-audit', 'exploratory-qa'], nestjs: ['nestjs-module', ...backendSkills], laravel: backendSkills, adonisjs: backendSkills, 'redux-toolkit': reduxSkills }
 
 function skillsOf(target) {
   const dir = path.join(target, '.claude', 'skills')
@@ -216,7 +216,7 @@ test('projeto com React e NestJS recebe as skills das duas stacks', () => {
   })
   sync(target)
 
-  assert.deepEqual(skillsOf(target), [...generalSkills, 'react-component', 'accessibility-audit', 'exploratory-qa', 'nestjs-module', ...backendSkills].sort())
+  assert.deepEqual(skillsOf(target), [...generalSkills, 'react-component', 'react-page', 'accessibility-audit', 'exploratory-qa', 'nestjs-module', ...backendSkills].sort())
 })
 
 test('projeto com Redux Toolkit só em dependências de desenvolvimento recebe as skills de Redux', () => {
@@ -465,8 +465,21 @@ test('a skill de Playwright cobre os assuntos pedidos, sem caminho de projeto', 
   assert.ok(lines >= 19 && lines <= 60, `tem ${lines} linhas`)
 })
 
+test('a skill react-page traz os passos, a lista de conferência e nenhum caminho, número de issue ou comentário', () => {
+  const text = fs.readFileSync(path.join(h.repoRoot, 'stacks/react/skills/react-page/SKILL.md'), 'utf8')
+
+  assert.match(text, /^name: react-page$/m)
+  assert.match(text, /^description: .*Use quando/m)
+  assert.match(text, /^Entrega:/m)
+  for (const subject of [/convenção do projeto vence/, /carregando, erro e vazio/, /veja-o falhar/, /hook próprio/, /todos os idiomas/, /por último/, /não se aplica/, /Lista de conferência/, /renomear ou remover/, /plataforma web/]) {
+    assert.match(text, subject)
+  }
+  assert.doesNotMatch(text, /\bsrc\/|\bapp\/|\btests?\/|\.spec\.|\.test\.|#\d+/)
+  assert.doesNotMatch(text, /\/\/|\/\*/)
+})
+
 const reactRules = stackRules.react
-const reactSkills = ['react-component', 'accessibility-audit', 'exploratory-qa']
+const reactSkills = ['react-component', 'react-page', 'accessibility-audit', 'exploratory-qa']
 
 function skillsOf(target) {
   const dir = path.join(target, '.claude', 'skills')
