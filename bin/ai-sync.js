@@ -44,11 +44,26 @@ function normalizedGithubTarget(destination) {
   return path.posix.normalize(destination.replace(/\\/g, '/'))
 }
 
+function alternativesErrors(name, alternatives) {
+  const prefix = `github/${name}: "alternatives"`
+  if (!Array.isArray(alternatives) || alternatives.length === 0 || alternatives.some((entry) => typeof entry !== 'string' || entry === '')) {
+    return [`${prefix} deve ser uma lista de caminhos`]
+  }
+  const errors = []
+  for (const entry of alternatives) {
+    if (path.isAbsolute(entry) || path.win32.isAbsolute(entry)) errors.push(`${prefix} tem caminho absoluto (${entry})`)
+    else if (entry.split(/[\\/]/).includes('..')) errors.push(`${prefix} tem caminho que sai da pasta do repositório (${entry})`)
+    else if (path.posix.normalize(entry.replace(/\\/g, '/')).startsWith(GITHUB_DIR)) errors.push(`${prefix} não pode ter caminho dentro de ${GITHUB_DIR} (${entry})`)
+  }
+  return errors
+}
+
 function githubTargetErrors(items) {
   const errors = []
   const seen = new Set()
   const owners = new Map()
   for (const [name, item] of Object.entries(items)) {
+    if (item.alternatives !== undefined) errors.push(...alternativesErrors(name, item.alternatives))
     if (!item.target) {
       errors.push(`github/${name}: falta "target"`)
       continue
@@ -626,9 +641,11 @@ function refuseInvalidGithubTargets() {
   const errors = githubTargetErrors(chosen)
   if (errors.length === 0) return
   errors.forEach((error) => console.error(`erro: ${error}`))
-  console.error('Os destinos do GitHub no catálogo se sobrepõem; nada foi copiado. Rode ai-sync --check para ver os problemas.')
+  console.error('O catálogo tem problemas nos itens do GitHub; nada foi copiado. Rode ai-sync --check para ver os problemas.')
   process.exit(1)
 }
+
+const projectAlternatives = new Map()
 
 function desiredFiles() {
   refuseInvalidGithubTargets()
@@ -650,6 +667,7 @@ function desiredFiles() {
         const from = rel === '' ? source : path.join(source, rel)
         const to = destinationOf(group, item, rel)
         desired.set(to, from)
+        if (group === 'github' && rel === '' && Array.isArray(item.alternatives)) projectAlternatives.set(to, item.alternatives)
       }
     }
   }
@@ -854,6 +872,21 @@ function reportBlocked(rel, { blocked, found, expected }) {
   warnOnce(`${label}: é uma pasta onde o claude-kit tem um arquivo; não mexi nela e não criei o arquivo.`)
 }
 
+function isProjectFile(rel) {
+  if (leavesSyncedRoot(rel)) return false
+  return fs.existsSync(path.join(target, rel)) && !isDirectory(rel)
+}
+
+function findProjectFile(rel) {
+  for (const alternative of projectAlternatives.get(rel) || []) {
+    const dir = path.dirname(alternative)
+    if (leavesSyncedRoot(dir)) continue
+    const match = namesIn(dir).find((name) => sameIgnoringCase(name, path.basename(alternative)) && isProjectFile(path.join(dir, name)))
+    if (match) return path.join(dir, match)
+  }
+  return null
+}
+
 function recordedFor(rel, desired) {
   if (previous[rel]) return previous[rel]
   const renamed = Object.keys(previous).find((key) => sameIgnoringCase(key, rel) && !desired.has(key))
@@ -893,16 +926,27 @@ function syncFiles() {
       report.warnings.push(`${label}: é um link para um nome que só difere em maiúsculas; não gravei nada.`)
       continue
     }
+    const projectFile = findProjectFile(rel)
+    const warnAhead = () => {
+      if (projectFile) warnOnce(`${label}: passa na frente de ${projectFile} no GitHub; não apaguei nenhum dos dois. Para valer o do projeto, apague ${actual}; ele só volta com --force.`)
+    }
     const install = (list) => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
       manifest[rel] = entryOf(sourceHash, sourceNormalized, coreVersion)
       list.push(actual)
+      warnAhead()
     }
     const recordedMatchesSource = Boolean(recorded) && recorded.hash === sourceHash
     const completedRecord = () => entryOf(sourceHash, sourceNormalized, recorded.version)
 
     if (!fs.existsSync(dest)) {
+      if (projectFile && !force) {
+        report.warnings.push(
+          `${projectFile}: o projeto já tem este arquivo; não criei ${actual} para o do claude-kit não passar na frente dele no GitHub. Para criar mesmo assim, rode com --force (ele também sobrescreve os outros arquivos em conflito).`
+        )
+        continue
+      }
       install(report.created)
       continue
     }
@@ -912,6 +956,7 @@ function syncFiles() {
     if (currentHash === sourceHash || currentNormalized === sourceNormalized) {
       manifest[rel] = recordedMatchesSource ? completedRecord() : entryOf(sourceHash, sourceNormalized, coreVersion)
       if (!recorded) report.adopted.push(actual)
+      if (recorded || force) warnAhead()
       continue
     }
 
@@ -935,6 +980,7 @@ function syncFiles() {
 
     manifest[rel] = recordedMatchesSource ? completedRecord() : recorded
     report.kept.push(actual)
+    warnAhead()
     const newer = sourceHash !== recorded.hash
     report.warnings.push(
       `${label}: você editou este arquivo; não mexi nele.${newer ? ' Há uma versão nova disponível no claude-kit.' : ''}`
