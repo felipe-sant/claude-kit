@@ -1,6 +1,7 @@
 const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'release-spec-draft.js')
@@ -111,6 +112,7 @@ const DEVELOPMENT = [
   ['a especificação de outra issue', [SPEC_FILE, '.specs/feat-96-outra.md']],
   ['o README da pasta de notas', [SPEC_FILE, '.changeset/README.md']],
   ['um arquivo movido para o lugar de uma nota', [SPEC_FILE, { filename: '.changeset/a.md', previous_filename: 'src/a.js' }]],
+  ['uma nota de mudança renomeada para código', [SPEC_FILE, { filename: 'src/a.js', previous_filename: '.changeset/a.md' }]],
   ['um código que só aparece na segunda página', [...Array.from({ length: 100 }, (_, index) => `.changeset/${index}.md`), 'src/a.js']]
 ]
 
@@ -126,6 +128,13 @@ test('pull request que já não é rascunho é limpo sem chamar a saída do rasc
   const calls = scenario({ draft: false })
   await release()
   assert.deepEqual(steps(calls), ['PATCH /repos/dono/repo/pulls/7', 'DELETE /repos/dono/repo/issues/7/labels/Spec'])
+})
+
+test('descrição vazia não impede a saída do rascunho', async () => {
+  const calls = scenario({ body: null })
+  await release()
+  assert.equal(writes(calls)[0].sent.body, '')
+  assert.equal(steps(calls).at(-1), 'POST /graphql')
 })
 
 test('se a troca do texto falha, a etiqueta e o rascunho ficam', async () => {
@@ -151,6 +160,18 @@ test('se a saída do rascunho falha, a etiqueta volta e a execução termina com
 test('se nem a etiqueta puder voltar, o erro diz para pô-la à mão', async () => {
   scenario({ fail: ['ready', 'restore'] })
   await assert.rejects(release(), /ponha a etiqueta "Spec" à mão/)
+})
+
+test('sem o token do aplicativo o script termina com erro antes de falar com o GitHub', () => {
+  const stub = path.join(h.tempDir('rascunho'), 'sem-rede.js')
+  h.write(stub, "globalThis.fetch = async () => { console.log('chamou a API'); return { ok: false, status: 500, json: async () => ({}) } }")
+  const result = spawnSync(process.execPath, ['--require', stub, scriptPath], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, GITHUB_REPOSITORY: REPOSITORY, GITHUB_TOKEN: 'token-do-fluxo', PULL_NUMBER: '7' }
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /O token do aplicativo não foi gerado/)
+  assert.doesNotMatch(result.stdout, /chamou a API/)
 })
 
 test('recusa número de pull request que não seja só dígitos', () => {
