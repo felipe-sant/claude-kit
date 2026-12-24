@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const fs = require('fs')
 const path = require('path')
+const tty = require('tty')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
@@ -221,13 +222,61 @@ function discoverType() {
   return typeNames.find((name) => types[name].detect?.publishable === true && isPublishablePackage())
 }
 
+const STDIN = 0
+const STDOUT = 1
+const NEWLINE = 10
+const BUSY_INPUT_WAIT_MS = 20
+
+function hasPersonAtTerminal() {
+  return tty.isatty(STDIN) && tty.isatty(STDOUT)
+}
+
+function readInputByte(byte) {
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  for (;;) {
+    try {
+      return fs.readSync(STDIN, byte, 0, 1, null)
+    } catch (error) {
+      if (error.code !== 'EAGAIN') return 0
+      Atomics.wait(pause, 0, 0, BUSY_INPUT_WAIT_MS)
+    }
+  }
+}
+
+function readInputLine() {
+  const bytes = []
+  const byte = Buffer.alloc(1)
+  while (readInputByte(byte) === 1) {
+    if (byte[0] === NEWLINE) return Buffer.from(bytes).toString('utf8')
+    bytes.push(byte[0])
+  }
+  return bytes.length > 0 ? Buffer.from(bytes).toString('utf8') : null
+}
+
+function askType(fallback) {
+  for (;;) {
+    fs.writeSync(STDOUT, `Qual é o tipo deste repositório? (${acceptedTypes}) [${fallback}]: `)
+    const line = readInputLine()
+    if (line === null) {
+      fs.writeSync(STDOUT, '\n')
+      return null
+    }
+    const answer = line.trim() || fallback
+    if (typeNames.includes(answer)) return answer
+    fs.writeSync(STDOUT, `Tipo "${answer}" não é aceito. Tipos aceitos: ${acceptedTypes}.\n`)
+  }
+}
+
 function decideType(storedType) {
   if (typeNames.length === 0) return null
   if (typeRequest) return { name: typeRequest.value, origin: 'informado', saved: true }
   if (typeNames.includes(storedType)) return { name: storedType, origin: 'guardado', saved: true }
   const discovered = discoverType()
   if (discovered) return { name: discovered, origin: 'descoberto', saved: true }
-  return { name: typeNames.find((name) => types[name].default === true), origin: 'padrão, sem terminal', saved: false }
+  const fallback = typeNames.find((name) => types[name].default === true)
+  const answered = hasPersonAtTerminal() ? askType(fallback) : null
+  if (answered) return { name: answered, origin: 'respondido', saved: true }
+  return { name: fallback, origin: 'padrão, sem terminal', saved: false }
 }
 
 function addsContent(name) {
@@ -259,6 +308,23 @@ function withStackItems(base, stack) {
   return result
 }
 
+const manifestFile = path.join(target, '.claude', 'claude-kit.lock.json')
+const legacyManifestFile = path.join(target, '.claude', 'claude-core.lock.json')
+const previousManifestFile = fs.existsSync(manifestFile) ? manifestFile : legacyManifestFile
+
+function legacyManifestIsReadable() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(legacyManifestFile, 'utf8'))
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+  } catch {
+    return false
+  }
+}
+
+if (previousManifestFile === legacyManifestFile && fs.existsSync(legacyManifestFile) && !legacyManifestIsReadable()) {
+  console.error('O registro antigo (.claude/claude-core.lock.json) não pôde ser lido. Corrija ou remova esse arquivo e rode de novo; nada foi copiado.')
+  process.exit(1)
+}
 const manifestPath = path.join(target, '.claude', 'claude-kit.lock.json')
 const legacyManifestPath = path.join(target, '.claude', 'claude-core.lock.json')
 const storedManifest = readJson(fs.existsSync(manifestPath) ? manifestPath : legacyManifestPath)
@@ -291,23 +357,6 @@ if (profile) {
 
 const crypto = require('crypto')
 
-const manifestFile = path.join(target, '.claude', 'claude-kit.lock.json')
-const legacyManifestFile = path.join(target, '.claude', 'claude-core.lock.json')
-const previousManifestFile = fs.existsSync(manifestFile) ? manifestFile : legacyManifestFile
-
-function legacyManifestIsReadable() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(legacyManifestFile, 'utf8'))
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-  } catch {
-    return false
-  }
-}
-
-if (previousManifestFile === legacyManifestFile && fs.existsSync(legacyManifestFile) && !legacyManifestIsReadable()) {
-  console.error('O registro antigo (.claude/claude-core.lock.json) não pôde ser lido. Corrija ou remova esse arquivo e rode de novo; nada foi copiado.')
-  process.exit(1)
-}
 const previousManifest = fs.existsSync(previousManifestFile) ? readJson(previousManifestFile) : {}
 const coreVersion = readJson(path.join(root, 'package.json')).version || '0.0.0'
 const previous = previousManifest.files || {}

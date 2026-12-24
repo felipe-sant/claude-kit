@@ -1,6 +1,8 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
@@ -437,4 +439,119 @@ test('com um catálogo sem tipos --type é recusado e nenhuma linha de tipo apar
 
   assert.doesNotMatch(result.output, /Tipo do repositório/)
   assert.equal(lock(target).options, undefined)
+})
+
+const QUESTION = 'Qual é o tipo deste repositório? (app, package, service) [app]: '
+const FAKE_TERMINAL = path.join(__dirname, 'fake-terminal.js')
+
+function answer(core, target, input, args = [], env = {}) {
+  const result = spawnSync('node', ['-r', FAKE_TERMINAL, path.join(core, 'bin', 'ai-sync.js'), target, ...args], {
+    encoding: 'utf8',
+    input,
+    env: { ...process.env, ...env },
+    timeout: 20000
+  })
+  assert.equal(result.status, 0, `${result.signal} ${result.stdout}${result.stderr}`)
+  return result.stdout
+}
+
+const questions = (output) => output.split(QUESTION).length - 1
+
+test('em terminal sem tipo o sincronizador pergunta e guarda a resposta', () => {
+  const target = h.makeTarget()
+
+  const output = answer(typedCore(), target, 'package\n')
+
+  assert.equal(questions(output), 1, output)
+  assertHasTypeFiles(target, true)
+  assert.equal(lock(target).options.type, 'package')
+  assert.ok(output.includes(typeLine('package', 'respondido')), output)
+})
+
+test('Enter na pergunta usa o tipo padrão e o guarda', () => {
+  const target = h.makeTarget()
+
+  const output = answer(typedCore(), target, '\n')
+
+  assert.equal(lock(target).options.type, 'app')
+  assert.ok(output.includes(typeLine('app', 'respondido')), output)
+})
+
+test('resposta fora da lista é recusada e a pergunta se repete antes de copiar qualquer coisa', () => {
+  const target = h.makeTarget()
+
+  const output = answer(typedCore(), target, 'library\nPackage\nservice\n')
+
+  assert.equal(questions(output), 3, output)
+  assert.ok(output.includes('Tipo "library" não é aceito. Tipos aceitos: app, package, service.'), output)
+  assert.ok(output.includes('Tipo "Package" não é aceito.'), output)
+  assert.ok(output.lastIndexOf(QUESTION) < output.indexOf('Criados:'), output)
+  assert.equal(lock(target).options.type, 'service')
+})
+
+test('fim da entrada na pergunta usa o padrão sem guardar e a sincronização segue', () => {
+  const target = h.makeTarget()
+
+  const output = answer(typedCore(), target, '')
+
+  assert.equal(questions(output), 1, output)
+  assert.equal(h.exists(target, '.claude/rules/general-standard.md'), true)
+  assert.equal(lock(target).options, undefined)
+  assert.ok(output.includes(typeLine('app', 'padrão, sem terminal')), output)
+})
+
+test('resposta sem quebra de linha antes do fim da entrada é aceita', () => {
+  const target = h.makeTarget()
+
+  answer(typedCore(), target, 'service')
+
+  assert.equal(lock(target).options.type, 'service')
+})
+
+test('a resposta é lida mesmo quando a entrada ainda não está pronta', () => {
+  const target = h.makeTarget()
+
+  answer(typedCore(), target, 'service\n', [], { FAKE_TERMINAL_BUSY_READS: '3' })
+
+  assert.equal(lock(target).options.type, 'service')
+})
+
+test('com tipo informado, guardado ou descoberto o terminal não recebe pergunta', () => {
+  const core = typedCore()
+  const stored = h.makeTarget()
+  sync(core, stored, '--type', 'service')
+
+  const informed = answer(core, h.makeTarget(), 'package\n', ['--type', 'app'])
+  const kept = answer(core, stored, 'package\n')
+  const discovered = answer(core, h.makeTarget(publishable()), 'app\n')
+
+  assert.equal(questions(informed) + questions(kept) + questions(discovered), 0, `${informed}${kept}${discovered}`)
+})
+
+test('sem terminal o sincronizador não pergunta nem lê a entrada', () => {
+  const core = typedCore()
+  const target = h.makeTarget()
+
+  const result = spawnSync('node', [path.join(core, 'bin', 'ai-sync.js'), target], { encoding: 'utf8', input: 'package\n', timeout: 20000 })
+
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(questions(result.stdout), 0, result.stdout)
+  assert.equal(lock(target).options, undefined)
+  assertHasTypeFiles(target, false)
+})
+
+test('a checagem do catálogo não pergunta em terminal', () => {
+  const output = answer(typedCore(), h.makeTarget(), 'package\n', ['--check'])
+
+  assert.equal(questions(output), 0, output)
+})
+
+test('com o registro antigo ilegível a recusa vem antes da pergunta', () => {
+  const core = typedCore()
+  const target = h.makeTarget({ '.claude/claude-core.lock.json': '{ quebrado' })
+
+  const result = spawnSync('node', ['-r', FAKE_TERMINAL, path.join(core, 'bin', 'ai-sync.js'), target], { encoding: 'utf8', input: 'package\n', timeout: 20000 })
+
+  assert.equal(result.status, 1, result.stdout)
+  assert.equal(questions(result.stdout), 0, result.stdout)
 })
