@@ -533,3 +533,15 @@ test('o dev-mobile cita só as regras e skills de frontend que valem para tela d
   assert.match(text, /e `accessibility-standard` \(desta, siga só o que vale para aplicativo: tamanho mínimo de toque, texto alternativo e contraste\)/)
   assert.match(text, /Use as skills de estado, se estiverem instaladas/)
 })
+
+test('o dev de banco segue as regras de banco, diz a etapa do esquema e entrega cedo o contrato ao backend', () => {
+  const text = body('dev-database')
+
+  for (const rule of ['database-access-standard', 'schema-migration-standard', 'query-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /etapa da entrega, a ordem de publicação.*como desfazer, ou que não dá para desfazer/)
+  assert.match(text, /Combinação com o backend.*contrato de acesso aos dados.*commita.*avisa o caminho/s)
+  assert.match(text, /O dev de backend escreve a versão falsa/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+})
