@@ -29,7 +29,7 @@ Palavras usadas aqui:
 
 ## Regras
 
-As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-32 e CA-29 a CA-45 vieram dos ajustes pedidos depois da revisão.
+As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-33 e CA-29 a CA-51 vieram dos ajustes pedidos depois da revisão.
 
 Etapas por tamanho:
 
@@ -60,7 +60,7 @@ Retomada:
 - RN-12: Na M aprovada, o Jerry continua na mesma branch e no mesmo pull request. Fonte: issue #254.
 - RN-13: Ao terminar, o pull request perde o aviso e a etiqueta "só especificação" e passa a fechar a issue. Só sai de rascunho com revisão e validação confirmadas, sem mudança de risco e sem bloqueio em aberto; senão, continua rascunho com o aviso do motivo. Fonte: decisão do team-lead (D-02).
 - RN-14: Na G aprovada, o time continua na mesma branch e no mesmo pull request. O Jerry não a retoma. Fonte: issue #254.
-- RN-15: Se a retomada falha por motivo técnico ou a publicação é recusada, a automação retira "especificação aprovada" e explica como tentar de novo. Sem isso, a mesma M falharia todo dia e, por ter prioridade, pararia a fila. A recusa de RN-32 também retira a aprovação, com o comentário próprio dela. Com outros bloqueios, a aprovação continua. Fonte: proposta desta especificação (D-03).
+- RN-15: Se a retomada falha por motivo técnico ou a publicação é recusada, a automação retira "especificação aprovada" e explica como tentar de novo. Sem isso, a mesma M falharia todo dia e, por ter prioridade, pararia a fila. A recusa de RN-32 também retira a aprovação, com o comentário próprio dela. Com outros bloqueios ou com o tamanho corrigido, a aprovação continua. Fonte: proposta desta especificação (D-03).
 - RN-16: Mudança nos arquivos de automação que a trava da #253 não envia continua sem ser enviada, também na M. A especificação avisa isso ao dono antes da aprovação. Fonte: regra da #253; o aviso é proposta desta especificação.
 
 O que o Jerry pega:
@@ -84,6 +84,14 @@ Ajustes depois da revisão:
 - RN-30: Quando o Jerry para e deixa trabalho guardado, o comentário avisa o prazo de 7 dias. A frase que diz como ele retoma vale para PP, P, M e G, não para XG. Na G, ela diz que ele retoma para entregar a especificação, sem prometer código. Fonte: regra da #253, estendida às M e G.
 - RN-31: A correção pedida pelo qa volta ao revisor antes da publicação. Fonte: ajuste pedido depois da revisão.
 - RN-32: Na retomada, a recusa por mexer nas automações do GitHub põe "Bloqueio: segurança ou automação" na issue. O comentário diz o motivo, que o pull request da especificação continua aberto, em rascunho, que o código não foi publicado, onde está o trabalho guardado, que o time precisa fazer a mudança e que tirar o bloqueio não resolve. A aprovação é retirada. Fonte: decisão da orchestrator (D-07), no modelo da D-12 da #253, para o usuário conferir.
+- RN-33: Quando o Jerry para com explicação na retomada, o próprio comentário da parada, que continua único, diz em que estado a issue ficou, conforme a tabela abaixo. Ele só diz que a aprovação saiu quando ela saiu de fato. Fonte: ajuste pedido na segunda rodada de revisão.
+
+| Como a retomada parou | Aprovação | O que o comentário diz |
+| --- | --- | --- |
+| Parada explicada, sem bloqueio | Retirada | O pull request da especificação continua aberto, em rascunho, o código não foi publicado e como tentar de novo. |
+| Bloqueio ou decisão pendente | Continua | O pull request continua aberto, em rascunho, o código não foi publicado e o Jerry retoma quando as etiquetas de bloqueio saírem. |
+| Issue maior (G ou XG) | Continua | O pull request continua aberto, em rascunho, o código não foi publicado e o Jerry não retoma, porque ela deixou de ser M: segue com o time. |
+| Recusa por mexer nas automações | Retirada | O que diz RN-32: o time precisa fazer a mudança. |
 
 ### Issues antigas entre o merge e a reclassificação
 
@@ -157,6 +165,12 @@ Ajustes depois da revisão:
 - CA-43: QUANDO um bloqueio é explicado em PP, P, M ou G ENTÃO o comentário DEVE dizer quais etiquetas tirar para o Jerry retomar. Na G, DEVE dizer que ele retoma para entregar a especificação, sem prometer código. Em XG, NÃO DEVE prometer a retomada. Cobre RN-27, RN-30.
 - CA-44: QUANDO o qa reprova algo e o Jerry corrige ENTÃO as instruções DEVEM mandar a correção de volta ao revisor antes de publicar. Cobre RN-31.
 - CA-45: QUANDO a retomada é recusada por mexer nas automações do GitHub ENTÃO o sistema DEVE pôr "Bloqueio: segurança ou automação" na issue, com o comentário de RN-32, sem dizer que o pull request não foi aberto, NÃO DEVE enviar nada e DEVE retirar a aprovação. Cobre RN-15, RN-32.
+- CA-46: QUANDO o Jerry para com explicação na retomada ENTÃO o sistema DEVE deixar um único comentário da parada, com o estado da issue conforme a tabela de RN-33. Cobre RN-15, RN-33.
+- CA-47: QUANDO a etiqueta de aprovação não pôde ser retirada ENTÃO o comentário NÃO DEVE dizer que ela saiu e DEVE pedir que o dono a tire. Cobre RN-33.
+- CA-48: QUANDO o comentário da parada não pode ser editado ENTÃO o sistema DEVE manter o comentário de acompanhamento, com o estado da issue. Cobre RN-33.
+- CA-49: QUANDO a retomada termina sem revisão confirmada ENTÃO o comentário final DEVE dizer que a revisão automática não foi confirmada. Cobre RN-13.
+- CA-50: QUANDO o título e a descrição do pull request não atualizam e há bloqueio em aberto na revisão ENTÃO o aviso DEVE mandar marcar como pronto só depois de resolver o bloqueio. Cobre RN-13.
+- CA-51: QUANDO a seleção roda ENTÃO ela DEVE ler as especificações que já estão na principal. Cobre RN-23.
 
 ## Critérios de sucesso
 
@@ -219,7 +233,7 @@ Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase tod
 - Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5
 - Fase 2 (sequencial, ajustes depois da revisão): T6
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
-- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em fc5771a: 1505 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok.
+- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok.
 
 A automação só fica coerente com as seis tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
 
@@ -341,15 +355,19 @@ A automação só fica coerente com as seis tarefas juntas e só vale a partir d
   - Item 12, pergunta com linha em branco reconhecida como repetida: 929c221.
   - Item 13, testes do registro dos bloqueios liberados e do aviso dos 7 dias a partir do pacote: 5b4bf87.
   - Regras da #253 nas M, G e retomada: merge 459c2ea, menção neutralizada no pull request de especificação em 586a82b e testes em 5b4bf87.
-  - D-07, bloqueio na issue e aprovação retirada quando a retomada mexe nas automações: d85a50f e 76ae2c6. Comentário próprio da retomada: fc5771a.
+  - D-07, bloqueio na issue e aprovação retirada quando a retomada mexe nas automações: d85a50f e 76ae2c6. Comentário próprio da retomada: fc5771a e 07cdd8e.
   - Na G, a frase de retomada fala em entregar a especificação: 76ae2c6.
   - Correção achada na junção: a cópia da automação não levava um script de que ela passou a depender, e o empacotamento falharia em toda execução: 3bca951. Teste que roda o empacotador a partir da cópia: 5db8636.
-- Atende: RN-06, RN-13, RN-21 a RN-32, CA-13, CA-21, CA-29 a CA-45
+  - Segunda rodada, estado da issue no comentário da parada na retomada: 597fcb8.
+  - Segunda rodada, aviso de revisão não confirmada no fim da retomada: 29a1d29.
+  - Segunda rodada, bloqueio em aberto citado quando o texto do pull request não atualiza: e7b0c32.
+  - Segunda rodada, teste de que a seleção lê as especificações da principal: 18802af.
+- Atende: RN-06, RN-13, RN-15, RN-21 a RN-33, CA-13, CA-19, CA-21, CA-29 a CA-51
 - Pronto quando: cada entrega tem teste e o gate passa.
 - Teste: unitário e integração, com repositório local e API simulada.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commits acima). Gate relatado pelo dev em fc5771a: 1505 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Sem typecheck no projeto.
+- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Sem typecheck no projeto.
 
 ## Passos do dono
 
