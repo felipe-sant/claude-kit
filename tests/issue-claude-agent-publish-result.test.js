@@ -5,7 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
-const { publishAgentResult, publishWorkflowRefusal, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
+const { publishAgentResult, publishWorkflowRefusal, hasSavedWork, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
 const { retryPolicy } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'fetch-with-retry.js'))
 
 const { selectAgent } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
@@ -77,11 +77,11 @@ function useStubbedGitHub(labels = ['Size: P'], commentStatusByToken = {}, comme
   return stubGitHub({ [ISSUE]: labels }, commentStatusByToken, comments)
 }
 
-function publish(result, { labels = ['Size: P'], commentStatusByToken = {}, comments = [] } = {}) {
+function publish(result, { labels = ['Size: P'], commentStatusByToken = {}, comments = [], savedWork = false } = {}) {
   const calls = useStubbedGitHub(labels, commentStatusByToken, comments)
   const checkDir = h.tempDir('verificacao')
   const text = typeof result === 'string' ? result : JSON.stringify(result)
-  return publishAgentResult({ text, issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+  return publishAgentResult({ text, issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir, savedWork })
     .then(() => ({ calls, checkDir, error: undefined }))
     .catch((error) => ({ calls, checkDir, error }))
 }
@@ -344,6 +344,7 @@ test('sem a marca de recusa nada é publicado', async () => {
 
 test('parada técnica do agente põe a issue atrás da não tentada na fila', async () => {
   const context = await publish(stopped())
+  assert.equal(commentBodies(context.calls).length, 1)
   const [body] = commentBodies(context.calls)
   const queued = (number, createdAt, comments) => ({ number, createdAt, isPullRequest: false, authorAssociation: 'OWNER', assignees: [], labels: ['Size: P'], linkedPullRequests: 0, body: '', comments })
   const stoppedIssue = queued(ISSUE, '2025-01-01T00:00:00Z', [{ author: 'jerry-the-helper[bot]', body }])
@@ -362,4 +363,21 @@ test('pergunta recusada desfaz só a espera e mantém os outros bloqueios', asyn
   const context = await publish(question({ blocks: blocksOf(WAITING, BLOCK_SECURITY) }), { commentStatusByToken: bothRefuse })
   assert.deepEqual(labelBodies(context.calls), [[WAITING, BLOCK_SECURITY]])
   assert.deepEqual(removals(context.calls), [WAITING])
+})
+
+test('parada que deixou branch com trabalho diz por quanto tempo fica guardado e como recuperar', async () => {
+  for (const result of [stopped(), blocked(), resized()]) {
+    const [kept] = commentBodies((await publish(result, { savedWork: true })).calls)
+    assert.match(kept, /7 dias/)
+    assert.match(kept, /work\.bundle/)
+    const [empty] = commentBodies((await publish(result)).calls)
+    assert.doesNotMatch(empty, /work\.bundle/)
+  }
+})
+
+test('o main reconhece o trabalho guardado pelo arquivo do pacote', () => {
+  const packageDir = h.tempDir('com-trabalho')
+  h.write(path.join(packageDir, 'work.bundle'), 'x')
+  assert.equal(hasSavedWork(path.join(packageDir, AGENT_RESULT_FILE)), true)
+  assert.equal(hasSavedWork(path.join(h.tempDir('sem-trabalho'), AGENT_RESULT_FILE)), false)
 })

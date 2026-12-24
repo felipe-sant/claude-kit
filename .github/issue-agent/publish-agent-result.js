@@ -22,6 +22,7 @@ const REFUSAL_PARTS = [
 ]
 const SIZE_PREFIX = 'Size:'
 const SIZE_PREFIX_PATTERN = /^Size: /
+const BUNDLE_FILE = 'work.bundle'
 const INVALID_RESULT = 'O resultado do agente não pode ser lido.'
 const NO_SINGLE_SIZE = 'A issue precisa ter exatamente uma etiqueta de tamanho para receber o resultado do agente.'
 const WAITING_NOTICE = 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.'
@@ -91,11 +92,12 @@ function headlineOf(result, currentSize) {
   return 'O agente de issues parou nesta issue e não abriu pull request.'
 }
 
-function commentBody(result, currentSize, repeated, link) {
+function commentBody({ result, currentSize, repeated, link, savedWork }) {
   const parts = [headlineOf(result, currentSize), `Motivo: ${neutralizeText(result.reason)}`]
   if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks))
   if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
   if (result.blocks.length > 0) parts.push(removalText(labelsOf(result.blocks), result.size))
+  if (savedWork) parts.push(PACKAGE_RECOVERY)
   parts.push(`Acompanhe a execução: ${link}`)
   if (result.kind === 'stopped') parts.push(FAILURE_MARK)
   return parts.join('\n\n')
@@ -116,7 +118,11 @@ async function commentOrRollBack({ issueNumber, body, token, url, addedLabels })
   }
 }
 
-async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir }) {
+function hasSavedWork(resultFile) {
+  return fs.existsSync(path.join(path.dirname(resultFile), BUNDLE_FILE))
+}
+
+async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir, savedWork = false }) {
   const result = readResult(text)
   const url = issueUrl(repository, issueNumber)
   const issue = await githubRequest(token, url, 'GET')
@@ -125,7 +131,7 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
   const problems = problemsOf(result, currentSize)
   if (problems.length > 0) throw new Error(`O resultado do agente não pode ser publicado: ${problems.join('; ')}.`)
   const asked = current.includes(WAITING_LABEL) && labelsMarkedIn(await fetchBlockComments(token, repository, issueNumber)).includes(WAITING_LABEL)
-  const body = commentBody(result, currentSize, asked, link)
+  const body = commentBody({ result, currentSize, repeated: asked, link, savedWork })
   if (body.length > MAX_COMMENT_LENGTH) throw new Error('O resultado do agente não pode ser publicado: o comentário ficaria grande demais.')
   const addedLabels = labelsToAdd(result, currentSize, current)
   if (addedLabels.length > 0) await githubRequest(token, `${url}/labels`, 'POST', { labels: addedLabels })
@@ -157,7 +163,7 @@ async function main() {
   const issueNumber = parseIssueNumber(issueArgument)
   const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR }
   if (refused) await publishWorkflowRefusal(context)
-  else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8') })
+  else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8'), savedWork: hasSavedWork(resultFile) })
   console.log(`Resultado do agente publicado na issue ${issueNumber}.`)
 }
 
@@ -168,4 +174,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { publishAgentResult, publishWorkflowRefusal, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE }
+module.exports = { publishAgentResult, publishWorkflowRefusal, hasSavedWork, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE }
