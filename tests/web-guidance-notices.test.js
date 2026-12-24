@@ -217,3 +217,27 @@ for (const content of ['{ x', '[]', '{}']) {
     assert.doesNotMatch(output, /você desligou o plugin/)
   })
 }
+
+const INSTALL = `claude plugin install ${PLUGIN}`
+
+test('com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, sem instrução de instalar o do kit', () => {
+  const settings = JSON.stringify({ enabledPlugins: { 'modern-web-guidance@oficial': true } })
+  const target = project({ [SETTINGS]: settings })
+  const output = sync(core(), target)
+
+  assert.deepEqual(JSON.parse(h.read(target, SETTINGS)).permissions.deny, ['Skill(modern-web-guidance:chrome-extensions)'])
+  assert.equal(h.read(target, '.mwgrc'), OFF)
+  assert.ok(output.includes(NOTICE))
+  assert.ok(!output.includes('claude plugin install'), output)
+  assert.ok(!output.includes('versão mais recente'), output)
+})
+
+test('com a origem apontando para outro lugar não há instrução de instalar, mesmo com o plugin ligado', () => {
+  const settings = JSON.stringify({
+    extraKnownMarketplaces: { googlechrome: { source: { source: 'github', repo: 'alguem/outro' } } },
+    enabledPlugins: { [PLUGIN]: true }
+  })
+  const output = sync(core(), project({ [SETTINGS]: settings }))
+
+  assert.ok(!output.includes(INSTALL), output)
+})

@@ -1480,6 +1480,14 @@ function applyMwgConfig() {
   if (isPluginOn(projectSettings, pluginKey)) syncMwgConfig()
 }
 
+function isKitPluginInstallable(pluginKey) {
+  const projectSettings = parseJsonFile(settingsFile) || {}
+  if (projectSettings.enabledPlugins?.[pluginKey] !== true) return false
+  const [marketName, marketplace] = Object.entries(readJson(path.join(root, catalog.settings[WEB_SETTINGS].path)).extraKnownMarketplaces)[0]
+  const declared = projectSettings.extraKnownMarketplaces?.[marketName]
+  return declared === undefined || sameMarketplaceOrigin(declared, marketplace)
+}
+
 function printWebGuidanceNotice() {
   const pluginKey = webGuidancePlugin()
   if (!pluginKey) return
@@ -1489,8 +1497,10 @@ function printWebGuidanceNotice() {
   console.log('\nGuias de tela (plugin modern-web-guidance):')
   console.log(`  Entrou: ${[...fromSettings, ...files].join(', ')}`)
   console.log('  Para desligar: ai-sync --no-web-guidance')
-  console.log(`  Cada pessoa instala uma vez, depois de confiar na pasta: claude plugin install ${pluginKey} --scope project`)
-  console.log('  O plugin executa pela internet a versão mais recente do pacote dele.')
+  if (isKitPluginInstallable(pluginKey)) {
+    console.log(`  Cada pessoa instala uma vez, depois de confiar na pasta: claude plugin install ${pluginKey} --scope project`)
+    console.log('  O plugin executa pela internet a versão mais recente do pacote dele.')
+  }
   console.log(`  Commite para valer para o time: .claude/settings.json, .claude/claude-kit.lock.json, .claude/rules/ e ${MWG_CONFIG}; numa cópia de trabalho (worktree) sem o ${MWG_CONFIG} o envio de dados fica ligado, salvo se a pessoa o desligou para si.`)
 }
 
