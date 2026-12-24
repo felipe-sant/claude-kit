@@ -76,6 +76,10 @@ Pedido manual, espera e motivos:
 - CA-20: QUANDO o dono informa o número de uma issue que falhou hoje, com 3 pull requests esperando, ENTÃO o sistema DEVE começá-la. (RN-06)
 - CA-21: QUANDO há execuções esperando a vez e chega outra ENTÃO nenhuma DEVE ser cancelada por isso, até o teto de 100 do GitHub, e só uma DEVE rodar por vez. (RN-14)
 - CA-22: QUANDO nada começa ENTÃO o resumo DEVE dizer qual é o caso: "há 3 pull requests esperando você: #a, #b, #c", as issues que restam já foram tentadas hoje e voltam amanhã, ou não há issue livre. (RN-13)
+  - CA-22a: QUANDO há 3 ou mais pull requests esperando e uma M aprovada já foi tentada hoje ENTÃO o motivo DEVE acrescentar "A especificação aprovada da issue N já foi tentada hoje: ela volta amanhã, ou antes por pedido manual."
+  - CA-22b: QUANDO um dos pull requests esperando é o de uma M aprovada com bloqueio ENTÃO ele DEVE aparecer com a issue e as etiquetas: "#a (a issue N tem etiqueta de bloqueio: X, Y)".
+  - CA-22c: QUANDO as tentativas do dia não podem ser lidas ENTÃO a execução DEVE parar com erro, e o resumo DEVE trazer só a frase simples, sem endereço técnico: "Não deu para ler o que já foi tentado hoje, por isso nada começou. Rode de novo mais tarde, ou peça a issue pelo número."
+  - CA-22d: QUANDO não há issue livre nem tentada hoje, e restam issues com bloqueio que o Jerry poderia pegar, ENTÃO o motivo DEVE dizer quais: "Há issues esperando você, com etiqueta de bloqueio: #a, #b."
 - CA-23: QUANDO a retomada falha ENTÃO o comentário na issue DEVE dizer que, aprovada de novo, ela volta no dia seguinte ou por pedido manual. (RN-07, D-03)
 - CA-29: QUANDO o Jerry para com bloqueio em uma issue que ele pode retomar ENTÃO o comentário DEVE dizer que, tirado o bloqueio no mesmo dia, ela só volta sozinha no dia seguinte (horário de Brasília), ou antes por pedido manual com o número. (RN-18)
 
@@ -215,7 +219,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Pronto quando: nenhum texto do repositório, fora das especificações antigas, fala em uma issue por dia.
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
-- Status: feita em 810710b. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando.
+- Status: feita em 810710b, 6e7104e, 6948626 e 7ce24aa. Gate em d3513bf: 1893 testes, lint, conferência do ai-sync e actionlint 1.7.12 (só com a exceção de `queue`) passando. Depois, em 7ce24aa, o dev relatou 1900 testes, 0 falhas e as demais checagens passando.
 
 ### T7: Conferência no GitHub depois da mesclagem
 
