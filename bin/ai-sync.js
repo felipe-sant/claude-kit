@@ -299,6 +299,18 @@ function decideType(storedType) {
   return { name: fallback, origin: 'padrão, sem resposta', saved: false }
 }
 
+function belongsToAnotherType(item, current) {
+  return Boolean(item) && item.applies.every((applied) => typeNames.includes(applied)) && !item.applies.includes(current)
+}
+
+function withoutOtherTypes(base, current) {
+  const result = { ...base }
+  for (const group of groups) {
+    result[group] = (base[group] || []).filter((name) => !belongsToAnotherType(catalog[group]?.[name], current))
+  }
+  return result
+}
+
 function addsContent(name) {
   return groups.some((group) => Object.values(catalog[group] || {}).some((item) => !item.applies.includes('all') && item.applies.includes(name)))
 }
@@ -370,6 +382,7 @@ let detected = []
 if (profile) {
   config = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
   config = activeNames.reduce(withStackItems, config)
+  if (repoType) config = withoutOtherTypes(config, repoType.name)
 } else {
   detected = detectStacks()
   config = autoConfig([...detected, ...activeNames])

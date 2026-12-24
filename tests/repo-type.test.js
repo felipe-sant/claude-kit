@@ -633,3 +633,48 @@ test('com o catálogo real uma aplicação sem terminal não guarda opção nenh
   assert.equal(lock(target).options, undefined)
   assert.ok(result.output.includes(typeLine('app', 'padrão, sem pergunta em automação')), result.output)
 })
+
+for (const type of ['app', 'service']) {
+  test(`com o perfil que lista um item só de pacote publicado o tipo ${type} não o recebe`, () => {
+    const target = h.makeTarget()
+
+    const result = sync(typedCore(), target, '--type', type, '--profile', 'listed')
+
+    assert.equal(h.exists(target, RULE), false)
+    assert.equal(h.exists(target, '.claude/rules/general-standard.md'), true)
+    assert.equal(lock(target).files[RULE], undefined)
+    assert.ok(result.output.includes(typeLine(type, 'informado')), result.output)
+  })
+
+  test(`com o perfil que lista o item, trocar entre package e ${type} o retira e o devolve`, () => {
+    const core = typedCore()
+    const target = h.makeTarget()
+    sync(core, target, '--type', 'package', '--profile', 'listed')
+
+    const away = sync(core, target, '--type', type, '--profile', 'listed')
+
+    assert.equal(h.exists(target, RULE), false)
+    assert.ok(away.output.includes(`Removidos:\n`) && away.output.includes(`  ${RULE}`), away.output)
+
+    sync(core, target, '--type', 'package', '--profile', 'listed')
+
+    assert.equal(h.read(target, RULE), '# Pacote\n')
+  })
+}
+
+test('com o perfil que lista o item, a troca de tipo preserva o arquivo editado nos dois sentidos', () => {
+  const core = typedCore()
+  const target = h.makeTarget()
+  sync(core, target, '--type', 'package', '--profile', 'listed')
+  h.write(`${target}/${RULE}`, '# Minha versão\n')
+
+  const away = sync(core, target, '--type', 'app', '--profile', 'listed')
+
+  assert.equal(h.read(target, RULE), '# Minha versão\n')
+  assert.ok(away.output.includes(`${RULE}: saiu do claude-kit, mas você editou este arquivo; não removi.`), away.output)
+
+  const back = sync(core, target, '--type', 'package', '--profile', 'listed')
+
+  assert.equal(h.read(target, RULE), '# Minha versão\n')
+  assert.ok(back.output.includes(`${RULE}: já existe um arquivo seu com esse nome`), back.output)
+})
