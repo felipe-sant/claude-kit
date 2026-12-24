@@ -17,7 +17,7 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 - RN-03: O dev de banco segue as regras de acesso a banco, mudança de esquema e consultas. Fonte: #218, #224, #225.
 - RN-04: Em mudança de esquema, o dev de banco diz em que etapa a entrega está, a ordem de publicação e como desfazer, ou que não dá para desfazer. Fonte: #224.
 - RN-05: O dev de banco entrega cedo o contrato de acesso aos dados, e o dev de backend trabalha com a versão falsa em paralelo. A combinação entre os dois fica descrita em um só lugar. Fonte: #223.
-- RN-06: O dev de backend segue as regras de acesso a banco, consultas, ações simultâneas, API, contrato da API, observabilidade e segurança HTTP. Fonte: #216, #225, #226 e pedido da orchestrator (acesso a banco, observabilidade e segurança HTTP).
+- RN-06: O dev de backend segue as regras de acesso a banco, consultas, ações simultâneas, API, contrato da API, observabilidade e segurança HTTP. Fonte: #216, #225, #226, pedido da orchestrator (acesso a banco) e especificação da branch da #216, que deixou para a #223 os agentes de backend (observabilidade e segurança HTTP).
 - RN-07: O dev de backend testa a ação repetida quando ela se aplica e relata quais testes de acesso escreveu, ou por que não se aplicam. Fonte: #226, #227.
 - RN-08: O dev de infraestrutura segue a regra de containers, mede e justifica o tamanho da imagem e prova a saúde do container. Fonte: #219, #223.
 - RN-09: O revisor confere, em mudança de backend, banco ou infraestrutura, todas as regras acima, incluindo a segurança de logs, erros e configuração. Fonte: #216 a #219, #223, #225, #226.
@@ -34,16 +34,16 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 
 - CA-01 (RN-01, RN-02): QUANDO uma regra citada não estiver instalada ENTÃO o agente NÃO DEVE exigi-la nem bloquear por ela, e o texto do agente DEVE dizer isso sem copiar o conteúdo da regra.
 - CA-02 (RN-03, RN-04): QUANDO a tarefa mudar o esquema do banco ENTÃO o dev de banco DEVE informar etapa, ordem de publicação e como desfazer; se não der para desfazer, DEVE dizer isso antes de aplicar.
-- CA-03 (RN-05): QUANDO dev de banco e dev de backend estiverem na mesma tarefa ENTÃO o dev de banco DEVE entregar primeiro o contrato e a versão falsa, em commit próprio, e avisar; o dev de backend DEVE seguir com a falsa sem esperar a real. O passo a passo DEVE existir em um só lugar, e o outro agente só aponta para ele.
+- CA-03 (RN-05): QUANDO dev de banco e dev de backend estiverem na mesma tarefa ENTÃO o dev de banco DEVE entregar cedo o contrato, e o dev de backend DEVE trabalhar com a versão falsa em paralelo, sem esperar a real. O passo a passo DEVE existir em um só lugar, e o outro agente só aponta para ele.
 - CA-04 (RN-06, RN-07): QUANDO a tarefa mexer na API ENTÃO o dev de backend DEVE ler as regras de backend instaladas antes de implementar.
 - CA-05 (RN-07): QUANDO a ação puder ser repetida ENTÃO o dev de backend DEVE ter teste desse caso; e QUANDO criar ou alterar rota DEVE relatar os testes de acesso ou o motivo de não se aplicarem.
 - CA-06 (RN-08): QUANDO a entrega mexer em container ENTÃO o dev de infraestrutura DEVE relatar o tamanho da imagem, com antes, depois e justificativa, e a prova de que o container ficou saudável.
 - CA-07 (RN-09): QUANDO a mudança for de backend, banco ou infraestrutura ENTÃO o revisor DEVE conferi-la contra as regras instaladas e olhar logs, erros e configuração; fora dos bloqueios abaixo, segue a gravidade do achado.
 - CA-08 (RN-10): QUANDO a entrega remover ou renomear em um só passo algo que o código publicado ainda usa ENTÃO o revisor DEVE bloquear.
-- CA-09 (RN-11): QUANDO uma rota nova ou alterada vier sem os testes de acesso, e sem motivo válido de não se aplicarem, ENTÃO o revisor DEVE bloquear.
+- CA-09 (RN-11): QUANDO uma rota nova ou alterada vier sem os testes de acesso ENTÃO o revisor DEVE bloquear.
 - CA-10 (RN-12): QUANDO validar rota nova ou alterada ENTÃO o QA DEVE conferir os três casos e o perfil permitido, e, em escrita, que o registro não mudou nos casos recusados.
-- CA-11 (RN-13): QUANDO validar uma entrega de backend ENTÃO o QA DEVE percorrer a lista de conferência manual e relatar cada item como passou, falhou ou não verificado, com o motivo.
-- CA-12 (RN-14): QUANDO a tarefa gravar dados ou disparar avisos ENTÃO a especificação DEVE ter critérios para a ação repetida e para duas ações ao mesmo tempo, ou dizer por que não se aplicam.
+- CA-11 (RN-13): QUANDO validar uma entrega de backend ENTÃO o QA DEVE percorrer a lista de conferência manual e relatar o resultado de cada item.
+- CA-12 (RN-14): QUANDO a tarefa gravar dados ou disparar avisos ENTÃO a especificação DEVE ter critérios para a ação repetida e para duas ações ao mesmo tempo.
 - CA-13 (RN-15): QUANDO um dos cinco agentes subir aplicação, banco ou container ENTÃO DEVE usar portas e nomes próprios e limpar só o que criou, com o texto apontando para a regra de git.
 - CA-14 (RN-16): QUANDO um dev de banco, backend ou infraestrutura chamar o executor ENTÃO DEVE informar as regras instaladas que valem para a tarefa.
 - CA-15 (RN-17): QUANDO a mudança terminar ENTÃO as checagens que já existiam para os textos dos agentes DEVEM continuar passando sem alteração.
@@ -72,7 +72,7 @@ Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.j
 ## Tarefas
 
 Vale para T1 a T6:
-- Teste: conteúdo, em `tests/team.test.js`, escrito primeiro e visto falhar por faltar o texto no agente. Não alterar as frases que os testes atuais conferem.
+- Teste (proposta, ver D-7): conteúdo, em `tests/team.test.js`, escrito primeiro e visto falhar por faltar o texto no agente. Não alterar as frases que os testes atuais conferem.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Commit atômico por caminho, com o agente, o teste e o que o `npm run sync` mudar em `.claude/` (`dev-database` não tem cópia no perfil `tooling`).
 - Reaproveita: a frase "Regra que não está instalada não se aplica", do `dev-frontend`, e os testes das regras de frontend.
@@ -151,8 +151,9 @@ Do product-owner: nenhuma.
 
 Só o usuário responde:
 - D-1: A implementação espera a branch da #216 entrar na `main`? As regras de API, contrato da API, observabilidade e segurança HTTP e a parte dos testes de acesso ainda não estão lá. Sem esperar, os agentes citariam regras que ainda não existem no kit.
-- D-2: Onde fica o "um só lugar" da combinação entre banco e backend? A proposta é o agente de banco, com o de backend apontando para ele. A regra de acesso a banco já diz como é o contrato, mas não quem entrega nem quando, e mudar regra está fora do escopo.
+- D-2: Onde fica o "um só lugar" da combinação entre banco e backend? A proposta é o agente de banco, com o de backend apontando para ele. A regra de acesso a banco já diz como é o contrato, mas não quem entrega nem quando, e mudar regra está fora do escopo. Falta decidir também quem escreve a versão falsa e como o dev de banco avisa que o contrato está pronto.
 - D-3: O dev fullstack, que também faz API, e o próprio executor passam a citar as regras de backend nesta tarefa? As issues não os mencionam, e hoje estão fora.
 - D-4: A nota de mudança é patch ou major? Ligar agentes a regras de frontend foi patch, mas a entrega antecipada do contrato pode contar como mudança no fluxo do time, que é major.
-- D-5: Os critérios de repetição e concorrência na especificação, o bloqueio da remoção em um passo e o bloqueio da rota sem testes de acesso valem sempre, ou só com a regra correspondente instalada? A RN-01 propõe só com a regra instalada; as issues não dizem.
+- D-5: Os critérios de repetição e concorrência na especificação, o bloqueio da remoção em um passo e o bloqueio da rota sem testes de acesso valem sempre, ou só com a regra correspondente instalada? A RN-01 propõe só com a regra instalada; as issues não dizem. E o revisor aceita uma rota sem esses testes quando o dev explica por que não se aplicam?
 - D-6: A lista de conferência manual do QA tem outros itens além dos dois que as issues citam (por exemplo, subir os containers do zero)?
+- D-7: Os textos novos dos agentes ganham testes de conteúdo? As regras de frontend nos agentes ganharam; o #232 e o #233 mudaram agentes sem teste novo. A proposta é ter, o que acrescenta um arquivo de teste aos arquivos alterados.
