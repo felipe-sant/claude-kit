@@ -13,11 +13,11 @@ const LABEL_JOB = 'label-changed'
 const JOBS = [PULL_REQUEST_JOB, LABEL_JOB]
 const SECRET_TOKEN_EXPRESSION = '${{ secrets.GITHUB_TOKEN }}'
 
-test('a automação escuta só pull request fechado e só etiqueta posta ou tirada em issue', () => {
+test('a automação escuta só pull request fechado e só etiqueta posta ou tirada em issue, e o fechado com conflito sem mesclar fica para o horário diário', () => {
   const top = topLevel(readQueueWorkflow())
-  assert.match(top, /pull_request_target:\n\s+types: \[closed\]/)
+  assert.match(top, /pull_request:\n\s+types: \[closed\]/)
   assert.match(top, /issues:\n\s+types: \[labeled, unlabeled\]/)
-  assert.doesNotMatch(top, /pull_request:|opened|synchronize|reopened|workflow_dispatch|schedule|cron/)
+  assert.doesNotMatch(top, /pull_request_target|opened|synchronize|reopened|workflow_dispatch|schedule|cron/)
 })
 
 test('o topo não dá nenhuma permissão e cada trabalho só ganha actions: write', () => {
