@@ -1,6 +1,6 @@
 # Identificar o tipo do repositório, como pacote publicado
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/190-tipo-do-repositorio
@@ -141,9 +141,9 @@ Esta seção é técnica e serve aos devs.
 
 ## Plano de execução
 
-Dois devs: Dev Back (`dev-backend`), dono do sincronizador, do catálogo, da conferência de sincronia, da nota de mudança e dos testes; Dev Doc (`dev-doc`), dono do README e do guia do projeto. Cada arquivo tem um único dono.
+Um só dev: Dev Back (`dev-backend`), dono de todos os arquivos da tarefa, inclusive o README e o guia do projeto. Ele executa também a T5, que antes era do Dev Doc.
 
-A T1, a T2 e a T3 mexem no mesmo arquivo e vão em sequência, com o sincronizador sempre executável entre os passos, porque o gancho de commit o roda. Se um commit do Dev Doc for recusado porque a sincronização falhou, ele espera o commit do Dev Back e tenta de novo.
+A T1, a T2 e a T3 mexem no mesmo arquivo e vão em sequência, com o sincronizador sempre executável entre os passos, porque o gancho de commit o roda.
 
 A única fonte sincronizada tocada é o `catalog.json`, na T4. Ela vai por último porque é o que liga os tipos de verdade: a partir dela o próprio kit é reconhecido como pacote, e o ajuste da conferência e o registro regenerado precisam ir no mesmo commit.
 
@@ -254,7 +254,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 
 - O quê: documentar os tipos no README e na descrição do sincronizador no guia do projeto.
 - Onde: `README.md` (tabela de opções e uma seção curta sobre o tipo do repositório) e `.claude/CLAUDE.md` (linhas do `catalog.json` e do `bin/ai-sync.js` na tabela de estrutura e as regras sobre `applies`, que passa a aceitar tipo; este arquivo não é gerado).
-- Dev: Dev Doc
+- Dev: Dev Back
 - Depende de: nada (usa o contrato do Desenho)
 - Reaproveita: a tabela de opções do README e os parágrafos de `--format` e `--test-filter`.
 - Atende: RN-11, RN-15, RN-16; CA-29.
@@ -292,10 +292,14 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - D-8: a regra de pacote publicado sai daqui e fica na #191 (RN-12).
 - D-9: o claude-kit conta como pacote publicado (RN-18).
 
-### Novas, só o usuário responde
+### Respondidas pelo usuário na aprovação da especificação, em 24/12
 
-- D-10: ligar a um tipo só agentes, regras e skills, como pede a issue? O texto anterior incluía ganchos e modelos de configuração, mas o sincronizador nunca retira o que já pôs na configuração do projeto, então a troca de tipo não os desfaria. **Recomendado: sim**, e a checagem do catálogo recusa os outros.
-- D-11: como reconhecer o repositório com vários pacotes, que não deve ser descoberto? **Recomendado:** quando a raiz declara vários pacotes na configuração do npm ou do pnpm. Sem isso, uma raiz com sinal de publicação seria tratada como um pacote só.
+- D-10: recomendação aceita. Só agentes, regras e skills podem ser ligados a um tipo, e a checagem do catálogo recusa os outros. O sincronizador nunca retira o que já pôs na configuração do projeto, então a troca de tipo não desfaria ganchos nem modelos de configuração (RN-09).
+- D-11: recomendação aceita. O repositório com vários pacotes, declarado na raiz pela configuração do npm ou do pnpm, não é descoberto (RN-05).
+
+### Só o usuário responde
+
+Nenhuma.
 
 ### Do product-owner
 
