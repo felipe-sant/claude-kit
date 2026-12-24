@@ -64,19 +64,47 @@ function githubTargetErrors(items) {
   return errors
 }
 
+const TYPE_GROUPS = ['agents', 'rules', 'skills']
+const TYPE_DETECT_KEYS = ['publishable']
+
+function typeErrors(types, stackNames) {
+  const errors = []
+  const defaults = Object.values(types).filter((type) => type.default === true)
+  if (defaults.length !== 1) errors.push('types: é preciso ter exatamente um tipo padrão ("default": true)')
+  for (const [name, type] of Object.entries(types)) {
+    if (!type.description) errors.push(`types/${name}: falta "description"`)
+    if (stackNames.includes(name)) errors.push(`types/${name}: já existe uma stack com esse nome`)
+    for (const key of Object.keys(type.detect || {})) {
+      if (!TYPE_DETECT_KEYS.includes(key)) errors.push(`types/${name}: chave desconhecida em "detect": ${key}`)
+    }
+  }
+  return errors
+}
+
+function appliesError(group, name, applied, stackNames, typeNames) {
+  if (applied === 'all' || stackNames.includes(applied)) return null
+  if (!typeNames.includes(applied)) {
+    return `${group}/${name}: ${typeNames.length ? `"${applied}" não está em "stacks" nem em "types"` : `stack "${applied}" não está em "stacks"`}`
+  }
+  if (TYPE_GROUPS.includes(group)) return null
+  return `${group}/${name}: só agentes, regras e skills podem ser ligados a um tipo ("${applied}")`
+}
+
 function runCheck() {
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
   const groups = ['agents', 'rules', 'skills', 'settings', 'github', 'hooks']
   const knownStacks = Object.keys(catalog.stacks || {})
-  const errors = []
+  const knownTypes = Object.keys(catalog.types || {})
+  const errors = catalog.types ? typeErrors(catalog.types, knownStacks) : []
   const warnings = []
 
   for (const group of groups) {
     for (const [name, item] of Object.entries(catalog[group] || {})) {
       if (!fs.existsSync(path.join(root, item.path))) errors.push(`${group}/${name}: ${item.path} não existe`)
       if (!Array.isArray(item.applies) || item.applies.length === 0) errors.push(`${group}/${name}: falta "applies"`)
-      for (const a of item.applies || []) {
-        if (a !== 'all' && !knownStacks.includes(a)) errors.push(`${group}/${name}: stack "${a}" não está em "stacks"`)
+      for (const applied of item.applies || []) {
+        const error = appliesError(group, name, applied, knownStacks, knownTypes)
+        if (error) errors.push(error)
       }
       if (!item.description) errors.push(`${group}/${name}: falta "description"`)
     }
