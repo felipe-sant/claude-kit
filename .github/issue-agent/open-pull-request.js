@@ -243,7 +243,7 @@ async function main() {
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${branch}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, reviewed })
+    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url })
     return
   }
 
@@ -254,7 +254,7 @@ async function main() {
     body: reviewed ? buildBody(description, issueNumber) : `${UNREVIEWED_WARNING}\n\n${buildBody(description, issueNumber)}`
   })
   console.log(`Pull request aberto: ${created.html_url}`)
-  recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url, reviewed })
+  recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url })
 }
 
 if (require.main === module) {

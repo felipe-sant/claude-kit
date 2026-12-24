@@ -439,8 +439,3 @@ test('o pull request marcado mantém o vínculo com a issue e a linha fixa do fi
   assert.match(body, /\nCloses #95\n/)
   assert.ok(body.endsWith('Aberto pelo agente de issues.'))
 })
-
-test('com o pull request aberto, a saída do passo diz se houve revisão', async () => {
-  assert.match((await publish(buildPackage({ report: null }))).output, /^reviewed=false$/m)
-  assert.match((await publish(buildPackage())).output, /^reviewed=true$/m)
-})
