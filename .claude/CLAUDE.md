@@ -15,7 +15,7 @@ Todo o texto dos agentes, das regras e da documentação é em **português**. N
 | `catalog.json` | Arquivo central. Registra cada agente, regra, skill e modelo de configuração (`settings`) com `path`, `applies` (`["all"]` ou stacks) e `description`, e as `stacks` com a regra de detecção. O grupo `github` (arquivos entregues na pasta `.github/`, como o `CONTRIBUTING.md`) traz também `target`, o destino relativo à raiz do repositório. É o único lugar de registro de um item. |
 | `agents/` | Um arquivo `.md` por papel, com cabeçalho (`name`, `description`, `model`, `tools`) e as instruções. |
 | `rules/` | Regras compartilhadas, copiadas para `.claude/rules/` dos repositórios. |
-| `skills/` | Skills que valem para qualquer projeto, uma pasta por skill, copiadas para `.claude/skills/`. |
+| `skills/` | Skills que não dependem de uma stack só, uma pasta por skill, copiadas para `.claude/skills/`. O `applies` de cada uma diz se vale para qualquer projeto ou só para algumas stacks. |
 | `stacks/<stack>/` | O que vale só para uma stack (`react`, `nestjs`, `laravel`...), com `agents/`, `rules/` e `skills/`. |
 | `templates/` | Modelos da configuração do Claude (base e gancho de formatação), mesclados em `.claude/settings.json` do projeto sem alterar o que o usuário definiu, o modelo de descrição de pull request (`pull-request.md`), entregue em `.github/pull_request_template.md`, e os modelos de issue (pasta `issue/`), entregues em `.github/ISSUE_TEMPLATE/`. |
 | `hooks/` | Scripts de gancho, registrados no grupo `hooks` do catálogo e copiados para `.claude/hooks/` dos repositórios. |
