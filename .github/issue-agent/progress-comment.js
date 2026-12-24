@@ -31,6 +31,9 @@ function buildStartMessage(runUrl) {
 }
 
 function describeOutcome(state) {
+  if (state.pullRequestUrl && state.stage === 'spec') {
+    return `O agente de issues abriu o pull request de especificação: ${state.pullRequestUrl}. Ele aguarda a aprovação do dono: para aprovar, ponha a etiqueta "especificação aprovada" na issue.`
+  }
   if (state.pullRequestUrl) {
     const draft = state.riskReasons ? ` Ele saiu como rascunho por mudança de risco: ${state.riskReasons}.` : ''
     const warning = state.reviewed === false ? ' Ele está sem revisão: não foi confirmado que o revisor foi chamado.' : ''
@@ -141,6 +144,7 @@ async function end() {
     failureReason: process.env.FAILURE_REASON || '',
     agentCommented: readFileOr(path.join(process.env.CHECK_DIR, AGENT_COMMENTED_FILE), '').trim() === 'yes',
     riskReasons: process.env.RISK_REASONS || '',
+    stage: process.env.STAGE || '',
     ...readReportData(process.env.REPORT_DIR)
   }
   const commentId = fs.readFileSync(idFile, 'utf8').trim()

@@ -368,3 +368,10 @@ test('o passo do fim recebe o motivo do risco da abertura do pull request', () =
   const { calls } = runEndWithPull({ comments: [], riskReasons: 'mexe no sincronizador' })
   assert.match(calls.find((call) => call.method === 'PATCH' && call.url.endsWith('/777')).body, /rascunho.*mexe no sincronizador/)
 })
+
+test('o fim de um pull request de especificação diz que ele aguarda a aprovação do dono, sem aviso de revisão', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: 'https://github.com/o/r/pull/3', stage: 'spec' })
+  assert.match(message, /pull request de especificação/)
+  assert.match(message, /aguarda a aprovação do dono/)
+  assert.doesNotMatch(message, /sem revisão|rascunho/)
+})

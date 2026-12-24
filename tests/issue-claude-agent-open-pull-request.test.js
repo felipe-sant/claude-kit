@@ -275,11 +275,11 @@ function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDe
   return { ...setup, workspace, checkDir, packageDir, publisher }
 }
 
-async function publish(context, { openToken, labels = ['Size: P'], openPulls = [], createStatus = 201 } = {}) {
+async function publish(context, { openToken, labels = ['Size: P'], openPulls = [], createStatus = 201, stage = 'small', labelStatus = 200 } = {}) {
   const fs = require('node:fs')
   const { main } = require(scriptPath)
   const output = path.join(context.root, 'saida')
-  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken }
+  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', CHECK_DIR: context.checkDir, GITHUB_OUTPUT: output, PR_OPEN_TOKEN: openToken, STAGE: stage }
   const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]))
   const setEnv = (entries) => {
     for (const [name, value] of Object.entries(entries)) {
@@ -300,7 +300,8 @@ async function publish(context, { openToken, labels = ['Size: P'], openPulls = [
   process.chdir(context.publisher)
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url, method: options.method || 'GET', body: options.body, authorization: options.headers && options.headers.Authorization })
-    if (options.method === 'POST') return { ok: createStatus < 300, status: createStatus, json: async () => ({ html_url: 'https://github.com/dono/repo/pull/1', message: 'recusado' }) }
+    if (options.method === 'POST' && url.endsWith('/labels')) return { ok: labelStatus < 300, status: labelStatus, json: async () => ({ message: 'etiqueta recusada' }) }
+    if (options.method === 'POST') return { ok: createStatus < 300, status: createStatus, json: async () => ({ html_url: 'https://github.com/dono/repo/pull/1', number: 1, message: 'recusado' }) }
     const key = Object.keys(answers).find((part) => url.includes(part))
     return { ok: true, status: 200, json: async () => answers[key] }
   }
@@ -571,4 +572,109 @@ test('renomear um arquivo de automação para fora da pasta de automações tamb
       repo.git(workspace, 'commit', '-q', '-m', 'renomeia automação')
     }
   }), /artefato pacote-do-agente/)
+})
+
+const SPEC_FILE = '.specs/feat-95-algo.md'
+const SPEC_TEXT = '# Algo\n\n> Status: em-revisao\n\nTexto da especificação.\n'
+const SPEC_FILES = { [SPEC_FILE]: SPEC_TEXT, ...NOTE }
+
+test('na fase de especificação aceita só M e G, e bloqueio recusa sempre', () => {
+  assert.equal(checkSize(['Size: M'], 'spec'), '')
+  assert.equal(checkSize(['Size: G'], 'spec'), '')
+  assert.notEqual(checkSize(['Size: P'], 'spec'), '')
+  assert.notEqual(checkSize(['Size: M'], 'small'), '')
+  assert.notEqual(checkSize(['Size: M', 'Bloqueio: mudança que quebra'], 'spec'), '')
+})
+
+test('a especificação de uma M abre rascunho com etiqueta e sem fechar a issue', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
+  assert.equal(result.outcome, null)
+  const payload = JSON.parse(result.created[0].body)
+  assert.equal(payload.draft, true)
+  assert.equal(payload.title, 'Feat :sparkles: [#95] Algo (só especificação)')
+  assert.doesNotMatch(payload.body, /Closes #95/)
+  assert.match(payload.body, /Issue: #95/)
+  const label = result.calls.find((call) => call.url.endsWith('/issues/1/labels'))
+  assert.equal(label.method, 'POST')
+  assert.deepEqual(JSON.parse(label.body), { labels: ['só especificação'] })
+})
+
+test('o topo da especificação de uma M explica como aprovar, pedir ajuste e recusar', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
+  const payload = JSON.parse(result.created[0].body)
+  assert.match(payload.body, /^> \*\*Só especificação/)
+  assert.match(payload.body, /especificação aprovada/)
+  assert.match(payload.body, /pedir ajuste/)
+  assert.match(payload.body, /feche este pull request/)
+  assert.doesNotMatch(payload.body, /segue com o time/)
+})
+
+test('o topo da especificação de uma G também explica como o time continua e o que tirar ao fim', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
+  const result = await publish(context, { labels: ['Size: G'], stage: 'spec' })
+  const payload = JSON.parse(result.created[0].body)
+  assert.match(payload.body, /segue com o time/)
+  assert.match(payload.body, /tire este aviso do topo/)
+})
+
+test('a especificação não leva o aviso de sem revisão nem o de sem validação', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'], report: '{"reviewed":false}' })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
+  const payload = JSON.parse(result.created[0].body)
+  assert.doesNotMatch(payload.title, /sem revisão/)
+  assert.doesNotMatch(payload.body, /Sem revisão|sem validação/)
+})
+
+test('fase ausente ou desconhecida recusa antes de enviar a branch', async () => {
+  await assertRefused(buildPackage(), /Fase/, { stage: '' })
+  await assertRefused(buildPackage(), /Fase/, { stage: 'build' })
+})
+
+test('especificação de PP ou P não é enviada pela fase de especificação', async () => {
+  await assertRefused(buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] }), /deixou de ser Size: M ou Size: G/, { labels: ['Size: P'], stage: 'spec' })
+})
+
+test('entrega da especificação com arquivo além da especificação e da nota não é enviada', async () => {
+  await assertRefused(buildPackage({ files: { ...SPEC_FILES, 'novo.js': 'conteudo\n' }, branches: ['feat/95-algo'] }), /além da especificação/, { labels: ['Size: M'], stage: 'spec' })
+})
+
+test('entrega sem a especificação não é enviada', async () => {
+  await assertRefused(buildPackage({ files: NOTE, branches: ['feat/95-algo'] }), /não traz a especificação/, { labels: ['Size: M'], stage: 'spec' })
+})
+
+test('especificação que não está em revisão não é enviada', async () => {
+  await assertRefused(buildPackage({ files: { [SPEC_FILE]: '# Algo\n\n> Status: aprovada\n', ...NOTE }, branches: ['feat/95-algo'] }), /em revisão/, { labels: ['Size: M'], stage: 'spec' })
+})
+
+test('nota de mudança com tipo não é enviada na fase de especificação', async () => {
+  const typed = { [SPEC_FILE]: SPEC_TEXT, '.changeset/nota.md': '---\n"@felipe-sant/claude-kit": patch\n---\nAjuste.\n' }
+  await assertRefused(buildPackage({ files: typed, branches: ['feat/95-algo'] }), /nota de mudança precisa ser vazia/, { labels: ['Size: M'], stage: 'spec' })
+})
+
+test('especificação gravada como link simbólico não é enviada', async () => {
+  const fs = require('node:fs')
+  const prepare = (workspace) => {
+    fs.mkdirSync(path.join(workspace, '.specs'), { recursive: true })
+    fs.symlinkSync('../README.md', path.join(workspace, SPEC_FILE))
+    repo.git(workspace, 'add', SPEC_FILE)
+    repo.git(workspace, 'commit', '-q', '-m', 'Docs :bulb: link')
+  }
+  await assertRefused(buildPackage({ files: NOTE, branches: ['feat/95-algo'], prepare }), /link simbólico/, { labels: ['Size: M'], stage: 'spec' })
+})
+
+test('etiqueta recusada deixa a execução com falha visível e pede a etiqueta à mão', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec', labelStatus: 422 })
+  assert.match(result.outcome.message, /só especificação/)
+  assert.match(result.outcome.message, /à mão/)
+  assert.equal(result.created.length, 2)
+})
+
+test('rascunho recusado pelo GitHub na especificação falha com o motivo do rascunho', async () => {
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'] })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec', createStatus: 422 })
+  assert.match(result.outcome.message, /rascunho/)
+  assert.equal(result.created.length, 1)
 })

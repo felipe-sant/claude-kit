@@ -4,7 +4,7 @@ const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
-const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
+const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
 
 const API_URL = 'https://api.github.com'
@@ -27,6 +27,19 @@ const WORKFLOW_FOLDER = '.github/workflows/'
 const ARTIFACT_NAME = 'pacote-do-agente'
 const ARTIFACT_DAYS = 7
 const UNPROCESSABLE_STATUS = 422
+const STAGES = ['small', 'spec']
+const SPEC_STAGE = 'spec'
+const SPEC_TITLE_SUFFIX = ' (só especificação)'
+const SPEC_GROUP_SIZE_LABEL = 'Size: G'
+const SPEC_NOTICE = [
+  '> **Só especificação:** este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.',
+  '> Para **aprovar**, ponha a etiqueta "especificação aprovada" na issue. O agente de issues retoma a mudança nesta mesma branch e neste pull request.',
+  '> Para **pedir ajuste**, edite o arquivo da especificação nesta branch, ou comente na issue, antes de aprovar. Comentário feito neste pull request não é lido pelo agente.',
+  '> Para **recusar**, feche este pull request e apague a branch. A issue volta à fila.'
+]
+const SPEC_GROUP_NOTICE = '> Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. Ao terminar, tire este aviso do topo, a etiqueta "só especificação" e o "(só especificação)" do título, e marque como pronto para revisão.'
+const SPEC_STATUS_PATTERN = /^> Status: em-revisao\s*$/m
+const EMPTY_NOTE = '---\n---'
 const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
 const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
@@ -85,9 +98,30 @@ function buildTitle(branch, issueNumber, issueTitle) {
   return `${COMMIT_TYPES[branch.split('/')[0]]} [#${issueNumber}] ${issueTitle}`
 }
 
-function checkSize(labels) {
+function checkSize(labels, stage = 'small') {
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi aberto.'
-  return SMALL_SIZE_LABELS.some((label) => labels.includes(label)) ? '' : `A issue deixou de ser ${SMALL_SIZE_LABELS.join(' ou ')}: o pull request não foi aberto.`
+  const allowed = stage === SPEC_STAGE ? SPEC_SIZE_LABELS : SMALL_SIZE_LABELS
+  return allowed.some((label) => labels.includes(label)) ? '' : `A issue deixou de ser ${allowed.join(' ou ')}: o pull request não foi aberto.`
+}
+
+function specFileOf(branch) {
+  return `.specs/${branch.replace(/\//g, '-')}.md`
+}
+
+function isEmptyNote(content) {
+  return content.split('\n').filter((line) => line.trim() !== '').join('\n') === EMPTY_NOTE
+}
+
+function specDeliveryProblem(files, branch, imported) {
+  const specFile = specFileOf(branch)
+  if (!files.some((file) => file.filename === specFile)) return 'A entrega não traz a especificação: o pull request não foi aberto.'
+  if (files.length !== 2) return 'A entrega traz arquivo além da especificação e da nota de mudança: o pull request não foi aberto.'
+  if (files.some((file) => file.status !== 'added')) return 'A entrega precisa só criar arquivos novos: o pull request não foi aberto.'
+  if (git('ls-tree', imported, '--', specFile).startsWith('120000')) return 'A especificação não pode ser um link simbólico: o pull request não foi aberto.'
+  if (!SPEC_STATUS_PATTERN.test(git('show', `${imported}:${specFile}`))) return 'A especificação precisa estar com status em revisão: o pull request não foi aberto.'
+  const note = files.find((file) => file.filename !== specFile)
+  if (!NOTE_FILE_PATTERN.test(note.filename) || !isEmptyNote(git('show', `${imported}:${note.filename}`))) return 'A nota de mudança precisa ser vazia nesta fase: o pull request não foi aberto.'
+  return ''
 }
 
 function hasChangesetNote(files) {
@@ -245,8 +279,57 @@ function buildPullRequestBody(description, issueNumber, reviewed, risks) {
   return body
 }
 
+function buildSpecBody(text, issueNumber, isGroup) {
+  const trimmed = text.trim()
+  const split = sectionPositions(trimmed)[1]
+  const head = trimmed.slice(0, split).trimEnd()
+  const tail = trimmed.slice(split).trimEnd()
+  const notice = (isGroup ? [...SPEC_NOTICE, SPEC_GROUP_NOTICE] : SPEC_NOTICE).join('\n>\n')
+  return `${notice}\n\n${head}\n\nIssue: #${issueNumber}\n\n${tail}\n\n${PULL_REQUEST_LINE}`
+}
+
+function buildSpecPullRequestBody(description, issueNumber, isGroup, risks) {
+  const body = buildSpecBody(description, issueNumber, isGroup)
+  return risks.length > 0 ? `${riskWarning(risks)}\n\n${body}` : body
+}
+
 function buildPullRequestTitle(title, reviewed, risks) {
   return `${title}${reviewed ? '' : UNREVIEWED_TITLE_SUFFIX}${risks.length > 0 ? RISK_SUFFIX : ''}`
+}
+
+function pullRequestFor(stage, context) {
+  const { branch, issueNumber, issueTitle, description, base, reviewed, risks, isGroup } = context
+  const title = buildTitle(branch, issueNumber, issueTitle)
+  if (stage === SPEC_STAGE) {
+    return {
+      title: `${title}${SPEC_TITLE_SUFFIX}`,
+      head: branch,
+      base,
+      body: buildSpecPullRequestBody(description, issueNumber, isGroup, risks),
+      draft: true
+    }
+  }
+  return {
+    title: buildPullRequestTitle(title, reviewed, risks),
+    head: branch,
+    base,
+    body: buildPullRequestBody(description, issueNumber, reviewed, risks),
+    ...(risks.length > 0 ? { draft: true } : {})
+  }
+}
+
+async function addLabel(token, url, label) {
+  let response
+  try {
+    response = await fetchWithRetry(url, {
+      method: 'POST',
+      body: JSON.stringify({ labels: [label] }),
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }
+    })
+  } catch {
+    response = { ok: false }
+  }
+  if (!response.ok) throw new Error(`A etiqueta "${label}" não entrou no pull request. Ponha-a à mão, para o dono saber que é só especificação.`)
 }
 
 function runUrlOf(repository) {
@@ -280,6 +363,8 @@ async function main() {
     console.log('O agente gravou um resultado de parada: nada a abrir.')
     return
   }
+  const stage = process.env.STAGE
+  if (!STAGES.includes(stage)) throw new Refusal(`Fase ausente ou desconhecida (${stage || 'vazia'}): o pull request não foi aberto.`)
 
   const listed = readPackageBranches(packageDir)
   if (listed.length === 0) {
@@ -289,7 +374,8 @@ async function main() {
   const branch = choosePackageBranch(listed, readExistingBranches(issueNumber), issueNumber)
 
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
-  const sizeProblem = checkSize(issue.labels.map((label) => label.name))
+  const issueLabels = issue.labels.map((label) => label.name)
+  const sizeProblem = checkSize(issueLabels, stage)
   if (sizeProblem) throw new Refusal(sizeProblem)
 
   const description = readDescription(packageDir)
@@ -299,6 +385,10 @@ async function main() {
   if (Number(git('rev-list', '--count', `origin/${base}..${imported}`)) < 1) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
 
   const changedFiles = branchFiles(base, imported)
+  if (stage === SPEC_STAGE) {
+    const deliveryProblem = specDeliveryProblem(changedFiles, branch, imported)
+    if (deliveryProblem) throw new Refusal(deliveryProblem)
+  }
   const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
@@ -308,6 +398,7 @@ async function main() {
   pushBranch(token, imported, branch)
 
   const reviewed = wasReviewed(packageDir)
+  const isGroup = issueLabels.includes(SPEC_GROUP_SIZE_LABEL)
   const owner = repository.split('/')[0]
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${branch}`)
   if (openPulls.length > 0) {
@@ -316,15 +407,10 @@ async function main() {
     return
   }
 
-  const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, {
-    title: buildPullRequestTitle(buildTitle(branch, issueNumber, issue.title), reviewed, risks),
-    head: branch,
-    base,
-    body: buildPullRequestBody(description, issueNumber, reviewed, risks),
-    ...(risks.length > 0 ? { draft: true } : {})
-  })
+  const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, pullRequestFor(stage, { branch, issueNumber, issueTitle: issue.title, description, base, reviewed, risks, isGroup }))
   console.log(`Pull request aberto: ${created.html_url}`)
   recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
+  if (stage === SPEC_STAGE) await addLabel(token, `${API_URL}/repos/${repository}/issues/${created.number}/labels`, SPEC_ONLY_LABEL)
 }
 
 if (require.main === module) {

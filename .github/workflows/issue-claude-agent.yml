@@ -227,6 +227,7 @@ jobs:
       pull-requests: write
     env:
       PR_ISSUE: ${{ needs.select.outputs.pr_issue }}
+      STAGE: ${{ needs.select.outputs.stage }}
       CLASSIFICATION_MARK: Tamanho definido pelo agente de issues
       PULL_REQUEST_LINE: Aberto pelo agente de issues.
     steps:
@@ -353,7 +354,7 @@ jobs:
           echo "Issue $PR_ISSUE: etiquetas de tamanho=$size_labels, comentários de classificação=$marks"
           case "$size_labels" in
             "Size: PP"|"Size: P") ;;
-            "Size: M"|"Size: G"|"Size: XG") [ "$pulls_for_issue" -eq 0 ] || fail "A issue $PR_ISSUE virou $size_labels mas há pull request do agente aberto para ela." ;;
+            "Size: M"|"Size: G"|"Size: XG") if [ "$STAGE" = "spec" ] && [ "$pulls_for_issue" -eq 1 ]; then :; else [ "$pulls_for_issue" -eq 0 ] || fail "A issue $PR_ISSUE virou $size_labels mas há pull request do agente aberto para ela."; fi ;;
             *) fail "A issue $PR_ISSUE deveria ter exatamente uma etiqueta de tamanho, entre PP e XG." ;;
           esac
           [ "$blocks_now" -eq 0 ] || [ "$pulls_for_issue" -eq 0 ] || fail "A issue $PR_ISSUE tem bloqueio e há pull request do agente aberto para ela."

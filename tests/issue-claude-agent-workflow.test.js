@@ -351,7 +351,8 @@ test('a conferência final limita a um pull request novo por execução e não a
 test('no tamanho M a conferência exige nenhum pull request desta issue, não zero no total', () => {
   const step = stepOf(job('publish'), 'Conferência final')
   assert.doesNotMatch(step, /"\$open_agent_pulls" -eq 0/)
-  assert.match(step, /"Size: M"\|"Size: G"\|"Size: XG"\) \[ "\$pulls_for_issue" -eq 0 \]/)
+  assert.match(step, /"Size: M"\|"Size: G"\|"Size: XG"\)/)
+  assert.match(step, /else \[ "\$pulls_for_issue" -eq 0 \]/)
   assert.ok(step.indexOf('pulls_for_issue=0') < step.indexOf('case "$size_labels"'))
 })
 
@@ -502,6 +503,13 @@ test('o agente empacota o trabalho depois de rodar e o guarda por sete dias', ()
 test('o fim do acompanhamento recebe o motivo do rascunho da abertura do pull request', () => {
   const step = stepOf(job('publish'), 'Fim do acompanhamento')
   assert.match(step, /RISK_REASONS: \$\{\{ steps\.open\.outputs\.risk_reasons \}\}/)
+})
+
+test('a publicação recebe a fase da seleção no ambiente do trabalho, e a conferência aceita só a especificação de M ou G com um pull request', () => {
+  const publish = job('publish')
+  assert.match(publish, /STAGE: \$\{\{ needs\.select\.outputs\.stage \}\}/)
+  const check = stepOf(publish, 'Conferência final')
+  assert.match(check, /if \[ "\$STAGE" = "spec" \] && \[ "\$pulls_for_issue" -eq 1 \]/)
 })
 
 test('a publicação baixa o pacote sem falhar quando ele não existe', () => {
