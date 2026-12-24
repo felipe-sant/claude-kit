@@ -87,7 +87,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01 a RN-05, RN-15, RN-16; CA-01, CA-02, CA-03, CA-13, CA-14
 - Pronto quando: o teste novo passa, a linha atual sobre migração que pode ser desfeita foi ampliada e não duplicada, e o gate passa.
 - Modelo: padrao
-- Status: feita (commit a907598; relatado pelo dev-doc: lint, 967 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`, "deve citar database-access-standard")
+- Status: feita (commit a907598; relatado pelo dev-doc: lint, 967 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`, "deve citar database-access-standard"; correção da revisão no commit 1375001: o agente de banco também escreve a bateria de testes de contrato; lint, 973 testes, check do catálogo e sync passando, com o teste visto falhar antes)
 
 ### T2 Dev de backend
 - O quê: citar `database-access-standard`, `query-standard`, `concurrency-standard`, `api-standard`, `api-contract-standard`, `observability-standard` e `http-security-standard`; pedir o teste de ação repetida e o relato dos testes de acesso; apontar para o contrato descrito na T1; portas, nomes e executor como na T1.
@@ -106,7 +106,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-16, RN-18; CA-01, CA-04, CA-05, CA-14
 - Pronto quando: o teste novo passa, as regras de frontend citadas hoje continuam lá e o gate passa.
 - Modelo: economico
-- Status: feita (commit 185a5bb; relatado pelo dev-doc: lint, 969 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
+- Status: feita (commit 185a5bb; relatado pelo dev-doc: lint, 969 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`; correção da revisão no commit 778139e: portas próprias e combinação com o banco; lint, 973 testes, check do catálogo e sync passando, com o teste visto falhar antes)
 
 ### T3 Dev de infraestrutura
 - O quê: citar `container-standard`; pedir tamanho medido e justificado e a prova de saúde no relato; portas, nomes e executor como na T1.
@@ -134,7 +134,7 @@ Vale para T1 a T6 e T8:
 - Atende: RN-01, RN-02, RN-12, RN-13, RN-15; CA-01, CA-10, CA-11, CA-13
 - Pronto quando: o teste novo passa e o gate passa.
 - Modelo: padrao
-- Status: feita (commit 87563d5; relatado pelo dev-doc: lint, 972 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`)
+- Status: feita (commit 87563d5; relatado pelo dev-doc: lint, 972 testes e check do catálogo passando; sem typecheck no projeto; vermelho: teste novo da tarefa em `tests/team.test.js`; correção da revisão no commit f43191d: itens na seção de regras do agente; lint, 973 testes, check do catálogo e sync passando, com o teste visto falhar antes)
 
 ### T6 Agente de especificação
 - O quê: critérios de repetição e concorrência quando a tarefa grava dados ou dispara avisos, citando `concurrency-standard`.
@@ -154,7 +154,7 @@ Vale para T1 a T6 e T8:
 - Teste: nenhum (só texto).
 - Gate: o gate de fase.
 - Modelo: economico
-- Status: feita (commit da5ce7c; relatado pelo dev-doc: gate de fase com lint, 973 testes, check do catálogo e sync sem diferença; sem typecheck no projeto)
+- Status: feita (commit da5ce7c; relatado pelo dev-doc: gate de fase com lint, 973 testes, check do catálogo e sync sem diferença; sem typecheck no projeto; correção da revisão no commit 90a8602: a nota cita o fullstack; só texto, sem teste novo; lint, 973 testes, check do catálogo e sync passando)
 
 ## Dúvidas
 
