@@ -1,6 +1,7 @@
 # Dar ao agente de issues cinco tamanhos, bloqueios à parte e identidade própria nos comentários
 
-> Status: em-andamento
+> Status: implementada
+> O reviewer (terceira rodada) e o qa aprovaram o commit 37db85a, conforme relato do team-lead. O 6054e37, posterior, acrescentou uma frase às instruções da classificação, conferida pelo team-lead. Gate em 6054e37: lint ok, `npm test` 1345/1345, `ai-sync --check` ok e actionlint 1.7.12 ok.
 > O usuário aprovou antecipadamente, sem ter lido o texto (relatado na mensagem que pediu esta especificação).
 > As decisões e correções da revisão (D-01, D-02 e T7 a T12) também vieram com aprovação antecipada, relatada pelo team-lead.
 > As correções da segunda rodada de revisão (T13) são decisão do team-lead.
@@ -100,7 +101,7 @@ Correções da revisão (fonte de todas: decisão do team-lead):
 - RN-25: O comentário cabe no limite do GitHub e tem número limitado de opções. São até 5 opções (D-09). Se o comentário não sair, a classificação não deixa nenhuma etiqueta que pôs, nem a de tamanho, e a próxima rodada tenta de novo. Na parada do Jerry, a "aguardando resposta" posta na execução é desfeita, não sai pull request e a execução conta como tentativa que falhou (D-11). Os textos do Jerry não notificam pessoas citadas neles, nem nos comentários nem no corpo do pull request. O título do pull request não muda.
 - RN-26: A classificação avisa quando deixa de fora uma issue pedida e aceita um só tamanho por issue. A issue precisa ter exatamente uma etiqueta de tamanho: com nenhuma ou mais de uma, o Jerry não a pega nem publica o trabalho, e explica o motivo (D-10). Etiqueta de tamanho desconhecida é recusada como não reconhecida.
 - RN-27: As mensagens dizem o que de fato aconteceu, se há trabalho guardado, por quanto tempo e como recuperá-lo. Isso inclui a parada explicada que deixou uma branch com trabalho: ele fica guardado por 7 dias.
-- RN-28: Falha do revisor, ou comando negado durante a revisão, não é desistência: o trabalho segue e o pull request sai marcado. Fora da revisão, comando negado continua sendo motivo de parada. Se as checagens falharem depois da correção pedida na revisão, a descrição não é gravada e o trabalho para.
+- RN-28: Falha do revisor, ou comando negado durante a revisão, não é desistência: o trabalho segue, e o pull request só sai marcado como sem revisão quando o revisor não respondeu (RN-23). Fora da revisão, comando negado continua sendo motivo de parada. Se as checagens falharem depois da correção pedida na revisão, a descrição não é gravada e o trabalho para.
 - RN-29: As partes da automação que usam a chave do aplicativo partem sempre da versão principal do projeto.
 - RN-30: Ficam de fora da reclassificação geral as issues com pull request ligado, com responsável ou de autor de fora. Elas são listadas para o dono. São até 10 por rodada.
 
