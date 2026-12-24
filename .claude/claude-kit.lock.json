@@ -29,7 +29,7 @@
       "version": "1.5.0"
     },
     ".claude/agents/sdd.md": {
-      "hash": "77d222f60af8d41fa04b55a2baed2b9acfd0c6e9a6b74f56995255f1fe358e70",
+      "hash": "8e5a99cb8beea7cb2b7e328ca3f15769a19acb3403147b4bc96e57540b1262bf",
       "version": "1.5.0"
     },
     ".claude/rules/code-standard.md": {
@@ -45,7 +45,7 @@
       "version": "1.5.0"
     },
     ".claude/rules/git-standard.md": {
-      "hash": "7e63e0ea133144dd5ac63bd1493bfa5fe24e27d03c46758d977245fc38af3955",
+      "hash": "b9d6f25df4c08986ef9a9449f92cd77b0a0c20b2ed56c26032576e0b1cba4817",
       "version": "1.5.0"
     },
     ".claude/rules/issue-standard.md": {
