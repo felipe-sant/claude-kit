@@ -15,7 +15,7 @@ Vale para projeto de backend que usa banco relacional. Se o projeto já tem uma 
 
 **Ferramenta e contrato**
 - A ferramenta de acesso (ORM, construtor de consultas, SQL puro) é escolhida pelo que o projeto já usa. Sem uma, escolha uma que ofereça migrações versionadas, consultas parametrizadas e tipos, e registre a escolha e o motivo na especificação ou na descrição do pull request, junto com a checagem de "Dependência nova" do `security-standard`.
-- O resto do sistema acessa dados por um contrato abstrato (interface ou classe abstrata de repositório), com uma implementação real e uma falsa em memória, quando a stack não tem um jeito próprio de isolar o banco nos testes (como `RefreshDatabase` no Laravel ou o equivalente no AdonisJS). Regra de negócio depende do contrato, nunca da ferramenta de acesso.
+- O resto do sistema acessa dados por um contrato abstrato (interface ou classe abstrata de repositório), com uma implementação real e uma falsa em memória. Regra de negócio depende do contrato, nunca da ferramenta de acesso.
 - Registros do banco ficam dentro do contrato. A saída (resposta, evento, fila) é convertida campo a campo para um tipo próprio, e nunca devolve o registro inteiro nem colunas internas, como datas de controle ou chaves de outras tabelas.
 - Identificadores expostos não permitem adivinhar a quantidade de registros nem o próximo valor: use UUID ou outro valor não sequencial.
 
