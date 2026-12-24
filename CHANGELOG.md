@@ -2,6 +2,13 @@
 
 ## 2.0.0
 
+### Como se adaptar ao vir da 1.5
+
+- Atualize o pacote (`npm install --save-dev @felipe-sant/claude-kit@2`) e rode `npx ai-sync`.
+- Se o `ai-sync` avisar conflito em um agente ou skill que você editou, ele não o troca: junte à mão as mudanças novas, ou rode com `--force`, que sobrescreve todos os arquivos em conflito.
+- Abra uma sessão nova do Claude e rode `/team-setup`.
+- O que muda no uso: os achados da revisão que bloqueiam são verificados por outro agente antes de voltarem ao dev, em no máximo 3 rodadas, e depois disso a decisão é sua. Nenhum comando, opção, agente, regra ou skill foi removido ou renomeado.
+
 ### Major Changes
 
 - [#233](https://github.com/felipe-sant/claude-kit/pull/233) [`7a36eb7`](https://github.com/felipe-sant/claude-kit/commit/7a36eb7b5321b4c8f1e3d34ecdaa0b242ba38dc3) Thanks [@felipe-sant](https://github.com/felipe-sant)! - A revisão tem níveis por risco e passada de mau uso. Muda o fluxo do time: a orchestrator manda outro agente tentar derrubar os achados que bloqueiam antes de voltarem ao dev, com no máximo 3 rodadas.

@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
+const { apiError, request, fetchAllPages, normalizePull, specPullsOf, specPullsFor } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_COMMIT_PATTERN, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE, PULL_REQUEST_LINE } = require('./issue-vocabulary')
@@ -24,7 +24,7 @@ const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que b
 const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
 const UNREVIEWED_WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
 const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
-const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
+const RESUME_NEXT_STEP = 'Se repetir, abra o registro da execução.'
 const RISK_SUFFIX = ' (mudança de risco)'
 const RISK_WARNING_PREFIX = '> **Mudança de risco:** '
 const RISK_WARNING_SUFFIX = '. Revise antes de marcar como pronto.'
@@ -201,14 +201,22 @@ async function createPullRequest(token, url, payload) {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }
     })
   } catch {
-    throw new Error(`Não foi possível falar com a API do GitHub em ${url}.`)
+    throw apiError('Não foi possível falar com a API do GitHub', url)
   }
   if (response.ok) return response.json()
   const apiMessage = await readApiMessage(response)
   if (response.status === UNPROCESSABLE_STATUS && payload.draft) throw new Refusal(`${DRAFT_REFUSAL}${apiMessage ? ` Mensagem da API: ${apiMessage}` : ''}`)
   const detail = apiMessage ? ` Mensagem da API: ${apiMessage}` : ''
   const hint = response.status === FORBIDDEN_STATUS ? ` ${PERMISSION_HINT}` : ''
-  throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.${detail}${hint}`)
+  throw apiError(`A API do GitHub respondeu ${response.status}`, url, `${detail}${hint}`)
+}
+
+function nextStep() {
+  return process.env.STAGE === BUILD_STAGE ? RESUME_NEXT_STEP : NEXT_STEP
+}
+
+function unreadablePackage(detail) {
+  return new Refusal(`O pacote do agente não chegou ou não pode ser lido. ${nextStep()}`, detail)
 }
 
 function readExistingBranches(issueNumber) {
@@ -223,7 +231,7 @@ function runGit(args, env = process.env) {
 
 function git(...args) {
   const result = runGit(args)
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
+  if (result.status !== 0) throw unreadablePackage(result.stderr.trim())
   return result.stdout.trim()
 }
 
@@ -232,9 +240,9 @@ function readPackageBranches(packageDir) {
   try {
     branches = JSON.parse(fs.readFileSync(path.join(packageDir, BRANCHES_FILE), 'utf8'))
   } catch (error) {
-    throw new Refusal(UNREADABLE_PACKAGE, error.message)
+    throw unreadablePackage(error.message)
   }
-  if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw new Refusal(UNREADABLE_PACKAGE)
+  if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw unreadablePackage()
   return branches
 }
 
@@ -308,7 +316,7 @@ function parseNameStatus(output) {
 
 function branchFiles(base, imported) {
   const result = runGit(['diff', '--name-status', '-z', '-M', `origin/${base}...${imported}`])
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
+  if (result.status !== 0) throw unreadablePackage(result.stderr.trim())
   return parseNameStatus(result.stdout)
 }
 
@@ -436,13 +444,13 @@ function pushEnvironment(token) {
 
 function pushBranch(token, imported, branch) {
   const result = runGit(['push', '--quiet', 'origin', `${imported}:refs/heads/${branch}`], pushEnvironment(token))
-  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${NEXT_STEP}`, result.stderr.trim())
+  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${nextStep()}`, result.stderr.trim())
 }
 
 function reportFailure(error, outputFile) {
   if (error.detail) console.log(error.detail)
   console.log(`::error::${error.message}`)
-  recordOutputs(outputFile, { failure_reason: error.message })
+  recordOutputs(outputFile, { failure_reason: error.publicMessage || error.message })
 }
 
 function pushResumedBranch(token, imported, branch) {
