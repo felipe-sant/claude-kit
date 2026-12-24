@@ -157,7 +157,7 @@ Dev de todas: dev-devops. Sem comentários no código.
 - **Teste**: unitário, falha primeiro o de uma variável inventada que não pode chegar aos testes. Não roda outros arquivos de teste.
 - **Gate**: `npm run lint` e a prova `STAGE=build GITHUB_REPOSITORY=a/b GITHUB_OUTPUT=<arquivo temporário> CI=true GITHUB_ACTIONS=true npm test`
 - **Modelo**: padrao
-- **Status**: feita (3af0542). Prova com as cinco variáveis: 1918 testes, 0 falhas
+- **Status**: feita (3af0542 e 6571ae8). O segundo commit faz o teste exigir o isolamento no começo da linha. Prova com as cinco variáveis: 1918 testes, 0 falhas
 
 ### T5 Testes limpam as pastas que criam
 - **O quê**: apaga as pastas temporárias ao fim dos testes, inclusive quando um teste falha.
@@ -169,7 +169,7 @@ Dev de todas: dev-devops. Sem comentários no código.
 - **Teste**: nenhum novo; a prova falha antes e passa depois.
 - **Gate**: `npm run lint` e a prova `TMPDIR=<pasta vazia> npm test`, listando a pasta antes e depois
 - **Modelo**: economico
-- **Status**: feita (906b20f). Prova: só sobra a `node-compile-cache`, do `npm`
+- **Status**: feita (906b20f e 691e155). O segundo commit faz as pastas serem apagadas também quando o teste falha. Prova com falhas forçadas: sobra zero. Prova final: só a `node-compile-cache`, do `npm`
 
 ### T6 Especificação ligada à issue e outras formas do vínculo
 - **O quê**: põe `Closes #N` no pull request de especificação, faz a escolha e a retomada conviverem com essa ligação, ajusta o aviso do topo e aceita as formas da RN-05. Tudo em um commit só.
@@ -181,7 +181,7 @@ Dev de todas: dev-devops. Sem comentários no código.
 - **Teste**: unitário, falha primeiro o da M aprovada com o pull request de especificação ligado. Mudam porque a regra mudou: o que exige `Issue: #95` sem `Closes`, o que recusa `Closes #95.` e `- Closes #95`, e o que aceita `resolves GH-3` (hoje `GH-N` de outra issue passa).
 - **Gate**: `node --test tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-select.test.js` e `npm run lint`
 - **Modelo**: padrao
-- **Status**: pendente
+- **Status**: feita (279b6fc e 5d1a59c)
 
 ### T7 Aviso cita a opção pelo nome
 - **O quê**: o aviso das recusas cita `--body-file` no lugar de "a opção de corpo por arquivo do `gh`".
@@ -193,7 +193,7 @@ Dev de todas: dev-devops. Sem comentários no código.
 - **Teste**: unitário, falha primeiro o que exige o nome no aviso. O que hoje proíbe a citação muda porque a regra mudou.
 - **Gate**: `node --test tests/issue-claude-agent-prompt.test.js` e `npm run lint`
 - **Modelo**: economico
-- **Status**: pendente
+- **Status**: feita (e084015). Gate de fase ao fim: 1938 testes, 0 falhas com as cinco variáveis e pasta temporária vazia; lint e check do catálogo passaram; `actionlint` não está instalado na máquina
 
 ## Dúvidas
 
