@@ -1,6 +1,6 @@
 # A formatação automática do projeto faz o kit parar de atualizar os próprios arquivos
 
-> Status: aprovada
+> Status: implementada
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/242-formatacao-automatica
@@ -118,7 +118,7 @@ Hipótese: a comparação de "o usuário editou" usa só a marca exata do conte�
 - Gate: `node --test tests/format-insensitive.test.js tests/ai-sync.test.js tests/self-sync.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (sem typecheck nem formatador no projeto).
 - Pronto quando: o teste do CA-01 falhou antes e passa depois; os testes novos e os existentes passam; o gate passa; `npm run sync` regenera o registro deste repositório com a marca nova; um commit atômico, por caminho, com `bin/ai-sync.js`, o arquivo de teste e `.claude/claude-kit.lock.json`, por exemplo `Fix :bug: [#242] Compara os arquivos do kit ignorando a formatação`. Se o gancho de commit recusar ou outro arquivo de `.claude/` mudar, parar e avisar a orchestrator.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commits c2163a0 e b6f4b92; reviewer aprovou após 2 rodadas, com os dois bloqueios de teste corrigidos; qa sem reprovação, suíte completa com 2252 testes e lint passando; cenários não exercitados à mão por falta de permissão de escrita na pasta temporária).
 
 ### T2 [P] Orientar no README e registrar a nota de mudança
 
@@ -132,7 +132,7 @@ Hipótese: a comparação de "o usuário editou" usa só a marca exata do conte�
 - Gate: `npm run lint` e `node --test tests/content.test.js tests/standards.test.js tests/changeset-check-workflow.test.js` (sem typecheck nem formatador no projeto).
 - Pronto quando: o README descreve o comportamento sem contradizer a frase de que, sem `--force`, nada editado é sobrescrito; a nota é patch; o gate passa; um commit atômico, por caminho, com `README.md` e a nota, por exemplo `Docs :bulb: [#242] Orienta sobre a formatação automática dos arquivos do kit`.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit 6016514; reviewer aprovou; suíte completa com 2252 testes e lint passando).
 
 ## Dúvidas
 
