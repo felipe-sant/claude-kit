@@ -331,3 +331,14 @@ test('a pasta de vários modelos sem extensão no nome não conta como o modelo 
 
   assert.ok(h.exists(target, '.github/pull_request_template.md'))
 })
+
+for (const rel of ['pull_request_template.md', 'docs/pull_request_template.md', 'pull_request_template', 'docs/pull_request_template', 'pull_request_template.txt', 'docs/pull_request_template.txt']) {
+  test(`o catálogo real não cria o modelo de pull request quando o projeto tem ${rel}`, () => {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    const result = h.run(h.repoRoot, target)
+
+    assert.equal(result.status, 0, result.output)
+    assert.equal(h.exists(target, '.github/pull_request_template.md'), false)
+    assert.equal(h.read(target, rel), 'meu\n')
+  })
+}

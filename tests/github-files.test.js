@@ -642,3 +642,30 @@ test('--check reprova lista de lugares do GitHub em item de pasta', () => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /github\/a: "alternatives" só vale em item de arquivo único/)
 })
+
+for (const [label, prepare] of [
+  ['o arquivo', (target, outside) => link(target, 'CONTRIBUTING.md', path.join(outside, 'CONTRIBUTING.md'))],
+  ['a pasta de documentação', (target, outside) => link(target, 'docs', outside)]
+]) {
+  test(`não conta como arquivo do projeto quando ${label} é link para fora`, links, () => {
+    const core = guardedCore()
+    const outside = h.tempDir('fora')
+    h.write(path.join(outside, 'CONTRIBUTING.md'), MINE)
+    const target = h.makeTarget()
+    prepare(target, outside)
+    const result = h.run(core, target)
+
+    assert.equal(h.read(target, CONTRIBUTING), '# Contribuir\n')
+    assert.doesNotMatch(result.output, AHEAD)
+    assert.equal(h.read(outside, 'CONTRIBUTING.md'), MINE)
+  })
+}
+
+test('--check reprova lista de lugares do GitHub com caminho absoluto do Windows', () => {
+  for (const alternative of ['C:\\docs\\CONTRIBUTING.md', '\\\\servidor\\pasta\\CONTRIBUTING.md']) {
+    const result = checkWith({ a: { ...validItem, alternatives: [alternative] } })
+
+    assert.equal(result.status, 1, alternative)
+    assert.match(result.stderr, /github\/a: "alternatives" tem caminho absoluto/)
+  }
+})

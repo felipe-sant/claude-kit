@@ -98,3 +98,14 @@ test('o catálogo real reconhece o arquivo de contribuição em reStructuredText
     assert.match(result.stdout, new RegExp(`${rel}: o projeto já tem este arquivo`), rel)
   }
 })
+
+for (const rel of ['CONTRIBUTING.md', 'docs/CONTRIBUTING.md', 'CONTRIBUTING', 'docs/CONTRIBUTING', 'CONTRIBUTING.txt', 'docs/CONTRIBUTING.txt', 'CONTRIBUTING.rst', 'docs/CONTRIBUTING.rst']) {
+  test(`o catálogo real não cria o arquivo de contribuição quando o projeto tem ${rel}`, () => {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    const result = h.run(h.repoRoot, target)
+
+    assert.equal(result.status, 0, result.output)
+    assert.equal(h.exists(target, '.github/CONTRIBUTING.md'), false)
+    assert.equal(h.read(target, rel), 'meu\n')
+  })
+}
