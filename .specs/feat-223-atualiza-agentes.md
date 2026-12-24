@@ -30,7 +30,7 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 - RN-16: O dev passa ao executor as regras instaladas que valem para a tarefa. Fonte: pedido da orchestrator.
 - RN-17: O que os agentes já fazem hoje continua igual. Fonte: padrão do kit.
 - RN-18: O dev fullstack segue as mesmas regras de backend que o dev de backend, incluindo o teste de ação repetida e o relato dos testes de acesso. Também usa portas e nomes próprios e, com dev de banco na mesma tarefa, segue a combinação descrita no agente de banco. O executor não muda: recebe as regras do dev que o chama. Fonte: usuário (D-3) e orchestrator (portas, nomes e combinação com o banco).
-- RN-19: Os agentes usam as skills novas de backend, cada uma só quando estiver instalada: o dev de banco, as de migração e de domínio com banco; o dev de infraestrutura, a de containers; os devs de backend e fullstack, as de domínio com banco e de revisão de logs e erros; o revisor, as de auditoria de segurança e de revisão de logs e erros. Fonte: usuário (D-8).
+- RN-19: Os agentes usam as skills novas de backend, cada uma só quando estiver instalada: o dev de banco, as de migração e de domínio com banco; o dev de infraestrutura, a de containers; os devs de backend e fullstack, as de domínio com banco e de revisão de logs e erros; o revisor, as de auditoria de segurança e de revisão de logs e erros. A de auditoria, só quando alguém pede uma auditoria, e não para revisar uma mudança. Fonte: usuário (D-8) e orchestrator (ressalva da auditoria, confirmada pelo revisor).
 
 ## Critérios de aceite
 
@@ -49,7 +49,7 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 - CA-13 (RN-15): QUANDO um dos cinco agentes subir aplicação, banco ou container ENTÃO DEVE usar portas e nomes próprios e limpar só o que criou, com o texto apontando para a regra de git.
 - CA-14 (RN-16, RN-18): QUANDO um dev de banco, backend, fullstack ou infraestrutura chamar o executor ENTÃO DEVE informar as regras instaladas que valem para a tarefa.
 - CA-15 (RN-17): QUANDO a mudança terminar ENTÃO as checagens que já existiam para os textos dos agentes DEVEM continuar passando sem alteração.
-- CA-16 (RN-19): QUANDO uma dessas skills estiver instalada ENTÃO o agente correspondente DEVE usá-la; sem ela, NÃO DEVE exigi-la.
+- CA-16 (RN-19): QUANDO uma dessas skills estiver instalada ENTÃO o agente correspondente DEVE usá-la; sem ela, NÃO DEVE exigi-la. O revisor só DEVE usar a de auditoria quando alguém pedir uma auditoria.
 
 ## Critérios de sucesso
 
@@ -166,7 +166,7 @@ Vale para T1 a T6, T8 e T9:
 - Atende: RN-02, RN-19; CA-16
 - Pronto quando: o teste novo passa, os nomes citados existem no catálogo e o gate de fase passa.
 - Modelo: economico
-- Status: feita (commit 563f8e9, com a `main` mesclada antes em 5f38490; relatado pelo dev-doc: lint, 1008 testes, check do catálogo e sync passando; sem typecheck no projeto; vermelho: "os agentes citam as skills de backend, cada uma se estiver instalada", com "dev-database deve citar schema-migration", e o teste da auditoria no revisor; divergência: o revisor cita `backend-security-audit` só para pedido de auditoria, porque a descrição da skill diz que ela não serve para revisar mudança)
+- Status: feita (commit 563f8e9, com a `main` mesclada antes em 5f38490; relatado pelo dev-doc: lint, 1008 testes, check do catálogo e sync passando; sem typecheck no projeto; vermelho: "os agentes citam as skills de backend, cada uma se estiver instalada", com "dev-database deve citar schema-migration", e o teste da auditoria no revisor; o revisor cita `backend-security-audit` só para pedido de auditoria, como diz a RN-19)
 
 ## Dúvidas
 
