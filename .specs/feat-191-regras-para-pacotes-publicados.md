@@ -109,9 +109,9 @@ Esta seção é técnica e serve aos devs.
 | `package-dependency-standard` | Dependências | `package.json`, `composer.json` | ferramenta de desenvolvimento nunca como dependência do consumidor; dependência de pares; faixa de versões |
 | `package-publish-guard-standard` | Proteção contra publicação acidental | `package.json`, `composer.json` | marca que recusa a publicação; quem tira a marca; com a marca, o tipo é informado com `--type package` |
 | `package-versioning-standard` | Versionamento | `package.json`, `composer.json`, `CHANGELOG.md`, `.changeset/**` | mudança que quebra; os três números; histórico de mudanças; ferramenta de notas do projeto vence |
-| `package-public-api-standard` | Interface pública | `package.json`, `**/*.ts`, `**/*.js`, `**/*.mjs`, `**/*.cjs`, `**/*.php` | o que é exportado é declarado; o resto é interno; mudar sem quebrar; obsoleto antes de remover |
+| `package-public-api-standard` | Interface pública | `package.json`, `**/*.ts`, `**/*.tsx`, `**/*.mts`, `**/*.cts`, `**/*.js`, `**/*.jsx`, `**/*.mjs`, `**/*.cjs`, `**/*.vue`, `**/*.php` | o que é exportado é declarado; o resto é interno; mudar sem quebrar; obsoleto antes de remover |
 | `package-types-standard` | Tipos e formato de entrega | `package.json`, `tsconfig*.json`, `**/*.ts`, `**/*.d.ts` | tipos gerados do código; formato do código publicado declarado; tipos por ponto de entrada; pacote sem código tipado |
-| `package-third-party-standard` | Arquivos de terceiros | `**/*.woff`, `**/*.woff2`, `**/*.ttf`, `**/*.otf`, `**/*.svg`, `**/*.png`, `**/*.jpg`, `**/*.jpeg`, `**/*.gif`, `**/*.webp`, `**/LICENSE*`, `**/NOTICE*` | licença junto do arquivo; compatível com a do pacote; sem licença não entra |
+| `package-third-party-standard` | Arquivos de terceiros | `**/*.woff`, `**/*.woff2`, `**/*.ttf`, `**/*.otf`, `**/*.svg`, `**/*.png`, `**/*.jpg`, `**/*.jpeg`, `**/*.gif`, `**/*.webp`, `**/*.mp3`, `**/*.wav`, `**/*.ogg`, `**/*.m4a`, `**/*.flac`, `**/LICENSE*`, `**/NOTICE*` | licença junto do arquivo; compatível com a do pacote; sem licença não entra |
 | `package-release-standard` | Publicação | `package.json`, `composer.json`, `.npmrc`, `.github/workflows/**` | quem publica; de onde sai; verificação antes; nenhum segredo de publicação no código, no repositório ou no pacote |
 
 - Cada regra começa com o título, depois a frase "Esta regra vale para repositórios do tipo pacote publicado." e, quando couber, "Complementa o `<regra geral>`". Sem bloco de código e sem caminho de pasta do projeto, como as regras de backend.
@@ -297,7 +297,21 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (a checagem de nota de mudança do CI confere).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (commit b22f7f0; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
+- Status: feita (commits b22f7f0 e 8a2be83, este juntando o texto na nota que já existia na branch, por decisão da orchestrator; gate final ok: npm test 2107 de 2107, lint, --check, npm pack --dry-run com as oito regras, sync sem mudança; conferência à mão: pacote recebe as oito regras, aplicação não; projeto sem typecheck)
+
+## Ajustes depois do QA e da revisão
+
+Feitos depois das tarefas T1 a T11. Onde divergem do texto acima, vale o que está aqui.
+
+- A convenção do projeto não dispensa os itens obrigatórios: ela decide como cumpri-los e o que é escolha (43d3f48).
+- Versionamento: ao subir um número, os da direita voltam a zero; o que vale antes da 1.0.0 é apresentado como convenção do kit; e o que é só recomendação está marcado assim, também na regra de dependências (0a35de6).
+- As regras de interface pública e de arquivos de terceiros valem em mais tipos de arquivo (tabela do Contrato já atualizada), e as regras de interface pública e de conteúdo publicado mandam abrir a regra relacionada que não é carregada em mudança só de código (055b24c). Fonte dos tipos de arquivo: decisão da orchestrator, a partir de achado do QA.
+- Conteúdo publicado: traz o padrão do Composer que funciona e avisa que arquivos de exclusão em subpastas retiram itens da lista sem avisar (543d28e).
+- Os testes protegem também as linhas do que conta como mudança que quebra e as do Composer (dbe37da).
+- O README diz como desligar as regras de pacote e que a regra editada é mantida e cobrada até ser apagada (639293c).
+- Cada regra separa o que é obrigatório do que é "Escolha do projeto" (f121bde).
+- D-6 na revisão: em projeto com ferramenta de notas de versão, a nota do tipo certo conta como subir o número certo. Dois testes novos protegem linhas da regra de tipos (0818ac4).
+- Gate em 86f2ebf, com a branch principal mesclada: npm test 2186 de 2186, lint e --check verdes.
 
 ## Dúvidas
 
@@ -313,6 +327,8 @@ As tarefas seguem com a recomendação de cada dúvida até o usuário responder
 - D-6: Na revisão, qual descumprimento das regras de pacote bloqueia a entrega? Recomendação: bloqueia mudança que quebra quem usa sem subir o número certo da versão ou sem aviso de obsoleto, ferramenta de desenvolvimento como dependência do consumidor, arquivo de terceiro sem licença, configuração interna ou segredo indo para o pacote e segredo de publicação no repositório; o resto segue a gravidade do achado.
 - D-7: Reconhecer o pacote publicado pelas regras instaladas, e não pelo tipo guardado no registro, é aceitável? Recomendação: sim, é o mesmo critério que o revisor já usa para frontend e backend, e funciona mesmo sem registro. O custo é que uma regra de pacote editada e mantida depois de trocar o tipo continua sendo cobrada até ser apagada.
 - D-8: O próprio claude-kit passa a receber as oito regras e a ser revisado por elas. Se a primeira revisão apontar diferenças na publicação do kit, elas viram issue à parte (Fora do escopo). Recomendação: aceitar.
+
+- D-9 (em aberto, aguardando o usuário; surgiu depois da aprovação): em pacote de JavaScript puro, os arquivos de tipos podem ser escritos à mão? A RN-08 exige tipos gerados do próprio código e dispensa os tipos em pacote sem código tipado, mas não diz o que vale para quem escreve tipos à mão nesse caso.
 
 ### Do product-owner
 
