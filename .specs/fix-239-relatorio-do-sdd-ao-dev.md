@@ -1,6 +1,6 @@
 # Garantir que o relatório do agente de especificação e do executor chegue ao dev que o chamou
 
-> Status: implementada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/239-relatorio-do-sdd-ao-dev
@@ -8,73 +8,99 @@
 
 Issue: #239 de felipe-sant/claude-kit, etiquetada como bug. A classificação como funcionalidade, tamanho médio, veio de quem pediu esta especificação. É a volta do problema da issue fechada #200.
 
+Revisão de 2026-12-24: o PR #276 não passou na revisão e um ensaio mostrou que parte das regras não funciona em time de agentes. As regras RN-01, RN-02, RN-05, RN-06, RN-08 e RN-09 e os critérios ligados a elas foram reescritos. **A nova redação ainda depende da aprovação do usuário.**
+
 ## Objetivo
 
-Num time de agentes, o dev chama o agente de especificação ou o executor e às vezes não recebe o relatório: ele vai à orchestrator com a explicação de que o dev "já encerrou", ou chega bem depois e é confundido com um pedido novo. O trabalho fica feito. O que falha é a entrega do relatório. A mudança ajusta só as instruções dos três lados:
+Num time de agentes, o dev chama o agente de especificação ou o executor e não recebe o relatório: ele se perde, vai à orchestrator ou chega bem depois e é confundido com um pedido novo. O trabalho fica feito. O que falha é a entrega do relatório. A mudança ajusta só as instruções:
 
-- o dev espera o relatório e, se ele não vier, pede de novo;
-- o agente de especificação só desiste do dev depois de tentar entregar a ele;
+- em time, o dev diz o próprio nome ao agente de especificação, pede o relatório por mensagem e encerra a vez para recebê-lo;
+- se o relatório não vier, o dev o pede de novo uma única vez e depois confere o trabalho e segue;
+- o agente de especificação envia o relatório inteiro ao dev e só recorre à orchestrator se esse envio falhar;
 - todo relatório começa dizendo a que pedido responde.
+
+## Resultado do ensaio
+
+Feito em 2026-12-24, no Claude Code 2.1.358, só em time de agentes. O modo com subagentes não foi testado, e esta especificação não promete nada sobre ele.
+
+1. A chamada de um ajudante volta na própria vez do dev sem o relatório. A plataforma recusa a entrega com o aviso "the agent that spawned you is no longer running", mesmo com o dev parado esperando a chamada. O texto final dessa primeira execução não chegou nem à orchestrator (4 de 4 tentativas).
+2. A mensagem do ajudante ao nome do dev chega, também na primeira execução, mas só quando o dev encerra a vez.
+3. O texto final de um ajudante retomado por mensagem vai à orchestrator, mesmo com o dev ativo.
+4. O ajudante não sabe quem o chamou se o nome não for passado.
+5. O executor não tem a ferramenta de mandar mensagem, então o relatório dele não chega direto ao dev em time.
 
 ## Regras
 
-- RN-01: Depois de chamar o agente de especificação ou o executor, o dev espera o relatório antes de encerrar a vez dele. Ele não encerra enquanto o ajudante ainda trabalha. Fonte: issue #239 (sugestão e comentário do dono).
-- RN-02: Se o relatório não vier, o dev pede de novo ao mesmo agente, por mensagem, em vez de encerrar. A conferência do trabalho pelo histórico, que já existe, continua valendo. Fonte: issue #239 (sugestão).
+- RN-01: Em time de agentes, ao chamar o agente de especificação, o dev passa o próprio nome e pede que o relatório venha por mensagem a esse nome. Esperar o relatório, em time, é avisar a orchestrator do que está esperando e encerrar a vez, sem pausas cronometradas nem consultas repetidas. Fora do time, continua valendo não encerrar a vez enquanto o ajudante trabalha; esse comportamento não foi testado. Fonte: issue #239, ensaio de 2026-12-24 e pedido de revisão do dev; redação pendente de aprovação do usuário.
+- RN-02: Quando o ajudante termina sem relatório, o dev segue uma sequência só: (1) em time, se pediu ao agente de especificação o envio por mensagem, encerra a vez para recebê-lo; (2) se não veio, ou se o ajudante era o executor, pede de novo ao mesmo agente, uma única vez, e espera como na RN-01; (3) se ainda não veio, confere o histórico e o arquivo, segue com o que está gravado ou assume a tarefa, e avisa a orchestrator. Fonte: issue #239, ensaio de 2026-12-24 e pedido de revisão do dev; redação pendente de aprovação do usuário.
 - RN-03: Ao chamar o agente de especificação ou o executor, o dev pede que o relatório comece com uma linha dizendo a que pedido responde. Fonte: issue #239 (segundo comentário do dono).
 - RN-04: Quando chega um relatório cuja primeira linha aponta um pedido anterior, o dev o trata como o resultado atrasado daquele pedido, nunca como um pedido novo nem como a resposta ao pedido atual. Fonte: issue #239 (segundo comentário do dono).
-- RN-05: O agente de especificação só considera que quem o chamou encerrou depois de tentar entregar o relatório a ele: primeiro como retorno da chamada e, se isso não chegar, por mensagem ao próprio chamador. Fonte: issue #239 (sugestão).
-- RN-06: Mandar o relatório à orchestrator é o último recurso do agente de especificação, só quando a entrega ao chamador falhou. Nesse caso vai a cópia completa do relatório, com o nome de quem chamou, para a orchestrator repassá-lo. Um aviso de que o chamador encerrou não basta. Fonte: issue #239 (sugestão) e a regra da orchestrator de repassar ao dev o relatório que chegar a ela.
+- RN-05: O agente de especificação envia o relatório inteiro por mensagem ao nome recebido em dois casos: quando isso foi pedido ou quando a entrega como retorno da chamada for recusada. Depois do envio, fecha com uma linha só, sem repetir o relatório. A recusa do retorno não quer dizer que quem chamou encerrou. Envia uma vez por pedido. Fonte: issue #239, ensaio de 2026-12-24 e pedido de revisão do dev; redação pendente de aprovação do usuário.
+- RN-06: Mandar o relatório à orchestrator é o último recurso do agente de especificação, só quando o envio por mensagem a quem chamou falhar; a recusa do retorno, sozinha, não basta. Nesse caso vai, também por mensagem, a cópia completa do relatório, com o nome de quem chamou, para a orchestrator repassá-lo. Um aviso sozinho não basta. Fonte: issue #239, a regra da orchestrator de repassar ao dev o relatório que chegar a ela e ensaio de 2026-12-24 e pedido de revisão do dev; redação pendente de aprovação do usuário.
 - RN-07: O relatório do agente de especificação e o do executor começam com uma linha dizendo a que pedido respondem. Fonte: issue #239 (segundo comentário do dono) e pedido desta especificação.
-- RN-08: O executor sempre entrega o relatório como retorno da chamada ao dev que o chamou e não encerra antes disso. Fonte: issue #239 (primeiro comentário do dono) e pedido desta especificação.
-- RN-09: A regra de entregar o relatório uma única vez quando o chamador já encerrou continua valendo, sem reenvio nem repetição. Agora ela só vale depois da tentativa de entrega da RN-05. Fonte: instruções atuais do agente de especificação e dos devs.
+- RN-08: O executor entrega o relatório como retorno da chamada e não encerra sem escrevê-lo. **Em time de agentes esta regra não se cumpre**: o retorno é recusado e o executor não tem como mandar mensagem. Nesse modo, o dev usa a sequência da RN-02, e o relatório do executor retomado chega à orchestrator, que o repassa. Dar ao executor a ferramenta de mandar mensagem continua sendo decisão do usuário (ver Dúvidas). Fonte: issue #239 (primeiro comentário do dono) e ensaio de 2026-12-24 e pedido de revisão do dev; redação pendente de aprovação do usuário.
+- RN-09: O relatório é entregue uma única vez por pedido, sem reenvio nem repetição. Um novo pedido do dev (RN-02) é outro pedido e recebe outra entrega. A recusa do retorno não encerra a obrigação: antes de parar, o agente de especificação faz o envio da RN-05. Fonte: instruções atuais do agente de especificação e dos devs e ensaio de 2026-12-24 e pedido de revisão do dev; redação pendente de aprovação do usuário.
 - RN-10: O catálogo e os perfis não mudam. A cópia gerada do time neste repositório é regenerada depois das fontes, e a nota de mudança é do tipo correção (patch). Fonte: pedido desta especificação.
 
 ## Critérios de aceite
 
 Dev:
 
-- CA-01: QUANDO um dev (backend, banco de dados, infraestrutura, documentação, frontend, fullstack ou mobile) chama o agente de especificação ENTÃO as instruções dele DEVEM mandar esperar o relatório antes de encerrar a vez, sem encerrar enquanto o ajudante trabalha. Cobre RN-01.
-- CA-02: QUANDO um dev que pode chamar o executor o chama ENTÃO as instruções DEVEM mandar o mesmo que no CA-01. O dev de documentação, que não chama o executor, fica de fora. Cobre RN-01.
-- CA-03: QUANDO o relatório do ajudante não vem ENTÃO as instruções do dev DEVEM mandar pedi-lo de novo ao mesmo agente, por mensagem, antes de encerrar. A conferência pelo histórico que já existe continua no texto. Cobre RN-02.
+- CA-01: QUANDO um dev (backend, banco de dados, infraestrutura, documentação, frontend, fullstack ou mobile) chama o agente de especificação em time de agentes ENTÃO as instruções dele DEVEM mandar passar o próprio nome, pedir o relatório por mensagem, avisar a orchestrator e encerrar a vez para recebê-lo, sem pausas cronometradas nem consultas repetidas. Cobre RN-01.
+- CA-02: QUANDO o dev trabalha fora do time ENTÃO as instruções DEVEM continuar mandando não encerrar a vez enquanto o ajudante trabalha, valendo para o agente de especificação e, nos devs que o chamam, para o executor. O dev de documentação não chama o executor. O critério confere só o texto: o comportamento nesse modo não foi testado. Cobre RN-01.
+- CA-03: QUANDO o ajudante termina sem relatório ENTÃO as instruções do dev DEVEM trazer uma sequência única, na ordem da RN-02, com um único novo pedido, e sem outra frase que mande fazer diferente. Cobre RN-02.
+- CA-13: QUANDO o relatório não vem nem depois do novo pedido ENTÃO as instruções DEVEM mandar conferir o histórico e o arquivo, seguir ou assumir a tarefa e avisar a orchestrator, sem pedir uma terceira vez. Cobre RN-02.
+- CA-14: QUANDO o ajudante que terminou sem relatório é o executor, em time, ENTÃO as instruções DEVEM mandar ir direto ao novo pedido, sem esperar uma mensagem que ele não consegue mandar. Cobre RN-02 e RN-08.
 - CA-04: QUANDO o dev chama o agente de especificação ou o executor ENTÃO as instruções DEVEM mandar pedir que o relatório comece com uma linha dizendo a que pedido responde. Cobre RN-03.
 - CA-05: QUANDO chega ao dev um relatório que, pela primeira linha, responde a um pedido anterior ENTÃO as instruções DEVEM mandar tratá-lo como resultado atrasado daquele pedido, e não como pedido novo nem resposta ao atual. Cobre RN-04.
 
 Agente de especificação:
 
-- CA-06: QUANDO o agente de especificação termina ENTÃO as instruções dele DEVEM mandar só considerar que o chamador encerrou depois de tentar o retorno da chamada e, em seguida, a mensagem ao próprio chamador. Cobre RN-05.
-- CA-07: QUANDO a entrega ao chamador falha ENTÃO as instruções DEVEM tratar o envio à orchestrator como último recurso, com a cópia completa do relatório e o nome de quem chamou. Um aviso sozinho não basta. Cobre RN-06.
+- CA-06: QUANDO o envio por mensagem foi pedido, ou a entrega como retorno é recusada, ENTÃO as instruções do agente de especificação DEVEM mandar enviar o relatório inteiro ao nome recebido e fechar com uma linha só, e DEVEM dizer que a recusa não significa que quem chamou encerrou. Cobre RN-05.
+- CA-07: QUANDO o envio por mensagem a quem chamou falha ENTÃO as instruções DEVEM mandar enviar à orchestrator a cópia completa do relatório, com o nome de quem chamou, e só nesse caso. Um aviso sozinho não basta. Cobre RN-06.
 - CA-08: QUANDO o agente de especificação entrega o relatório ENTÃO as instruções DEVEM mandar que ele comece com uma linha dizendo a que pedido responde. Cobre RN-07.
-- CA-09: QUANDO a entrega ao chamador falhou porque ele já encerrou ENTÃO as instruções DEVEM continuar mandando entregar uma única vez e parar, sem reenviar nem repetir. Cobre RN-09.
+- CA-09: QUANDO o relatório já foi entregue para um pedido ENTÃO as instruções DEVEM mandar não reenviar nem repetir, e DEVEM permitir nova entrega se o dev pedir de novo. Cobre RN-09.
 
 Executor:
 
-- CA-10: QUANDO o executor termina, com ou sem sucesso, ENTÃO as instruções dele DEVEM mandar que o relatório comece com uma linha dizendo a que pedido responde e seja entregue como retorno da chamada ao dev, sem encerrar antes disso. Cobre RN-07 e RN-08.
+- CA-10: QUANDO o executor termina, com ou sem sucesso, ENTÃO as instruções dele DEVEM mandar que o relatório comece com uma linha dizendo a que pedido responde e seja o retorno da chamada. O critério confere só o texto das instruções: em time, a chegada desse retorno ao dev não é garantida. Cobre RN-07 e RN-08.
 
 O que já funcionava:
 
-- CA-11: QUANDO a mudança termina ENTÃO as instruções que já existem DEVEM continuar no texto: a conferência da especificação gravada quando o relatório não chega, a espera do relatório antes de chamar outro agente de especificação, o relatório curto de no máximo 30 linhas, a última ação sempre ser o relatório e a entrega também quando tudo deu certo. Os testes que já existem passam sem mudança. Cobre RN-09.
+- CA-11: QUANDO a mudança termina ENTÃO os testes que existiam antes do PR DEVEM passar sem mudança, e as frases que eles fixam DEVEM continuar no texto. Os três testes criados pelo próprio PR mudam, porque fixam frases que o ensaio mostrou erradas ou incompletas:
+  - o da espera do dev: fixa que o dev não encerra a vez, e em time a mensagem só chega quando ele encerra;
+  - o da entrega do agente de especificação: fixa que ele só tenta a mensagem depois do retorno e trata a falha como sinal de que o dev encerrou, e o ensaio mostrou que a recusa acontece com o dev ativo;
+  - o da linha de identificação: passa a conferir que a linha vai no relatório enviado por mensagem, e não só no retorno.
+
+  Cobre RN-05, RN-07 e RN-09.
 - CA-12: QUANDO a mudança termina ENTÃO o catálogo e os perfis DEVEM estar iguais, a cópia gerada do time DEVE estar atualizada com as fontes e o PR DEVE trazer uma nota de mudança do tipo correção. Cobre RN-10.
 
 ## Critérios de sucesso
 
-- Numa sessão com time de agentes, o dev recebe o relatório do agente de especificação e do executor e não precisa conferir o trabalho só pelo histórico do git.
-- Relatórios de pedidos feitos por devs deixam de chegar à orchestrator, a não ser como último recurso, e quando chegam trazem o conteúdo completo.
+- Em time de agentes, o dev recebe por mensagem o relatório do agente de especificação depois de encerrar a vez.
+- Em time de agentes, a falta do relatório do executor não trava o dev: ele pede uma vez, confere o trabalho e segue.
+- O agente de especificação só manda relatório de dev à orchestrator quando o envio ao dev falha, e com o conteúdo completo. O relatório do executor retomado ainda passa por ela.
 - Um relatório atrasado é reconhecido pela primeira linha e não é confundido com o pedido atual.
 - Lint, testes e a checagem do catálogo passam no CI.
 
 ## Fora do escopo
 
 - As instruções da orchestrator. Ela já manda repassar ao dev, na hora, o relatório que chegar a ela, e esta issue não pede mudança ali.
+- Garantir o funcionamento no modo com subagentes, que não foi testado.
 - Dar ao executor a ferramenta de mandar mensagem. Hoje ele não a tem, e a decisão está em Dúvidas.
 - Mudanças no catálogo, nos perfis, no README e no `ai-sync`.
 - Garantir pela plataforma que a chamada nunca perca o retorno. Isso não depende das instruções do time.
 
 ## Plano de execução
 
-Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado), o gancho de commit recusa o commit de uma enquanto a outra tem fonte alterada e não commitada. Por isso, a T2 só começa depois do commit da T1. As duas editam também o mesmo arquivo de testes, o que reforça a ordem. A T3 não mexe em fonte sincronizada e pode rodar junto com a T1.
+Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado), o gancho de commit recusa o commit de uma enquanto a outra tem fonte alterada e não commitada. Por isso, a T2 só começa depois do commit da T1. As duas editam também o mesmo arquivo de testes, o que reforça a ordem. A T3 não mexe em fonte sincronizada e pode rodar junto com a T1. Pelo mesmo motivo, a T5 só começa depois do commit da T4.
+
+T1, T2 e T3 estão feitas e ficam como registro. Os textos de referência da T1 sobre esperar e pedir de novo, os da T2 sobre a entrega do agente de especificação e o corpo da nota da T3 são substituídos pela T4 e pela T5.
 
 - Fase 1 (paralelo): T1 [P] T3 [P]
 - Fase 2 (sequencial, depois do commit da T1): T2
+- Fase 3 (sequencial, depois da aprovação da nova redação pelo usuário): T4
+- Fase 4 (sequencial, depois do commit da T4): T5
 - Gate de fase (ao fim de cada fase, antes do reviewer): `npm run lint`, `npm test`, `node bin/ai-sync.js --check`, `npm run sync` sem deixar diferença na cópia gerada (`git status --short` limpo depois do commit) e `npm pack --dry-run`. O projeto não tem build, typecheck nem formatador.
 
 ## Tarefas
@@ -132,6 +158,34 @@ Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado)
 - Modelo: economico.
 - Status: feita (commit 6438f1a; 2226 testes passaram; lint e ai-sync --check ok).
 
+### T4 Devs recebem o relatório por mensagem e seguem uma sequência só
+
+- O quê: nas definições dos sete devs, trocar as regras de esperar e pedir de novo pelas novas RN-01 e RN-02.
+- Onde: `agents/dev-backend.md`, `agents/dev-database.md`, `agents/dev-devops.md`, `agents/dev-frontend.md`, `agents/dev-fullstack.md`, `agents/dev-mobile.md`, `agents/dev-doc.md` (só com o `sdd`), `tests/team.test.js` (teste "os devs esperam o relatório do ajudante, pedem de novo e reconhecem o atrasado") e a cópia gerada em `.claude/`.
+- Dev: Dev Back 3.
+- Depende de: aprovação da nova redação pelo usuário.
+- Reaproveita: as linhas da T1 sobre identificação e relatório atrasado, que ficam. A linha "Se o `executor` ou o `sdd` terminar sem entregar o relatório" é absorvida pela sequência única. Ficam no texto, porque testes anteriores ao PR as fixam: "Se o `sdd` encerrar sem devolver o relatório, confira o arquivo da especificação em `.specs/` e o último commit dele", como último passo da sequência, e "Depois de mandar mensagem a um `sdd` já existente, espere o relatório dele".
+- Atende: RN-01, RN-02, RN-03, RN-04, RN-08, CA-01, CA-02, CA-03, CA-04, CA-05, CA-11, CA-13, CA-14.
+- Pronto quando: os sete arquivos trazem a espera em time (nome, SendMessage, aviso à orchestrator, encerrar a vez, sem `sleep` nem consulta repetida), a espera fora do time e a sequência única; nenhuma frase restante a contradiz; `npm run sync` regenerou a cópia; o gate passa; há um commit atômico.
+- Teste: unitário de conteúdo. Primeiro muda o teste citado em "Onde", que deve falhar com o texto atual. Os testes anteriores ao PR não mudam.
+- Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
+- Modelo: padrao.
+- Status: pendente.
+
+### T5 Agente de especificação envia o relatório ao nome recebido, e a nota de mudança acompanha
+
+- O quê: trocar as regras de entrega do agente de especificação pelas novas RN-05, RN-06 e RN-09 e ajustar o corpo da nota de mudança.
+- Onde: `agents/sdd.md` (parágrafos de entrega do relatório), `tests/team.test.js` (testes "o sdd só desiste do chamador depois de tentar entregar e manda à orchestrator a cópia completa como último recurso" e "o relatório do sdd e do executor começa dizendo a que pedido responde"), `.changeset/fix-239-relatorio-do-sdd-ao-dev.md` e a cópia gerada em `.claude/`.
+- Dev: Dev Back 3.
+- Depende de: T4 (commit feito).
+- Reaproveita: as frases que testes anteriores ao PR fixam e que ficam: "A última ação é sempre devolver esse relatório curto como o retorno da chamada a quem o chamou (inclusive em modo time, sem nome)", "Gravar e commitar a especificação não encerra o seu trabalho: o trabalho só termina quando o relatório é enviado" e "com o caminho do arquivo e as dúvidas em aberto, inclusive quando tudo deu certo". A primeira parece contrariar o fechamento com uma linha só: o texto novo, logo depois dela, deve dizer que, quando o relatório foi enviado por SendMessage, o retorno é só essa linha.
+- Atende: RN-05, RN-06, RN-07, RN-09, RN-10, CA-06, CA-07, CA-08, CA-09, CA-11, CA-12.
+- Pronto quando: o `sdd` envia o relatório inteiro ao nome recebido nos dois casos da RN-05, fecha com uma linha, usa `main` só se o envio falhar e entrega uma vez por pedido; a nota continua `patch`, descreve o comportamento novo e não promete a entrega do relatório do executor em time; `npm run sync` regenerou a cópia; o gate passa; há um commit atômico.
+- Teste: unitário de conteúdo. Primeiro mudam os dois testes citados em "Onde", que devem falhar com o texto atual. Os testes anteriores ao PR não mudam.
+- Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
+- Modelo: padrao.
+- Status: pendente.
+
 ## Dúvidas
 
 Para o product-owner:
@@ -140,6 +194,9 @@ Para o product-owner:
 
 Só o usuário responde:
 
-- O executor não tem a ferramenta de mandar mensagem. Por isso, as regras de pedir de novo e de usar a orchestrator como último recurso valem só para o agente de especificação. O executor fica só com o retorno da chamada e com a linha de identificação. O executor deve ganhar a ferramenta de mandar mensagem para ter o mesmo último recurso? Esta especificação não a acrescenta (ver Fora do escopo).
-- A classificação desta especificação é funcionalidade, como foi pedido, mas a issue está etiquetada como bug. No fim, o status final passa a `implementada` (funcionalidade) e não `resolvida` (bug). Está certo assim?
-- A hipótese do dono (o dev encerra a vez enquanto o ajudante trabalha) não foi confirmada. Se o relatório se perder mesmo com o dev esperando, a causa está na plataforma e as instruções sozinhas não resolvem. Vale abrir outra issue nesse caso?
+- A nova redação das RN-01, RN-02, RN-05, RN-06, RN-08 e RN-09 e dos critérios ligados a elas está aprovada? A T4 e a T5 dependem disso.
+- O executor deve ganhar a ferramenta de mandar mensagem? Sem ela, a RN-08 não se cumpre em time: o relatório dele não chega direto ao dev. Esta especificação não a acrescenta (ver Fora do escopo).
+- As instruções do executor continuam dizendo que o relatório é entregue como retorno ao dev, o que não acontece em time. Nenhuma tarefa mexe nelas. Devem ficar assim até a decisão acima ou ganhar uma ressalva agora?
+- Se nem a mensagem nem o aviso da orchestrator chegarem, nada chama o dev de volta depois que ele encerra a vez. O ensaio não cobriu esse caso. Basta a orchestrator, já avisada, retomá-lo?
+- O ensaio mostrou que o relatório se perde mesmo com o dev esperando, então parte da causa está na plataforma. Vale abrir outra issue para isso?
+- A classificação desta especificação é funcionalidade, como foi pedido, mas a issue está etiquetada como bug. No fim, o status passa a `implementada` e não `resolvida`. Está certo assim?
