@@ -150,12 +150,12 @@ function runTests(target, command, { lines, exitCode = 0 }) {
   return { status: result.status, output: result.stdout + result.stderr }
 }
 
-test('o gancho reescreve o comando de teste simples sem decidir a permissão', () => {
+test('o gancho reescreve o comando de teste simples e o aprova', () => {
   const target = enabledTarget()
   const output = rewrite(target, 'npm test')
 
   assert.equal(output.hookEventName, 'PreToolUse')
-  assert.equal(output.permissionDecision, undefined)
+  assert.equal(output.permissionDecision, 'allow')
   assert.equal(output.updatedInput.description, 'roda')
   assert.match(output.updatedInput.command, /^node \S*test-filter\.cjs npm test$/)
 })
@@ -206,6 +206,50 @@ test('comando encadeado, redirecionado, interativo ou desconhecido segue sem alt
     'ls'
   ]
   for (const command of commands) assert.equal(runHook(target, { command }), '', command)
+})
+
+test('argumento fora da lista segura não é reescrito nem aprovado', () => {
+  const target = enabledTarget()
+  const commands = [
+    'npm test --script-shell=./x',
+    'npm test --prefix=outro',
+    'pnpm test --dir outro',
+    'npm test -- --outputFile=saida.json',
+    'node --test --require=./x.js',
+    'node --test --test-reporter-destination=saida.txt',
+    'npx vitest --config=outro.config.js',
+    'npx vitest init browser',
+    'npx jest --init',
+    'npm test /tmp/x.test.js',
+    'npx vitest run ../fora.test.js',
+    'npx vitest run src/../../fora.test.js'
+  ]
+  for (const command of commands) assert.equal(runHook(target, { command }), '', command)
+})
+
+test('arquivo que não parece de teste não é reescrito nem aprovado', () => {
+  const target = enabledTarget()
+  const commands = [
+    'node --test scripts/deploy.js',
+    'npm test scripts/deploy.js',
+    'node --test run',
+    'vendor/bin/phpunit scripts/deploy.php',
+    'vendor/bin/pest scripts/deploy.php',
+    'php artisan test scripts/deploy.php'
+  ]
+  for (const command of commands) assert.equal(runHook(target, { command }), '', command)
+})
+
+test('arquivos de teste continuam reconhecidos', () => {
+  const target = enabledTarget()
+  const commands = ['node --test tests/a.test.js', 'npx vitest run src/a.spec.tsx', 'vendor/bin/phpunit tests/SomaTest.php']
+  for (const command of commands) assert.equal(rewrite(target, command).permissionDecision, 'allow', command)
+})
+
+test('opções comuns de teste continuam reconhecidas', () => {
+  const target = enabledTarget()
+  const commands = ['npm test -- --run', 'npx vitest run --coverage --reporter=verbose', 'npx jest --silent --bail --passWithNoTests']
+  for (const command of commands) assert.equal(rewrite(target, command).permissionDecision, 'allow', command)
 })
 
 test('comando em segundo plano, entrada inválida ou gancho desligado não mudam nada', () => {

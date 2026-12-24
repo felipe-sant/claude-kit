@@ -25,7 +25,10 @@ const RUNNERS = [
   'vendor/bin/phpunit',
   'vendor/bin/pest'
 ].map((runner) => runner.split(' '))
-const INTERACTIVE_ARGUMENT = /^(-w|-h|--help|--watch.*|--ui.*|--debug.*|--inspect.*|--headed|watch|dev)$/
+const SAFE_OPTION = /^(--|--run|--coverage|--silent|--bail|--passWithNoTests|--reporter=(default|dot|verbose|spec|tap|list|line))$/
+const RELATIVE_ARGUMENT = /^[A-Za-z0-9_.@][A-Za-z0-9_./@:+,-]*$/
+const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?|Test\.php)$/
+const PARENT_FOLDER = /(^|\/)\.\.(\/|$)/
 const INTERACTIVE_SCRIPT = /:(watch|ui|debug|dev)(:|$)/
 const PASSING_LINE = [/^\s*[✓✔√]\s/, /^\s*PASS\s+\S/, /^\s*# Subtest: /]
 const TAP_PASS = /^\s*ok \d+\b/
@@ -37,16 +40,27 @@ const NOT_A_TEST_COMMAND = 2
 const COMMAND_NOT_FOUND = 127
 const SIGNAL_EXIT_BASE = 128
 
-function startsWithPackageTest(words) {
-  if (!PACKAGE_MANAGERS.includes(words[0])) return false
-  const script = words[1] === 'run' ? words[2] : words[1]
-  return PACKAGE_TEST_SCRIPT.test(script || '') && !INTERACTIVE_SCRIPT.test(script)
+function packageTestLength(words) {
+  if (!PACKAGE_MANAGERS.includes(words[0])) return 0
+  const position = words[1] === 'run' ? 2 : 1
+  const script = words[position] || ''
+  return PACKAGE_TEST_SCRIPT.test(script) && !INTERACTIVE_SCRIPT.test(script) ? position + 1 : 0
+}
+
+function commandLength(words) {
+  const runner = RUNNERS.find((parts) => parts.every((part, index) => words[index] === part))
+  return runner ? runner.length : packageTestLength(words)
+}
+
+function isSafeArgument(word, previous) {
+  if (SAFE_OPTION.test(word) || (word === 'run' && previous === 'vitest')) return true
+  return RELATIVE_ARGUMENT.test(word) && TEST_FILE.test(word) && !PARENT_FOLDER.test(word)
 }
 
 function isTestCommand(words) {
   if (!words.every((word) => SAFE_WORD.test(word))) return false
-  if (words.some((word) => INTERACTIVE_ARGUMENT.test(word))) return false
-  return startsWithPackageTest(words) || RUNNERS.some((runner) => runner.every((part, index) => words[index] === part))
+  const length = commandLength(words)
+  return length > 0 && words.every((word, index) => index < length || isSafeArgument(word, words[index - 1]))
 }
 
 const quote = (value) => (SAFE_WORD.test(value) ? value : `'${value}'`)
@@ -67,7 +81,7 @@ function answerHook() {
     return
   }
   if (!updatedInput) return
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput } }))
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput } }))
 }
 
 function withoutPassingLines(lines) {
