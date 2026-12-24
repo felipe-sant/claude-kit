@@ -33,7 +33,7 @@ test('a concorrência é serial, no grupo issue-agent', () => {
 
 test('o topo não dá nenhuma permissão e as permissões dos trabalhos são exatas', () => {
   assert.match(topLevel(text), /^permissions: \{\}$/m)
-  assert.match(job('select'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n/)
+  assert.match(job('select'), /permissions:\n\s+contents: read\n\s+issues: read\n\s+pull-requests: read\n\s+actions: read\n/)
   assert.doesNotMatch(job('select'), /write/)
   assert.match(job('agent'), /permissions:\n\s+contents: read\n\s+issues: write\n\s+pull-requests: read\n\s+id-token: write\n/)
   assert.match(job('publish'), /permissions:\n\s+contents: write\n\s+issues: write\n\s+pull-requests: write\n/)

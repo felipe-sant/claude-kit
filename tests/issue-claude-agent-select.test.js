@@ -48,6 +48,49 @@ test('issue sem tamanho P nunca entra na fila', () => {
   assert.equal(select([issue({ labels: [] }), issue({ labels: ['Size: M'] })]).prIssue, '')
 })
 
+test('PP sem bloqueio entra na fila', () => {
+  const target = issue({ labels: ['Size: PP'] })
+  assert.equal(select([target]).prIssue, target.number)
+})
+
+test('de PP e P sem bloqueio, a fila escolhe a mais antiga, seja qual for o tamanho', () => {
+  const olderPp = issue({ labels: ['Size: PP'], createdAt: '2025-01-01T00:00:00Z' })
+  const newerP = issue({ labels: ['Size: P'] })
+  assert.equal(select([newerP, olderPp]).prIssue, olderPp.number)
+  const olderP = issue({ labels: ['Size: P'], createdAt: '2025-01-01T00:00:00Z' })
+  const newerPp = issue({ labels: ['Size: PP'] })
+  assert.equal(select([newerPp, olderP]).prIssue, olderP.number)
+})
+
+for (const block of ['aguardando resposta', 'Bloqueio: mudança que quebra', 'Bloqueio: apagar arquivo']) {
+  test(`P com a etiqueta "${block}" fica fora da fila`, () => {
+    const blocked = issue({ labels: ['Size: P', block] })
+    const next = issue()
+    assert.equal(select([blocked, next]).prIssue, next.number)
+  })
+}
+
+test('PP com bloqueio fica fora da fila', () => {
+  assert.equal(select([issue({ labels: ['Size: PP', 'Bloqueio: não reproduz'] })]).prIssue, '')
+})
+
+test('já houve um trabalho hoje: a fila não pega outra issue sozinha e diz o motivo', () => {
+  const result = select([issue()], { ranToday: true })
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, 'Já houve um trabalho hoje, no horário de Brasília: a próxima issue fica para o dia seguinte ou para um pedido manual.')
+})
+
+test('já houve um trabalho hoje não impede o pedido manual de uma issue P', () => {
+  const target = issue()
+  assert.equal(select([target], { requested: String(target.number), ranToday: true }).prIssue, target.number)
+})
+
+test('número só com espaços conta como pedido automático e respeita o trabalho do dia', () => {
+  const result = select([issue()], { requested: '   ', ranToday: true })
+  assert.equal(result.prIssue, '')
+  assert.match(result.reason, /Já houve um trabalho hoje/)
+})
+
 test('P com branch própria é ignorada', () => {
   const target = issue()
   assert.equal(select([target], { branches: [`feat/${target.number}-algo`] }).prIssue, '')
@@ -148,9 +191,14 @@ const refusals = [
   ['aberta por quem não é colaborador', { authorAssociation: 'NONE' }, 'não foi aberta por dono, membro ou colaborador do repositório.'],
   ['com responsável', { assignees: ['x'] }, 'tem responsável.'],
   ['com pull request ligado', { linkedPullRequests: 1 }, 'já tem pull request ligado.'],
-  ['com tamanho M', { labels: ['Size: M'] }, 'tem o tamanho Size: M ou Size: G.'],
-  ['com tamanho G', { labels: ['Size: G'] }, 'tem o tamanho Size: M ou Size: G.'],
-  ['sem tamanho P', { labels: [] }, 'não tem o tamanho Size: P.']
+  ['com tamanho M', { labels: ['Size: M'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
+  ['com tamanho G', { labels: ['Size: G'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
+  ['com tamanho XG', { labels: ['Size: XG'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
+  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
+  ['sem tamanho', { labels: [] }, 'não tem exatamente um tamanho: Size: PP ou Size: P.'],
+  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'não tem exatamente um tamanho: Size: PP ou Size: P.'],
+  ['com a etiqueta aguardando resposta', { labels: ['Size: P', 'aguardando resposta'] }, 'tem etiqueta de bloqueio: aguardando resposta.'],
+  ['com duas etiquetas de bloqueio', { labels: ['Size: P', 'Bloqueio: apagar arquivo', 'Bloqueio: não reproduz'] }, 'tem etiqueta de bloqueio: Bloqueio: apagar arquivo, Bloqueio: não reproduz.']
 ]
 
 for (const [name, overrides, ending] of refusals) {

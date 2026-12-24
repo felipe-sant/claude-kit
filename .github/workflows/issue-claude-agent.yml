@@ -24,6 +24,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
+      actions: read
     outputs:
       pr_issue: ${{ steps.select.outputs.pr_issue }}
       reason: ${{ steps.select.outputs.reason }}
