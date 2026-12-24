@@ -24,7 +24,7 @@ test('a automação se chama Issue Claude Agent', () => {
 
 test('dispara na mão com o campo issue opcional em texto e na varredura das 02:47', () => {
   const top = topLevel(text)
-  assert.match(top, /workflow_dispatch:\n\s+inputs:\n\s+issue:\n\s+description: "Número da issue \(vazio: a P mais antiga da fila\)"\n\s+required: false\n\s+type: string/)
+  assert.match(top, /workflow_dispatch:\n\s+inputs:\n\s+issue:\n\s+description: "Número da issue \(vazio: a PP ou P mais antiga da fila\)"\n\s+required: false\n\s+type: string/)
   assert.match(top, /schedule:\n\s+- cron: "47 5 \* \* \*"/)
   assert.doesNotMatch(top, /^\s+issues:/m)
   assert.doesNotMatch(text, /workflow_call/)
@@ -314,7 +314,7 @@ test('a limpeza roda sempre depois da conferência e só apaga branch nova da is
   assert.match(step, /if: always\(\) && needs\.agent\.outputs\.main != ''/)
   assert.match(step, /branches-\$PR_ISSUE/)
   assert.match(step, /pulls\?state=open/)
-  assert.match(step, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/git\/refs\/heads\/\$branch"/)
+  assert.match(step, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/git\/refs\/heads\/\$encoded"/)
 })
 
 test('a foto das branches grava a saída da API antes de filtrar, para a falha da API derrubar o passo', () => {
@@ -632,4 +632,58 @@ test('a retirada da aprovação roda só na fase build, quando nada foi entregue
   assert.match(step, /run: node \.github\/issue-agent\/release-approval\.js "\$PR_ISSUE"/)
   assert.ok(block.indexOf('name: Limpeza') < block.indexOf('name: Retirada da aprovação'))
   assert.ok(block.indexOf('name: Retirada da aprovação') < block.indexOf('name: Fim do acompanhamento'))
+})
+
+
+test('a limpeza apaga a branch com o nome codificado e a barra preservada', () => {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  const step = stepOf(job('publish'), 'Limpeza')
+  const script = step
+    .slice(step.indexOf('run: |\n') + 'run: |\n'.length)
+    .split('\n')
+    .map((line) => line.slice(10))
+    .join('\n')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'limpeza-'))
+  const log = path.join(dir, 'apagadas')
+  const gh = [
+    '#!/bin/sh',
+    'case "$*" in',
+    `  *"-X DELETE"*) echo "$4" >> "${log}" ;;`,
+    '  *pulls*) echo fix/95-aberta ;;',
+    "  *) printf 'main\\nfix/95-aberta\\nfix/95-a#b\\nfix/95-correção\\n' ;;",
+    'esac'
+  ].join('\n')
+  fs.writeFileSync(path.join(dir, 'gh'), gh, { mode: 0o755 })
+  fs.writeFileSync(path.join(dir, 'branches-95'), 'main\n')
+  const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHECK_DIR: dir, PR_ISSUE: '95', GITHUB_REPOSITORY: 'dono/repo' }
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['repos/dono/repo/git/refs/heads/fix/95-a%23b', 'repos/dono/repo/git/refs/heads/fix/95-corre%C3%A7%C3%A3o'])
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('as instruções recebem o caminho do arquivo do aviso de bloqueio em aberto, o mesmo que a publicação lê', () => {
+  const block = job('agent')
+  const step = block.slice(block.indexOf('id: prompt'), block.indexOf('id: claude'))
+  const { REVIEW_BLOCKED_FILE } = require('../.github/issue-agent/open-pull-request')
+  assert.match(step, /- Arquivo do aviso de bloqueio em aberto: %s/)
+  assert.ok(step.includes(`"$CONTEXT_DIR/${REVIEW_BLOCKED_FILE}"`))
+})
+
+test('o fim do acompanhamento sabe se o pull request já aberto é rascunho', () => {
+  assert.match(stepOf(job('publish'), 'Fim do acompanhamento'), /PULL_REQUEST_DRAFT: \$\{\{ steps\.open\.outputs\.pull_request_draft \}\}/)
+})
+
+test('todo trabalho com a chave do aplicativo parte da principal', () => {
+  for (const file of ['issue-claude-agent.yml', 'issue-size-set.yml']) {
+    const workflow = readWorkflow(file)
+    const names = [...workflow.slice(workflow.indexOf('\njobs:')).matchAll(/^ {2}([a-z-]+):$/gm)].map((match) => match[1])
+    const keyed = names.filter((name) => jobBlock(workflow, name).includes('APP_PRIVATE_KEY'))
+    assert.notDeepEqual(keyed, [], file)
+    for (const name of keyed) assert.match(jobBlock(workflow, name), /uses: actions\/checkout@v7\n {8}with:\n {10}ref: main\n/, `${file} ${name}`)
+  }
 })

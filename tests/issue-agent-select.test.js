@@ -288,7 +288,7 @@ test('pedido automático sem trabalho hoje entrega a saída da fila e lista o mo
   const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, PULLS_ROUTE, runsRoute([]), jobsRoute({})])
   try {
     const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW })
-    assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue P na fila.', stage: '', spec_branch: '', spec_pull: '' })
+    assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue PP, P, M ou G na fila.', stage: '', spec_branch: '', spec_pull: '' })
   } finally {
     restore()
   }
@@ -341,7 +341,7 @@ test('pull request de especificação de repositório apagado, sem head.repo, n�
   const fork = specPullNode(7, { head: { ref: 'feat/7-especificacao', repo: null } })
   const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'especificação aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
   assert.equal(result.outputs.pr_issue, '')
-  assert.equal(result.outputs.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 test('a marca nova de robô reconhecido, lida pelo GraphQL, libera a M antiga para a especificação', async () => {
@@ -352,7 +352,7 @@ test('a marca nova de robô reconhecido, lida pelo GraphQL, libera a M antiga pa
 test('M antiga sem a marca nova não entra na fila pela API', async () => {
   const { result } = await selectOnApi([issuesRoute([issueNode(9, ['Size: M'], [{ body: 'comentário comum', author: null }])]), pullsRoute([])])
   assert.equal(result.outputs.pr_issue, '')
-  assert.equal(result.outputs.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 for (const label of ['só especificação', 'especificação aprovada']) {

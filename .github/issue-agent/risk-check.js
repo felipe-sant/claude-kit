@@ -15,6 +15,8 @@ const RISK_FILES = [
 const DELETED_REASON = 'apaga um arquivo'
 const RENAMED_REASON = 'renomeia um arquivo'
 const MAJOR_REASON = 'a nota de mudança é major'
+const INVALID_NOTE_REASON = 'a nota de mudança está fora do formato'
+const MAJOR_LINE_PATTERN = /:\s*["']?major["']?[ \t]*(?:#.*)?\r?$/m
 const NOTE_HEADER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---/
 const NOTE_TYPE_PATTERN = /^\s*["']?[^"':\n]+["']?\s*:\s*(patch|minor|major)\s*$/m
 
@@ -33,14 +35,16 @@ function fileReasons(file) {
   return reasons
 }
 
-function riskReasons(files, noteType) {
-  const reasons = new Set(files.flatMap(fileReasons))
+function riskReasons(files, noteType, { invalidNote = false, generatedCopies = new Set() } = {}) {
+  const reasons = new Set(files.filter((file) => !generatedCopies.has(file.filename)).flatMap(fileReasons))
   if (noteType === 'major') reasons.add(MAJOR_REASON)
+  if (invalidNote) reasons.add(INVALID_NOTE_REASON)
   return [...reasons]
 }
 
 function noteTypeOf(content) {
   const header = NOTE_HEADER_PATTERN.exec(content)
+  if (header && MAJOR_LINE_PATTERN.test(header[1])) return 'major'
   const match = header ? NOTE_TYPE_PATTERN.exec(header[1]) : null
   return match ? match[1] : ''
 }

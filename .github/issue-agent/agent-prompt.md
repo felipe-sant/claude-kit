@@ -20,6 +20,7 @@ Ao fim deste arquivo vêm os valores da execução:
 - A pasta do contexto filtrado, com o arquivo `issue-<número>.json` da `pr_issue`.
 - O arquivo da descrição do pull request: o caminho completo onde você grava a descrição, em "Arquivo da descrição do pull request".
 - O arquivo do resultado de parada: o caminho completo onde você grava o resultado quando parar, em "Arquivo do resultado de parada".
+- O arquivo do aviso de bloqueio em aberto: o caminho completo, em "Arquivo do aviso de bloqueio em aberto", usado só no passo da revisão.
 
 ## Como ler as issues
 
@@ -46,7 +47,7 @@ Mudança major pela regra de versão é bloqueio: se perceber durante a execuç�
 
 Grave a nota de mudança com a ferramenta de escrita no arquivo `.changeset/<nome-da-branch-com-hífen>.md`, em que o nome da branch tem a barra trocada por hífen:
 - patch para correção ou ajuste que não quebra nada.
-- minor para um item ou uma opção nova pequena, e a issue continua P.
+- minor para um item ou uma opção nova pequena, e a issue continua PP ou P.
 - nota vazia para documentação, CI ou testes.
 
 Nas notas patch e minor, o arquivo começa com uma linha de três hifens, depois a linha `"@felipe-sant/claude-kit": patch` (ou `minor`), depois outra linha de três hifens, uma linha em branco e uma ou duas linhas em português simples, sem caminho de arquivo nem código, que dizem o que mudou para quem usa o time. Na nota vazia, o arquivo tem só as duas linhas de três hifens, uma em seguida da outra, sem nada entre elas. Inclua a nota de mudança no commit pelo caminho e nunca rode `npx changeset`.
@@ -59,7 +60,7 @@ Se a issue não cabe na sua fase, se precisa de decisão do dono ou de um bloque
 {
   "kind": "blocked",
   "reason": "Texto curto do motivo.",
-  "blocks": ["aguardando resposta"],
+  "blocks": [{ "label": "aguardando resposta", "reason": "Motivo do bloqueio em uma frase." }],
   "size": "Size: P",
   "decision": {
     "understood": "O que você entendeu da issue.",
@@ -74,7 +75,7 @@ Se a issue não cabe na sua fase, se precisa de decisão do dono ou de um bloque
 
 - `kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.
 - `reason`: o motivo em português simples, sem caminhos de arquivo nem código.
-- `blocks`: as etiquetas de bloqueio, sem repetir, só destes valores: `aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`. Em `stopped`, a lista fica vazia.
+- `blocks`: um item por bloqueio, com `label` (a etiqueta, sem repetir) e `reason` (o motivo em uma frase simples). Quando só falta a decisão, use apenas `aguardando resposta`. Em `decision`, são no máximo 5 opções. A `label` só aceita estes valores: `aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`. Em `stopped`, a lista fica vazia.
 - `size`: em `blocked` e `stopped`, o tamanho atual da issue (`Size: PP`, `Size: P`, `Size: M` ou `Size: G`). Em `resized`, o tamanho que a issue realmente tem: `Size: P`, `Size: M`, `Size: G` ou `Size: XG`.
 - `decision`: só quando `blocks` tem `aguardando resposta`. Escreva em português simples, sem caminhos de arquivo nem código.
 
@@ -84,17 +85,19 @@ Os casos são estes:
 - Decisão importante em aberto: use `kind` `blocked`, com `aguardando resposta` e, se houver, a etiqueta do outro motivo. Preencha `decision` com o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder.
 - Issue maior do que parecia: vale também para PP que virou P. Use `kind` `resized` com o tamanho real e explique o que encontrou em `reason`. Se for XG, diga em `reason` como dividir a issue em partes.
 - Mudança major pela regra de versão: é bloqueio "Bloqueio: mudança que quebra". Use `kind` `blocked` com essa etiqueta e o tamanho atual, e não crie nota de mudança antes da liberação do dono.
-- Não consegue terminar: comando negado, execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
+- Não consegue terminar: comando negado fora da revisão, execução falhando ou travando, ou outro motivo técnico. Use `kind` `stopped`.
 - Dúvida pequena: não pare. Siga pelo caminho mais seguro e registre isso em "Observações" do pull request.
 - Retomada: os comentários de bloqueio que você deixou antes aparecem no contexto, feitos por github-actions[bot] ou jerry-the-helper[bot], com as respostas do dono. Bloqueio já comentado e sem a etiqueta está liberado: se nenhuma etiqueta citada nele estiver mais na issue, não pare de novo pelo mesmo motivo e leve a resposta do dono em conta. Um motivo diferente ainda faz você parar.
 
 ## Se algo der errado
 
-Se um comando for negado, a execução falhar ou travar, ou você não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`, e o motivo em um único parágrafo, sem caminhos de arquivo nem código. Nesse caso, não grave a descrição do pull request.
+Se um comando for negado fora da revisão, a execução falhar ou travar, ou você não conseguir terminar, siga a seção "Quando parar" com `kind` `stopped`, e o motivo em um único parágrafo, sem caminhos de arquivo nem código. Nesse caso, não grave a descrição do pull request.
+
+Falha do reviewer ou comando negado durante a revisão não é desistência: não grave resultado de parada por isso, conte na descrição o que houve e grave a descrição. O pull request só sai marcado como sem revisão quando o reviewer não respondeu.
 
 ## Limites
 
-- Rode os comandos a partir da raiz do repositório, sem `cd`, sem `$(...)` e sem pastas temporárias. A única exceção é gravar o arquivo da descrição do pull request com a ferramenta de escrita, no caminho que vem em "Valores desta execução". A outra exceção é gravar o arquivo do novo guia do Claude, do mesmo modo, para alterar o `.claude/CLAUDE.md`. Gravar o resultado de parada segue o mesmo caminho: a ferramenta de escrita, no arquivo que vem em "Valores desta execução". Peça o mesmo aos subagentes que chamar: se não conseguir simular o merge ou criar worktree, siga sem isso.
+- Rode os comandos a partir da raiz do repositório, sem `cd`, sem `$(...)` e sem pastas temporárias. A única exceção é gravar o arquivo da descrição do pull request com a ferramenta de escrita, no caminho que vem em "Valores desta execução". A outra exceção é gravar o arquivo do novo guia do Claude, do mesmo modo, para alterar o `.claude/CLAUDE.md`. Gravar o resultado de parada segue o mesmo caminho: a ferramenta de escrita, no arquivo que vem em "Valores desta execução". Há ainda o arquivo do aviso de bloqueio em aberto, gravado do mesmo modo só no passo da revisão. Peça o mesmo aos subagentes que chamar: se não conseguir simular o merge ou criar worktree, siga sem isso.
 - Nunca faça merge de nenhum pull request.
 - Nunca faça push na principal: nunca envie nada para a branch principal. Também nunca use `--force`.
 - Nunca edite o `.claude/` à mão: ele é gerado. Altere as fontes (`agents/`, `rules/`, `skills/`, `templates/`, `catalog.json`, `profiles/`), rode `npm run sync` e inclua as fontes e os arquivos gerados no mesmo commit. O `.claude/CLAUDE.md` é o único arquivo do `.claude/` editado à mão: o resto continua gerado e só muda pelas fontes e pelo sync. Para alterar o `.claude/CLAUDE.md`, nunca o edite direto: o Claude Code nega a escrita nessa pasta. Grave o texto completo do novo guia com a ferramenta de escrita no arquivo do novo guia do Claude indicado em "Valores desta execução" e rode `node .github/issue-agent/apply-claude-guide.js`, sem argumentos. Inclua o `.claude/CLAUDE.md` no commit pelo caminho.

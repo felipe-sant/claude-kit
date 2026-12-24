@@ -4,9 +4,11 @@ const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
-const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL } = require('./issue-vocabulary')
+const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
 const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
+const { neutralizeMentions } = require('./decision-message')
+const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -14,12 +16,16 @@ const DESCRIPTION_FILE = 'pull-request-body.md'
 const BRANCHES_FILE = 'branches.json'
 const BUNDLE_FILE = 'work.bundle'
 const PUBLICATION_REF_PREFIX = 'refs/publication/'
+const ALLOWED_BRANCH_NAME = /^[a-z]+\/[0-9]+-[\p{L}\p{M}\p{N}._/-]*$/u
 const SERVER_URL = 'https://github.com'
 const DIFF_STATUSES = { A: 'added', D: 'removed', M: 'modified', R: 'renamed' }
 const REPORT_DATA_FILE = 'report-data.json'
+const REVIEW_BLOCKED_FILE = 'review-blocked.md'
+const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que bloqueia e que não foi resolvido. Veja "Como foi verificado" antes de aprovar.'
 const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
-const UNREVIEWED_WARNING = '> **Sem revisão:** a automação não confirmou que o revisor foi chamado nesta execução. Revise com mais atenção.'
-const UNREADABLE_PACKAGE = 'O pacote do agente não chegou ou não pode ser lido.'
+const UNREVIEWED_WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
+const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
+const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
 const RISK_SUFFIX = ' (mudança de risco)'
 const RISK_WARNING_PREFIX = '> **Mudança de risco:** '
 const RISK_WARNING_SUFFIX = '. Revise antes de marcar como pronto.'
@@ -53,6 +59,10 @@ const SPEC_COMMIT_PATTERN = /<!-- jerry-spec-commit: ([0-9a-f]{40}) -->/
 const SPEC_CHANGED_WARNING = '> **Atenção:** A especificação mudou depois de publicada para aprovação: confira se o que foi aprovado é o que está nela.'
 const SPEC_UNKNOWN_WARNING = '> **Atenção:** Não foi possível conferir se a especificação mudou depois de publicada para aprovação.'
 const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
+const CATALOG_FILE = path.join(__dirname, '..', '..', 'catalog.json')
+const SIZE_PREFIX = 'Size:'
+const GENERATED_SOURCE_FOLDER = 'rules/'
+const COPIED_STATUSES = ['added', 'modified']
 const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
@@ -113,7 +123,9 @@ function buildTitle(branch, issueNumber, issueTitle) {
 function checkSize(labels, stage = 'small') {
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi aberto.'
   const allowed = stage === SPEC_STAGE ? SPEC_SIZE_LABELS : SMALL_SIZE_LABELS
-  return allowed.some((label) => labels.includes(label)) ? '' : `A issue deixou de ser ${allowed.join(' ou ')}: o pull request não foi aberto.`
+  const sizes = labels.filter((label) => label.startsWith(SIZE_PREFIX))
+  if (sizes.length !== 1) return 'A issue precisa ter exatamente uma etiqueta de tamanho: o pull request não foi aberto.'
+  return allowed.includes(sizes[0]) ? '' : `A issue deixou de ser ${allowed.join(' ou ')}: o pull request não foi aberto.`
 }
 
 function specFileOf(branch) {
@@ -144,7 +156,12 @@ function checkChangesetNote(files, branch) {
   return hasChangesetNote(files) ? '' : `A branch ${branch} não traz a nota de mudança.`
 }
 
-class Refusal extends Error {}
+class Refusal extends Error {
+  constructor(message, detail = '') {
+    super(message)
+    this.detail = detail
+  }
+}
 
 function recordOutputs(file, values) {
   if (!file) return
@@ -192,7 +209,7 @@ function runGit(args, env = process.env) {
 
 function git(...args) {
   const result = runGit(args)
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE)
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
   return result.stdout.trim()
 }
 
@@ -200,17 +217,22 @@ function readPackageBranches(packageDir) {
   let branches
   try {
     branches = JSON.parse(fs.readFileSync(path.join(packageDir, BRANCHES_FILE), 'utf8'))
-  } catch {
-    throw new Refusal(UNREADABLE_PACKAGE)
+  } catch (error) {
+    throw new Refusal(UNREADABLE_PACKAGE, error.message)
   }
   if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw new Refusal(UNREADABLE_PACKAGE)
   return branches
+}
+
+function isAllowedBranchName(branch) {
+  return ALLOWED_BRANCH_NAME.test(branch)
 }
 
 function choosePackageBranch(listed, existingBranches, issueNumber) {
   const { branch, count } = findIssueBranch(listed, existingBranches, issueNumber)
   if (count !== listed.length) throw new Refusal(`O pacote traz uma branch que não segue o padrão da issue ${issueNumber} ou que já existia antes da execução.`)
   if (count > 1) throw new Refusal(`Há mais de uma branch nova da issue ${issueNumber}: o pull request não foi aberto.`)
+  if (branch && !isAllowedBranchName(branch)) throw new Refusal('O pacote traz um nome de branch com caracteres fora do permitido: o pull request não foi aberto.')
   return branch
 }
 
@@ -229,6 +251,13 @@ function wasReviewed(packageDir) {
   } catch {
     return false
   }
+}
+
+function buildWarnings(packageDir, reviewed) {
+  const warnings = []
+  if (!reviewed) warnings.push(UNREVIEWED_WARNING)
+  if (fs.existsSync(path.join(packageDir, REVIEW_BLOCKED_FILE))) warnings.push(BLOCKED_WARNING)
+  return warnings
 }
 
 function importBranch(packageDir, branch) {
@@ -261,7 +290,7 @@ function parseNameStatus(output) {
 
 function branchFiles(base, imported) {
   const result = runGit(['diff', '--name-status', '-z', '-M', `origin/${base}...${imported}`])
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE)
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
   return parseNameStatus(result.stdout)
 }
 
@@ -274,21 +303,46 @@ function checkWorkflowFiles(files, runUrl) {
   return `A mudança mexe nas automações do GitHub, que a automação não consegue enviar. O trabalho está guardado no artefato ${ARTIFACT_NAME} da execução ${runUrl}, por ${ARTIFACT_DAYS} dias.`
 }
 
-function noteTypeIn(files, imported) {
+function readFileAt(ref, file) {
+  const result = runGit(['show', `${ref}:${file}`])
+  return result.status === 0 ? result.stdout : null
+}
+
+function noteContents(files, imported) {
   const notes = files.filter((file) => file.status !== 'removed' && NOTE_FILE_PATTERN.test(file.filename))
-  const types = notes.map((file) => noteTypeOf(git('show', `${imported}:${file.filename}`)))
-  return types.includes('major') ? 'major' : ''
+  return notes.map((file) => readFileAt(imported, file.filename) || '')
+}
+
+function generatedSources() {
+  const items = Object.values(JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8')).github || {})
+  return new Map(items.filter((item) => item.path.startsWith(GENERATED_SOURCE_FOLDER)).map((item) => [item.target, item.path]))
+}
+
+function isFaithfulCopy(imported, target, source) {
+  const content = readFileAt(imported, target)
+  return content !== null && content === readFileAt(imported, source)
+}
+
+function faithfulCopies(files, imported) {
+  const sources = generatedSources()
+  const changed = files.filter((file) => COPIED_STATUSES.includes(file.status) && sources.has(file.filename))
+  return new Set(changed.filter((file) => isFaithfulCopy(imported, file.filename, sources.get(file.filename))).map((file) => file.filename))
+}
+
+function branchRisks(files, imported) {
+  const notes = noteContents(files, imported)
+  const noteType = notes.map(noteTypeOf).includes('major') ? 'major' : ''
+  const invalidNote = notes.some((content) => !isValidChangesetNote(content))
+  return riskReasons(files, noteType, { invalidNote, generatedCopies: faithfulCopies(files, imported) })
 }
 
 function riskWarning(reasons) {
   return `${RISK_WARNING_PREFIX}${reasons.join(RISK_SEPARATOR)}${RISK_WARNING_SUFFIX}`
 }
 
-function buildPullRequestBody(description, issueNumber, reviewed, risks) {
-  let body = buildBody(description, issueNumber)
-  if (!reviewed) body = `${UNREVIEWED_WARNING}\n\n${body}`
-  if (risks.length > 0) body = `${riskWarning(risks)}\n\n${body}`
-  return body
+function buildPullRequestBody(description, issueNumber, warnings, risks) {
+  const riskWarnings = risks.length > 0 ? [riskWarning(risks)] : []
+  return [...riskWarnings, ...warnings, buildBody(neutralizeMentions(description), issueNumber)].join('\n\n')
 }
 
 function buildSpecBody(text, issueNumber, isGroup, specCommit) {
@@ -310,7 +364,7 @@ function buildPullRequestTitle(title, reviewed, risks) {
 }
 
 function pullRequestFor(stage, context) {
-  const { branch, issueNumber, issueTitle, description, base, reviewed, risks, isGroup, specCommit } = context
+  const { branch, issueNumber, issueTitle, description, base, reviewed, warnings, risks, isGroup, specCommit } = context
   const title = buildTitle(branch, issueNumber, issueTitle)
   if (stage === SPEC_STAGE) {
     return {
@@ -325,7 +379,7 @@ function pullRequestFor(stage, context) {
     title: buildPullRequestTitle(title, reviewed, risks),
     head: branch,
     base,
-    body: buildPullRequestBody(description, issueNumber, reviewed, risks),
+    body: buildPullRequestBody(description, issueNumber, warnings, risks),
     ...(risks.length > 0 ? { draft: true } : {})
   }
 }
@@ -360,7 +414,13 @@ function pushEnvironment(token) {
 
 function pushBranch(token, imported, branch) {
   const result = runGit(['push', '--quiet', 'origin', `${imported}:refs/heads/${branch}`], pushEnvironment(token))
-  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado: ${result.stderr.trim()}`)
+  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${NEXT_STEP}`, result.stderr.trim())
+}
+
+function reportFailure(error, outputFile) {
+  if (error.detail) console.log(error.detail)
+  console.log(`::error::${error.message}`)
+  recordOutputs(outputFile, { failure_reason: error.message })
 }
 
 function pushResumedBranch(token, imported, branch) {
@@ -430,8 +490,8 @@ function specApprovalWarning(publishedBody, approvedHead, branch) {
   return before.stdout === approved.stdout ? '' : SPEC_CHANGED_WARNING
 }
 
-function resumedBody(description, issueNumber, reviewed, validated, risks, specWarning) {
-  const published = buildPullRequestBody(description, issueNumber, reviewed, risks)
+function resumedBody(description, issueNumber, warnings, validated, risks, specWarning) {
+  const published = buildPullRequestBody(description, issueNumber, warnings, risks)
   const body = specWarning ? `${specWarning}\n\n${published}` : published
   return validated ? body : `${UNVALIDATED_WARNING}\n\n${body}`
 }
@@ -491,12 +551,12 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
   if (workflowProblem) throw new Refusal(workflowProblem)
-  const risks = riskReasons(changedFiles, noteTypeIn(changedFiles, imported))
+  const risks = branchRisks(changedFiles, imported)
   const pushedByApp = pushResumedBranch(token, imported, branch)
   const reviewed = wasReviewed(packageDir)
   const validated = wasValidated(packageDir)
   const title = resumedTitle(branch, issueNumber, issue.title, reviewed, validated, risks)
-  const body = resumedBody(description, issueNumber, reviewed, validated, risks, specWarning)
+  const body = resumedBody(description, issueNumber, buildWarnings(packageDir, reviewed), validated, risks, specWarning)
   const notes = pushedByApp ? [] : [RESUMED_NOTE_CHECKS]
   const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, confirmed: reviewed && validated, notes })
   recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
@@ -545,22 +605,25 @@ async function main() {
   const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
-  if (workflowProblem) throw new Refusal(workflowProblem)
-  const risks = riskReasons(changedFiles, noteTypeIn(changedFiles, imported))
+  if (workflowProblem) {
+    fs.writeFileSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE), 'yes\n')
+    throw new Refusal(workflowProblem)
+  }
+  const risks = branchRisks(changedFiles, imported)
 
   pushBranch(token, imported, branch)
 
   const reviewed = wasReviewed(packageDir)
   const isGroup = issueLabels.includes(SPEC_GROUP_SIZE_LABEL)
   const owner = repository.split('/')[0]
-  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${branch}`)
+  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
+    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, pull_request_draft: openPulls[0].draft === true, risk_reasons: risks.join(RISK_SEPARATOR) })
     return
   }
 
-  const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, pullRequestFor(stage, { branch, issueNumber, issueTitle: issue.title, description, base, reviewed, risks, isGroup, specCommit: git('rev-parse', imported) }))
+  const created = await createPullRequest(process.env.PR_OPEN_TOKEN || token, `${API_URL}/repos/${repository}/pulls`, pullRequestFor(stage, { branch, issueNumber, issueTitle: issue.title, description, base, reviewed, warnings: buildWarnings(packageDir, reviewed), risks, isGroup, specCommit: git('rev-parse', imported) }))
   console.log(`Pull request aberto: ${created.html_url}`)
   recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: created.html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
   if (stage === SPEC_STAGE) await addLabel(token, `${API_URL}/repos/${repository}/issues/${created.number}/labels`, SPEC_ONLY_LABEL)
@@ -568,10 +631,9 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.log(`::error::${error.message}`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { failure_reason: error.message })
+    reportFailure(error, process.env.GITHUB_OUTPUT)
     process.exit(1)
   })
 }
 
-module.exports = { main, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }

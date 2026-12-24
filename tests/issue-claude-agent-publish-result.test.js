@@ -5,9 +5,10 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
-const { publishAgentResult, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
+const { publishAgentResult, publishWorkflowRefusal, hasSavedWork, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
 const { retryPolicy } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'fetch-with-retry.js'))
 
+const { selectAgent } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
 const openPullRequestPath = path.join(h.repoRoot, '.github', 'issue-agent', 'open-pull-request.js')
 const WORKFLOW_TOKEN = 'workflow-token-de-teste-123456'
 const APP_TOKEN = 'app-token-de-teste-1234567890'
@@ -19,6 +20,8 @@ const WAITING = 'aguardando resposta'
 const BLOCK_SECURITY = 'Bloqueio: segurança ou automação'
 const BLOCK_DELETE = 'Bloqueio: apagar arquivo'
 const SIX_PARTS = ['O que entendi', 'O que encontrei e por que parei', 'Decisão necessária', 'Opções', 'Recomendação', 'Como responder']
+const blocksOf = (...labels) => labels.map((label) => ({ label, reason: `Motivo de ${label}.` }))
+const askedBefore = [{ user: { login: 'github-actions[bot]', type: 'Bot' }, body: '<!-- jerry-bloqueio: aguardando resposta -->' }]
 const originalFetch = globalThis.fetch
 const originalEnv = {
   ISSUE_COMMENT_TOKEN: process.env.ISSUE_COMMENT_TOKEN,
@@ -47,7 +50,7 @@ function response(status, payload) {
   return { ok: status >= 200 && status < 300, status, json: async () => payload }
 }
 
-function stubGitHub(labels, commentStatusByToken = {}) {
+function stubGitHub(labels, commentStatusByToken = {}, comments = []) {
   const calls = []
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method || 'GET'
@@ -58,6 +61,7 @@ function stubGitHub(labels, commentStatusByToken = {}) {
     const rest = pieces.length > 0 ? `/${pieces.join('/')}` : ''
     const number = Number(numberText)
     if (method === 'GET' && rest === '') return response(200, { number, labels: (labels[number] || []).map((name) => ({ name })) })
+    if (method === 'GET' && rest.startsWith('/comments?')) return response(200, comments)
     if (rest === '/labels' || rest.startsWith('/labels/')) return response(200, [])
     if (rest === '/comments') {
       const status = commentStatusByToken[token] ?? 201
@@ -68,16 +72,16 @@ function stubGitHub(labels, commentStatusByToken = {}) {
   return calls
 }
 
-function useStubbedGitHub(labels = ['Size: P'], commentStatusByToken = {}) {
+function useStubbedGitHub(labels = ['Size: P'], commentStatusByToken = {}, comments = []) {
   useTokens()
-  return stubGitHub({ [ISSUE]: labels }, commentStatusByToken)
+  return stubGitHub({ [ISSUE]: labels }, commentStatusByToken, comments)
 }
 
-function publish(result, { labels = ['Size: P'], commentStatusByToken = {} } = {}) {
-  const calls = useStubbedGitHub(labels, commentStatusByToken)
+function publish(result, { labels = ['Size: P'], commentStatusByToken = {}, comments = [], savedWork = false } = {}) {
+  const calls = useStubbedGitHub(labels, commentStatusByToken, comments)
   const checkDir = h.tempDir('verificacao')
   const text = typeof result === 'string' ? result : JSON.stringify(result)
-  return publishAgentResult({ text, issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+  return publishAgentResult({ text, issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir, savedWork })
     .then(() => ({ calls, checkDir, error: undefined }))
     .catch((error) => ({ calls, checkDir, error }))
 }
@@ -99,12 +103,12 @@ const decision = {
   answer: 'Responda com o nome da forma escolhida.'
 }
 
-const blocked = (overrides = {}) => ({ kind: 'blocked', reason: 'Mexe no fluxo de publicação.', blocks: [BLOCK_SECURITY], size: 'Size: P', ...overrides })
+const blocked = (overrides = {}) => ({ kind: 'blocked', reason: 'Mexe no fluxo de publicação.', blocks: blocksOf(BLOCK_SECURITY), size: 'Size: P', ...overrides })
 const stopped = (overrides = {}) => ({ kind: 'stopped', reason: 'O serviço de testes está fora do ar.', blocks: [], size: 'Size: P', ...overrides })
 const resized = (overrides = {}) => ({ kind: 'resized', reason: 'Precisa mexer em três partes do projeto.', blocks: [], size: 'Size: M', ...overrides })
 
 test('bloqueio com decisão gera um comentário com as seis partes, a etiqueta e nenhum pull request', async () => {
-  const result = { kind: 'blocked', reason: 'Precisa de uma escolha.', blocks: [WAITING], size: 'Size: P', decision }
+  const result = { kind: 'blocked', reason: 'Precisa de uma escolha.', blocks: blocksOf(WAITING), size: 'Size: P', decision }
   const context = await publish(result)
   assert.equal(context.error, undefined)
   assert.deepEqual(labelBodies(context.calls), [[WAITING]])
@@ -133,12 +137,12 @@ test('bloqueio sem decisão põe a etiqueta e comenta a marca e a forma de retir
 })
 
 test('a etiqueta de bloqueio que já está na issue não é posta de novo', async () => {
-  const context = await publish(blocked({ blocks: [BLOCK_SECURITY, BLOCK_DELETE] }), { labels: ['Size: P', BLOCK_SECURITY] })
+  const context = await publish(blocked({ blocks: blocksOf(BLOCK_SECURITY, BLOCK_DELETE) }), { labels: ['Size: P', BLOCK_SECURITY] })
   assert.deepEqual(labelBodies(context.calls), [[BLOCK_DELETE]])
 })
 
 test('pergunta não é repetida quando a issue já espera resposta', async () => {
-  const context = await publish({ kind: 'blocked', reason: 'Precisa de uma escolha.', blocks: [WAITING], size: 'Size: P', decision }, { labels: ['Size: P', WAITING] })
+  const context = await publish({ kind: 'blocked', reason: 'Precisa de uma escolha.', blocks: blocksOf(WAITING), size: 'Size: P', decision }, { labels: ['Size: P', WAITING], comments: askedBefore })
   assert.equal(context.error, undefined)
   assert.deepEqual(labelBodies(context.calls), [])
   const [body] = commentBodies(context.calls)
@@ -161,7 +165,7 @@ test('parada sem bloqueio comenta o motivo e não mexe em etiqueta', async () =>
 })
 
 test('parada com bloqueio é recusada sem nenhuma escrita', async () => {
-  const context = await publish(stopped({ blocks: [BLOCK_SECURITY] }))
+  const context = await publish(stopped({ blocks: blocksOf(BLOCK_SECURITY) }))
   assert.match(context.error.message, /não pode ser publicado/)
   assert.equal(context.calls.filter((call) => call.method === 'POST').length, 0)
   assert.equal(agentCommented(context.checkDir), false)
@@ -208,7 +212,7 @@ test('tipo de resultado desconhecido é recusado', async () => {
 })
 
 test('bloqueio fora da lista de etiquetas é recusado', async () => {
-  const context = await publish(blocked({ blocks: ['Bloqueio: inventado'] }))
+  const context = await publish(blocked({ blocks: blocksOf('Bloqueio: inventado') }))
   assert.match(context.error.message, /bloqueio não está na lista/)
   assert.equal(context.calls.filter((call) => call.method === 'POST').length, 0)
 })
@@ -219,17 +223,17 @@ test('"bloqueado" sem bloqueio nenhum é recusado', async () => {
 })
 
 test('decisão sem a etiqueta de espera é recusada', async () => {
-  const context = await publish(blocked({ blocks: [BLOCK_SECURITY], decision }))
+  const context = await publish(blocked({ blocks: blocksOf(BLOCK_SECURITY), decision }))
   assert.match(context.error.message, /sem a etiqueta aguardando resposta/)
 })
 
 test('espera sem decisão é recusada', async () => {
-  const context = await publish(blocked({ blocks: [WAITING] }))
+  const context = await publish(blocked({ blocks: blocksOf(WAITING) }))
   assert.match(context.error.message, /aguardando resposta" sem decisão/)
 })
 
 test('decisão sem opções é recusada antes de qualquer escrita', async () => {
-  const context = await publish(blocked({ blocks: [WAITING], decision: { ...decision, options: [] } }))
+  const context = await publish(blocked({ blocks: blocksOf(WAITING), decision: { ...decision, options: [] } }))
   assert.match(context.error.message, /não tem opções/)
   assert.equal(context.calls.filter((call) => call.method === 'POST').length, 0)
 })
@@ -282,4 +286,119 @@ test('parada e bloqueio não levam a marca nova', async () => {
 test('motivo de troca de tamanho que imita a marca nova não forja outra', async () => {
   const context = await publish(resized({ size: 'Size: M', reason: `Veja ${NEW_CLASSIFICATION_MARK} aqui.` }), { labels: ['Size: P'] })
   assert.equal(commentBodies(context.calls)[0].split(NEW_CLASSIFICATION_MARK).length - 1, 1)
+})
+
+
+const bothRefuse = { [APP_TOKEN]: 403, [WORKFLOW_TOKEN]: 403 }
+const removals = (calls) => calls.filter((call) => call.method === 'DELETE').map((call) => decodeURIComponent(call.url.split('/labels/')[1]))
+const question = (overrides = {}) => blocked({ blocks: blocksOf(WAITING), decision, ...overrides })
+
+test('pergunta que não sai retira a "aguardando resposta" posta nesta execução', async () => {
+  const context = await publish(question(), { commentStatusByToken: bothRefuse })
+  assert.match(context.error.message, /respondeu 403/)
+  assert.deepEqual(removals(context.calls), [WAITING])
+})
+
+test('"aguardando resposta" que já existia não é retirada na falha', async () => {
+  const context = await publish(question(), { labels: ['Size: P', WAITING], commentStatusByToken: bothRefuse })
+  assert.notEqual(context.error, undefined)
+  assert.deepEqual(removals(context.calls), [])
+})
+
+test('cada bloqueio da parada sai no comentário com o seu motivo', async () => {
+  const context = await publish(blocked({ blocks: blocksOf(BLOCK_SECURITY, BLOCK_DELETE) }))
+  const [body] = commentBodies(context.calls)
+  assert.ok(body.includes(`- ${BLOCK_DELETE}: Motivo de ${BLOCK_DELETE}.`))
+})
+
+test('nenhum texto da parada notifica pessoas', async () => {
+  const text = 'Falar com @alguem.'
+  const mentioning = Object.fromEntries(Object.keys(decision).map((field) => [field, text]))
+  mentioning.options = [{ name: text, advantages: text, risks: text }]
+  const context = await publish(question({ reason: text, blocks: [{ label: WAITING, reason: text }], decision: mentioning }))
+  const [body] = commentBodies(context.calls)
+  assert.doesNotMatch(body, /@alguem/)
+  assert.match(body, /alguem/)
+})
+
+test('comentário grande demais é recusado antes de qualquer etiqueta', async () => {
+  const long = 'a'.repeat(4000)
+  const options = Array.from({ length: 5 }, () => ({ name: long, advantages: long, risks: long }))
+  const context = await publish(question({ decision: { ...decision, understood: long, found: long, options } }))
+  assert.match(context.error.message, /grande demais/)
+  assert.equal(context.calls.filter((call) => call.method !== 'GET').length, 0)
+})
+
+test('"aguardando resposta" posta à mão recebe a pergunta, sem falar em repetição', async () => {
+  const context = await publish(question(), { labels: ['Size: P', WAITING] })
+  const [body] = commentBodies(context.calls)
+  assert.match(body, /### Opções/)
+  assert.doesNotMatch(body, /não foi repetida/)
+})
+
+function runMain({ refused, labels = ['Size: P'] }) {
+  const checkDir = h.tempDir('recusa')
+  if (refused) h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
+  const calls = useStubbedGitHub(labels)
+  return publishWorkflowRefusal({ issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+    .then((published) => ({ published, calls, checkDir }))
+}
+
+test('recusa por automação põe o bloqueio e explica que tirá-lo não resolve', async () => {
+  const context = await runMain({ refused: true })
+  assert.equal(context.published, true)
+  assert.deepEqual(labelBodies(context.calls), [[BLOCK_SECURITY]])
+  const [body] = commentBodies(context.calls)
+  assert.match(body, /<!-- jerry-bloqueio: Bloqueio: segurança ou automação -->/)
+  assert.match(body, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
+  assert.match(body, /work\.bundle/)
+  assert.match(body, /7 dias/)
+  assert.doesNotMatch(body, /Para o Jerry retomar/)
+  assert.equal(agentCommented(context.checkDir), true)
+})
+
+test('sem a marca de recusa nada é publicado', async () => {
+  const context = await runMain({ refused: false })
+  assert.equal(context.published, false)
+  assert.equal(context.calls.length, 0)
+})
+
+test('parada técnica do agente põe a issue atrás da não tentada na fila', async () => {
+  const context = await publish(stopped())
+  assert.equal(commentBodies(context.calls).length, 1)
+  const [body] = commentBodies(context.calls)
+  const queued = (number, createdAt, comments) => ({ number, createdAt, isPullRequest: false, authorAssociation: 'OWNER', assignees: [], labels: ['Size: P'], linkedPullRequests: 0, body: '', comments })
+  const stoppedIssue = queued(ISSUE, '2025-01-01T00:00:00Z', [{ author: 'jerry-the-helper[bot]', body }])
+  const untried = queued(9, '2026-01-01T00:00:00Z', [])
+  assert.equal(selectAgent({ issues: [stoppedIssue, untried], branches: [], requested: null }).prIssue, 9)
+})
+
+test('só a parada técnica leva a marca de falha', async () => {
+  for (const result of [blocked(), resized()]) {
+    const context = await publish(result)
+    assert.doesNotMatch(commentBodies(context.calls)[0], /issue-agent-falha/)
+  }
+})
+
+test('pergunta recusada desfaz só a espera e mantém os outros bloqueios', async () => {
+  const context = await publish(question({ blocks: blocksOf(WAITING, BLOCK_SECURITY) }), { commentStatusByToken: bothRefuse })
+  assert.deepEqual(labelBodies(context.calls), [[WAITING, BLOCK_SECURITY]])
+  assert.deepEqual(removals(context.calls), [WAITING])
+})
+
+test('parada que deixou branch com trabalho diz por quanto tempo fica guardado e como recuperar', async () => {
+  for (const result of [stopped(), blocked(), resized()]) {
+    const [kept] = commentBodies((await publish(result, { savedWork: true })).calls)
+    assert.match(kept, /7 dias/)
+    assert.match(kept, /work\.bundle/)
+    const [empty] = commentBodies((await publish(result)).calls)
+    assert.doesNotMatch(empty, /work\.bundle/)
+  }
+})
+
+test('o main reconhece o trabalho guardado pelo arquivo do pacote', () => {
+  const packageDir = h.tempDir('com-trabalho')
+  h.write(path.join(packageDir, 'work.bundle'), 'x')
+  assert.equal(hasSavedWork(path.join(packageDir, AGENT_RESULT_FILE)), true)
+  assert.equal(hasSavedWork(path.join(h.tempDir('sem-trabalho'), AGENT_RESULT_FILE)), false)
 })

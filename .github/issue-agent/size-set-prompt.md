@@ -27,16 +27,16 @@ Ao fim deste arquivo vêm os valores da execução:
 
 Para cada número de `classify`:
 
-1. Escolha um único tamanho, só pelo esforço, com o nome exato da etiqueta:
-   - `Size: PP`: ajuste pontual, com um só resultado.
-   - `Size: P`: pequena e clara, em uma parte do projeto.
-   - `Size: M`: mexe em várias partes ou pede um plano antes.
-   - `Size: G`: envolve o fluxo inteiro do projeto.
-   - `Size: XG`: não cabe em uma entrega e deve ser dividida. Nesse caso, escreva em `division` uma sugestão de como dividir em partes.
+1. Escolha um único tamanho, só pelo esforço, com o nome exato da etiqueta. A referência é aproximada e não conta arquivos gerados:
+   - `Size: PP`: 1 arquivo, cerca de 10 linhas, só texto.
+   - `Size: P`: até 3 arquivos e cerca de 60 linhas.
+   - `Size: M`: até 10 arquivos e cerca de 300 linhas.
+   - `Size: G`: acima de `Size: M`.
+   - `Size: XG`: migração, fluxo inteiro ou mais de um repositório, e deve ser dividida. Nesse caso, escreva em `division` uma sugestão de como dividir em partes.
    - Mudança em mais de um repositório é sempre `Size: XG`. Não contam como outro repositório a wiki do próprio projeto nem a mudança feita só no claude-kit que chega aos outros pelo sincronizador.
    - Na dúvida entre dois tamanhos, escolha o maior.
    - Mexer em automação não muda o tamanho: uma mudança pequena em automação continua `Size: P`, com o bloqueio de segurança ou automação.
-2. Ponha em `blocks` a etiqueta de cada motivo que impede o agente de resolver a issue sozinho. Os bloqueios são à parte do tamanho. Use só estas etiquetas, com o nome exato:
+2. Ponha em `blocks` um item para cada motivo que impede o agente de resolver a issue sozinho, cada item com `label` (a etiqueta) e `reason` (o motivo em uma frase simples). Os bloqueios são à parte do tamanho. Quando só falta a decisão, use apenas `aguardando resposta`. Se o contexto mostra um comentário seu de bloqueio cuja etiqueta o dono já retirou, não reponha bloqueio liberado nem repita pergunta já respondida. Pergunta já respondida também não se refaz com outras palavras. Use só estas etiquetas, com o nome exato:
    - `aguardando resposta`: decisão importante do dono que está em aberto. Exige `decision`.
    - `Bloqueio: mudança que quebra`: mudança que quebra algo que existe. Mudança major pela regra de versão leva o bloqueio "Bloqueio: mudança que quebra": remove ou renomeia um agente, uma regra ou uma skill, muda o fluxo do time ou quebra uma opção do `ai-sync`.
    - `Bloqueio: segurança ou automação`: o bloqueio de workflows, da pasta `.github`, de automações, de permissões e de segredos.
@@ -49,11 +49,11 @@ Para cada número de `classify`:
    - `understood`: o que você entendeu da issue.
    - `found`: o que você encontrou e por que parou.
    - `question`: a decisão necessária, em uma pergunta.
-   - `options`: as opções, cada uma com `name`, `advantages` e `risks`.
+   - `options`: as opções, no máximo 5, cada uma com `name`, `advantages` e `risks`.
    - `recommendation`: a sua recomendação.
    - `answer`: como o dono responde.
    Sem decisão importante, não preencha `decision` nem use `aguardando resposta`.
-4. Grave o resultado em `classification.json`, na pasta de contexto, com a ferramenta de escrita. O arquivo é uma lista JSON com um item por número de `classify`, e cada item tem só estes campos: `number` (número da issue), `size` (etiqueta de tamanho), `reason` (motivo do tamanho, em linguagem simples, sem caminhos de arquivo nem código), `blocks` (lista de bloqueios), `division` (obrigatório em `Size: XG`) e `decision` (só quando há decisão). Nada de texto fora do arquivo.
+4. Grave o resultado em `classification.json`, na pasta de contexto, com a ferramenta de escrita. O arquivo é uma lista JSON com um item por número de `classify`, e cada item tem só estes campos: `number` (número da issue), `size` (etiqueta de tamanho), `reason` (motivo do tamanho, em linguagem simples, sem caminhos de arquivo nem código), `blocks` (lista de bloqueios, cada um com `label` e `reason`), `division` (obrigatório em `Size: XG`) e `decision` (só quando há decisão). Nada de texto fora do arquivo.
 
 O comentário com a marca `Tamanho definido pelo agente de issues` é publicado pela etapa seguinte, a partir de `classification.json`. Você não o escreve.
 

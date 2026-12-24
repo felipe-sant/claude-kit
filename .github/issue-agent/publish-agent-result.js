@@ -2,16 +2,27 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, BLOCK_LABELS, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
-const { decisionProblems, decisionMessage, blockMark, removalText, neutralizeMarks, isFilledText } = require('./decision-message')
+const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, PACKAGE_RECOVERY, FAILURE_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
+const { removeLabels } = require('./label-rollback')
+const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
 const AGENT_RESULT_FILE = 'agent-result.json'
 const AGENT_COMMENTED_FILE = 'agent-commented'
 const KINDS = ['blocked', 'resized', 'stopped']
 const WAITING_LABEL = 'aguardando resposta'
+const SECURITY_LABEL = 'Bloqueio: segurança ou automação'
+const REFUSAL_PARTS = [
+  'O agente de issues terminou o trabalho, mas o pull request não foi aberto.',
+  'Motivo: a mudança mexe nas automações do GitHub, que a automação não consegue enviar.',
+  blockMark([SECURITY_LABEL]),
+  'O time precisa fazer essa mudança. Tirar o bloqueio não resolve.',
+  PACKAGE_RECOVERY
+]
 const SIZE_PREFIX = 'Size:'
 const SIZE_PREFIX_PATTERN = /^Size: /
+const BUNDLE_FILE = 'work.bundle'
 const INVALID_RESULT = 'O resultado do agente não pode ser lido.'
 const NO_SINGLE_SIZE = 'A issue precisa ter exatamente uma etiqueta de tamanho para receber o resultado do agente.'
 const WAITING_NOTICE = 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.'
@@ -45,13 +56,6 @@ function currentSizeOf(labels) {
   return sizes[0]
 }
 
-function blocksProblems(blocks) {
-  if (!Array.isArray(blocks)) return ['os bloqueios não são uma lista']
-  if (blocks.some((block) => !BLOCK_LABELS.includes(block))) return ['um bloqueio não está na lista de etiquetas']
-  if (new Set(blocks).size !== blocks.length) return ['um bloqueio aparece mais de uma vez']
-  return []
-}
-
 function sizeProblems(result, currentSize) {
   if (!SIZE_LABELS.includes(result.size)) return ['o tamanho não está na lista']
   if (result.kind === 'resized') return SIZE_LABELS.indexOf(result.size) > SIZE_LABELS.indexOf(currentSize) ? [] : ['o tamanho novo não é maior que o atual']
@@ -66,7 +70,7 @@ function kindProblems(result) {
 }
 
 function decisionRules(result) {
-  const waiting = result.blocks.includes(WAITING_LABEL)
+  const waiting = labelsOf(result.blocks).includes(WAITING_LABEL)
   if (result.decision === undefined) return waiting ? ['"aguardando resposta" sem decisão'] : []
   return [...decisionProblems(result.decision), ...(waiting ? [] : ['há decisão sem a etiqueta aguardando resposta'])]
 }
@@ -92,32 +96,62 @@ function classificationMarkOf(result) {
   return result.kind === 'resized' ? [NEW_CLASSIFICATION_MARK] : []
 }
 
-function commentBody(result, currentSize, waiting, link) {
-  const parts = [...classificationMarkOf(result), headlineOf(result, currentSize), `Motivo: ${neutralizeMarks(result.reason)}`]
-  if (result.blocks.length > 0) parts.push(blockMark(result.blocks), removalText(result.blocks))
-  if (result.decision !== undefined) parts.push(waiting ? WAITING_NOTICE : decisionMessage(result.decision))
+function commentBody({ result, currentSize, repeated, link, savedWork }) {
+  const parts = [...classificationMarkOf(result), headlineOf(result, currentSize), `Motivo: ${neutralizeText(result.reason)}`]
+  if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks))
+  if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
+  if (result.blocks.length > 0) parts.push(removalText(labelsOf(result.blocks), result.size))
+  if (savedWork) parts.push(PACKAGE_RECOVERY)
   parts.push(`Acompanhe a execução: ${link}`)
+  if (result.kind === 'stopped') parts.push(FAILURE_MARK)
   return parts.join('\n\n')
 }
 
 function labelsToAdd(result, currentSize, current) {
   const sizeLabels = result.kind === 'resized' ? [result.size] : []
-  return [...sizeLabels, ...result.blocks].filter((name) => !current.includes(name) && name !== currentSize)
+  return [...sizeLabels, ...labelsOf(result.blocks)].filter((name) => !current.includes(name) && name !== currentSize)
 }
 
-async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir }) {
+async function commentOrRollBack({ issueNumber, body, token, url, addedLabels }) {
+  try {
+    await createIssueComment(issueNumber, body)
+  } catch (error) {
+    const leftover = await removeLabels(token, url, addedLabels.filter((label) => label === WAITING_LABEL))
+    if (leftover.length === 0) throw error
+    throw new Error(`${error.message} A etiqueta ${leftover.join(', ')} ficou na issue e precisa ser tirada à mão.`, { cause: error })
+  }
+}
+
+function hasSavedWork(resultFile) {
+  return fs.existsSync(path.join(path.dirname(resultFile), BUNDLE_FILE))
+}
+
+async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir, savedWork = false }) {
   const result = readResult(text)
-  const issue = await githubRequest(token, issueUrl(repository, issueNumber), 'GET')
+  const url = issueUrl(repository, issueNumber)
+  const issue = await githubRequest(token, url, 'GET')
   const current = issue.labels.map((label) => label.name)
   const currentSize = currentSizeOf(current)
   const problems = problemsOf(result, currentSize)
   if (problems.length > 0) throw new Error(`O resultado do agente não pode ser publicado: ${problems.join('; ')}.`)
-  const waiting = current.includes(WAITING_LABEL)
-  const newLabels = labelsToAdd(result, currentSize, current)
-  if (newLabels.length > 0) await githubRequest(token, `${issueUrl(repository, issueNumber)}/labels`, 'POST', { labels: newLabels })
-  if (result.kind === 'resized') await githubRequest(token, `${issueUrl(repository, issueNumber)}/labels/${encodeURIComponent(currentSize)}`, 'DELETE')
-  await createIssueComment(issueNumber, commentBody(result, currentSize, waiting, link))
+  const asked = current.includes(WAITING_LABEL) && labelsMarkedIn(await fetchBlockComments(token, repository, issueNumber)).includes(WAITING_LABEL)
+  const body = commentBody({ result, currentSize, repeated: asked, link, savedWork })
+  if (body.length > MAX_COMMENT_LENGTH) throw new Error('O resultado do agente não pode ser publicado: o comentário ficaria grande demais.')
+  const addedLabels = labelsToAdd(result, currentSize, current)
+  if (addedLabels.length > 0) await githubRequest(token, `${url}/labels`, 'POST', { labels: addedLabels })
+  if (result.kind === 'resized') await githubRequest(token, `${url}/labels/${encodeURIComponent(currentSize)}`, 'DELETE')
+  await commentOrRollBack({ issueNumber, body, token, url, addedLabels })
   fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
+}
+
+async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir }) {
+  if (!fs.existsSync(path.join(checkDir, WORKFLOW_REFUSED_FILE))) return false
+  const url = issueUrl(repository, issueNumber)
+  const issue = await githubRequest(token, url, 'GET')
+  if (!issue.labels.some((label) => label.name === SECURITY_LABEL)) await githubRequest(token, `${url}/labels`, 'POST', { labels: [SECURITY_LABEL] })
+  await createIssueComment(issueNumber, [...REFUSAL_PARTS, `Acompanhe a execução: ${link}`].join('\n\n'))
+  fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
+  return true
 }
 
 function parseIssueNumber(value) {
@@ -127,16 +161,13 @@ function parseIssueNumber(value) {
 
 async function main() {
   const [resultFile, issueArgument] = process.argv.slice(2)
-  if (!resultFile || !fs.existsSync(resultFile)) return
+  const hasResult = Boolean(resultFile) && fs.existsSync(resultFile)
+  const refused = Boolean(process.env.CHECK_DIR) && fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE))
+  if (!hasResult && !refused) return
   const issueNumber = parseIssueNumber(issueArgument)
-  await publishAgentResult({
-    text: fs.readFileSync(resultFile, 'utf8'),
-    issueNumber,
-    repository: process.env.GITHUB_REPOSITORY,
-    token: process.env.GITHUB_TOKEN,
-    link: process.env.RUN_LINK,
-    checkDir: process.env.CHECK_DIR
-  })
+  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR }
+  if (refused) await publishWorkflowRefusal(context)
+  else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8'), savedWork: hasSavedWork(resultFile) })
   console.log(`Resultado do agente publicado na issue ${issueNumber}.`)
 }
 
@@ -147,4 +178,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { publishAgentResult, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE }
+module.exports = { publishAgentResult, publishWorkflowRefusal, hasSavedWork, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE }

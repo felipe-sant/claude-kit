@@ -134,7 +134,7 @@ test('issue com pull request ligado continua fora da fila abaixo do limite', () 
   const closedWithoutMerge = issue({ linkedPullRequests: 1 })
   const result = select([closedWithoutMerge], {})
   assert.equal(result.prIssue, '')
-  assert.equal(result.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 test('pull request de outra pessoa não bloqueia', () => {
@@ -143,7 +143,7 @@ test('pull request de outra pessoa não bloqueia', () => {
 })
 
 test('sem P na fila o motivo diz que a fila está vazia', () => {
-  assert.equal(select([]).reason, 'Nenhuma issue P na fila.')
+  assert.equal(select([]).reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 test('o modo agent não recebe nem olha o evento issues', () => {
@@ -197,9 +197,9 @@ const refusals = [
   ['com responsável', { assignees: ['x'] }, 'tem responsável.'],
   ['com pull request ligado', { linkedPullRequests: 1 }, 'já tem pull request ligado.'],
   ['com tamanho XG', { labels: ['Size: XG'] }, 'tem o tamanho Size: XG, que o agente de issues não pega.'],
-  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.'],
-  ['sem tamanho', { labels: [] }, 'não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.'],
-  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.'],
+  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
+  ['sem tamanho', { labels: [] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
+  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
   ['com a etiqueta aguardando resposta', { labels: ['Size: P', 'aguardando resposta'] }, 'tem etiqueta de bloqueio: aguardando resposta.'],
   ['com duas etiquetas de bloqueio', { labels: ['Size: P', 'Bloqueio: apagar arquivo', 'Bloqueio: não reproduz'] }, 'tem etiqueta de bloqueio: Bloqueio: apagar arquivo, Bloqueio: não reproduz.']
 ]
@@ -241,7 +241,7 @@ test('a única P que espera dependência aberta deixa a fila vazia', () => {
   const waiting = dependent(`depende de #${blocker.number}`)
   const result = select([blocker, waiting])
   assert.equal(result.prIssue, '')
-  assert.equal(result.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 test('citação de issue sem a expressão depende de não bloqueia', () => {
@@ -412,7 +412,7 @@ test('M aprovada sem pull request de especificação não é retomada nem entra 
   const approved = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
   const result = select([approved])
   assert.equal(result.prIssue, '')
-  assert.equal(result.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.reason, 'Nenhuma issue PP, P, M ou G na fila.')
 })
 
 test('M aprovada com dois pull requests de especificação não é retomada', () => {
@@ -526,4 +526,44 @@ test('especificação de outra issue não tira a M da fila e P não depende diss
   assert.equal(select([medium], { specFiles: [`feat-${medium.number}0-outra.md`] }).prIssue, medium.number)
   const small = issue()
   assert.equal(select([small], { specFiles: [`feat-${small.number}-algo.md`] }).prIssue, small.number)
+})
+
+
+test('issue com mais de uma etiqueta de tamanho não entra na fila e o pedido explica o motivo', () => {
+  for (const labels of [['Size: P', 'Size: GG'], ['Size: PP', 'Size: P']]) {
+    const target = issue({ labels })
+    assert.equal(select([target]).prIssue, '')
+    assert.match(selectAgent({ issues: [target], branches: [], requested: String(target.number) }).reason, /exatamente uma etiqueta de tamanho/)
+  }
+  const unsized = issue({ labels: [] })
+  assert.match(selectAgent({ issues: [unsized], branches: [], requested: String(unsized.number) }).reason, /exatamente uma etiqueta de tamanho/)
+})
+
+const failure = { author: 'jerry-the-helper[bot]', body: 'Falhou.\n\n<!-- issue-agent-falha -->' }
+const older = (overrides) => issue({ createdAt: '2025-01-01T00:00:00Z', ...overrides })
+
+test('issue que falhou na última tentativa fica atrás da não tentada mais nova', () => {
+  const failed = older({ comments: [failure] })
+  const fresh = issue()
+  assert.equal(select([failed, fresh]).prIssue, fresh.number)
+  assert.equal(select([failed]).prIssue, failed.number)
+})
+
+test('falha resolvida ou marca escrita por outra pessoa não atrasam a issue', () => {
+  const resolved = older({ comments: [{ ...failure, body: `${failure.body}\n<!-- issue-agent-falha-resolvida -->` }] })
+  const imitated = older({ comments: [{ ...failure, author: 'alguem' }] })
+  for (const target of [resolved, imitated]) assert.equal(select([issue(), target]).prIssue, target.number)
+})
+
+test('fila só com falhas segue da mais antiga e o pedido manual não muda', () => {
+  const first = older({ comments: [failure] })
+  const second = issue({ comments: [failure] })
+  assert.equal(select([second, first]).prIssue, first.number)
+  assert.equal(select([first, second], { requested: String(second.number) }).prIssue, second.number)
+})
+
+test('tamanho que não existe é recusado como não reconhecido', () => {
+  const target = issue({ labels: ['Size: GG'] })
+  assert.equal(select([target]).prIssue, '')
+  assert.equal(selectAgent({ issues: [target], branches: [], requested: String(target.number) }).reason, `A issue ${target.number} tem a etiqueta Size: GG, que não é um tamanho reconhecido.`)
 })

@@ -245,3 +245,88 @@ test('o resumo diz não quando o qa não foi chamado', () => {
   fs.rmSync(outputDir, { recursive: true })
   fs.rmSync(dir, { recursive: true })
 })
+
+
+const HAND_BACK = '[Subagent hand-back] The text below is the final report of a subagent this session delegated to. The harness indents every line of the report. The report follows:'
+const framed = (report, notes = '') => `${notes}${HAND_BACK}\n${report.split('\n').map((line) => `  ${line}`).join('\n')}`
+const API_ERROR = 'Agent terminated early due to an API error: overloaded. Everything below is PARTIAL output recovered from the agent before it was cut off. The agent did NOT finish its task'
+const TURN_LIMIT = 'Agent "revisão" stopped at its 1-turn limit before finishing. The text below is PARTIAL output; treat it as incomplete.'
+const NO_OUTPUT = '(Subagent completed but returned no output.)'
+const withContent = (content) => ({ type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: 't1', ...(content === undefined ? {} : { content }) }] }, tool_use_result: { status: 'completed' } })
+const countsAs = (result) => reviewed([reviewCall(), result])
+
+test('retorno sem conteúdo não conta como revisão', () => {
+  assert.equal(countsAs(withContent(undefined)), false)
+})
+
+test('retorno com texto vazio não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: '  \n ' })), false)
+})
+
+test('retorno com lista vazia não conta como revisão', () => {
+  assert.equal(countsAs(withContent([])), false)
+})
+
+test('moldura sem relatório depois dela não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n` })), false)
+})
+
+test('estado informado e diferente de concluído não conta como revisão', () => {
+  for (const status of ['remote_launched', 'teammate_spawned', 'async_launched', 'qualquer']) {
+    assert.equal(countsAs(reviewReturn({ status })), false, status)
+  }
+})
+
+test('revisor interrompido por erro de API não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: `${API_ERROR}\n\nachado parcial` })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('achado parcial', `${API_ERROR}\n\n`) })), false)
+})
+
+test('revisor que terminou sem saída não conta como revisão, com ou sem moldura', () => {
+  assert.equal(countsAs(reviewReturn({ text: NO_OUTPUT })), false)
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n  ${NO_OUTPUT}\nagentId: abc` })), false)
+})
+
+test('revisor parado no limite de turnos não conta, mesmo com relatório parcial', () => {
+  assert.equal(countsAs(reviewReturn({ text: `${TURN_LIMIT}\n\nachado parcial` })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('achado parcial', `${TURN_LIMIT}\n\n`) })), false)
+})
+
+test('retorno que é um erro de API não conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: 'API Error: 529 overloaded' })), false)
+})
+
+test('relatório na moldura normal conta como revisão', () => {
+  assert.equal(countsAs(reviewReturn({ text: framed('sem achados que bloqueiam') })), true)
+})
+
+test('relatório legítimo que só cita frases de falha conta como revisão', () => {
+  const quoted = `O código recusa "${NO_OUTPUT}", "API Error:" e o aviso de parada.\nAgent terminated early due to an API error é tratado.\nstopped at its 1-turn limit before finishing também.`
+  assert.equal(countsAs(reviewReturn({ text: framed(quoted) })), true)
+  assert.equal(countsAs(reviewReturn({ text: 'Achado: o texto "stopped at its 1-turn limit" é tratado, assim como API Error: e Agent terminated early due to an API error.' })), true)
+})
+
+test('chamada em segundo plano que voltou concluída e com relatório conta como revisão', () => {
+  assert.equal(reviewed([reviewCall({ background: true }), reviewReturn()]), true)
+})
+
+test('itens nulos no registro são ignorados e os demais dados continuam certos', () => {
+  const messages = [
+    null,
+    { type: 'assistant', message: { content: [null] } },
+    { type: 'user', message: { content: [null] } },
+    reviewCall(),
+    reviewReturn(),
+    { type: 'result', is_error: false, permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }
+  ]
+  assert.deepEqual(require(scriptPath).buildReportData(messages), { denied: ['Bash: ls'], limitReached: false, reviewed: true, validated: false })
+})
+
+test('só o rodapé do retorno não conta como relatório, com ou sem moldura', () => {
+  const trailer = 'agentId: abc (use SendMessage to continue this agent)\n<usage>subagent_tokens: 10</usage>'
+  assert.equal(countsAs(reviewReturn({ text: `${HAND_BACK}\n\n${trailer}` })), false)
+  assert.equal(countsAs(reviewReturn({ text: trailer })), false)
+  assert.equal(countsAs(reviewReturn({ text: '<usage>subagent_tokens: 10</usage>' })), false)
+  assert.equal(countsAs(reviewReturn({ text: framed('sem achados', '') + `\n${trailer}` })), true)
+  assert.equal(countsAs(reviewReturn({ text: framed('o campo agentId: abc e a marca <usage> são lidos') })), true)
+})

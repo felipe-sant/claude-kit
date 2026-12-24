@@ -59,3 +59,22 @@ test('as instruções citam a entrada classify', () => {
 test('as instruções não citam entradas nem comandos do outro agente', () => {
   assert.doesNotMatch(prompt(), /pr_issue|pr_allowed|gh issue view|gh api/)
 })
+
+const reviewGuards = {
+  'referência de tamanhos sem arquivos gerados': 'A referência é aproximada e não conta arquivos gerados',
+  'referência do PP': '1 arquivo, cerca de 10 linhas, só texto',
+  'referência do P': 'até 3 arquivos e cerca de 60 linhas',
+  'referência do M': 'até 10 arquivos e cerca de 300 linhas',
+  'referência do XG': 'migração, fluxo inteiro ou mais de um repositório',
+  'só a decisão usa só aguardando resposta': 'Quando só falta a decisão, use apenas `aguardando resposta`',
+  'cada bloqueio com etiqueta e motivo': 'cada item com `label` (a etiqueta) e `reason`',
+  'no máximo 5 opções': 'no máximo 5',
+  'não repor bloqueio liberado nem repetir pergunta': 'não reponha bloqueio liberado nem repita pergunta já respondida',
+  'pergunta respondida não se refaz com outras palavras': 'Pergunta já respondida também não se refaz com outras palavras'
+}
+
+for (const [name, phrase] of Object.entries(reviewGuards)) {
+  test(`as instruções trazem a guarda: ${name}`, () => {
+    assert.ok(prompt().includes(phrase), `faltou: ${phrase}`)
+  })
+}

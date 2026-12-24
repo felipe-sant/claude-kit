@@ -9,7 +9,9 @@ const {
   SPEC_APPROVED_LABEL,
   REQUIRED_LABELS,
   NEW_CLASSIFICATION_MARK,
-  RECOGNIZED_AUTHORS
+  RECOGNIZED_AUTHORS,
+  FAILURE_MARK,
+  RESOLVED_MARK
 } = require('./issue-vocabulary')
 
 const MAX_CLASSIFY = 10
@@ -36,16 +38,16 @@ function hasSizeLabel(issue) {
   return issue.labels.some((label) => label.startsWith(SIZE_PREFIX))
 }
 
-function sizesOf(issue) {
-  return issue.labels.filter((label) => SIZE_LABELS.includes(label))
-}
-
 function blocksOf(issue) {
   return issue.labels.filter((label) => BLOCK_LABELS.includes(label))
 }
 
+function sizeLabelsOf(issue) {
+  return issue.labels.filter((label) => label.startsWith(SIZE_PREFIX))
+}
+
 function isSmallSized(issue) {
-  const sizes = sizesOf(issue)
+  const sizes = sizeLabelsOf(issue)
   return sizes.length === 1 && SMALL_SIZE_LABELS.includes(sizes[0])
 }
 
@@ -80,6 +82,14 @@ function byOldest(first, second) {
   return new Date(first.createdAt) - new Date(second.createdAt) || first.number - second.number
 }
 
+function isUnresolvedFailure(comment) {
+  return RECOGNIZED_AUTHORS.includes(comment.author) && comment.body.includes(FAILURE_MARK) && !comment.body.includes(RESOLVED_MARK)
+}
+
+function byUntriedThenOldest(first, second) {
+  return Number(first.comments.some(isUnresolvedFailure)) - Number(second.comments.some(isUnresolvedFailure)) || byOldest(first, second)
+}
+
 const REQUESTED_ISSUE_PATTERN = /^[1-9][0-9]*$/
 const MODES = ['size-set', 'agent']
 
@@ -94,7 +104,7 @@ function isQueuedSmall(issue, branches, openNumbers) {
 }
 
 function sizeOf(issue) {
-  const sizes = sizesOf(issue)
+  const sizes = sizeLabelsOf(issue)
   return sizes.length === 1 ? sizes[0] : ''
 }
 
@@ -178,9 +188,10 @@ function blockReason(number, blocks) {
 }
 
 function sizeReason(number, issue) {
-  const sizes = sizesOf(issue)
-  if (sizes.includes(EXTRA_LARGE_SIZE)) return `A issue ${number} tem o tamanho Size: XG, que o agente de issues não pega.`
-  if (sizes.length !== 1) return `A issue ${number} não tem exatamente um tamanho: Size: PP, Size: P, Size: M ou Size: G.`
+  const sizes = sizeLabelsOf(issue)
+  if (sizes.length !== 1) return `A issue ${number} precisa ter exatamente uma etiqueta de tamanho: ${SIZE_LABELS.join(', ')}.`
+  if (!SIZE_LABELS.includes(sizes[0])) return `A issue ${number} tem a etiqueta ${sizes[0]}, que não é um tamanho reconhecido.`
+  if (sizes[0] === EXTRA_LARGE_SIZE) return `A issue ${number} tem o tamanho Size: XG, que o agente de issues não pega.`
   return ''
 }
 
@@ -222,12 +233,12 @@ function isAutomaticRequest(requested) {
 }
 
 function automaticChoice(issues, branches, specPulls, openNumbers, specFiles) {
-  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isBuildReady(issue, specPulls)).sort(byOldest)
+  const build = issues.filter((issue) => isBaseEligible(issue) && blocksOf(issue).length === 0 && isBuildReady(issue, specPulls)).sort(byUntriedThenOldest)
   if (build.length > 0) return choiceFor(build[0], specPulls)
   const queued = issues
     .filter((issue) => isQueuedSmall(issue, branches, openNumbers) || isQueuedSpec(issue, branches, openNumbers, specPulls, specFiles))
-    .sort(byOldest)
-  if (queued.length === 0) return noChoice('Nenhuma issue P na fila.')
+    .sort(byUntriedThenOldest)
+  if (queued.length === 0) return noChoice('Nenhuma issue PP, P, M ou G na fila.')
   return choiceFor(queued[0], specPulls)
 }
 

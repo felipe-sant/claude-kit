@@ -1,11 +1,14 @@
 const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, BLOCK_LABELS, CLASSIFICATION_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
-const { decisionProblems, decisionMessage, blockMark, removalText, neutralizeMarks, isFilledText } = require('./decision-message')
+const { SIZE_LABELS, CLASSIFICATION_MARK, NEW_CLASSIFICATION_MARK } = require('./issue-vocabulary')
+const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
+const { removeLabels } = require('./label-rollback')
+const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, wasAsked, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
 const WAITING_LABEL = 'aguardando resposta'
+const RELEASED_NOTICE = 'Também foram considerados, mas o dono já os tinha liberado, por isso não foram repostos. Se o motivo ainda valer, ponha a etiqueta de volta:'
 const XG_LABEL = 'Size: XG'
 const SIZE_PREFIX = 'Size:'
 const SIZE_PREFIX_PATTERN = /^Size: /
@@ -50,15 +53,8 @@ function itemNumberProblems(item, requested) {
   return []
 }
 
-function blocksProblems(blocks) {
-  if (!Array.isArray(blocks)) return ['os bloqueios não são uma lista']
-  if (blocks.some((block) => !BLOCK_LABELS.includes(block))) return ['um bloqueio não está na lista de etiquetas']
-  if (new Set(blocks).size !== blocks.length) return ['um bloqueio aparece mais de uma vez']
-  return []
-}
-
 function decisionRules(item) {
-  const waiting = Array.isArray(item.blocks) && item.blocks.includes(WAITING_LABEL)
+  const waiting = Array.isArray(item.blocks) && item.blocks.some((block) => block?.label === WAITING_LABEL)
   if (item.decision === undefined) return waiting ? ['"aguardando resposta" sem decisão'] : []
   const missingWaiting = waiting ? [] : ['há decisão sem a etiqueta aguardando resposta']
   return [...decisionProblems(item.decision), ...missingWaiting]
@@ -95,41 +91,81 @@ function checkItems(list, requested) {
   return { valid, problems }
 }
 
-function classificationBody(item, link, waiting) {
-  const parts = [NEW_CLASSIFICATION_MARK, `${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeMarks(item.reason)}`]
-  if (item.division) parts.push(`Como dividir: ${neutralizeMarks(item.division)}`)
-  if (item.blocks.length > 0) parts.push(blockMark(item.blocks), removalText(item.blocks))
-  if (item.decision !== undefined) parts.push(waiting ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))
+function classificationBody({ item, released, link, repeated }) {
+  const parts = [NEW_CLASSIFICATION_MARK, `${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeText(item.reason)}`]
+  if (item.division) parts.push(`Como dividir: ${neutralizeText(item.division)}`)
+  if (item.blocks.length > 0) parts.push(blockMark(labelsOf(item.blocks)), blockReasonsText(item.blocks))
+  if (item.decision !== undefined) parts.push(repeated ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))
+  if (item.blocks.length > 0) parts.push(removalText(labelsOf(item.blocks), item.size))
+  if (released.length > 0) parts.push(RELEASED_NOTICE, blockReasonsText(released))
   parts.push(`Acompanhe a execução: ${link}`)
   return parts.join('\n\n')
 }
 
+function splitReleased(item, blockComments, current) {
+  const commented = labelsMarkedIn(blockComments)
+  const isNewQuestion = ({ label }) => label === WAITING_LABEL && item.decision !== undefined && !wasAsked(blockComments, item.decision.question)
+  const isReleased = (block) => commented.includes(block.label) && !current.includes(block.label) && !isNewQuestion(block)
+  const blocks = item.blocks.filter((block) => !isReleased(block))
+  const decision = labelsOf(blocks).includes(WAITING_LABEL) ? item.decision : undefined
+  const repeated = current.includes(WAITING_LABEL) && commented.includes(WAITING_LABEL)
+  return { pending: { ...item, blocks, decision }, released: item.blocks.filter(isReleased), repeated }
+}
+
+function releasedLine(number, { label, reason }) {
+  return `Issue ${number}: ${label} ficou de fora porque o dono já o tinha liberado. Motivo atual: ${reason.replace(/\s+/g, ' ')} Para repor, ponha a etiqueta de volta.`
+}
+
 async function publishItem({ item, repository, token, link }) {
-  const issue = await githubRequest(token, issueUrl(repository, item.number), 'GET')
+  const url = issueUrl(repository, item.number)
+  const issue = await githubRequest(token, url, 'GET')
   const current = issue.labels.map((label) => label.name)
-  if (current.some((name) => name.startsWith(SIZE_PREFIX))) return 'skipped'
-  const waiting = current.includes(WAITING_LABEL)
-  const labels = [item.size, ...item.blocks].filter((name) => !current.includes(name))
-  await githubRequest(token, `${issueUrl(repository, item.number)}/labels`, 'POST', { labels })
-  await createIssueComment(item.number, classificationBody(item, link, waiting))
-  return 'published'
+  if (current.some((name) => name.startsWith(SIZE_PREFIX))) return { outcome: 'skipped' }
+  const blockComments = item.blocks.length > 0 ? await fetchBlockComments(token, repository, item.number) : []
+  const { pending, released, repeated } = splitReleased(item, blockComments, current)
+  const body = classificationBody({ item: pending, released, link, repeated })
+  if (body.length > MAX_COMMENT_LENGTH) return { outcome: 'oversized' }
+  const labels = [pending.size, ...labelsOf(pending.blocks)].filter((name) => !current.includes(name))
+  await githubRequest(token, `${url}/labels`, 'POST', { labels })
+  try {
+    await createIssueComment(item.number, body)
+  } catch {
+    return { outcome: 'failed', leftover: await removeLabels(token, url, labels) }
+  }
+  return { outcome: 'published', released: released.map((block) => releasedLine(item.number, block)) }
+}
+
+function omittedProblems(list, requested) {
+  const received = new Set(list.map((item) => item?.number))
+  return requested.filter((number) => !received.has(number)).map((number) => `A issue ${number} foi pedida e não veio no resultado.`)
 }
 
 async function publishClassification({ text, requested, repository, token, link }) {
-  const { valid, problems } = checkItems(readList(text), requested)
+  const list = readList(text)
+  const { valid, problems } = checkItems(list, requested)
+  problems.push(...omittedProblems(list, requested))
   const published = []
   const failed = []
   const notices = []
+  const leftover = []
+  const released = []
   for (const item of valid) {
     try {
-      const outcome = await publishItem({ item, repository, token, link })
-      if (outcome === 'skipped') notices.push(item.number)
-      else published.push(item.number)
+      const result = await publishItem({ item, repository, token, link })
+      if (result.outcome === 'skipped') notices.push(item.number)
+      else if (result.outcome === 'oversized') problems.push(`A issue ${item.number} foi ignorada: o comentário ficaria grande demais.`)
+      else if (result.outcome === 'failed') {
+        failed.push(item.number)
+        leftover.push(...result.leftover.map((label) => `issue ${item.number}: ${label}`))
+      } else {
+        published.push(item.number)
+        released.push(...result.released)
+      }
     } catch {
       failed.push(item.number)
     }
   }
-  return { published, failed, notices, problems }
+  return { published, failed, notices, problems, leftover, released }
 }
 
 function readResultFile(file) {
@@ -148,9 +184,11 @@ async function main() {
     link: process.env.RUN_LINK
   })
   for (const problem of result.problems) console.log(`::warning::${problem}`)
+  for (const line of result.released) console.log(line)
   for (const number of result.notices) console.log(`A issue ${number} já tem tamanho: não foi alterada.`)
   if (process.env.PUBLISHED_FILE) fs.writeFileSync(process.env.PUBLISHED_FILE, result.published.map((number) => `${number}\n`).join(''))
-  if (result.failed.length > 0) throw new Error(`Não foi possível publicar a classificação das issues: ${result.failed.join(', ')}.`)
+  const stuck = result.leftover.length > 0 ? ` Etiquetas que ficaram e precisam ser tiradas à mão: ${result.leftover.join(', ')}.` : ''
+  if (result.failed.length > 0) throw new Error(`Não foi possível publicar a classificação das issues: ${result.failed.join(', ')}.${stuck}`)
 }
 
 if (require.main === module) {
