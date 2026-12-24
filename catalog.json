@@ -373,6 +373,11 @@
       "applies": ["vitest", "testing-library"],
       "description": "Escreve, roda e depura testes de unidade, de hook e de componente com Vitest e Testing Library."
     },
+    "schema-migration": {
+      "path": "skills/schema-migration",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Migração de banco em etapas, com teste primeiro, prova em banco descartável e conferência no próprio banco."
+    },
     "nestjs-module": {
       "path": "stacks/nestjs/skills/nestjs-module",
       "applies": ["nestjs"],
