@@ -43,6 +43,7 @@ const UNVALIDATED_WARNING = '> **Sem validação:** a automação não confirmou
 const RESUMED_NOTE_PULL_REQUEST_READY = 'Falta marcar o pull request como pronto para revisão.'
 const RESUMED_NOTE_CHECKS = 'A branch foi enviada pela automação do GitHub: abra o pull request e escolha "Approve workflows to run" para rodar as checagens.'
 const RESUMED_NOTE_DRAFT = 'Ele continua rascunho porque a revisão ou a validação não foi confirmada.'
+const RESUMED_NOTE_BLOCKED = 'Ele continua rascunho porque há bloqueio em aberto na revisão: veja "Como foi verificado" no pull request.'
 const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LABEL}" do pull request: tire-a à mão.`
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
@@ -253,10 +254,14 @@ function wasReviewed(packageDir) {
   }
 }
 
+function hasOpenBlocker(packageDir) {
+  return fs.existsSync(path.join(packageDir, REVIEW_BLOCKED_FILE))
+}
+
 function buildWarnings(packageDir, reviewed) {
   const warnings = []
   if (!reviewed) warnings.push(UNREVIEWED_WARNING)
-  if (fs.existsSync(path.join(packageDir, REVIEW_BLOCKED_FILE))) warnings.push(BLOCKED_WARNING)
+  if (hasOpenBlocker(packageDir)) warnings.push(BLOCKED_WARNING)
   return warnings
 }
 
@@ -513,7 +518,7 @@ function staleTextNote(issueNumber) {
   return `O código foi enviado, mas não foi possível atualizar o título e a descrição do pull request, que continua rascunho. Atualize o texto à mão, com "Closes #${issueNumber}", tire a etiqueta "${SPEC_ONLY_LABEL}" e marque como pronto.`
 }
 
-async function finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, confirmed, notes }) {
+async function finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, blocked, confirmed, notes }) {
   const pullToken = process.env.PR_OPEN_TOKEN || token
   try {
     await updatePullRequest(pullToken, repository, specPull.number, { title, body })
@@ -527,8 +532,9 @@ async function finishResumedPullRequest({ token, repository, issueNumber, specPu
     await removeIssueLabel(token, repository, specPull.number, SPEC_ONLY_LABEL)
     labelRemoved = true
   })
+  if (blocked) notes.push(RESUMED_NOTE_BLOCKED)
   if (!confirmed) notes.push(RESUMED_NOTE_DRAFT)
-  if (confirmed && risks.length === 0) await attempt(notes, RESUMED_NOTE_PULL_REQUEST_READY, () => markReadyForReview(pullToken, specPull.node_id))
+  if (confirmed && !blocked && risks.length === 0) await attempt(notes, RESUMED_NOTE_PULL_REQUEST_READY, () => markReadyForReview(pullToken, specPull.node_id))
   return !labelRemoved
 }
 
@@ -563,7 +569,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const title = resumedTitle(branch, issueNumber, issue.title, reviewed, validated, risks)
   const body = resumedBody(description, issueNumber, buildWarnings(packageDir, reviewed), validated, risks, specWarning)
   const notes = pushedByApp ? [] : [RESUMED_NOTE_CHECKS]
-  const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, confirmed: reviewed && validated, notes })
+  const releaseNeeded = await finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, blocked: hasOpenBlocker(packageDir), confirmed: reviewed && validated, notes })
   recordOutputs(process.env.GITHUB_OUTPUT, { delivered: 'yes', release_approval: releaseNeeded ? 'yes' : 'no', pull_request_url: specPull.html_url, risk_reasons: risks.join(RISK_SEPARATOR), notes: notes.join(' ') })
   console.log(`Código enviado ao pull request ${specPull.html_url}.`)
 }

@@ -1270,3 +1270,26 @@ test('a retomada usa a mesma regra de nome de branch da fase da especificação'
     else process.env.SPEC_BRANCH = previous
   }
 })
+
+test('com bloqueio em aberto na revisão, a M retomada continua rascunho, com o aviso no topo e o motivo na execução', async () => {
+  const context = continuationPackage()
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'review-blocked.md'), '')
+  const result = await resume(context)
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  assert.ok(leftDraft(result))
+  const patch = result.calls.find((call) => call.method === 'PATCH')
+  const body = JSON.parse(patch.body).body
+  assert.ok(body.includes('> **Bloqueio em aberto:**'))
+  assert.ok(body.indexOf('> **Bloqueio em aberto:**') < body.indexOf('## O que muda'))
+  assert.match(result.output, /notes=.*continua rascunho porque há bloqueio em aberto na revisão/)
+  assert.doesNotMatch(result.output, /revisão ou a validação não foi confirmada/)
+})
+
+test('com bloqueio em aberto e sem validação, a execução dá os dois motivos do rascunho', async () => {
+  const context = continuationPackage({ report: '{"reviewed":true,"validated":false}' })
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'review-blocked.md'), '')
+  const result = await resume(context)
+  assert.ok(leftDraft(result))
+  assert.match(result.output, /há bloqueio em aberto na revisão/)
+  assert.match(result.output, /revisão ou a validação não foi confirmada/)
+})
