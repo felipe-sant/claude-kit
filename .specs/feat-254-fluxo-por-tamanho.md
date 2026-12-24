@@ -29,7 +29,7 @@ Palavras usadas aqui:
 
 ## Regras
 
-As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-36 e CA-29 a CA-59 vieram dos ajustes pedidos depois da revisão.
+As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-36 e CA-29 a CA-60 vieram dos ajustes pedidos depois da revisão.
 
 Etapas por tamanho:
 
@@ -94,7 +94,7 @@ Ajustes depois da revisão:
 | Recusa por mexer nas automações | Retirada | O que diz RN-32: o time precisa fazer a mudança, sem convidar a aprovar de novo. |
 | Branch apagada | Retirada | Não há o que retomar e como recomeçar, sem mandar repor a aprovação. |
 
-- RN-34: O comentário só diz que o pull request da especificação continua aberto quando há um único aberto e a branch existe. Ele diz o estado real: em rascunho ou já marcado como pronto. O Jerry não devolve a rascunho o que já estava pronto. Fonte: ajuste pedido na última rodada de revisão.
+- RN-34: O comentário só diz que o pull request da especificação continua aberto quando há um único aberto e a branch existe. Ele diz o estado real: em rascunho ou já marcado como pronto. Isso vale também quando o trabalho do Jerry falha. Se a conferência falhar, o comentário não diz nada sobre o estado. O Jerry não devolve a rascunho o que já estava pronto. Fonte: ajuste pedido na última rodada de revisão.
 - RN-35: Quando a aprovação não pôde ser retirada, o aviso manda tirá-la à mão e não convida a pô-la de novo. Se a retomada ainda é possível, avisa que o Jerry pode retomar sozinho enquanto ela estiver na issue. Fonte: ajuste pedido na última rodada de revisão.
 - RN-36: Quando o texto do pull request não atualiza, o comentário lista tudo o que ficou pendente: bloqueio, mudança de risco, sem revisão, sem validação e especificação alterada ou não conferida. Só manda marcar como pronto quando não há pendência. Fonte: ajuste pedido na última rodada de revisão.
 
@@ -180,10 +180,11 @@ Ajustes depois da revisão:
 - CA-53: QUANDO o tamanho virou G ou XG durante a retomada ENTÃO o sistema NÃO DEVE publicar e DEVE dizer que a tarefa segue com o time. Cobre RN-33.
 - CA-54: QUANDO a branch da especificação foi apagada ENTÃO o sistema DEVE dizer que não há o que retomar e como recomeçar, e NÃO DEVE mandar repor a aprovação. Cobre RN-33.
 - CA-55: QUANDO o pull request já estava marcado como pronto antes da retomada ENTÃO o sistema NÃO DEVE devolvê-lo a rascunho e o comentário DEVE dizer o estado real, com o que ficou em aberto. Cobre RN-34.
-- CA-56: QUANDO não há um único pull request de especificação aberto, ou a branch não existe ENTÃO o comentário NÃO DEVE dizer que ele continua aberto. Cobre RN-34.
+- CA-56: QUANDO não há um único pull request de especificação aberto, a branch não existe ou a conferência falha ENTÃO o comentário NÃO DEVE dizer que ele continua aberto. Cobre RN-34.
 - CA-57: QUANDO a retomada é recusada por mexer nas automações e a etiqueta de bloqueio ou o comentário falha ENTÃO o sistema NÃO DEVE convidar a aprovar de novo. Se a aprovação também não pôde ser retirada, DEVE dizer que ela ficou na issue. Cobre RN-32, RN-35.
 - CA-58: QUANDO há mais de um motivo de recusa na retomada ENTÃO o sistema DEVE conferir a branch e o pull request de especificação antes das etiquetas. Com o pull request fechado e um bloqueio, vale a recusa do pull request. Cobre RN-34.
 - CA-59: QUANDO a aprovação não pôde ser retirada e a retomada ainda é possível ENTÃO o aviso DEVE dizer que o Jerry pode retomar sozinho enquanto ela estiver na issue. Cobre RN-35.
+- CA-60: QUANDO o trabalho do Jerry falha na retomada (limite de uso, limite de passos ou de tempo, ou conflito na junção com a principal) ENTÃO o sistema DEVE conferir o pull request da especificação, sem alterá-lo, e dizer no comentário o estado real. Cobre RN-34.
 
 ## Critérios de sucesso
 
@@ -241,7 +242,6 @@ Contratos entre as partes:
 - **Ordem das recusas em `build`**: a branch e o pull request de especificação são conferidos antes das etiquetas da issue.
 - **Limites conhecidos**:
   - o aviso de que a aprovação não pôde ser retirada chega como edição de comentário, que não notifica ninguém;
-  - quando o trabalho do Jerry falha (limite de uso, limite de passos ou de tempo, ou conflito na junção com a principal), o comentário não diz o estado do pull request da especificação, porque o passo que o confere não roda;
   - o comentário pode repetir um ponto nos avisos de risco ou revisão e na lista de pendências.
 
 ## Plano de execução
@@ -251,7 +251,7 @@ Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase tod
 - Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5
 - Fase 2 (sequencial, ajustes depois da revisão): T6
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
-- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Para de77d34 e 402c502, o resultado do gate não foi relatado.
+- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Na Fase 2, em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Para de77d34, 402c502 e 1b6f4b7, o resultado do gate não foi relatado.
 
 A automação só fica coerente com as seis tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
 
@@ -382,12 +382,13 @@ A automação só fica coerente com as seis tarefas juntas e só vale a partir d
   - Segunda rodada, teste de que a seleção lê as especificações da principal: 18802af.
   - Última rodada, pedido manual de issue com especificação sem aprovação: de77d34.
   - Última rodada, fim da retomada com o estado real do pull request, da aprovação e das pendências: 402c502.
-- Atende: RN-06, RN-09, RN-13, RN-15, RN-21 a RN-36, CA-09, CA-13, CA-19, CA-21, CA-29 a CA-59
+  - Última rodada, estado do pull request da especificação também quando o trabalho do Jerry falha: 1b6f4b7.
+- Atende: RN-06, RN-09, RN-13, RN-15, RN-21 a RN-36, CA-09, CA-13, CA-19, CA-21, CA-29 a CA-60
 - Pronto quando: cada entrega tem teste e o gate passa.
 - Teste: unitário e integração, com repositório local e API simulada.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Para de77d34 e 402c502, o resultado do gate não foi relatado. Sem typecheck no projeto.
+- Status: feita (commits acima). Gate relatado pelo dev em 18802af: 1518 testes sem falhas, `npm run lint`, `node bin/ai-sync.js --check`, actionlint e a checagem da nota de mudança (`changeset status`) ok. Para de77d34, 402c502 e 1b6f4b7, o resultado do gate não foi relatado. Sem typecheck no projeto.
 
 ## Passos do dono
 
