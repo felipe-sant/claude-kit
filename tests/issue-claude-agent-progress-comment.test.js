@@ -375,3 +375,9 @@ test('o fim de um pull request de especificação diz que ele aguarda a aprovaç
   assert.match(message, /aguarda a aprovação do dono/)
   assert.doesNotMatch(message, /sem revisão|rascunho/)
 })
+
+test('a especificação aberta sem a etiqueta avisa o dono no comentário', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, stage: 'spec', openOutcome: 'failure', failureReason: 'A etiqueta não entrou. Ponha-a à mão.' })
+  assert.ok(message.includes(PULL))
+  assert.ok(message.includes('Ponha-a à mão.'))
+})

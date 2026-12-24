@@ -32,7 +32,8 @@ function buildStartMessage(runUrl) {
 
 function describeOutcome(state) {
   if (state.pullRequestUrl && state.stage === 'spec') {
-    return `O agente de issues abriu o pull request de especificação: ${state.pullRequestUrl}. Ele aguarda a aprovação do dono: para aprovar, ponha a etiqueta "especificação aprovada" na issue.`
+    const problem = state.openOutcome === 'failure' && state.failureReason ? ` ${state.failureReason}` : ''
+    return `O agente de issues abriu o pull request de especificação: ${state.pullRequestUrl}. Ele aguarda a aprovação do dono: para aprovar, ponha a etiqueta "especificação aprovada" na issue.${problem}`
   }
   if (state.pullRequestUrl) {
     const draft = state.riskReasons ? ` Ele saiu como rascunho por mudança de risco: ${state.riskReasons}.` : ''
