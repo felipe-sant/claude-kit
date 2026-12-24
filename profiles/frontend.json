@@ -36,6 +36,7 @@
     "documentation",
     "tdd",
     "react-component",
+    "react-page",
     "accessibility-audit",
     "exploratory-qa"
   ],

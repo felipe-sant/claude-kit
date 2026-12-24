@@ -353,6 +353,11 @@
       "applies": ["react"],
       "description": "Cria ou altera um componente React com teste primeiro."
     },
+    "react-page": {
+      "path": "stacks/react/skills/react-page",
+      "applies": ["react"],
+      "description": "Guia a criação de uma página React completa, do teste ao registro da rota."
+    },
     "accessibility-audit": {
       "path": "stacks/react/skills/accessibility-audit",
       "applies": ["react"],
