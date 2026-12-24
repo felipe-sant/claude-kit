@@ -20,7 +20,7 @@ Fonte de RN-01 a RN-10: issue #219 e pedido da orchestrator. Fonte de RN-11 e RN
 - RN-04 (ambiente local): um único comando sobe aplicação e banco, na ordem banco saudável, migração concluída com sucesso, aplicação. A configuração vem do mesmo arquivo usado fora do container, e só o endereço do banco muda. Nenhuma senha fica nos arquivos versionados, as portas só aceitam a própria máquina e os dados ficam em volume nomeado.
 - RN-05 (saúde e desligamento): a verificação de saúde usa o próprio ambiente de execução. A aplicação recebe direto o sinal de desligamento, e o prazo de parada do container combina com o dela.
 - RN-06 (CI): prova as imagens com um banco de verdade, sem segredos e sem publicar, e sempre mostra os registros e limpa o que criou.
-- RN-07 (atualização automática): cobre dependências, ações do CI, imagens e arquivo de composição, toda semana em dia fixo. Há um PR por pacote, exceto os que precisam subir juntos, que vêm agrupados e sem versões instáveis nem majors. Nada é mesclado sozinho.
+- RN-07 (atualização automática): cobre dependências, ações do CI, imagens e arquivo de composição, toda semana em dia fixo. Há um PR por pacote, exceto os que precisam subir juntos, que vêm agrupados e sem versões instáveis nem majors. Nada é mesclado sozinho. Os alertas e as correções automáticas de segurança são conferidos à parte, nas configurações do repositório.
 - RN-08 (versões fixadas por segurança): cada uma é registrada no README com o motivo, revista periodicamente e removida quando a dependência corrigir.
 - RN-09 (prova real): a entrega é provada rodando com Docker de verdade, e só o que foi criado é removido, pelo nome.
 - RN-10 (alcance): uma única regra, genérica, sem citar projeto, empresa nem repositório, entregue a projetos NestJS, Laravel e AdonisJS.
@@ -37,8 +37,8 @@ Os CA-01 a CA-09 são conferidos lendo a regra e pelo teste de conteúdo da T1.
 - CA-04 (RN-04): QUANDO o dev montar o ambiente local ENTÃO a regra DEVE trazer a ordem de subida e todos os itens da RN-04, e avisar que a senha entra crua no endereço do banco: precisa ser segura para URL e, ao trocá-la, o endereço muda junto.
 - CA-05 (RN-05): QUANDO o dev configurar saúde e desligamento ENTÃO a regra DEVE proibir instalar ferramenta só para a verificação, avisar que a rota de saúde não prova o banco se a aplicação sobe sem ele, exigir a aplicação como processo principal, sem intermediário, e alinhar os prazos de parada.
 - CA-06 (RN-06): QUANDO o CI rodar ENTÃO a regra DEVE exigir, nesta ordem, construir as imagens, subir o banco, migrar com sucesso, subir a aplicação, esperar ficar saudável e conferir que não roda como administrador; e, mesmo com falha, mostrar os registros e remover os containers.
-- CA-07 (RN-07): QUANDO o dev configurar a atualização automática ENTÃO a regra DEVE trazer todos os itens da RN-07 e avisar que: imagens e arquivo de composição são configurados em separado; a mensagem segue o padrão de commits do projeto; sem o rótulo no repositório, a lista de rótulos fica vazia; por padrão, só dependências declaradas recebem atualização de versão; alertas e correções de segurança são ligados nas configurações do repositório.
-- CA-08 (RN-07): QUANDO a regra tratar de ignorar majors ENTÃO DEVE descrever o efeito nas correções de segurança conforme a resposta da dúvida D-01.
+- CA-07 (RN-07): QUANDO o dev configurar a atualização automática ENTÃO a regra DEVE trazer todos os itens da RN-07 e avisar que: imagens e arquivo de composição são configurados em separado; a mensagem segue o padrão de commits do projeto; sem o rótulo no repositório, a lista de rótulos fica vazia; por padrão, só dependências declaradas recebem atualização de versão; é preciso conferir, nas configurações do repositório, se os alertas e as atualizações automáticas de segurança estão ligados, porque o arquivo de atualização automática não os liga.
+- CA-08 (RN-07): QUANDO a regra tratar de ignorar majors ENTÃO DEVE dizer que ignorar por tipo de atualização (major, por exemplo) não barra correção de segurança, e que ignorar o pacote inteiro ou versões específicas pode barrar, sem afirmar além disso.
 - CA-09 (RN-08, RN-09): QUANDO houver versão fixada por segurança ou entrega de container ENTÃO a regra DEVE exigir o registro, a revisão e a remoção da RN-08 e uma prova real que cubra subida do zero, migração, rota de saúde, usuário sem privilégios, tamanho e limpeza pelo nome.
 - CA-10 (RN-10): QUANDO um projeto NestJS, Laravel ou AdonisJS sincronizar ENTÃO o sistema DEVE entregar a regra uma única vez, mesmo com mais de uma dessas stacks.
 - CA-11 (RN-10): QUANDO um projeto sem nenhuma dessas stacks sincronizar (só React, por exemplo) ENTÃO o sistema NÃO DEVE entregar a regra.
@@ -62,6 +62,10 @@ Os CA-01 a CA-09 são conferidos lendo a regra e pelo teste de conteúdo da T1.
 - Há suporte sem mudar código: o `ai-sync` escolhe pelo `applies` (basta uma stack bater) e copia do `path`; o lint lê `rules/` e `stacks/*/rules/`; o `--check` só exige que as stacks existam.
 - Precedentes: `format-standard` está em `rules/` sem ser `["all"]`; `unit-component-testing` tem duas stacks no `applies`.
 - `tests/standards.test.js` exige `paths:` e até 60 linhas, e compara a lista exata de regras por stack. Por isso o registro no catálogo muda esse teste no mesmo commit.
+- D-01, efeito do `ignore` na segurança: `update-types` não barra atualização de segurança; `dependency-name` sem filtro ou `versions` pode barrar. Fonte: [documentação do GitHub](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/controlling-dependencies-updated).
+  - A frase da página sobre `update-types` ("Security updates will always be created regardless of the `update-types` setting") está na seção do `allow`. Para o `ignore`, o código do Dependabot (`ignore_condition.rb`) confirma o mesmo efeito.
+  - A página diz que o `ignore` alcança versão e segurança em geral, mas não detalha o `versions` em atualização de segurança. A regra não deve afirmar além de "pode barrar".
+- D-02, projetos sem npm: princípio genérico, com os comandos de npm marcados como exemplo e sem equivalentes do Composer. Fonte: decisão do usuário, relatada pelo dev-devops.
 
 ## Plano de execução
 
@@ -77,12 +81,13 @@ Os PRs das outras regras de backend devem mexer no `catalog.json` e nas mesmas l
 - O quê: escrever a regra com o conteúdo de RN-01 a RN-12.
 - Onde: `rules/container-standard.md` e `tests/standards.test.js`.
 - Dev: dev-devops. Modelo: padrao.
-- Depende de: resposta de D-01 e D-02.
+- Depende de: nada.
 - Reaproveita: formato de `stacks/nestjs/rules/nestjs-standard.md` e o teste de termos obrigatórios da `format-standard`.
 - Atende: CA-01 a CA-09 e CA-12.
 - Pronto quando:
   - `paths:` cobre Dockerfile, `.dockerignore`, arquivos de compose, workflows, `dependabot.yml` e `package.json`.
-  - O texto traz `--ignore-scripts`, `--omit=dev`, `--omit=optional`, `overrides`, `audit`, `service_completed_successfully`, `service_healthy`, `127.0.0.1`, `curl`, PID 1, `if: always()`, `docker`, `docker-compose`, `labels: []` e `commit-message.prefix`.
+  - O texto traz `--ignore-scripts`, `--omit=dev`, `--omit=optional`, `overrides`, `audit`, `service_completed_successfully`, `service_healthy`, `127.0.0.1`, `curl`, PID 1, `if: always()`, `docker`, `docker-compose`, `labels: []`, `commit-message.prefix`, `update-types` e `versions`.
+  - Os comandos de npm aparecem marcados como exemplo, sem equivalentes do Composer.
 - Teste: conteúdo, escrito primeiro e falhando porque o arquivo não existe. Lê a regra pelo caminho, pois ela ainda não está no catálogo.
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (o aviso de item fora do catálogo é esperado só aqui).
 - Status: pendente
@@ -125,9 +130,4 @@ Os PRs das outras regras de backend devem mexer no `catalog.json` e nas mesmas l
 
 ## Dúvidas
 
-Para o product-owner: nenhuma.
-
-Para o usuário:
-
-- D-01: o pedido diz que ignorar majors também barra correções de segurança que só existam num major. O código do Dependabot (`ignore_condition.rb`) mostra outra coisa: em atualização de segurança só vale o `ignore` por `versions`; o por `update-types` (`version-update:semver-major`) não é aplicado. Proposta: a regra diz que `versions` barra correções de segurança e `update-types` não, e recomenda `update-types` para majors. Confirma?
-- D-02: a regra também chega a projetos Laravel, mas as armadilhas de instalação, a migração e as versões fixadas foram descritas com npm. Proposta: escrever o princípio de forma genérica e marcar os comandos de npm como exemplo para projetos que o usam, sem inventar equivalentes do Composer. Confirma?
+Nenhuma.
