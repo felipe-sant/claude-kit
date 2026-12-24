@@ -1,1 +1,1 @@
-module.exports = ['package-content-standard', 'package-dependency-standard']
+module.exports = ['package-content-standard', 'package-dependency-standard', 'package-publish-guard-standard']

@@ -60,6 +60,10 @@
       "hash": "2f4a35e28d2315730d520bad97091e6be13aa06c82329ba0aef36f7f7413ce20",
       "version": "2.0.0"
     },
+    ".claude/rules/package-publish-guard-standard.md": {
+      "hash": "984dbe31c060eeeb3b209bacd3b59ad7b15d5d00f5692e24db307eb62b22e8bd",
+      "version": "2.0.0"
+    },
     ".claude/rules/pull-request-standard.md": {
       "hash": "c49698ea362db560c828ae886036d47e7b9eda9b3cb63b84e1e411b37ffb1426",
       "version": "2.0.0"

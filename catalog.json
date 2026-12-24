@@ -216,6 +216,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: ferramentas de desenvolvimento fora do que o consumidor instala e dependências de pares com faixa de versões."
     },
+    "package-publish-guard-standard": {
+      "path": "rules/package-publish-guard-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: marca que recusa a publicação enquanto o pacote não está pronto e quem pode tirá-la."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],

@@ -30,6 +30,16 @@ const CONTRACT = {
       'faixa de versões': /Toda dependência de pares declara a faixa de versões aceitas/,
       'tipos usados pelos arquivos publicados': /arquivos de tipos publicados usam os tipos de outro pacote/
     }
+  },
+  'package-publish-guard-standard': {
+    paths: ['package.json', 'composer.json'],
+    headline: ['a regra de proteção diz que o tipo é informado à mão enquanto a marca estiver ligada', /Com a marca ligada.*informe o tipo à mão/],
+    points: {
+      'marca que recusa a publicação': /`"private": true` no `package\.json`: o npm recusa publicar/,
+      'Composer sem marca': /No Composer não há marca que recuse a publicação/,
+      'quem tira a marca': /só sai por decisão explícita do dono do pacote/,
+      'tipo informado à mão': /informe o tipo à mão, com `--type package`/
+    }
   }
 }
 
