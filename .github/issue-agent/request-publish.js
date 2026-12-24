@@ -102,6 +102,7 @@ function readAgent(directory, agentResult) {
 
 async function run() {
   const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT } = process.env
+  if (![PULL_NUMBER, COMMENT_ID].every((value) => /^[1-9][0-9]*$/.test(value || ''))) throw new Error('Informe o pull request e o comentário, só com dígitos.')
   const agent = readAgent(AGENT_DIR, AGENT_RESULT)
   const outcome = await publish({
     repository: GITHUB_REPOSITORY,
