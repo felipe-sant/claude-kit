@@ -13,12 +13,16 @@ const DESCRIPTION_FILE = 'pull-request-body.md'
 const BRANCHES_FILE = 'branches.json'
 const BUNDLE_FILE = 'work.bundle'
 const PUBLICATION_REF_PREFIX = 'refs/publication/'
+const ALLOWED_BRANCH_NAME = /^[a-z]+\/[0-9]+-[\p{L}\p{M}\p{N}._/-]*$/u
 const SERVER_URL = 'https://github.com'
 const DIFF_STATUSES = { A: 'added', D: 'removed', M: 'modified', R: 'renamed' }
 const REPORT_DATA_FILE = 'report-data.json'
+const REVIEW_BLOCKED_FILE = 'review-blocked.md'
+const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que bloqueia e que não foi resolvido. Veja "Como foi verificado" antes de aprovar.'
 const UNREVIEWED_TITLE_SUFFIX = ' (sem revisão)'
-const UNREVIEWED_WARNING = '> **Sem revisão:** a automação não confirmou que o revisor foi chamado nesta execução. Revise com mais atenção.'
-const UNREADABLE_PACKAGE = 'O pacote do agente não chegou ou não pode ser lido.'
+const UNREVIEWED_WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
+const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
+const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
 const RISK_SUFFIX = ' (mudança de risco)'
 const RISK_WARNING_PREFIX = '> **Mudança de risco:** '
 const RISK_WARNING_SUFFIX = '. Revise antes de marcar como pronto.'
@@ -98,7 +102,12 @@ function checkChangesetNote(files, branch) {
   return hasChangesetNote(files) ? '' : `A branch ${branch} não traz a nota de mudança.`
 }
 
-class Refusal extends Error {}
+class Refusal extends Error {
+  constructor(message, detail = '') {
+    super(message)
+    this.detail = detail
+  }
+}
 
 function recordOutputs(file, values) {
   if (!file) return
@@ -146,7 +155,7 @@ function runGit(args, env = process.env) {
 
 function git(...args) {
   const result = runGit(args)
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE)
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
   return result.stdout.trim()
 }
 
@@ -154,17 +163,22 @@ function readPackageBranches(packageDir) {
   let branches
   try {
     branches = JSON.parse(fs.readFileSync(path.join(packageDir, BRANCHES_FILE), 'utf8'))
-  } catch {
-    throw new Refusal(UNREADABLE_PACKAGE)
+  } catch (error) {
+    throw new Refusal(UNREADABLE_PACKAGE, error.message)
   }
   if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw new Refusal(UNREADABLE_PACKAGE)
   return branches
+}
+
+function isAllowedBranchName(branch) {
+  return ALLOWED_BRANCH_NAME.test(branch)
 }
 
 function choosePackageBranch(listed, existingBranches, issueNumber) {
   const { branch, count } = findIssueBranch(listed, existingBranches, issueNumber)
   if (count !== listed.length) throw new Refusal(`O pacote traz uma branch que não segue o padrão da issue ${issueNumber} ou que já existia antes da execução.`)
   if (count > 1) throw new Refusal(`Há mais de uma branch nova da issue ${issueNumber}: o pull request não foi aberto.`)
+  if (branch && !isAllowedBranchName(branch)) throw new Refusal('O pacote traz um nome de branch com caracteres fora do permitido: o pull request não foi aberto.')
   return branch
 }
 
@@ -183,6 +197,13 @@ function wasReviewed(packageDir) {
   } catch {
     return false
   }
+}
+
+function buildWarnings(packageDir, reviewed) {
+  const warnings = []
+  if (!reviewed) warnings.push(UNREVIEWED_WARNING)
+  if (fs.existsSync(path.join(packageDir, REVIEW_BLOCKED_FILE))) warnings.push(BLOCKED_WARNING)
+  return warnings
 }
 
 function importBranch(packageDir, branch) {
@@ -215,7 +236,7 @@ function parseNameStatus(output) {
 
 function branchFiles(base, imported) {
   const result = runGit(['diff', '--name-status', '-z', '-M', `origin/${base}...${imported}`])
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE)
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
   return parseNameStatus(result.stdout)
 }
 
@@ -238,11 +259,9 @@ function riskWarning(reasons) {
   return `${RISK_WARNING_PREFIX}${reasons.join(RISK_SEPARATOR)}${RISK_WARNING_SUFFIX}`
 }
 
-function buildPullRequestBody(description, issueNumber, reviewed, risks) {
-  let body = buildBody(description, issueNumber)
-  if (!reviewed) body = `${UNREVIEWED_WARNING}\n\n${body}`
-  if (risks.length > 0) body = `${riskWarning(risks)}\n\n${body}`
-  return body
+function buildPullRequestBody(description, issueNumber, warnings, risks) {
+  const riskWarnings = risks.length > 0 ? [riskWarning(risks)] : []
+  return [...riskWarnings, ...warnings, buildBody(description, issueNumber)].join('\n\n')
 }
 
 function buildPullRequestTitle(title, reviewed, risks) {
@@ -265,7 +284,13 @@ function pushEnvironment(token) {
 
 function pushBranch(token, imported, branch) {
   const result = runGit(['push', '--quiet', 'origin', `${imported}:refs/heads/${branch}`], pushEnvironment(token))
-  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado: ${result.stderr.trim()}`)
+  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${NEXT_STEP}`, result.stderr.trim())
+}
+
+function reportFailure(error, outputFile) {
+  if (error.detail) console.log(error.detail)
+  console.log(`::error::${error.message}`)
+  recordOutputs(outputFile, { failure_reason: error.message })
 }
 
 async function main() {
@@ -309,7 +334,7 @@ async function main() {
 
   const reviewed = wasReviewed(packageDir)
   const owner = repository.split('/')[0]
-  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${branch}`)
+  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
     recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
@@ -320,7 +345,7 @@ async function main() {
     title: buildPullRequestTitle(buildTitle(branch, issueNumber, issue.title), reviewed, risks),
     head: branch,
     base,
-    body: buildPullRequestBody(description, issueNumber, reviewed, risks),
+    body: buildPullRequestBody(description, issueNumber, buildWarnings(packageDir, reviewed), risks),
     ...(risks.length > 0 ? { draft: true } : {})
   })
   console.log(`Pull request aberto: ${created.html_url}`)
@@ -329,10 +354,9 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.log(`::error::${error.message}`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { failure_reason: error.message })
+    reportFailure(error, process.env.GITHUB_OUTPUT)
     process.exit(1)
   })
 }
 
-module.exports = { main, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }

@@ -368,3 +368,23 @@ test('o passo do fim recebe o motivo do risco da abertura do pull request', () =
   const { calls } = runEndWithPull({ comments: [], riskReasons: 'mexe no sincronizador' })
   assert.match(calls.find((call) => call.method === 'PATCH' && call.url.endsWith('/777')).body, /rascunho.*mexe no sincronizador/)
 })
+
+test('comando barrado que não é texto é ignorado e o acompanhamento é atualizado', () => {
+  const fs = require('node:fs')
+  const { readReportData } = require(scriptPath)
+  const dir = h.tempDir('relatorio')
+  fs.writeFileSync(path.join(dir, 'report-data.json'), JSON.stringify({ denied: [1, null, { a: 1 }, ['x'], 'Bash: git push'], limitReached: false }))
+  const data = readReportData(dir)
+  assert.deepEqual(data.denied, ['Bash: git push'])
+  const message = buildEndMessage({ ...base, agentOutcome: 'success', ...data })
+  assert.match(message, /1 comando foi barrado: `Bash: git push`/)
+  fs.writeFileSync(path.join(dir, 'report-data.json'), '{"denied":[1]}')
+  assert.match(buildEndMessage({ ...base, ...readReportData(dir) }), /terminou sem fazer nada/)
+  h.cleanup()
+})
+
+test('o aviso diz que a revisão automática não foi confirmada', () => {
+  const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false })
+  assert.match(message, /A revisão automática não foi confirmada/)
+  assert.doesNotMatch(message, /revisor foi chamado/)
+})

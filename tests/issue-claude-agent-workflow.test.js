@@ -297,7 +297,7 @@ test('a limpeza roda sempre depois da conferência e só apaga branch nova da is
   assert.match(step, /if: always\(\) && needs\.agent\.outputs\.main != ''/)
   assert.match(step, /branches-\$PR_ISSUE/)
   assert.match(step, /pulls\?state=open/)
-  assert.match(step, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/git\/refs\/heads\/\$branch"/)
+  assert.match(step, /gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/git\/refs\/heads\/\$encoded"/)
 })
 
 test('a foto das branches grava a saída da API antes de filtrar, para a falha da API derrubar o passo', () => {
@@ -526,4 +526,43 @@ test('os comentários de classificação são contados por marca, seja quem for 
   const counts = text.split('\n').filter((line) => line.includes('> "$CHECK_DIR/marks-pages"'))
   assert.equal(counts.length, 2)
   for (const line of counts) assert.doesNotMatch(line, /user\.login/)
+})
+
+test('a limpeza apaga a branch com o nome codificado e a barra preservada', () => {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  const step = stepOf(job('publish'), 'Limpeza')
+  const script = step
+    .slice(step.indexOf('run: |\n') + 'run: |\n'.length)
+    .split('\n')
+    .map((line) => line.slice(10))
+    .join('\n')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'limpeza-'))
+  const log = path.join(dir, 'apagadas')
+  const gh = [
+    '#!/bin/sh',
+    'case "$*" in',
+    `  *"-X DELETE"*) echo "$4" >> "${log}" ;;`,
+    '  *pulls*) echo fix/95-aberta ;;',
+    "  *) printf 'main\\nfix/95-aberta\\nfix/95-a#b\\nfix/95-correção\\n' ;;",
+    'esac'
+  ].join('\n')
+  fs.writeFileSync(path.join(dir, 'gh'), gh, { mode: 0o755 })
+  fs.writeFileSync(path.join(dir, 'branches-95'), 'main\n')
+  const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHECK_DIR: dir, PR_ISSUE: '95', GITHUB_REPOSITORY: 'dono/repo' }
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), ['repos/dono/repo/git/refs/heads/fix/95-a%23b', 'repos/dono/repo/git/refs/heads/fix/95-corre%C3%A7%C3%A3o'])
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('as instruções recebem o caminho do arquivo do aviso de bloqueio em aberto, o mesmo que a publicação lê', () => {
+  const block = job('agent')
+  const step = block.slice(block.indexOf('id: prompt'), block.indexOf('id: claude'))
+  const { REVIEW_BLOCKED_FILE } = require('../.github/issue-agent/open-pull-request')
+  assert.match(step, /- Arquivo do aviso de bloqueio em aberto: %s/)
+  assert.ok(step.includes(`"$CONTEXT_DIR/${REVIEW_BLOCKED_FILE}"`))
 })

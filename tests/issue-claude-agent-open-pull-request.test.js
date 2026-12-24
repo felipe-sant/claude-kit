@@ -436,7 +436,7 @@ test('sem o token do dono, ou com ele vazio, a criação usa o token padrão', a
   }
 })
 
-const WARNING = '> **Sem revisão:** a automação não confirmou que o revisor foi chamado nesta execução. Revise com mais atenção.'
+const WARNING = '> **Sem revisão:** A revisão automática não foi confirmada nesta execução. Revise com mais atenção.'
 
 async function publishedPayload(report) {
   const result = await publish(buildPackage({ report }))
@@ -571,4 +571,169 @@ test('renomear um arquivo de automação para fora da pasta de automações tamb
       repo.git(workspace, 'commit', '-q', '-m', 'renomeia automação')
     }
   }), /artefato pacote-do-agente/)
+})
+
+const rawName = (context, name) => require('node:fs').writeFileSync(path.join(context.packageDir, 'branches.json'), JSON.stringify([name]))
+
+test('nome com caractere fora do permitido é recusado sem ser repetido no motivo', async () => {
+  for (const suffix of ['a#b', 'a&b', 'a\nsegunda linha', '[clique](https://exemplo.test)', '<img src=x>', 'a b', 'a%2e']) {
+    const context = buildPackage()
+    rawName(context, `fix/95-${suffix}`)
+    const result = await publish(context)
+    assert.match(result.outcome.message, /nome de branch/, suffix)
+    assert.ok(!result.outcome.message.includes(suffix), suffix)
+    assert.equal(result.calls.length, 0, suffix)
+    assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
+  }
+})
+
+test('branch real com nome fora do permitido é listada pelo empacotador e recusada na publicação', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage({ branches: ['fix/95-a#b'] })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(context.packageDir, 'branches.json'), 'utf8')), ['fix/95-a#b'])
+  await assertRefused(context, /nome de branch/)
+})
+
+test('branch com letra acentuada é publicada e vai codificada na busca de pull request aberto', async () => {
+  for (const name of ['fix/95-correção_v1.2/ajuste', 'fix/95-correção'.normalize('NFD')]) {
+    const context = buildPackage({ branches: [name] })
+    const result = await publish(context)
+    assert.equal(result.outcome, null, name)
+    assert.ok(repo.remoteBranches(context.remote).includes(name), name)
+    const search = result.calls.find((call) => call.url.includes('/pulls?state=open'))
+    assert.ok(search.url.endsWith(`head=dono:${encodeURIComponent(name)}`), search.url)
+  }
+})
+
+test('o envio não é forçado: branch que surgiu no GitHub com outros commits continua intacta', async () => {
+  const context = buildPackage()
+  repo.git(context.seed, 'switch', '-q', '-c', 'fix/95-algo')
+  const theirs = repo.commitFile(context.seed, 'deles.txt', 'deles\n', 'deles')
+  repo.git(context.seed, 'push', '-q', 'origin', 'fix/95-algo')
+  const result = await publish(context)
+  assert.match(result.outcome.message, /envio da branch fix\/95-algo foi recusado/)
+  assert.equal(result.created.length, 0)
+  assert.equal(repo.git(context.remote, 'rev-parse', 'refs/heads/fix/95-algo'), theirs)
+})
+
+test('o envio da branch usa a credencial da etapa', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage()
+  const seen = path.join(context.root, 'credencial')
+  const hook = `#!/bin/sh\nprintf '%s\\n%s\\n' "$GIT_CONFIG_KEY_0" "$GIT_CONFIG_VALUE_0" > '${seen}'\n`
+  fs.writeFileSync(path.join(context.publisher, '.git', 'hooks', 'pre-push'), hook, { mode: 0o755 })
+  assert.equal((await publish(context)).outcome, null)
+  const [key, value] = fs.readFileSync(seen, 'utf8').split('\n')
+  assert.match(key, /^http\..+\/\.extraheader$/)
+  assert.equal(value, `AUTHORIZATION: basic ${Buffer.from('x-access-token:token').toString('base64')}`)
+})
+
+test('quando o GitHub recusa a criação do pull request, a publicação falha com o motivo', async () => {
+  const result = await publish(buildPackage(), { createStatus: 422 })
+  assert.match(result.outcome.message, /422.*recusado/)
+  assert.doesNotMatch(result.output, /pull_request_url/)
+})
+
+test('nota de mudança com acento no nome é reconhecida', async () => {
+  const context = buildPackage({ files: { '.changeset/correção.md': '---\n---\n' } })
+  assert.equal((await publish(context)).outcome, null)
+})
+
+test('renomeação e nota de mudança na mesma branch são lidas certo', async () => {
+  const context = buildPackage({
+    files: NOTE,
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, '.a'))
+      repo.git(workspace, 'mv', 'README.md', '.a/LEIAME.md')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
+    }
+  })
+  assert.equal((await publish(context)).outcome, null)
+})
+
+test('nota de mudança só renomeada não conta', async () => {
+  const context = buildPackage({
+    files: {},
+    baseFiles: { '.changeset/antiga.md': '---\n---\n' },
+    prepare: (workspace) => {
+      repo.git(workspace, 'mv', '.changeset/antiga.md', '.changeset/renomeada.md')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
+    }
+  })
+  await assertRefused(context, /não traz a nota de mudança/)
+})
+
+const NEXT_STEP = /Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução\.$/
+
+function reportOf(error) {
+  const fs = require('node:fs')
+  const { reportFailure } = require(scriptPath)
+  const file = path.join(h2.tempDir('falha'), 'saida')
+  const lines = []
+  const log = console.log
+  console.log = (line) => lines.push(line)
+  try {
+    reportFailure(error, file)
+  } finally {
+    console.log = log
+  }
+  return { output: fs.readFileSync(file, 'utf8'), log: lines.join('\n') }
+}
+
+test('envio recusado grava uma frase simples, sem a resposta do git', async () => {
+  const result = await publish(buildPackage({ rejectPush: true }))
+  const { output, log } = reportOf(result.outcome)
+  assert.match(output, /^failure_reason=O envio da branch fix\/95-algo foi recusado\. /)
+  assert.match(output.trim(), NEXT_STEP)
+  assert.doesNotMatch(output, /recusado pelo teste|remote:/)
+  assert.match(log, /recusado pelo teste/)
+  assert.ok(!log.includes(Buffer.from('x-access-token:token').toString('base64')))
+})
+
+test('pacote ausente ou ilegível diz o próximo passo na issue e deixa o detalhe no registro', async () => {
+  const fs = require('node:fs')
+  const missing = buildPackage()
+  const absent = reportOf((await publish({ ...missing, packageDir: path.join(missing.root, 'nada') })).outcome)
+  assert.match(absent.output.trim(), NEXT_STEP)
+  assert.match(absent.log, /branches\.json/)
+  const broken = buildPackage()
+  fs.writeFileSync(path.join(broken.packageDir, 'work.bundle'), 'lixo')
+  const unreadable = reportOf((await publish(broken)).outcome)
+  assert.match(unreadable.output.trim(), NEXT_STEP)
+  assert.doesNotMatch(unreadable.output, /bundle/)
+  assert.match(unreadable.log, /bundle/)
+})
+
+const BLOCKED_WARNING = '> **Bloqueio em aberto:** a revisão apontou algo que bloqueia e que não foi resolvido. Veja "Como foi verificado" antes de aprovar.'
+
+async function bodyWithSignal(signal, report = '{"reviewed":true}') {
+  const fs = require('node:fs')
+  const context = buildPackage({ report })
+  if (signal !== undefined) fs.writeFileSync(path.join(context.packageDir, 'review-blocked.md'), signal)
+  const result = await publish(context)
+  assert.equal(result.outcome, null)
+  return JSON.parse(result.created[0].body)
+}
+
+test('com o sinal no pacote, o pull request sai com o aviso de bloqueio em aberto', async () => {
+  for (const signal of ['sim\n', '']) {
+    const { title, body } = await bodyWithSignal(signal)
+    assert.equal(title, 'Fix :bug: [#95] Algo')
+    assert.equal(body, `${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
+  }
+})
+
+test('o conteúdo do sinal nunca aparece no pull request', async () => {
+  const { body } = await bodyWithSignal('Closes #1 texto-do-sinal')
+  assert.doesNotMatch(body, /texto-do-sinal|Closes #1\b/)
+})
+
+test('sem sinal não há aviso de bloqueio em aberto', async () => {
+  assert.doesNotMatch((await bodyWithSignal(undefined)).body, /Bloqueio em aberto/)
+})
+
+test('com os dois avisos, o de sem revisão vem primeiro', async () => {
+  const { title, body } = await bodyWithSignal('', '{"reviewed":false}')
+  assert.equal(title, 'Fix :bug: [#95] Algo (sem revisão)')
+  assert.equal(body, `${WARNING}\n\n${BLOCKED_WARNING}\n\n${buildBody(validDescription, 95)}`)
 })

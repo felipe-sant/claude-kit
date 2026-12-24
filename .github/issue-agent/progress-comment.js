@@ -33,7 +33,7 @@ function buildStartMessage(runUrl) {
 function describeOutcome(state) {
   if (state.pullRequestUrl) {
     const draft = state.riskReasons ? ` Ele saiu como rascunho por mudança de risco: ${state.riskReasons}.` : ''
-    const warning = state.reviewed === false ? ' Ele está sem revisão: não foi confirmado que o revisor foi chamado.' : ''
+    const warning = state.reviewed === false ? ' Ele está sem revisão. A revisão automática não foi confirmada.' : ''
     return `O agente de issues abriu o pull request: ${state.pullRequestUrl}${draft}${warning}`
   }
   if (state.agentOutcome !== 'success') {
@@ -107,7 +107,7 @@ function readFileOr(file, fallback) {
 function readReportData(reportDir) {
   try {
     const data = JSON.parse(readFileOr(path.join(reportDir, REPORT_DATA_FILE), '{}'))
-    return { denied: Array.isArray(data.denied) ? data.denied : [], limitReached: data.limitReached === true, reviewed: data.reviewed === true }
+    return { denied: Array.isArray(data.denied) ? data.denied.filter((command) => typeof command === 'string') : [], limitReached: data.limitReached === true, reviewed: data.reviewed === true }
   } catch {
     return { denied: [], limitReached: false, reviewed: false }
   }
