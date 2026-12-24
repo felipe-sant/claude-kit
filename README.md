@@ -43,7 +43,7 @@ Um arquivo instalado antes desta versão, reformatado e que o kit mudou desde en
 | Opção | O que faz |
 | --- | --- |
 | `--profile nome` | Escolhe um perfil à mão, no lugar da detecção da stack (veja abaixo). |
-| `--force` | Reinstala também os arquivos em conflito, sobrescrevendo-os. |
+| `--force` | Reinstala também os arquivos em conflito, sobrescrevendo-os, e cria o arquivo de contribuição e o modelo de pull request do GitHub mesmo quando o projeto já tem os seus na raiz ou em `docs/`. |
 | `--check` | Confere se o catálogo e os perfis estão consistentes. |
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
 | `--format` / `--no-format` | Liga ou desliga a regra de padrão de estilo de código (veja abaixo). |

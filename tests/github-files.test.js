@@ -227,6 +227,15 @@ test('arquivo do kit já instalado e intocado mais o do projeto ficam os dois, c
   }
 })
 
+test('arquivo igual ao do kit ainda fora do registro, mais o do projeto, também avisa na primeira sincronização', () => {
+  const core = guardedCore()
+  const target = h.makeTarget({ [CONTRIBUTING]: '# Contribuir\n', 'CONTRIBUTING.md': 'raiz\n' })
+  const result = h.run(core, target)
+
+  assert.match(result.stdout, /\.github\/CONTRIBUTING\.md: passa na frente de CONTRIBUTING\.md/)
+  assert.equal(h.read(target, 'CONTRIBUTING.md'), 'raiz\n')
+})
+
 test('arquivo do kit já instalado e editado mais o do projeto ficam os dois com aviso', () => {
   const core = guardedCore()
   const target = h.makeTarget()

@@ -956,7 +956,7 @@ function syncFiles() {
     if (currentHash === sourceHash || currentNormalized === sourceNormalized) {
       manifest[rel] = recordedMatchesSource ? completedRecord() : entryOf(sourceHash, sourceNormalized, coreVersion)
       if (!recorded) report.adopted.push(actual)
-      if (recorded || force) warnAhead()
+      warnAhead()
       continue
     }
 
