@@ -16,7 +16,7 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 - RN-02: O agente aponta para a regra e não repete o conteúdo dela. Fonte: padrão do kit.
 - RN-03: O dev de banco segue as regras de acesso a banco, mudança de esquema e consultas. Fonte: #218, #224, #225.
 - RN-04: Em mudança de esquema, o dev de banco diz em que etapa a entrega está, a ordem de publicação e como desfazer, ou que não dá para desfazer. Fonte: #224.
-- RN-05: O dev de banco escreve e commita cedo o contrato de acesso aos dados e avisa onde ele está. O dev de backend escreve a versão falsa e os testes que a usam e trabalha em paralelo. A combinação fica descrita em um só lugar, no agente de banco. Fonte: #223 e usuário (D-2).
+- RN-05: O dev de banco escreve e commita cedo o contrato de acesso aos dados e avisa onde ele está. Ele também escreve a bateria de testes de contrato, que roda contra a versão real e a falsa. O dev de backend escreve a versão falsa e os testes que a usam e trabalha em paralelo. A combinação fica descrita em um só lugar, no agente de banco. Fonte: #223, usuário (D-2) e orchestrator (bateria de testes, desdobramento da D-2 a partir da sugestão do revisor).
 - RN-06: O dev de backend segue as regras de acesso a banco, consultas, ações simultâneas, API, contrato da API, observabilidade e segurança HTTP. Fonte: #216, #225, #226, pedido da orchestrator (acesso a banco) e especificação da branch da #216, que deixou para a #223 os agentes de backend (observabilidade e segurança HTTP).
 - RN-07: O dev de backend testa a ação repetida quando ela se aplica e relata quais testes de acesso escreveu, ou por que não se aplicam. Fonte: #226, #227.
 - RN-08: O dev de infraestrutura segue a regra de containers, mede e justifica o tamanho da imagem e prova a saúde do container. Fonte: #219, #223.
@@ -29,13 +29,14 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 - RN-15: Os cinco agentes da #223 usam portas e nomes próprios ao rodar coisas ao mesmo tempo, conforme a regra de git. Fonte: #223, #221.
 - RN-16: O dev passa ao executor as regras instaladas que valem para a tarefa. Fonte: pedido da orchestrator.
 - RN-17: O que os agentes já fazem hoje continua igual. Fonte: padrão do kit.
-- RN-18: O dev fullstack segue as mesmas regras de backend que o dev de backend, incluindo o teste de ação repetida e o relato dos testes de acesso. O executor não muda: recebe as regras do dev que o chama. Fonte: usuário (D-3).
+- RN-18: O dev fullstack segue as mesmas regras de backend que o dev de backend, incluindo o teste de ação repetida e o relato dos testes de acesso. Também usa portas e nomes próprios e, com dev de banco na mesma tarefa, segue a combinação descrita no agente de banco. O executor não muda: recebe as regras do dev que o chama. Fonte: usuário (D-3) e orchestrator (portas, nomes e combinação com o banco).
+- RN-19: Os agentes usam as skills novas de backend, cada uma só quando estiver instalada: o dev de banco, as de migração e de domínio com banco; o dev de infraestrutura, a de containers; os devs de backend e fullstack, as de domínio com banco e de revisão de logs e erros; o revisor, as de auditoria de segurança e de revisão de logs e erros. Fonte: usuário (D-8).
 
 ## Critérios de aceite
 
 - CA-01 (RN-01, RN-02): QUANDO uma regra citada não estiver instalada ENTÃO o agente NÃO DEVE exigi-la nem bloquear por ela, e o texto do agente DEVE dizer isso sem copiar o conteúdo da regra.
 - CA-02 (RN-03, RN-04): QUANDO a tarefa mudar o esquema do banco ENTÃO o dev de banco DEVE informar etapa, ordem de publicação e como desfazer; se não der para desfazer, DEVE dizer isso antes de aplicar.
-- CA-03 (RN-05): QUANDO dev de banco e dev de backend estiverem na mesma tarefa ENTÃO o dev de banco DEVE escrever e commitar cedo o contrato e avisar onde ele está, e o dev de backend DEVE escrever a versão falsa e os testes que a usam, sem esperar a implementação real. O passo a passo DEVE existir em um só lugar, e o outro agente só aponta para ele.
+- CA-03 (RN-05): QUANDO dev de banco e dev de backend estiverem na mesma tarefa ENTÃO o dev de banco DEVE escrever e commitar cedo o contrato, avisar onde ele está e escrever a bateria de testes de contrato, que roda contra a versão real e a falsa, e o dev de backend DEVE escrever a versão falsa e os testes que a usam, sem esperar a implementação real. O passo a passo DEVE existir em um só lugar, e o outro agente só aponta para ele.
 - CA-04 (RN-06, RN-18): QUANDO a tarefa mexer na API ENTÃO o dev de backend, ou o fullstack, DEVE ler as regras de backend instaladas antes de implementar.
 - CA-05 (RN-07, RN-18): QUANDO a ação puder ser repetida ENTÃO o dev de backend, ou o fullstack, DEVE ter teste desse caso; e QUANDO criar ou alterar rota DEVE relatar os testes de acesso ou o motivo de não se aplicarem.
 - CA-06 (RN-08): QUANDO a entrega mexer em container ENTÃO o dev de infraestrutura DEVE relatar o tamanho da imagem, com antes, depois e justificativa, e a prova de que o container ficou saudável.
@@ -48,6 +49,7 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 - CA-13 (RN-15): QUANDO um dos cinco agentes subir aplicação, banco ou container ENTÃO DEVE usar portas e nomes próprios e limpar só o que criou, com o texto apontando para a regra de git.
 - CA-14 (RN-16, RN-18): QUANDO um dev de banco, backend, fullstack ou infraestrutura chamar o executor ENTÃO DEVE informar as regras instaladas que valem para a tarefa.
 - CA-15 (RN-17): QUANDO a mudança terminar ENTÃO as checagens que já existiam para os textos dos agentes DEVEM continuar passando sem alteração.
+- CA-16 (RN-19): QUANDO uma dessas skills estiver instalada ENTÃO o agente correspondente DEVE usá-la; sem ela, NÃO DEVE exigi-la.
 
 ## Critérios de sucesso
 
@@ -56,7 +58,7 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 
 ## Fora do escopo
 
-- Skills: pull request da #222. Texto das regras: já entregue (#218, #219) ou na branch da #216.
+- Criar ou mudar skills: pull request da #222. Aqui os agentes só passam a citá-las (RN-19). Texto das regras: já entregue (#218, #219) ou na branch da #216.
 - Prova por mutação e teste que não falharia no revisor: já na `main` pelo #230. Atende essa parte da #223 sem texto novo.
 - Níveis de profundidade, verificação dos achados e rodadas no revisor: pull request #233.
 - Divisão de portas pela orchestrator: #233. O detalhe de portas e containers já está na regra de git (#232).
@@ -64,15 +66,15 @@ O kit ganhou regras de banco, consultas, ações simultâneas, containers, API, 
 
 ## Plano de execução
 
-Pré-requisito: a implementação só começa depois que o #238 (issue #216) entrar na `main` e a branch for atualizada com ela. O #233 já entrou.
+Pré-requisito: a implementação só começa depois que o #238 (issue #216) entrar na `main` e a branch for atualizada com ela. O #233 já entrou. A T9 só começa depois que o pull request da #222 entrar na `main` e a branch for atualizada com ela; o gate de fase roda de novo ao fim dela.
 
-Fase única (sequencial): T1 → T2 → T8 → T3 → T4 → T5 → T6 → T7. Sem `[P]`: todas mudam fontes do conteúdo sincronizado, e a próxima só começa depois do commit da anterior.
+Fase única (sequencial): T1 → T2 → T8 → T3 → T4 → T5 → T6 → T7 → T9. Sem `[P]`: todas mudam fontes do conteúdo sincronizado, e a próxima só começa depois do commit da anterior.
 
 Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` sem aviso, e `npm run sync` seguido de `git status --short` vazio. O projeto não tem typecheck, build nem formatador.
 
 ## Tarefas
 
-Vale para T1 a T6 e T8:
+Vale para T1 a T6, T8 e T9:
 - Teste: conteúdo, em `tests/team.test.js`, escrito primeiro e visto falhar por faltar o texto no agente. Não alterar as frases que os testes atuais conferem.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Commit atômico por caminho, com o agente, o teste e o que o `npm run sync` mudar em `.claude/` (`dev-database` não tem cópia no perfil `tooling`).
@@ -156,6 +158,16 @@ Vale para T1 a T6 e T8:
 - Modelo: economico
 - Status: feita (commit da5ce7c; relatado pelo dev-doc: gate de fase com lint, 973 testes, check do catálogo e sync sem diferença; sem typecheck no projeto; correção da revisão no commit 90a8602: a nota cita o fullstack; só texto, sem teste novo; lint, 973 testes, check do catálogo e sync passando)
 
+### T9 Citar as skills novas de backend
+- O quê: citar, com "se estiver instalada", `schema-migration` e `database-domain` no `dev-database`; `container-setup` no `dev-devops`; `database-domain` e `log-error-review` no `dev-backend` e no `dev-fullstack`; `backend-security-audit` e `log-error-review` no `reviewer`.
+- Onde: `agents/dev-database.md`, `agents/dev-devops.md`, `agents/dev-backend.md`, `agents/dev-fullstack.md`, `agents/reviewer.md`, `tests/team.test.js`
+- Depende de: T7, o pull request da #222 na `main` e a branch atualizada com ela
+- Reaproveita: a forma como o `dev-frontend` e o `qa` citam skills, e os testes delas.
+- Atende: RN-02, RN-19; CA-16
+- Pronto quando: o teste novo passa, os nomes citados existem no catálogo e o gate de fase passa.
+- Modelo: economico
+- Status: pendente
+
 ## Dúvidas
 
 Nenhuma. Respondidas pelo usuário:
@@ -166,3 +178,4 @@ Nenhuma. Respondidas pelo usuário:
 - D-5: os bloqueios do revisor e os critérios da especificação só valem com a regra instalada; o revisor aceita "não se aplica" quando o dev justifica (RN-10, RN-11, RN-14).
 - D-6: a lista manual do QA tem o sinal real de desligamento, a aplicação contra o banco real e, com containers, a subida do zero (RN-13).
 - D-7: os textos novos ganham testes de conteúdo.
+- D-8: os agentes citam as cinco skills da #222 nesta tarefa, só quando instaladas (RN-19, T9).
