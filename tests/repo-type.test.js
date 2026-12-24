@@ -244,6 +244,10 @@ const NOT_DISCOVERED = [
   ['projeto só de Composer', { 'composer.json': JSON.stringify({ name: 'a/b', version: '1.0.0', bin: ['x'] }) }],
   ['raiz com workspaces do npm', publishable({ workspaces: ['packages/*'] })],
   ['raiz com vários pacotes do pnpm', { ...publishable(), 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' }],
+  ['raiz com a lista de pacotes do pnpm depois de outro ajuste', { ...publishable(), 'pnpm-workspace.yaml': 'nodeLinker: hoisted\r\npackages: [packages/*]\r\n' }],
+  ['raiz com a lista de pacotes do pnpm entre aspas e com marca de ordem de bytes', { ...publishable(), 'pnpm-workspace.yaml': '\uFEFF"packages" :\n- apps/*\n' }],
+  ['raiz com o arquivo do pnpm escrito entre chaves', { ...publishable(), 'pnpm-workspace.yaml': '# ajustes\n{ packages: [a] }\n' }],
+  ['raiz com o arquivo do pnpm ilegível', { ...publishable(), 'pnpm-workspace.yaml/x': 'x\n' }],
   ['arquivo de pacote ilegível', { 'package.json': '{ quebrado' }],
   ['arquivo de pacote que não é um objeto', { 'package.json': 'null' }]
 ]
@@ -257,6 +261,18 @@ for (const [situation, files] of NOT_DISCOVERED) {
     assertHasTypeFiles(target, false)
     assert.ok(result.output.includes(typeLine('app', 'padrão, sem terminal')), result.output)
     assert.equal(lock(target).options, undefined)
+  })
+}
+
+const SETTINGS_ONLY = ['', 'nodeLinker: hoisted\n', '# packages: comentado\ncatalog:\n  packages: 1.0.0\nonlyBuiltDependencies:\n  - esbuild\n']
+
+for (const [index, content] of SETTINGS_ONLY.entries()) {
+  test(`arquivo do pnpm só com ajustes (${index + 1}) não impede a descoberta do pacote`, () => {
+    const target = h.makeTarget({ ...publishable(), 'pnpm-workspace.yaml': content })
+
+    sync(typedCore(), target)
+
+    assert.equal(lock(target).options.type, 'package')
   })
 }
 

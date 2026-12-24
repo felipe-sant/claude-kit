@@ -208,8 +208,22 @@ function detectStacks() {
 
 const PUBLISH_SIGNALS = ['publishConfig', 'files', 'bin', 'exports']
 
+const PNPM_PACKAGES_KEY = /^(["']?)packages\1[ \t]*:/m
+const PNPM_FLOW_MAPPING = /^[ \t]*\{/m
+
+function pnpmListsPackages() {
+  const file = path.join(target, 'pnpm-workspace.yaml')
+  if (!fs.existsSync(file)) return false
+  try {
+    const content = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    return PNPM_PACKAGES_KEY.test(content) || PNPM_FLOW_MAPPING.test(content)
+  } catch {
+    return true
+  }
+}
+
 function declaresSeveralPackages(pkg) {
-  return pkg.workspaces !== undefined || fs.existsSync(path.join(target, 'pnpm-workspace.yaml'))
+  return pkg.workspaces !== undefined || pnpmListsPackages()
 }
 
 function isPublishablePackage() {
