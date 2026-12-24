@@ -134,7 +134,7 @@ Versões anteriores do kit também instalavam um gancho de proteção, que barra
 
 ### Guias de tela
 
-Em projeto web (o que usa `react-dom` ou `next`), o `ai-sync` declara o plugin Modern Web Guidance, do Google Chrome, que traz guias atuais sobre partes da tela em que é fácil errar: diálogos, menus, foco, animações, avisos de erro e suporte dos navegadores. Ele também instala a regra `web-guidance-standard`, que diz quando o agente deve consultar esses guias. Projetos que não são web, como React Native sem `react-dom`, e os perfis `backend` e `tooling` não recebem nada disso.
+Em projeto web (o que usa `react-dom` ou `next`), o `ai-sync` declara o plugin Modern Web Guidance, do Google Chrome, que traz guias atuais sobre partes da tela em que é fácil errar: diálogos, menus, foco, animações, avisos de erro e suporte dos navegadores. Ele também instala a regra `web-guidance-standard`, que diz quando o agente deve consultar esses guias. Projetos que não são web, como React Native sem `react-dom`, e os perfis `backend` e `tooling` não recebem nada disso. Os perfis `default` e `frontend` recebem, mesmo sem a detecção.
 
 O kit define a ordem de consulta: primeiro o que o projeto já decide (componentes, variáveis de design e regras do projeto), depois os guias. A regra também proíbe o agente de pedir ou gravar liberação permanente dos comandos do plugin e de instalar, atualizar ou remover o plugin.
 
