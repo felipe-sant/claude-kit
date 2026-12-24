@@ -241,7 +241,8 @@ test('--no-format com a regra editada não a apaga, avisa e apaga a escolha do r
   const result = h.run(sourceCore, target, '--no-format')
 
   assert.equal(h.read(target, RULE), 'editado\n')
-  assert.match(result.stdout, /saiu do claude-kit, mas você editou este arquivo/)
+  assert.match(result.stdout, /deixou de valer para este projeto \(por tipo, tecnologia, perfil ou opção\), mas você editou este arquivo; mantive e você pode apagá-lo/)
+  assert.doesNotMatch(result.stdout, /saiu do claude-kit/)
   assert.equal(lock(target).options, undefined)
 })
 

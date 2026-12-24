@@ -367,7 +367,8 @@ test('trocar o tipo mantém o que o usuário editou, inclusive na volta ao tipo 
   assert.equal(h.read(target, RULE), '# Minha versão\n')
   assert.equal(h.exists(target, AGENT), false)
   assert.equal(lock(target).options.type, 'app')
-  assert.ok(away.output.includes(`${RULE}: saiu do claude-kit, mas você editou este arquivo; não removi.`), away.output)
+  assert.ok(away.output.includes(`${RULE}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`), away.output)
+  assert.ok(!away.output.includes('saiu do claude-kit'), away.output)
 
   const back = sync(core, target, '--type', 'package')
 
@@ -671,7 +672,7 @@ test('com o perfil que lista o item, a troca de tipo preserva o arquivo editado 
   const away = sync(core, target, '--type', 'app', '--profile', 'listed')
 
   assert.equal(h.read(target, RULE), '# Minha versão\n')
-  assert.ok(away.output.includes(`${RULE}: saiu do claude-kit, mas você editou este arquivo; não removi.`), away.output)
+  assert.ok(away.output.includes(`${RULE}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`), away.output)
 
   const back = sync(core, target, '--type', 'package', '--profile', 'listed')
 

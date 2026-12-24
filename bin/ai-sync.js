@@ -507,9 +507,22 @@ function pruneEmptyDirs(file) {
   }
 }
 
+function catalogDestinations() {
+  const known = new Set()
+  for (const group of fileGroups) {
+    for (const item of Object.values(catalog[group] || {})) {
+      if (!item || !fs.existsSync(path.join(root, item.path))) continue
+      if (group === 'github' && !isInsideGithubDir(item.target)) continue
+      for (const rel of listFiles(path.join(root, item.path))) known.add(destinationOf(group, item, rel))
+    }
+  }
+  return known
+}
+
 function syncFiles() {
   refuseClaudeFolderLinks()
   const desired = desiredFiles()
+  const inCatalog = catalogDestinations()
 
   for (const [rel, from] of desired) {
     const dest = path.join(target, rel)
@@ -584,7 +597,11 @@ function syncFiles() {
       report.removed.push(rel)
     } else {
       report.kept.push(rel)
-      report.warnings.push(`${rel}: saiu do claude-kit, mas você editou este arquivo; não removi.`)
+      report.warnings.push(
+        inCatalog.has(rel)
+          ? `${rel}: deixou de valer para este projeto (por tipo, tecnologia, perfil ou opção), mas você editou este arquivo; mantive e você pode apagá-lo.`
+          : `${rel}: saiu do claude-kit, mas você editou este arquivo; não removi.`
+      )
     }
   }
 }
