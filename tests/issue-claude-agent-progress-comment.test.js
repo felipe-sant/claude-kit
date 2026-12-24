@@ -500,3 +500,22 @@ test('lê do pacote o que há guardado e se a decisão do resultado é legível'
   h.write(path.join(dir, 'agent-result.json'), JSON.stringify({ decision: { understood: 'a', found: 'b', question: 'c', options: [{ name: 'd', advantages: 'e', risks: 'f' }], recommendation: 'g', answer: 'h' } }))
   assert.equal(readPackageFacts(dir).stopResult.hasDecision, true)
 })
+
+const notDelivered = (stage) => buildEndMessage({ ...base, stage, pullRequestUrl: '', agentOutcome: 'success', openOutcome: 'failure', savedWork: true, approval: stage === 'build' ? 'released' : '', failureReason: 'A branch mudou enquanto o agente trabalhava.' })
+
+test('na retomada recusada, o comentário diz que o pull request da especificação continua aberto, que o código não foi publicado e o que fazer', () => {
+  const message = notDelivered('build')
+  assert.doesNotMatch(message, /pull request não foi aberto/)
+  assert.match(message, /o código não foi publicado: A branch mudou enquanto o agente trabalhava\./)
+  assert.match(message, /O pull request da especificação continua aberto, em rascunho\./)
+  assert.match(message, /artefato pacote-do-agente desta execução por 7 dias/)
+  assert.match(message, /ponha a etiqueta "especificação aprovada" outra vez/)
+})
+
+test('fora da retomada, a recusa continua dizendo que o pull request não foi aberto', () => {
+  for (const stage of ['small', 'spec']) {
+    const message = notDelivered(stage)
+    assert.match(message, /o pull request não foi aberto: A branch mudou/, stage)
+    assert.doesNotMatch(message, /continua aberto/, stage)
+  }
+})

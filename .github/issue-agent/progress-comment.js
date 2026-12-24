@@ -55,6 +55,14 @@ function describeUnpublishedResult(state) {
   return `O agente de issues parou, mas o resultado que ele gravou não pôde ser lido ou publicado. ${branch} ${decision} ${PACKAGE_KEPT}`
 }
 
+function undeliveredHeadline(state) {
+  return state.stage === 'build' ? 'O agente terminou, mas o código não foi publicado' : 'O agente terminou, mas o pull request não foi aberto'
+}
+
+function undeliveredPullRequest(state) {
+  return state.stage === 'build' ? ' O pull request da especificação continua aberto, em rascunho.' : ''
+}
+
 function describeOutcome(state) {
   if (state.pullRequestUrl && state.stage === 'build') return describeResumed(state)
   if (state.pullRequestUrl && state.stage === 'spec') {
@@ -74,7 +82,7 @@ function describeOutcome(state) {
   }
   if (state.openOutcome === 'failure') {
     const recovery = state.savedWork ? ` ${PACKAGE_RECOVERY}` : ''
-    return `O agente terminou, mas o pull request não foi aberto: ${state.failureReason || 'motivo não informado'}${recovery}`
+    return `${undeliveredHeadline(state)}: ${state.failureReason || 'motivo não informado'}${undeliveredPullRequest(state)}${recovery}`
   }
   if (state.agentCommented) return 'O agente de issues terminou sem abrir pull request e explicou o motivo em um comentário nesta issue.'
   if (state.denied.length > 0) {
