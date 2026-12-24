@@ -815,3 +815,22 @@ test('mudança no texto de apoio das notas não conta como nota fora do formato'
   const { draft } = await riskOf({ files: { ...NOTE, '.changeset/README.md': 'Como escrever uma nota.\n' } })
   assert.equal(draft, undefined)
 })
+
+test('arquivo renomeado para o lugar do gerado é mudança de risco mesmo igual à fonte', async () => {
+  const { draft } = await riskOf({
+    baseFiles: { [RULE]: 'um\n', 'docs/guia.md': 'um\n' },
+    prepare: (workspace) => {
+      require('node:fs').mkdirSync(path.join(workspace, '.github'), { recursive: true })
+      repo.git(workspace, 'mv', 'docs/guia.md', GENERATED)
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
+    }
+  })
+  assert.equal(draft, true)
+})
+
+test('o corpo do pull request não notifica pessoas e o título fica como está', async () => {
+  const result = await publish(buildPackage({ body: validDescription.replace('Texto do que muda.', 'Falar com @alguem.') }))
+  const payload = JSON.parse(result.created[0].body)
+  assert.doesNotMatch(payload.body, /@alguem/)
+  assert.match(payload.body, /alguem/)
+})

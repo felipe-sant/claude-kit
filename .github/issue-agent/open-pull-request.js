@@ -6,6 +6,7 @@ const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
+const { neutralizeMentions } = require('./decision-message')
 const { WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
@@ -296,7 +297,7 @@ function riskWarning(reasons) {
 
 function buildPullRequestBody(description, issueNumber, warnings, risks) {
   const riskWarnings = risks.length > 0 ? [riskWarning(risks)] : []
-  return [...riskWarnings, ...warnings, buildBody(description, issueNumber)].join('\n\n')
+  return [...riskWarnings, ...warnings, buildBody(neutralizeMentions(description), issueNumber)].join('\n\n')
 }
 
 function buildPullRequestTitle(title, reviewed, risks) {
