@@ -22,10 +22,10 @@ const decision = {
 }
 const blocks = (label) => [{ label, reason: 'Motivo.' }]
 
-function fakeGitHub(root) {
+function fakeGitHub(root, labels) {
   const stateFile = path.join(root, 'github.json')
   const stub = path.join(root, 'github.js')
-  h.write(stateFile, JSON.stringify({ labels: ['Size: M', APPROVED], comments: [{ id: 1, body: 'O agente de issues começou.' }], next: 2 }))
+  h.write(stateFile, JSON.stringify({ labels, comments: [{ id: 1, body: 'O agente de issues começou.' }], next: 2 }))
   h.write(stub, `const fs = require('node:fs')
 const file = ${JSON.stringify(stateFile)}
 globalThis.fetch = async (url, options = {}) => {
@@ -70,7 +70,7 @@ globalThis.fetch = async (url, options = {}) => {
   return { stub, read: () => JSON.parse(fs.readFileSync(stateFile, 'utf8')) }
 }
 
-function resumeEnding({ result, refused = false, env = {}, endEnv = {} }) {
+function resumeEnding({ result, refused = false, env = {}, endEnv = {}, labels = ['Size: M', APPROVED], report }) {
   const root = h.tempDir('retomada')
   const checkDir = path.join(root, 'conferencia')
   const packageDir = path.join(root, 'pacote')
@@ -79,7 +79,8 @@ function resumeEnding({ result, refused = false, env = {}, endEnv = {} }) {
   h.write(path.join(checkDir, 'progress-comment-id'), '1')
   if (refused) h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
   if (result) h.write(path.join(packageDir, 'agent-result.json'), JSON.stringify(result))
-  const github = fakeGitHub(root)
+  if (report) h.write(path.join(packageDir, 'report-data.json'), JSON.stringify(report))
+  const github = fakeGitHub(root, labels)
   const shared = { PATH: process.env.PATH, GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '42', RUN_LINK: 'https://github.com/dono/repo/actions/runs/42', CHECK_DIR: checkDir, STAGE: 'build', SPEC_PULL_STATE: 'draft', ...env }
   const run = (script, args, extra = {}) => {
     const done = spawnSync(process.execPath, ['-r', github.stub, path.join(h.repoRoot, '.github', 'issue-agent', script), ...args], { encoding: 'utf8', env: { ...shared, ...extra } })
@@ -228,7 +229,8 @@ for (const [state, expected] of [['ready', /continua aberto e já não é rascun
 }
 
 test('quando a tarefa já é do time na retomada recusada, o comentário não convida a aprovar de novo', () => {
-  const { comments } = resumeEnding({ env: { RESUME_END: 'team' }, endEnv: { OPEN_OUTCOME: 'failure', APPROVAL_RELEASE: 'kept', FAILURE_REASON: 'A issue virou Size: G: a tarefa segue com o time.' } })
+  const { comments, approval } = resumeEnding({ labels: ['Size: G', APPROVED], env: { RESUME_END: 'team' }, endEnv: { OPEN_OUTCOME: 'failure', FAILURE_REASON: 'A issue virou Size: G: a tarefa segue com o time.' } })
+  assert.equal(approval, 'kept')
   assert.match(comments[0], /a tarefa segue com o time/)
   assert.match(comments[0], /a mudança porque ela deixou de ser M: ela segue com o time\./)
   assert.doesNotMatch(comments[0], TRY_AGAIN)
@@ -256,3 +258,27 @@ test('sem a etiqueta de aprovação, a parada e a recusa do time dizem isso, e s
   assert.match(team.comments[0], /A issue já está sem a etiqueta "especificação aprovada"\./)
   assert.doesNotMatch(team.comments[0], TRY_AGAIN)
 })
+
+const skippedOpen = { AGENT_OUTCOME: 'failure', OPEN_OUTCOME: 'skipped' }
+
+test('com a branch apagada já na troca, o comentário do fim diz que não há o que retomar e não convida a aprovar', () => {
+  const reason = 'A branch não existe mais no GitHub: não há o que retomar.'
+  const { comments } = resumeEnding({ env: { SPEC_PULL_STATE: '' }, endEnv: { ...skippedOpen, MERGE_FAILURE: reason, RESUME_END: 'gone' } })
+  assert.match(comments[0], /não há o que retomar/)
+  assert.match(comments[0], NOT_AGAIN)
+  assert.doesNotMatch(comments[0], TRY_AGAIN)
+  assert.doesNotMatch(comments[0], /continua aberto/)
+})
+
+for (const [name, endEnv, expected, report] of [
+  ['limite de uso', {}, /o limite de uso do Claude foi atingido/, { limitReached: true }],
+  ['conflito na junção', { MERGE_FAILURE: 'A branch da especificação não pôde ser juntada com a principal: resolva o conflito à mão.' }, /resolva o conflito à mão/]
+]) {
+  test(`na falha do agente por ${name}, o comentário não fala do estado do pull request que não foi conferido`, () => {
+    const { comments } = resumeEnding({ report, env: { SPEC_PULL_STATE: '' }, endEnv: { ...skippedOpen, ...endEnv } })
+    assert.match(comments[0], expected)
+    assert.match(comments[0], REMOVED)
+    assert.match(comments[0], TRY_AGAIN)
+    assert.doesNotMatch(comments[0], /continua aberto/)
+  })
+}

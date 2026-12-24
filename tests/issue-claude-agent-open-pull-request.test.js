@@ -910,7 +910,7 @@ test('se o título e a descrição não atualizam, a etiqueta e o rascunho ficam
   assert.equal(result.calls.filter((call) => call.url.endsWith('/graphql')).length, 0)
   assert.match(result.output, /delivered=yes/)
   assert.match(result.output, /release_approval=yes/)
-  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação/)
+  assert.match(result.output, /notes=.*título e a descrição.*Closes #95.*só especificação.*pronto/)
 })
 
 test('a retomada recusa quando o tamanho foi trocado durante o trabalho, sem enviar nada', async () => {
