@@ -1,4 +1,4 @@
-const { BLOCK_LABELS } = require('./issue-vocabulary')
+const { BLOCK_LABELS, SMALL_SIZE_LABELS } = require('./issue-vocabulary')
 
 const MAX_TEXT_LENGTH = 4000
 const MAX_OPTIONS = 5
@@ -46,8 +46,12 @@ function blockReasonsText(blocks) {
   return blocks.map((block) => `- ${block.label}: ${neutralizeText(block.reason)}`).join('\n')
 }
 
+function unpunctuated(text) {
+  return neutralizeText(text).replace(/[.\s]+$/, '')
+}
+
 function optionsText(options) {
-  return options.map((option) => `- **${neutralizeText(option.name)}**: vantagens: ${neutralizeText(option.advantages)}. Riscos: ${neutralizeText(option.risks)}.`).join('\n')
+  return options.map((option) => `- **${neutralizeText(option.name)}**: vantagens: ${unpunctuated(option.advantages)}. Riscos: ${unpunctuated(option.risks)}.`).join('\n')
 }
 
 function decisionProblems(decision) {
@@ -71,8 +75,10 @@ function findBlockMarks(body) {
   return [...body.matchAll(BLOCK_MARK_PATTERN)].map((match) => match[1].split(BLOCK_SEPARATOR))
 }
 
-function removalText(blocks) {
-  return `Para o Jerry retomar, retire estas etiquetas da issue: ${blocks.join(', ')}. Ele só retoma quando nenhuma delas estiver na issue.`
+function removalText(blocks, size) {
+  const labels = blocks.join(', ')
+  if (!SMALL_SIZE_LABELS.includes(size)) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}.`
+  return `Para o Jerry retomar, retire estas etiquetas da issue: ${labels}. Ele só retoma quando nenhuma delas estiver na issue.`
 }
 
 module.exports = { MAX_TEXT_LENGTH, MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, findBlockMarks, removalText, neutralizeText, isFilledText }

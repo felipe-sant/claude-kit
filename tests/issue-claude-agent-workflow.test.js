@@ -566,3 +566,7 @@ test('as instruções recebem o caminho do arquivo do aviso de bloqueio em abert
   assert.match(step, /- Arquivo do aviso de bloqueio em aberto: %s/)
   assert.ok(step.includes(`"$CONTEXT_DIR/${REVIEW_BLOCKED_FILE}"`))
 })
+
+test('o fim do acompanhamento sabe se o pull request já aberto é rascunho', () => {
+  assert.match(stepOf(job('publish'), 'Fim do acompanhamento'), /PULL_REQUEST_DRAFT: \$\{\{ steps\.open\.outputs\.pull_request_draft \}\}/)
+})

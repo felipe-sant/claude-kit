@@ -381,5 +381,6 @@ jobs:
           OPEN_OUTCOME: ${{ steps.open.outcome }}
           PULL_REQUEST_URL: ${{ steps.open.outputs.pull_request_url }}
           FAILURE_REASON: ${{ steps.open.outputs.failure_reason }}
+          PULL_REQUEST_DRAFT: ${{ steps.open.outputs.pull_request_draft }}
           RISK_REASONS: ${{ steps.open.outputs.risk_reasons }}
         run: node .github/issue-agent/progress-comment.js end

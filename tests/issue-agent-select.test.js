@@ -287,7 +287,7 @@ test('pedido automático sem trabalho hoje entrega a saída da fila e lista o mo
   const { restore } = routeFetch([labelsRoute(REQUIRED_LABELS), ISSUES_ROUTE, BRANCHES_ROUTE, runsRoute([]), jobsRoute({})])
   try {
     const result = await runSelection({ mode: 'agent', token: 'token', repository: 'a/b', requested: null, runId: CURRENT_RUN, now: NOW })
-    assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue P na fila.' })
+    assert.deepEqual(result.outputs, { pr_issue: '', reason: 'Nenhuma issue PP ou P na fila.' })
   } finally {
     restore()
   }

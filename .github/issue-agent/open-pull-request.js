@@ -371,7 +371,7 @@ async function main() {
   const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, risk_reasons: risks.join(RISK_SEPARATOR) })
+    recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url, pull_request_draft: openPulls[0].draft === true, risk_reasons: risks.join(RISK_SEPARATOR) })
     return
   }
 

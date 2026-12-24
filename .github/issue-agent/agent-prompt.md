@@ -45,7 +45,7 @@ Para a issue do pull request:
 
    Grave a nota de mudança com a ferramenta de escrita no arquivo `.changeset/<nome-da-branch-com-hífen>.md`, em que o nome da branch tem a barra trocada por hífen:
    - patch para correção ou ajuste que não quebra nada.
-   - minor para um item ou uma opção nova pequena, e a issue continua P.
+   - minor para um item ou uma opção nova pequena, e a issue continua PP ou P.
    - nota vazia para documentação, CI ou testes.
 
    Nas notas patch e minor, o arquivo começa com uma linha de três hifens, depois a linha `"@felipe-sant/claude-kit": patch` (ou `minor`), depois outra linha de três hifens, uma linha em branco e uma ou duas linhas em português simples, sem caminho de arquivo nem código, que dizem o que mudou para quem usa o time. Na nota vazia, o arquivo tem só as duas linhas de três hifens, uma em seguida da outra, sem nada entre elas. Inclua a nota de mudança no commit pelo caminho e nunca rode `npx changeset`.

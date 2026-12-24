@@ -4,7 +4,7 @@ const path = require('node:path')
 const h = require('./helpers')
 
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'progress-comment.js')
-const { buildStartMessage, buildEndMessage } = require(scriptPath)
+const { buildStartMessage, buildEndMessage, readPackageFacts } = require(scriptPath)
 
 const RUN_URL = 'https://github.com/o/r/actions/runs/9'
 const base = { runUrl: RUN_URL, pullRequestUrl: '', agentOutcome: 'success', openOutcome: 'success', failureReason: '', denied: [], limitReached: false, agentCommented: false }
@@ -387,4 +387,49 @@ test('o aviso diz que a revisão automática não foi confirmada', () => {
   const message = buildEndMessage({ ...base, pullRequestUrl: PULL, reviewed: false })
   assert.match(message, /A revisão automática não foi confirmada/)
   assert.doesNotMatch(message, /revisor foi chamado/)
+})
+
+const unreadable = { present: true, hasDecision: false }
+
+test('resultado de parada inválido não diz que o agente terminou sem fazer nada', () => {
+  const message = buildEndMessage({ ...base, stopResult: unreadable })
+  assert.doesNotMatch(message, /sem fazer nada/)
+  assert.match(message, /não pôde ser lido ou publicado/)
+  assert.match(message, /Não há branch com trabalho/)
+  assert.match(message, /Não há decisão legível/)
+  assert.match(message, /pacote-do-agente.*7 dias/)
+  assert.match(message, /issue-agent-falha/)
+})
+
+test('resultado de parada inválido diz quando há branch e decisão legível', () => {
+  const message = buildEndMessage({ ...base, stopResult: { present: true, hasDecision: true }, savedWork: true })
+  assert.match(message, /Há uma branch com trabalho/)
+  assert.match(message, /Há uma decisão legível/)
+})
+
+test('pull request recusado com trabalho guardado diz onde ele está, por quanto tempo e como recuperar', () => {
+  const state = { ...base, openOutcome: 'failure', failureReason: 'O GitHub recusou.' }
+  const message = buildEndMessage({ ...state, savedWork: true })
+  assert.match(message, /pacote-do-agente.*7 dias/)
+  assert.match(message, /work\.bundle/)
+  assert.match(message, /git fetch/)
+  assert.doesNotMatch(buildEndMessage(state), /work\.bundle/)
+})
+
+test('pull request que já estava aberto e não é rascunho não é chamado de rascunho', () => {
+  const state = { ...base, pullRequestUrl: 'https://github.com/o/r/pull/3', riskReasons: 'mexe no sincronizador' }
+  const ready = buildEndMessage({ ...state, pullRequestDraft: false })
+  assert.doesNotMatch(ready, /saiu como rascunho/)
+  assert.match(ready, /mudança de risco.*mexe no sincronizador/)
+  assert.match(buildEndMessage(state), /saiu como rascunho/)
+})
+
+test('lê do pacote o que há guardado e se a decisão do resultado é legível', () => {
+  const dir = h.tempDir('fatos')
+  assert.deepEqual(readPackageFacts(dir), { savedWork: false, stopResult: { present: false, hasDecision: false } })
+  h.write(path.join(dir, 'work.bundle'), 'x')
+  h.write(path.join(dir, 'agent-result.json'), '{ quebrado')
+  assert.deepEqual(readPackageFacts(dir), { savedWork: true, stopResult: { present: true, hasDecision: false } })
+  h.write(path.join(dir, 'agent-result.json'), JSON.stringify({ decision: { understood: 'a', found: 'b', question: 'c', options: [{ name: 'd', advantages: 'e', risks: 'f' }], recommendation: 'g', answer: 'h' } }))
+  assert.equal(readPackageFacts(dir).stopResult.hasDecision, true)
 })

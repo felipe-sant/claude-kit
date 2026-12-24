@@ -129,7 +129,7 @@ test('issue com pull request ligado continua fora da fila abaixo do limite', () 
   const closedWithoutMerge = issue({ linkedPullRequests: 1 })
   const result = select([closedWithoutMerge], {})
   assert.equal(result.prIssue, '')
-  assert.equal(result.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.reason, 'Nenhuma issue PP ou P na fila.')
 })
 
 test('pull request de outra pessoa não bloqueia', () => {
@@ -138,7 +138,7 @@ test('pull request de outra pessoa não bloqueia', () => {
 })
 
 test('sem P na fila o motivo diz que a fila está vazia', () => {
-  assert.equal(select([]).reason, 'Nenhuma issue P na fila.')
+  assert.equal(select([]).reason, 'Nenhuma issue PP ou P na fila.')
 })
 
 test('o modo agent não recebe nem olha o evento issues', () => {
@@ -238,7 +238,7 @@ test('a única P que espera dependência aberta deixa a fila vazia', () => {
   const waiting = dependent(`depende de #${blocker.number}`)
   const result = select([blocker, waiting])
   assert.equal(result.prIssue, '')
-  assert.equal(result.reason, 'Nenhuma issue P na fila.')
+  assert.equal(result.reason, 'Nenhuma issue PP ou P na fila.')
 })
 
 test('citação de issue sem a expressão depende de não bloqueia', () => {

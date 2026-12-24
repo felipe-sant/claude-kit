@@ -306,3 +306,20 @@ test('marca de bloqueio em comentário de outra pessoa não libera bloqueio', as
   const { calls } = await run([item({ blocks: blocksOf(BLOCK_DELETE) })], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
   assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: P', BLOCK_DELETE])
 })
+
+test('a frase de retomada vem depois da pergunta e só promete retomada em PP e P', async () => {
+  for (const [size, resumes] of [['Size: PP', true], ['Size: P', true], ['Size: M', false]]) {
+    const { calls } = await run([item({ size, blocks: blocksOf(WAITING), decision })])
+    const body = commentCallsOf(calls, 5)[0].body.body
+    assert.ok(body.indexOf('etiquetas da issue') > body.indexOf('Como responder'), size)
+    assert.equal(body.includes('Para o Jerry retomar'), resumes, size)
+    assert.match(body, /retire estas etiquetas da issue: aguardando resposta/i)
+  }
+})
+
+test('as opções não saem com pontuação repetida', async () => {
+  const { calls } = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision })])
+  const body = commentCallsOf(calls, 5)[0].body.body
+  assert.ok(body.includes('vantagens: Simples. Riscos: Mais lenta.'))
+  assert.doesNotMatch(body, /\.\./)
+})

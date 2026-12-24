@@ -93,8 +93,9 @@ function checkItems(list, requested) {
 function classificationBody(item, link, repeated) {
   const parts = [`${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeText(item.reason)}`]
   if (item.division) parts.push(`Como dividir: ${neutralizeText(item.division)}`)
-  if (item.blocks.length > 0) parts.push(blockMark(labelsOf(item.blocks)), blockReasonsText(item.blocks), removalText(labelsOf(item.blocks)))
+  if (item.blocks.length > 0) parts.push(blockMark(labelsOf(item.blocks)), blockReasonsText(item.blocks))
   if (item.decision !== undefined) parts.push(repeated ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))
+  if (item.blocks.length > 0) parts.push(removalText(labelsOf(item.blocks), item.size))
   parts.push(`Acompanhe a execução: ${link}`)
   return parts.join('\n\n')
 }

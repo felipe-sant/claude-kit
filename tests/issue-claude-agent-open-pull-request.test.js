@@ -793,3 +793,10 @@ test('issue com mais de uma etiqueta de tamanho não recebe o pull request', () 
   assert.match(checkSize(['Size: PP', 'Size: P']), /exatamente uma etiqueta de tamanho/)
   assert.match(checkSize(['bug']), /exatamente uma etiqueta de tamanho/)
 })
+
+test('pull request já aberto informa se é rascunho', async () => {
+  for (const draft of [true, false]) {
+    const result = await publish(buildPackage({ files: SYNC_CHANGE }), { openPulls: [{ html_url: 'https://github.com/dono/repo/pull/7', draft }] })
+    assert.match(result.output, new RegExp(`pull_request_draft=${draft}\n`))
+  }
+})

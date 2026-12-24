@@ -37,7 +37,7 @@ const guards = {
   'regra de versão: minor': 'minor: novo agente, regra, skill, stack ou opção',
   'regra de versão: patch': 'patch: ajuste de texto, correção ou mudança que não quebra nada',
   'o agente grava a nota de mudança patch na correção': 'patch para correção ou ajuste que não quebra nada',
-  'o agente grava a nota de mudança minor em item ou opção nova pequena': 'minor para um item ou uma opção nova pequena, e a issue continua P',
+  'o agente grava a nota de mudança minor em item ou opção nova pequena': 'minor para um item ou uma opção nova pequena, e a issue continua PP ou P',
   'o agente grava a nota vazia em documentação, CI ou testes': 'nota vazia para documentação, CI ou testes',
   'a nota fica em .changeset com o nome da branch': '.changeset/<nome-da-branch-com-hífen>.md',
   'a nota é gravada com a ferramenta de escrita': 'Grave a nota de mudança com a ferramenta de escrita',

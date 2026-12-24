@@ -130,7 +130,7 @@ function selectAgent({ issues, branches, requested, ranToday = false }) {
   if (isAutomaticRequest(requested)) {
     if (ranToday) return { prIssue: '', reason: DAY_USED_REASON }
     const queued = issues.filter((issue) => isQueuedSmall(issue, branches, openNumbers)).sort(byOldest)
-    if (queued.length === 0) return { prIssue: '', reason: 'Nenhuma issue P na fila.' }
+    if (queued.length === 0) return { prIssue: '', reason: 'Nenhuma issue PP ou P na fila.' }
     return { prIssue: queued[0].number, reason: `Pull request da issue ${queued[0].number}.` }
   }
 

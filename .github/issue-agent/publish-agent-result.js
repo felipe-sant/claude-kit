@@ -85,8 +85,9 @@ function headlineOf(result, currentSize) {
 
 function commentBody(result, currentSize, repeated, link) {
   const parts = [headlineOf(result, currentSize), `Motivo: ${neutralizeText(result.reason)}`]
-  if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks), removalText(labelsOf(result.blocks)))
+  if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks))
   if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
+  if (result.blocks.length > 0) parts.push(removalText(labelsOf(result.blocks), result.size))
   parts.push(`Acompanhe a execução: ${link}`)
   return parts.join('\n\n')
 }
