@@ -57,7 +57,7 @@
       "version": "2.0.0"
     },
     ".claude/rules/package-dependency-standard.md": {
-      "hash": "2f4a35e28d2315730d520bad97091e6be13aa06c82329ba0aef36f7f7413ce20",
+      "hash": "98273d2cdd4fcf789f2409715e937e4e1f1234111139546fbfe393563b6b90ed",
       "version": "2.0.0"
     },
     ".claude/rules/package-public-api-standard.md": {

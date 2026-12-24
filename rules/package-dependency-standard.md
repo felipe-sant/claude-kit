@@ -18,7 +18,7 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 - Quando os arquivos de tipos publicados usam os tipos de outro pacote, esse pacote vai nas dependências do consumidor ou nas de pares, mesmo sendo um pacote só de tipos.
 
 **Cuidados no npm**
-- As dependências de pares são instaladas sozinhas, e uma faixa incompatível faz a instalação do consumidor falhar: estreitar a faixa é mudança que quebra.
+- As dependências de pares são instaladas sozinhas, e uma faixa incompatível pode fazer a instalação do consumidor falhar: estreitar a faixa é mudança que quebra.
 - Para testar o pacote, repita a dependência de pares nas de desenvolvimento.
 - O par que só algumas funções usam é marcado como opcional em `peerDependenciesMeta`, e o resto do pacote funciona sem ele.
 
