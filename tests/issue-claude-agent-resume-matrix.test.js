@@ -65,7 +65,7 @@ function assertStepsEnded(steps, expectedErrors) {
 function selectionWouldPick(labels, pulls, gone) {
   const unblocked = [...labels.filter((label) => !BLOCK_LABELS.includes(label) && label !== APPROVED), APPROVED]
   const count = gone ? 0 : (pulls.count ?? 0)
-  const specPulls = Array.from({ length: count }, (_, index) => ({ number: index + 1, branch: 'feat/95-algo', issueNumber: 95 }))
+  const specPulls = Array.from({ length: count }, (_, index) => ({ number: index + 1, branch: 'feat/95-algo', issueNumber: 95, approved: true }))
   return isBuildReady({ number: 95, labels: unblocked }, specPulls)
 }
 

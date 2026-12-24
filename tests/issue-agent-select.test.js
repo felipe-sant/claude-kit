@@ -342,6 +342,18 @@ function pullsRoute(pulls) {
   return ['/pulls?state=open', () => pulls]
 }
 
+const APPROVED_LABELS = [{ name: 'Spec' }, { name: 'Spec Aprovada' }]
+
+function approvedPullNode(issueNumber, overrides = {}) {
+  return specPullNode(issueNumber, { labels: APPROVED_LABELS, body: 'Texto.\n\nAberto pelo agente de issues.', ...overrides })
+}
+
+function eventsRoute(events) {
+  return ['/events', () => events]
+}
+
+const labeled = (type, name = 'Spec Aprovada') => ({ event: 'labeled', label: { name }, actor: { type } })
+
 function specPullNode(issueNumber, overrides = {}) {
   return { number: 500 + issueNumber, head: { ref: `feat/${issueNumber}-especificacao`, repo: { full_name: 'a/b' } }, labels: [{ name: 'Spec' }], ...overrides }
 }
@@ -359,16 +371,48 @@ async function selectOnApi(routes) {
 }
 
 test('a seleção pede os pull requests abertos e retoma a M aprovada pela branch e pelo pull request dele', async () => {
-  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([specPullNode(7)])])
+  const { result, calls } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([approvedPullNode(7)]), eventsRoute([labeled('User')])])
   assert.deepEqual(result.outputs, { pr_issue: 7, reason: 'Retomada da issue 7: a especificação foi aprovada.', stage: 'build', spec_branch: 'feat/7-especificacao', spec_pull: 507 })
   assert.ok(calls.some((call) => call.url.includes('/pulls?state=open')))
 })
 
 test('pull request de especificação de repositório apagado, sem head.repo, não conta na retomada', async () => {
-  const fork = specPullNode(7, { head: { ref: 'feat/7-especificacao', repo: null } })
+  const fork = approvedPullNode(7, { head: { ref: 'feat/7-especificacao', repo: null } })
   const { result } = await selectOnApi([issuesRoute([issueNode(7, ['Size: M', 'Spec Aprovada'], [NEW_MARK_BY_BOT])]), pullsRoute([fork])])
+  assert.deepEqual(result.outputs, { pr_issue: 7, reason: 'Especificação da issue 7.', stage: 'spec', spec_branch: '', spec_pull: '' })
+})
+
+const approvedOnly = (events, pulls = [approvedPullNode(7)]) => [issuesRoute([issueNode(7, ['Size: M'], [NEW_MARK_BY_BOT])]), pullsRoute(pulls), eventsRoute(events)]
+
+test('a aprovação é conferida com uma leitura dos eventos por pull request aprovado do Jerry, e nenhuma pelos outros', async () => {
+  const others = [specPullNode(8, { body: 'Aberto pelo agente de issues.' }), approvedPullNode(9, { body: 'Correção.' })]
+  const { calls } = await selectOnApi(approvedOnly([labeled('User')], [approvedPullNode(7), ...others]))
+  assert.deepEqual(calls.filter((call) => call.url.includes('/events')).map((call) => call.url), ['https://api.github.com/repos/a/b/issues/507/events?per_page=100&page=1'])
+})
+
+test('a etiqueta posta por robô não conta na leitura da fila', async () => {
+  const { result } = await selectOnApi(approvedOnly([labeled('User'), { event: 'unlabeled', label: { name: 'Spec Aprovada' }, actor: { type: 'User' } }, labeled('Bot')]))
   assert.equal(result.outputs.pr_issue, '')
-  assert.equal(result.outputs.reason, 'Nenhuma issue PP, P, M ou G na fila.')
+})
+
+test('vale quem pôs a etiqueta por último, e outras etiquetas não entram na conta', async () => {
+  const { result } = await selectOnApi(approvedOnly([labeled('Bot'), labeled('User'), labeled('Bot', 'Spec')]))
+  assert.equal(result.outputs.stage, 'build')
+})
+
+test('quem pôs a etiqueta é procurado além da primeira página de eventos', async () => {
+  const first = Array.from({ length: 100 }, () => labeled('Bot'))
+  const routes = approvedOnly([])
+  routes[2] = ['/events', (url) => (url.endsWith('&page=1') ? first : [labeled('User')])]
+  const { result } = await selectOnApi(routes)
+  assert.equal(result.outputs.stage, 'build')
+})
+
+test('sem conseguir ler quem pôs a etiqueta, a seleção para com erro', async () => {
+  await assert.rejects(selectOnApi(approvedOnly([])), /Não foi possível saber quem pôs a etiqueta "Spec Aprovada" no pull request 507/)
+  const routes = approvedOnly([])
+  routes[2] = ['/events', () => ({ status: 500, body: {} })]
+  await assert.rejects(selectOnApi(routes), /respondeu 500/)
 })
 
 test('a marca nova de robô reconhecido, lida pelo GraphQL, libera a M antiga para a especificação', async () => {
