@@ -448,7 +448,7 @@ function answer(core, target, input, args = [], env = {}) {
   const result = spawnSync('node', ['-r', FAKE_TERMINAL, path.join(core, 'bin', 'ai-sync.js'), target, ...args], {
     encoding: 'utf8',
     input,
-    env: { ...process.env, ...env },
+    env: { ...process.env, CI: '', ...env },
     timeout: 20000
   })
   assert.equal(result.status, 0, `${result.signal} ${result.stdout}${result.stderr}`)
@@ -456,6 +456,30 @@ function answer(core, target, input, args = [], env = {}) {
 }
 
 const questions = (output) => output.split(QUESTION).length - 1
+
+for (const value of ['true', '1', 'yes']) {
+  test(`em CI (CI=${value}) o terminal não recebe pergunta e o padrão não é guardado`, () => {
+    const target = h.makeTarget()
+
+    const output = answer(typedCore(), target, 'package\n', [], { CI: value })
+
+    assert.equal(questions(output), 0, output)
+    assert.equal(lock(target).options, undefined)
+    assertHasTypeFiles(target, false)
+    assert.ok(output.includes(typeLine('app', 'padrão, sem terminal')), output)
+  })
+}
+
+for (const value of ['', '0', 'false']) {
+  test(`com a variável CI igual a "${value}" o sincronizador pergunta`, () => {
+    const target = h.makeTarget()
+
+    const output = answer(typedCore(), target, 'service\n', [], { CI: value })
+
+    assert.equal(questions(output), 1, output)
+    assert.equal(lock(target).options.type, 'service')
+  })
+}
 
 test('em terminal sem tipo o sincronizador pergunta e guarda a resposta', () => {
   const target = h.makeTarget()

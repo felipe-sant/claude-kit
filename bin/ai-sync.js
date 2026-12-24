@@ -226,9 +226,14 @@ const STDIN = 0
 const STDOUT = 1
 const NEWLINE = 10
 const BUSY_INPUT_WAIT_MS = 20
+const CI_OFF_VALUES = ['', '0', 'false']
+
+function isRunningInCi() {
+  return !CI_OFF_VALUES.includes(process.env.CI || '')
+}
 
 function hasPersonAtTerminal() {
-  return tty.isatty(STDIN) && tty.isatty(STDOUT)
+  return tty.isatty(STDIN) && tty.isatty(STDOUT) && !isRunningInCi()
 }
 
 function readInputByte(byte) {
