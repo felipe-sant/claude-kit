@@ -16,7 +16,7 @@ const CONTRACT = {
     paths: ['package.json', '.npmignore', 'composer.json', '.gitattributes'],
     points: {
       'ignorados em subpasta': /`\.npmignore` ou um `\.gitignore` em subpasta retira, sem avisar/,
-      'padrão do Composer que funciona': /`\/\* export-ignore`.*`-export-ignore`.*Não use `\* export-ignore`/,
+      'padrão do Composer que funciona': /`\/\* export-ignore`.*`-export-ignore`.*Não use `\* export-ignore`: as pastas reincluídas saem vazias/,
       'código copiado de terceiro': /Código copiado de terceiro vai com a licença dele.*`package-third-party-standard`/,
       'lista de inclusão': /lista de inclusão, nunca de exclusão/,
       'configuração interna fora': /Nenhuma configuração interna de desenvolvimento vai no pacote/,
