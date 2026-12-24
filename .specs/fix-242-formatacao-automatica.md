@@ -1,6 +1,6 @@
 # A formatação automática do projeto faz o kit parar de atualizar os próprios arquivos
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/242-formatacao-automatica
