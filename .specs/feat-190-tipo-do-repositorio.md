@@ -1,6 +1,6 @@
 # Identificar o tipo do repositório, como pacote publicado
 
-> Status: em-andamento
+> Status: implementada (reviewer aprovou e5d3bd2 e qa aprovou df3eb79, sem achado em aberto; o que veio depois de df3eb79 foi conferido só pelo reviewer)
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/190-tipo-do-repositorio
@@ -22,7 +22,7 @@ Esta tarefa dá ao kit uma forma de saber o tipo do repositório: uma lista fech
 - RN-06: Quando o tipo não foi informado, não está guardado e não foi descoberto, o sincronizador pergunta o tipo, mostrando a lista e o padrão. Ele só pergunta quando há uma pessoa no terminal; sem terminal (automação, gancho de commit, CI), usa o padrão sem perguntar e avisa como escolher. Fonte: issue #190 e respostas do usuário na issue #190 (D-5). Quando o ambiente se identifica como automação (CI), vale como sem terminal, mesmo que haja um. Fonte deste detalhe: decisão da orchestrator durante a implementação.
 - RN-07: Tipo descoberto e tipo respondido na pergunta ficam guardados como o informado pela opção. O padrão usado sem terminal não é guardado, para que a próxima sincronização em terminal ainda pergunte. Fonte: issue #190 e respostas do usuário na issue #190 (D-6). Guardar o descoberto significa que ele não muda sozinho se o repositório deixar de ser publicável.
 - RN-08: A ordem de decisão do tipo é: a opção da rodada, depois o tipo guardado, depois o descoberto, depois a resposta da pergunta, e por fim o padrão. Fonte: issue #190 (pergunta "quando ainda não foi informado").
-- RN-09: Agentes, regras e skills podem ser registrados para um ou mais tipos, e só são instalados quando o repositório é de um desses tipos. Isso vale com e sem a escolha de perfil. Fonte: issue #190. Ganchos, modelos de configuração e arquivos do GitHub ficam de fora (D-10). Item registrado para uma stack e também para um tipo entra quando qualquer um dos dois vale, ou quando o perfil o lista. Fonte deste detalhe: comportamento da implementação, relatado pelo Dev Back.
+- RN-09: Agentes, regras e skills podem ser registrados para um ou mais tipos, e só são instalados quando o repositório é de um desses tipos. Isso vale com e sem a escolha de perfil. Fonte: issue #190. Ganchos, modelos de configuração e arquivos do GitHub ficam de fora (D-10). Item registrado para uma stack e também para um tipo entra quando qualquer um dos dois vale, ou quando o perfil o lista. Fonte deste detalhe: decisão da orchestrator, coerente com o que já vale entre stacks.
 - RN-10: Mudar o tipo (rodando com outro `--type`) troca o tipo guardado e, na mesma rodada, instala o que vale para o tipo novo e retira o que valia só para o antigo. O que o usuário editou não é apagado: fica, com aviso, como hoje. Fonte: issue #190 e garantia do sincronizador de nunca apagar arquivo do usuário.
 - RN-11: O tipo fica legível para agentes, regras e skills no registro do que foi instalado. Quando o registro não traz tipo, vale o padrão, aplicação, e a documentação diz isso. Nenhum agente muda de comportamento nesta issue. Fonte: issue #190 e respostas do usuário na issue #190 (D-6 e D-7).
 - RN-12: Retirada. As regras de pacote publicado são a issue #191, e nenhum tipo liga conteúdo nesta entrega. Fonte: respostas do usuário na issue #190 (D-8).
