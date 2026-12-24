@@ -523,3 +523,32 @@ test('a regra de estilo de código diz quem vence em cada conflito e o que vale 
   assert.ok(text.includes('arquivo antigo não é reformatado'))
   assert.ok(lines.some((line) => /convenção da stack/.test(line) && /\bvence\b/.test(line) && /framework/.test(line)))
 })
+
+const CONTAINER_RULE_PATH = 'rules/container-standard.md'
+
+const containerRuleText = () => fs.readFileSync(path.join(h.repoRoot, CONTAINER_RULE_PATH), 'utf8')
+
+test('a regra de containers traz o padrão pedido', () => {
+  const required = [
+    'várias etapas', 'versão fixada', 'sem privilégios', 'tamanho', 'antes e depois',
+    '--ignore-scripts', '--omit=dev', '--omit=optional', 'overrides', 'audit',
+    'service_completed_successfully', 'service_healthy', '127.0.0.1', 'curl', 'PID 1', 'if: always()',
+    'docker', 'docker-compose', 'labels: []', 'commit-message.prefix', 'update-types',
+    'alertas', 'volume nomeado', 'segura para URL', 'pelo nome'
+  ]
+  const text = containerRuleText()
+
+  for (const item of required) assert.ok(text.includes(item), item)
+})
+
+test('a regra de containers lista os arquivos a que se aplica, tem até 60 linhas e não traz blocos de código', () => {
+  const text = containerRuleText()
+  const header = text.match(/^---\n([\s\S]*?)\n---\n/)[1]
+
+  assert.match(header, /Dockerfile/)
+  assert.match(header, /compose/)
+  assert.match(header, /dependabot\.yml/)
+  assert.match(header, /workflows/)
+  assert.ok(text.split('\n').length <= 60)
+  assert.doesNotMatch(text, /```/)
+})
