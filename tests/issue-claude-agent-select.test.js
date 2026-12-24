@@ -567,3 +567,20 @@ test('tamanho que não existe é recusado como não reconhecido', () => {
   assert.equal(select([target]).prIssue, '')
   assert.equal(selectAgent({ issues: [target], branches: [], requested: String(target.number) }).reason, `A issue ${target.number} tem a etiqueta Size: GG, que não é um tamanho reconhecido.`)
 })
+
+const stopped = { author: 'jerry-the-helper[bot]', body: 'Parou.\n\n<!-- issue-agent-falha -->' }
+
+test('M ou G com parada marcada vai para trás das que ainda não foram tentadas', () => {
+  for (const size of ['Size: M', 'Size: G']) {
+    const failed = issue({ labels: [size], createdAt: '2025-01-01T00:00:00Z', comments: [newClassificationComment, stopped] })
+    const untried = issue({ labels: [size], comments: [newClassificationComment] })
+    assert.equal(select([failed, untried]).prIssue, untried.number, size)
+  }
+})
+
+test('M aprovada com parada marcada é retomada depois das que ainda não foram tentadas', () => {
+  const failed = issue({ labels: ['Size: M', 'especificação aprovada'], createdAt: '2025-01-01T00:00:00Z', comments: [newClassificationComment, stopped] })
+  const untried = issue({ labels: ['Size: M', 'especificação aprovada'], comments: [newClassificationComment] })
+  const result = select([failed, untried], { pulls: [specPull(failed.number), specPull(untried.number)] })
+  assert.equal(result.prIssue, untried.number)
+})
