@@ -147,7 +147,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário. Falha primeiro: "chamada ao reviewer pelo agente principal com retorno sem erro conta como revisão". Testes que mudam por RN-06: os que comparam os dados do relatório por igualdade exata.
 - Gate: `node --test tests/issue-claude-agent-execution-report.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita. Commit 09b1fe3.
+- Status: feita. Commit 09b1fe3. Falhou antes: "chamada ao reviewer pelo agente principal com retorno sem erro conta como revisão". Gate final em 4ae4e65, relatado pelo dev: lint ok, `npm test` com 1066 testes sem falhas e `ai-sync --check` ok; repetido pelo reviewer, com actionlint limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T2: Marcar o pull request e o acompanhamento sem revisão
 
@@ -165,7 +165,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: integração na abertura, com repositório local e API simulada, e unitário no comentário. Falha primeiro: "sem dado de revisão no pacote, o pull request sai marcado como sem revisão". Testes que mudam por RN-07: o do caminho feliz da abertura, cujo pacote passa a trazer `reviewed: true`, e, se preciso, o estado base dos testes do comentário.
 - Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-progress-comment.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita. Commits 2be2f60 e 4ae4e65.
+- Status: feita. Commits 2be2f60 e 4ae4e65. Falhou antes: "sem dado de revisão no pacote, o pull request sai marcado como sem revisão". Gate final em 4ae4e65, relatado pelo dev: lint ok, `npm test` com 1066 testes sem falhas e `ai-sync --check` ok; repetido pelo reviewer, com actionlint limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T3: Tornar a revisão um passo obrigatório do agente
 
@@ -185,7 +185,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: unitário sobre o texto. Falha primeiro: "as instruções mandam chamar o reviewer depois das checagens e antes de gravar a descrição".
 - Gate: `node --test tests/issue-claude-agent-prompt.test.js tests/issue-claude-agent-workflow.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita. Commit 09b9712.
+- Status: feita. Commit 09b9712. Falhou antes: "as instruções mandam chamar o reviewer depois das checagens e antes de gravar a descrição". Gate final em 4ae4e65, relatado pelo dev: lint ok, `npm test` com 1066 testes sem falhas e `ai-sync --check` ok; repetido pelo reviewer, com actionlint limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T4: Atualizar o guia e criar a nota de mudança
 
@@ -199,7 +199,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Teste: nenhum, só texto.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
-- Status: feita. Commit a74084a.
+- Status: feita. Commit a74084a. Só texto, sem teste próprio. Gate final em 4ae4e65, relatado pelo dev: lint ok, `npm test` com 1066 testes sem falhas e `ai-sync --check` ok; repetido pelo reviewer, com actionlint limpo. O gate por tarefa não foi relatado. Sem typecheck no projeto.
 
 ### T5: Contar como revisão só o retorno com relatório
 
