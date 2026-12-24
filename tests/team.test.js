@@ -601,3 +601,9 @@ test('o qa confere quem não pode acessar e o que o teste automático não alcan
   assert.match(text, /quando o projeto tiver containers, a subida de tudo do zero/)
   assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
 })
+
+test('o sdd inclui critérios de repetição e concorrência quando a regra está instalada', () => {
+  const text = body('sdd')
+
+  assert.match(text, /Com a `concurrency-standard` instalada.*grava dados ou dispara avisos.*ação repetida.*duas ações ao mesmo tempo/)
+})
