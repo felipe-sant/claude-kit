@@ -269,7 +269,7 @@
     "git-standard": {
       "path": "rules/git-standard.md",
       "applies": ["all"],
-      "description": "Git com vários agentes na mesma worktree: commit por caminho explícito e histórico sem rebase interativo."
+      "description": "Trabalho de vários agentes na mesma pasta: commit por caminho explícito, histórico sem rebase interativo, dependências, portas, containers e pasta de especificações."
     },
     "feedback-standard": {
       "path": "rules/feedback-standard.md",

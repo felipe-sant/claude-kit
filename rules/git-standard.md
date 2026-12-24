@@ -1,6 +1,6 @@
 # Padrão de git com vários agentes
 
-Vale sempre que mais de um agente ou sessão usa a mesma worktree. Eles compartilham o stage (índice) do git, então um commit descuidado leva junto o trabalho do outro.
+Vale sempre que mais de um agente ou sessão usa a mesma worktree. Eles compartilham o stage (índice) do git, então um commit descuidado leva junto o trabalho do outro. Também dividem os arquivos, as dependências instaladas e os recursos da máquina, tratados aqui.
 
 ## Commit
 
@@ -30,6 +30,13 @@ Para descobrir se uma falha de teste vem do arquivo de outro agente, nunca use s
 - Crie uma worktree própria a partir do último commit, fora da pasta da tarefa (`git worktree add ../<pasta>-isolada HEAD --detach`), rode o teste lá e remova-a ao fim (`git worktree remove ../<pasta>-isolada`).
 - Ou avise o dono do arquivo e espere ele commitar.
 
+## Dependências, portas, containers e especificações
+
+- **Dependências:** um agente instala, atualiza ou remove pacote por vez, o que a orchestrator indicar (sem indicação, pergunte a ela; sem orchestrator, avise os outros). Antes, avise para pararem testes, build e servidor; ao terminar, avise que liberou. Dois `npm ci` juntos, por exemplo, corrompem a pasta. Se falhar, não rode outro por cima: só quem instala refaz. Quem não tem como avisar não instala e relata a quem o chamou. Manifesto, arquivo de travamento e arquivo do Compose são "Arquivo compartilhado": não os altere só para ajustar a sua porta, nem o `.env` da pasta, que nunca vai ao stage e só muda combinado com os outros.
+- **Portas** (também entre worktrees na mesma máquina): use as que a orchestrator indicar ou outras livres, fora do padrão do projeto (confira com `ss -ltn` no Linux ou `lsof -nP -iTCP -sTCP:LISTEN` no macOS), passadas por variável de ambiente ou opção do comando. Antes de gravar em um banco ou chamar um serviço, confirme que o que atende na porta é o que você subiu. Serviço que já estava de pé não é seu: mude de porta e não o derrube.
+- **Docker:** use um projeto do Compose só seu (`docker compose -p <tarefa>-<agente>`) em todos os comandos. O `-p` não separa `container_name`, porta do host nem `name` de volume ou rede fixados no arquivo: troque-os em um arquivo de ajuste seu, fora da worktree, somado com `-f` (nas portas, `!override`, do Compose 2.24.4 em diante, senão elas se somam), e confira com `docker compose config`. Ao terminar, remova só o seu (`down -v` com o mesmo `-p` e os mesmos `-f`); nunca `docker system prune`, `docker volume prune` nem parar ou remover todos os containers. Encerre só os processos que você iniciou, pelo identificador.
+- **`.specs/`:** por padrão é versionada na branch da tarefa, como faz o `sdd`; não a ponha no `.gitignore` por conta própria. O dono do projeto pode optar por ignorá-la, e o custo é que as especificações seguintes ficam só na máquina de quem trabalha, fora do pull request, e são apagadas quando a worktree é removida (as já versionadas continuam). Nesse caso o `sdd` grava o arquivo sem adicionar nem commitar, e ninguém força com `git add -f`.
+
 ## Coautoria
 
 - Siga o que o repositório diz sobre coautoria (`CLAUDE.md` e `.claude/rules/`). Se ele proíbe a coautoria do Claude, nunca inclua `Co-Authored-By` na mensagem do commit nem a assinatura do Claude no pull request.
@@ -40,7 +47,7 @@ Para descobrir se uma falha de teste vem do arquivo de outro agente, nunca use s
 
 ## Reescrever o histórico
 
-`git rebase -i` abre um editor e não funciona sem terminal. Reescreva só commits seus, ainda não enviados, e com os outros agentes parados e o trabalho deles commitado: o rebase recusa rodar com alterações não commitadas. As linhas do rebase são numeradas a partir do commit mais antigo. Alternativas sem editor:
+`git rebase -i` abre um editor e não funciona sem terminal. Reescreva só commits seus, ainda não enviados, e com os outros agentes parados e o trabalho deles commitado: o rebase recusa rodar com alterações não commitadas. As linhas do rebase são numeradas a partir do commit mais antigo. `git commit --amend` segue as mesmas condições: confira com `git log -1` que o último commit é seu e informe os caminhos; com outros agentes trabalhando, prefira um commit novo. Alternativas sem editor:
 
 - Juntar uma correção a um commit anterior: `git commit --fixup=<hash>` e depois `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash <hash>~1`.
 - Juntar o commit da linha 2 ao da linha 1: `GIT_SEQUENCE_EDITOR="sed -i '2s/^pick/squash/'" GIT_EDITOR=true git rebase -i <base>`.

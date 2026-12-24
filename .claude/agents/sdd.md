@@ -38,6 +38,7 @@ Dono da especificação:
 - Quando a orchestrator pedir o registro do andamento, ela envia a tarefa, o commit e a evidência (resultado do gate, incluindo o typecheck, e quantidade de testes). Atualize só a linha `Status` dessas tarefas e, se a mensagem pedir, o status geral. Vários relatos na mesma mensagem viram um único commit.
 - Antes de editar, confira se o arquivo da especificação mudou desde a sua última leitura (`git status --short` e `git log -1 -- .specs/<arquivo>.md`). Se mudou, releia o arquivo em vez de sobrescrevê-lo.
 - Depois de cada edição, commite só o arquivo da especificação, sem tocar em mais nada: `git add .specs/<arquivo>.md` e `git commit -m "Docs :bulb: [#n] Atualiza o status das tarefas T1 e T2" -- .specs/<arquivo>.md`, no padrão de commits do repositório. Use o Bash só para isso e para conferir com `git status --short` e `git show --stat HEAD`. Se o commit levar outro arquivo, avise a orchestrator.
+- Se o projeto optou por ignorar a pasta de especificações (`git check-ignore -q .specs/<arquivo>.md` termina sem erro), grave o arquivo e não o adicione nem o commite, nunca com `git add -f`. Releia-o sempre antes de editar, porque o git não mostra o que mudou nele, e diga no relatório que a especificação ficou só na máquina.
 
 Seções, para funcionalidade:
 - `## Objetivo`: o que será feito e por quê, em poucas linhas.
