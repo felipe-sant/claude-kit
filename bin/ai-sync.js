@@ -594,7 +594,7 @@ function removeTestFilterHook(existing, { event, entry }) {
   appliedSettings.delete(`hooks.${event}.${hookId(entry)}`)
   const list = existing.hooks?.[event]
   if (!Array.isArray(list)) return
-  const isUntouched = (item) => isTestFilterEntry(item) && previousSettings.has(`hooks.${event}.${hookId(item)}`)
+  const isUntouched = (item) => isTestFilterEntry(item) && (hookId(item) === hookId(entry) || previousSettings.has(`hooks.${event}.${hookId(item)}`))
   const kept = list.filter((item) => !isUntouched(item))
   if (kept.some(isTestFilterEntry)) {
     report.warnings.push(`.claude/settings.json: você editou o gancho do filtro de testes; não removi. Sem o script, ele não faz nada.`)
@@ -623,7 +623,7 @@ function applySettings() {
     }
     return readJson(path.join(root, item.path))
   })
-  const filterHooks = testFilterOn || testFilterWasOn ? testFilterHooks() : []
+  const filterHooks = testFilterOn || testFilterWasOn || testFilter === false ? testFilterHooks() : []
   if (templates.length === 0 && filterHooks.length === 0) return
   if (leavesSyncedRoot(path.join('.claude', 'settings.json'))) {
     report.warnings.push(`.claude/settings.json: ${LINK_WARNING}; não mexi nele.`)

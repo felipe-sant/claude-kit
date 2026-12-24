@@ -313,3 +313,35 @@ test('o filtro roda em projeto que usa módulos ES', () => {
 
   assert.match(rewrite(target, 'npm test').updatedInput.command, /npm test$/)
 })
+
+test('sem pasta temporária o comando roda sem filtro e mantém o código de saída', () => {
+  const target = enabledTarget()
+  const bin = h.tempDir('runner')
+  fs.writeFileSync(path.join(bin, 'npm'), '#!/bin/sh\necho "✓ soma"\nexit 4\n', { mode: 0o755 })
+  const result = spawnSync(process.execPath, [path.join(target, SCRIPT), 'npm', 'test'], {
+    cwd: target,
+    encoding: 'utf8',
+    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, TMPDIR: '/nao-existe' }
+  })
+
+  assert.equal(result.status, 4, result.stderr)
+  assert.match(result.stdout, /✓ soma/)
+})
+
+test('execução verde mantém o resumo mesmo com um relatório longo depois dele', () => {
+  const target = enabledTarget()
+  const coverage = Array.from({ length: 30 }, (_, index) => `arquivo${index}.ts | 100 |`)
+  const result = runTests(target, 'npm test', { lines: [' Test Files  1 passed (1)', '      Tests  2 passed (2)', ...coverage] })
+
+  assert.match(result.output, /Test Files {2}1 passed/)
+  assert.match(result.output, /Tests {2}2 passed/)
+  assert.match(result.output, /arquivo29\.ts/)
+})
+
+test('--no-test-filter retira o gancho intacto mesmo sem o registro do ai-sync', () => {
+  const target = enabledTarget()
+  fs.rmSync(path.join(target, LOCK))
+  sync(target, '--no-test-filter')
+
+  assert.deepEqual(filterEntries(target), [])
+})

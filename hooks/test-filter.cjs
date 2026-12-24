@@ -30,6 +30,7 @@ const INTERACTIVE_SCRIPT = /:(watch|ui|debug|dev)(:|$)/
 const PASSING_LINE = [/^\s*[✓✔√]\s/, /^\s*PASS\s+\S/, /^\s*# Subtest: /]
 const TAP_PASS = /^\s*ok \d+\b/
 const TAP_KEPT_DIRECTIVE = /# (SKIP|TODO)/i
+const SUMMARY_LINE = /^\s*(Test Files |Tests[ :]|Test Suites:|Snapshots:|Time:|Duration |OK \(|# (tests|pass|fail|skipped|todo) |ℹ (tests|pass|fail|skipped|todo) |\d+ (passed|failed|flaky|skipped)\b)/
 const GREEN_TAIL = 20
 const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
 const NOT_A_TEST_COMMAND = 2
@@ -88,27 +89,37 @@ function withoutPassingLines(lines) {
 function filtered(output, passed) {
   const lines = withoutPassingLines(stripVTControlCharacters(output).trimEnd().split(/\r?\n/))
   if (!passed || lines.length <= GREEN_TAIL) return lines.join('\n')
-  const omitted = lines.length - GREEN_TAIL
-  return [`[filtro de testes: ${omitted} linhas omitidas de uma execução sem falhas]`, ...lines.slice(-GREEN_TAIL)].join('\n')
+  const summary = lines.slice(0, -GREEN_TAIL).filter((line) => SUMMARY_LINE.test(line))
+  const omitted = lines.length - GREEN_TAIL - summary.length
+  return [`[filtro de testes: ${omitted} linhas omitidas de uma execução sem falhas]`, ...summary, ...lines.slice(-GREEN_TAIL)].join('\n')
+}
+
+function openLog() {
+  try {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'test-filter-'))
+    const file = path.join(folder, 'output.log')
+    return { folder, file, descriptor: fs.openSync(file, 'w') }
+  } catch {
+    return null
+  }
 }
 
 function runFiltered([program, ...args]) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'test-filter-'))
-  const log = path.join(folder, 'output.log')
-  const descriptor = fs.openSync(log, 'w')
+  const log = openLog()
   let finished = false
 
   const finish = (status) => {
     if (finished) return
     finished = true
-    const output = filtered(fs.readFileSync(log, 'utf8'), status === 0)
-    fs.closeSync(descriptor)
-    fs.rmSync(folder, { recursive: true, force: true })
-    if (output) process.stdout.write(`${output}\n`)
     process.exitCode = status
+    if (!log) return
+    const output = filtered(fs.readFileSync(log.file, 'utf8'), status === 0)
+    fs.closeSync(log.descriptor)
+    fs.rmSync(log.folder, { recursive: true, force: true })
+    if (output) process.stdout.write(`${output}\n`)
   }
 
-  const child = spawn(program, args, { stdio: ['inherit', descriptor, descriptor] })
+  const child = spawn(program, args, { stdio: log ? ['inherit', log.descriptor, log.descriptor] : 'inherit' })
   FORWARDED_SIGNALS.forEach((signal) => process.on(signal, () => child.kill(signal)))
   child.on('error', (error) => {
     process.stderr.write(`Não foi possível rodar ${program}: ${error.message}\n`)
