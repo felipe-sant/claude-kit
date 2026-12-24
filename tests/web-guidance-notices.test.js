@@ -220,7 +220,7 @@ for (const content of ['{ x', '[]', '{}']) {
 
 const INSTALL = `claude plugin install ${PLUGIN}`
 
-test('com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, sem instrução de instalar o do kit', () => {
+test('com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, com o aviso de risco e sem instrução de instalar o do kit', () => {
   const settings = JSON.stringify({ enabledPlugins: { 'modern-web-guidance@oficial': true } })
   const target = project({ [SETTINGS]: settings })
   const output = sync(core(), target)
@@ -229,7 +229,7 @@ test('com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, 
   assert.equal(h.read(target, '.mwgrc'), OFF)
   assert.ok(output.includes(NOTICE))
   assert.ok(!output.includes('claude plugin install'), output)
-  assert.ok(!output.includes('versão mais recente'), output)
+  assert.ok(output.includes('O plugin executa pela internet a versão mais recente do pacote dele.'), output)
 })
 
 test('com a origem apontando para outro lugar não há instrução de instalar, mesmo com o plugin ligado', () => {

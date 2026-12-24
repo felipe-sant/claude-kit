@@ -1541,8 +1541,8 @@ function printWebGuidanceNotice() {
   console.log('  Para desligar: ai-sync --no-web-guidance')
   if (isKitPluginInstallable(pluginKey)) {
     console.log(`  Cada pessoa instala uma vez, depois de confiar na pasta: claude plugin install ${pluginKey} --scope project`)
-    console.log('  O plugin executa pela internet a versão mais recente do pacote dele.')
   }
+  console.log('  O plugin executa pela internet a versão mais recente do pacote dele.')
   console.log(`  Commite para valer para o time: .claude/settings.json, .claude/claude-kit.lock.json, .claude/rules/ e ${MWG_CONFIG}; numa cópia de trabalho (worktree) sem o ${MWG_CONFIG} o envio de dados fica ligado, salvo se a pessoa o desligou para si.`)
 }
 
