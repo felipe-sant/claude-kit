@@ -509,7 +509,7 @@
     "pull-request-template": {
       "path": "templates/pull-request.md",
       "target": ".github/pull_request_template.md",
-      "alternatives": ["pull_request_template.md", "pull_request_template.txt", "docs/pull_request_template.md", "docs/pull_request_template.txt"],
+      "alternatives": ["pull_request_template.md", "pull_request_template", "pull_request_template.txt", "docs/pull_request_template.md", "docs/pull_request_template", "docs/pull_request_template.txt"],
       "applies": ["all"],
       "description": "Modelo de descrição de pull request do GitHub com as seções do padrão de pull request."
     },

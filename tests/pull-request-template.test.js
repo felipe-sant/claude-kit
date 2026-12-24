@@ -314,3 +314,20 @@ test('segunda execução sem mudanças não altera nada', () => {
   assert.match(result.stdout, /Tudo em dia, nada mudou\./)
   assert.equal(h.snapshot(target), before)
 })
+
+test('o catálogo real reconhece o modelo de pull request sem extensão na raiz e em docs', () => {
+  for (const rel of ['pull_request_template', 'PULL_REQUEST_TEMPLATE', 'docs/pull_request_template', 'docs/Pull_Request_Template']) {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    const result = h.run(h.repoRoot, target)
+
+    assert.equal(h.exists(target, '.github/pull_request_template.md'), false, rel)
+    assert.match(result.stdout, new RegExp(`${rel}: o projeto já tem este arquivo`), rel)
+  }
+})
+
+test('a pasta de vários modelos sem extensão no nome não conta como o modelo do projeto', () => {
+  const target = h.makeTarget({ 'docs/PULL_REQUEST_TEMPLATE/um.md': 'um\n' })
+  h.run(h.repoRoot, target)
+
+  assert.ok(h.exists(target, '.github/pull_request_template.md'))
+})
