@@ -1,6 +1,6 @@
 # Conferir o kit antes de publicar e explicar como se adaptar a uma versão que quebra
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/281-conferir-antes-de-publicar
@@ -83,7 +83,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
   - A concorrência não muda.
 - Teste: unitário, sobre o texto do workflow. Falham primeiro os testes novos de permissões por job, dependência entre jobs, condição de cada um, comandos das checagens e ausência de `npm ci` na publicação. As asserções atuais que fixam o job único mudam porque a estrutura mudou; as demais proteções ficam. CA-06 a CA-08 dependem do GitHub: aqui só se confere a estrutura e os testes já existentes da decisão.
 - Gate: `node --test tests/release-workflow.test.js tests/release-scripts.test.js tests/workflow-actions-version.test.js`, `npm run lint` e `actionlint`.
-- Status: feita, no commit 7777cff. Antes da mudança, 17 de 21 testes falharam (ex.: "job não encontrado: decide"); 26 mutações, todas pegas. Gate de fase passou
+- Status: feita, no commit 7777cff. Antes da mudança, 17 de 21 testes falharam (ex.: "job não encontrado: decide"); 26 mutações, todas pegas. Gate de fase passou. O reviewer aprovou em 6067bf1; os acertos sugeridos por ele vieram depois, nos commits 3a531ca (cache automático desligado na publicação; passos e gatilhos fixados nos testes) e 7d7ca23 (teste que confundia a nova opção com cache). Gate final em 7d7ca23, relatado pelo dev-devops: lint, 2266 testes, checagem do `ai-sync` e `actionlint` 1.7.12 passaram
 
 ### T2 [P] Dizer como se adaptar à 2.0.0
 
