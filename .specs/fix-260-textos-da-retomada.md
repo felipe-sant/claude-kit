@@ -91,8 +91,6 @@ A mensagem da API e a dica de permissão, quando existem, continuam no comentár
 - Mudar qualquer regra da retomada.
 - Observação, sem alterar: no Texto 2, "para ele escrever outra especificação" não considera que uma issue que virou PP ou P não teria especificação.
 
-O bloqueio "segurança ou automação" da issue foi liberado pelo usuário ao pedir a tarefa ao time.
-
 ## Plano de execução
 
 Um só desenvolvedor (dev-devops), um commit por tarefa.
