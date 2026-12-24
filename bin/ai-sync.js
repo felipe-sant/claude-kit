@@ -28,7 +28,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--test-filter') testFilter = true
   else if (args[i] === '--no-test-filter') testFilter = false
   else if (args[i] === '--force') force = true
-  else if (args[i] === '--type') typeRequest = { value: args[++i] }
+  else if (args[i] === '--type') typeRequest = { value: args[i + 1]?.startsWith('-') ? undefined : args[++i] }
   else target = path.resolve(args[i])
 }
 
@@ -274,9 +274,10 @@ function decideType(storedType) {
   const discovered = discoverType()
   if (discovered) return { name: discovered, origin: 'descoberto', saved: true }
   const fallback = typeNames.find((name) => types[name].default === true)
-  const answered = hasPersonAtTerminal() ? askType(fallback) : null
+  if (!hasPersonAtTerminal()) return { name: fallback, origin: 'padrão, sem terminal', saved: false }
+  const answered = askType(fallback)
   if (answered) return { name: answered, origin: 'respondido', saved: true }
-  return { name: fallback, origin: 'padrão, sem terminal', saved: false }
+  return { name: fallback, origin: 'padrão, sem resposta', saved: false }
 }
 
 function addsContent(name) {

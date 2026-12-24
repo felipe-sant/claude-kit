@@ -164,7 +164,7 @@ const REFUSED = [
   ['um valor em maiúsculas', ['--type', 'Package'], 'Tipo "Package" não é aceito. Tipos aceitos: app, package, service.'],
   ['um valor com espaço', ['--type', 'package '], 'Tipo "package " não é aceito. Tipos aceitos: app, package, service.'],
   ['um valor vazio', ['--type', ''], 'Tipo "" não é aceito. Tipos aceitos: app, package, service.'],
-  ['outra opção no lugar do valor', ['--type', '--force'], 'Tipo "--force" não é aceito. Tipos aceitos: app, package, service.'],
+  ['outra opção no lugar do valor', ['--type', '--force'], 'Falta o tipo depois de --type. Tipos aceitos: app, package, service.'],
   ['nada depois da opção', ['--type'], 'Falta o tipo depois de --type. Tipos aceitos: app, package, service.']
 ]
 
@@ -497,7 +497,7 @@ test('fim da entrada na pergunta usa o padrão sem guardar e a sincronização s
   assert.equal(questions(output), 1, output)
   assert.equal(h.exists(target, '.claude/rules/general-standard.md'), true)
   assert.equal(lock(target).options, undefined)
-  assert.ok(output.includes(typeLine('app', 'padrão, sem terminal')), output)
+  assert.ok(output.includes(typeLine('app', 'padrão, sem resposta')), output)
 })
 
 test('resposta sem quebra de linha antes do fim da entrada é aceita', () => {
