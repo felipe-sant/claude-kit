@@ -1679,3 +1679,80 @@ for (const [name, damage] of [
     })
   }
 }
+
+const { retryPolicy } = require(path.join(h2.repoRoot, '.github', 'issue-agent', 'fetch-with-retry.js'))
+
+const RESUME_LOST = /^failure_reason=O pacote do agente não chegou ou não pode ser lido\. Se repetir, abra o registro da execução\.$/
+const resumeBuild = (context, options = {}) => publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder(), extraEnv: BUILD_ENV, ...options })
+
+for (const [name, damage] of [
+  ['sem a lista de branches', (context) => require('node:fs').rmSync(path.join(context.packageDir, 'branches.json'))],
+  ['com os commits ilegíveis', (context) => require('node:fs').writeFileSync(path.join(context.packageDir, 'work.bundle'), 'lixo')]
+]) {
+  test(`na retomada, o pacote ${name} não manda rodar o agente de novo`, async () => {
+    const context = continuationPackage()
+    damage(context)
+    const { output } = reportOf((await resumeBuild(context)).outcome)
+    assert.match(output.trim(), RESUME_LOST)
+  })
+}
+
+test('na retomada, o envio recusado não manda rodar o agente de novo', async () => {
+  const context = continuationPackage()
+  require('node:fs').writeFileSync(path.join(context.remote, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const { output } = reportOf((await resumeBuild(context)).outcome)
+  assert.equal(output, `failure_reason=O envio da branch ${CONTINUATION_BRANCH} foi recusado. Se repetir, abra o registro da execução.\n`)
+})
+
+test('na fase de especificação, o pacote perdido continua mandando rodar o agente de novo', async () => {
+  const context = buildPackage()
+  const { output } = reportOf((await publish({ ...context, packageDir: path.join(context.root, 'nada') }, { stage: 'spec' })).outcome)
+  assert.match(output.trim(), NEXT_STEP)
+})
+
+const ISSUE_ADDRESS = 'https://api.github.com/repos/dono/repo/issues/95'
+const issueDown = (url) => {
+  if (url !== ISSUE_ADDRESS) return undefined
+  return Promise.reject(new TypeError('fetch failed'))
+}
+const issueBroken = (url) => (url === ISSUE_ADDRESS ? { ok: false, status: 500, json: async () => ({}) } : undefined)
+
+async function withoutRetryDelay(action) {
+  const delay = retryPolicy.delayMs
+  retryPolicy.delayMs = 0
+  try {
+    return await action()
+  } finally {
+    retryPolicy.delayMs = delay
+  }
+}
+
+for (const stage of ['small', 'spec', 'build']) {
+  for (const [name, failure, sentence] of [
+    ['não responde', issueDown, 'Não foi possível falar com a API do GitHub'],
+    ['responde com erro', issueBroken, 'A API do GitHub respondeu 500']
+  ]) {
+    test(`na fase ${stage}, quando o GitHub ${name}, o endereço fica só no registro`, async () => {
+      const respond = (url, options) => failure(url) || (stage === 'build' ? buildResponder()(url, options) : undefined)
+      const result = await withoutRetryDelay(() => (stage === 'build' ? resumeBuild(continuationPackage(), { respond }) : publish(buildPackage(), { stage, respond })))
+      const { output, log } = reportOf(result.outcome)
+      assert.equal(output, `failure_reason=${sentence}.\n`)
+      assert.ok(log.includes(`::error::${sentence} em ${ISSUE_ADDRESS}.`), log)
+    })
+  }
+}
+
+const PULLS_ADDRESS = 'https://api.github.com/repos/dono/repo/pulls'
+
+for (const [name, answer, sentence, detail] of [
+  ['sem permissão', async () => ({ ok: false, status: 403, json: async () => ({ message: 'Proibido.' }) }), 'A API do GitHub respondeu 403', ' Mensagem da API: Proibido. Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'],
+  ['sem resposta', async () => { throw new TypeError('fetch failed') }, 'Não foi possível falar com a API do GitHub', '']
+]) {
+  test(`a criação do pull request ${name} mantém a mensagem e a dica sem mostrar o endereço`, async () => {
+    const respond = (url, options) => (options.method === 'POST' && url === PULLS_ADDRESS ? answer() : undefined)
+    const result = await withoutRetryDelay(() => publish(buildPackage(), { respond }))
+    const { output, log } = reportOf(result.outcome)
+    assert.equal(output, `failure_reason=${sentence}.${detail}\n`)
+    assert.ok(log.includes(`::error::${sentence} em ${PULLS_ADDRESS}.${detail}`), log)
+  })
+}
