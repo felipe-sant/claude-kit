@@ -386,9 +386,9 @@ test('o passo de abertura do pull request tem o id open e a conferência registr
 test('o registro do comentário do agente tem passo próprio, sempre, antes da conferência final', () => {
   const block = job('publish')
   const step = stepOf(block, 'Registro do comentário do agente')
-  assert.ok(block.indexOf('name: Abertura do pull request') < block.indexOf('name: Registro do comentário do agente'))
-  assert.ok(block.indexOf('name: Registro do comentário do agente') < block.indexOf('name: Conferência final'))
+  assert.ok(block.indexOf('name: Registro do comentário do agente') < block.indexOf('name: Abertura do pull request'))
   assert.match(step, /if: always\(\)/)
+  assert.match(step, /continue-on-error: true/)
   assert.match(step, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
   assert.match(step, /CHECK_DIR: \$\{\{ runner\.temp \}\}\/issue-check/)
   assert.match(step, /select\(\.user\.login == "claude\[bot\]"\)/)
@@ -457,7 +457,7 @@ test('sem os fatos de antes a limpeza não apaga branch nenhuma', () => {
 
 test('os passos da publicação seguem a ordem', () => {
   const block = job('publish')
-  const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Abertura do pull request', 'Registro do comentário do agente', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
+  const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Registro do comentário do agente', 'Abertura do pull request', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
   const positions = names.map((name) => block.indexOf(`- name: ${name}`))
   assert.ok(positions.every((position, index) => position > (positions[index - 1] ?? -1)), String(positions))
 })

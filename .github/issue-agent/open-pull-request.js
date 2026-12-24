@@ -3,6 +3,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
+const { AGENT_COMMENTED_FILE } = require('./progress-comment')
 
 const API_URL = 'https://api.github.com'
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
@@ -157,6 +158,12 @@ function choosePackageBranch(listed, existingBranches, issueNumber) {
   return branch
 }
 
+function agentGaveUp(packageDir) {
+  const commented = path.join(process.env.CHECK_DIR || '', AGENT_COMMENTED_FILE)
+  if (!process.env.CHECK_DIR || !fs.existsSync(commented)) return false
+  return fs.readFileSync(commented, 'utf8').trim() === 'yes' && !fs.existsSync(path.join(packageDir, DESCRIPTION_FILE))
+}
+
 function readDescription(packageDir) {
   const file = path.join(packageDir, DESCRIPTION_FILE)
   if (!fs.existsSync(file)) throw new Refusal('O agente não gravou o arquivo da descrição do pull request.')
@@ -217,6 +224,10 @@ async function main() {
   const listed = readPackageBranches(packageDir)
   if (listed.length === 0) {
     console.log(`Nenhuma branch nova da issue ${issueNumber}: nada a abrir.`)
+    return
+  }
+  if (agentGaveUp(packageDir)) {
+    console.log(`O agente explicou na issue ${issueNumber} por que parou e não gravou a descrição: nada a publicar.`)
     return
   }
   const branch = choosePackageBranch(listed, readExistingBranches(issueNumber), issueNumber)

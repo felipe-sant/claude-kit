@@ -508,3 +508,35 @@ test('nota de mudança só renomeada não conta', async () => {
   })
   await assertRefused(context, /não traz a nota de mudança/)
 })
+
+const commented = (context) => {
+  require('node:fs').writeFileSync(path.join(context.checkDir, 'agent-commented'), 'yes\n')
+  return context
+}
+
+test('com comentário do agente e sem descrição, nada é enviado e a publicação termina bem', async () => {
+  for (const [branches, labels] of [[['fix/95-algo'], ['Size: P']], [['fix/95-algo'], ['Size: M']], [['fix/95-a', 'feat/95-b'], ['Size: M']]]) {
+    const context = commented(buildPackage({ body: null, branches }))
+    const result = await publish(context, { labels })
+    assert.equal(result.outcome, null)
+    assert.equal(result.created.length, 0)
+    assert.equal(result.output, '')
+    assert.deepEqual(repo.remoteBranches(context.remote), ['main'])
+  }
+})
+
+test('sem comentário e sem descrição continua falhando, inclusive com a troca de tamanho', async () => {
+  await assertRefused(buildPackage({ body: null }), /não gravou o arquivo da descrição/)
+  await assertRefused(buildPackage({ body: null }), /deixou de ser Size: P/, { labels: ['Size: M'] })
+})
+
+test('com comentário e descrição a publicação segue normal, com as conferências', async () => {
+  const published = await publish(commented(buildPackage()))
+  assert.equal(published.created.length, 1)
+  await assertRefused(commented(buildPackage()), /deixou de ser Size: P/, { labels: ['Size: M'] })
+})
+
+test('comentário do agente não esconde pacote que não chegou', async () => {
+  const context = commented(buildPackage({ body: null }))
+  await assertRefused({ ...context, packageDir: path.join(context.root, 'nada') }, /pacote do agente não chegou/)
+})
