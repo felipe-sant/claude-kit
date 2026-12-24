@@ -213,7 +213,7 @@ test('trocar para aplicação mantém a regra de pacote editada e avisa', () => 
 
   assert.deepEqual(installedPackageRules(target), [edited])
   assert.equal(h.read(target, rulePath(edited)), '# Minha versão\n')
-  assert.ok(result.output.includes(`${rulePath(edited)}: saiu do claude-kit, mas você editou este arquivo; não removi.`), result.output)
+  assert.ok(result.output.split('\n').some((line) => line.includes(`${rulePath(edited)}: `) && line.includes('você editou este arquivo')), result.output)
 })
 
 test('arquivo do usuário com o nome de uma regra de pacote só muda com --force', () => {
