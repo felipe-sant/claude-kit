@@ -2,12 +2,10 @@ const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
 
-const script = path.join(h.repoRoot, 'bin', 'ai-sync.js')
 const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json'), 'utf8'))
 const general = ['code-standard', 'testing-standard', 'security-standard', 'review-standard', 'commit-standard', 'git-standard', 'feedback-standard', 'pull-request-standard', 'issue-standard']
 const backendRules = ['api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard']
@@ -21,7 +19,7 @@ const stackRules = {
 }
 
 function sync(target, ...args) {
-  const result = spawnSync('node', [script, target, ...args], { encoding: 'utf8' })
+  const result = h.run(h.repoRoot, target, ...args)
   assert.equal(result.status, 0, result.stderr)
   return result.stdout
 }

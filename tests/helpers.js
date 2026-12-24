@@ -86,9 +86,20 @@ function makeTarget(files = {}) {
   return target
 }
 
+let emptyPersonalConfig
+
+function personalConfigDir() {
+  if (!emptyPersonalConfig) {
+    emptyPersonalConfig = fs.mkdtempSync(path.join(os.tmpdir(), 'config-'))
+    process.on('exit', () => fs.rmSync(emptyPersonalConfig, { recursive: true, force: true }))
+  }
+  return emptyPersonalConfig
+}
+
 function run(core, target, ...args) {
   const result = spawnSync('node', [path.join(core, 'bin', 'ai-sync.js'), ...(target ? [target] : []), ...args], {
-    encoding: 'utf8'
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_CONFIG_DIR: personalConfigDir() }
   })
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, output: result.stdout + result.stderr }
 }

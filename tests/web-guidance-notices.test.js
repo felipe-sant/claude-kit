@@ -241,3 +241,17 @@ test('com a origem apontando para outro lugar não há instrução de instalar, 
 
   assert.ok(!output.includes(INSTALL), output)
 })
+
+test('h.run não lê a configuração pessoal de quem roda os testes', () => {
+  const home = h.makeTarget({ '.claude/settings.json': DISABLED })
+  const previous = process.env.HOME
+  process.env.HOME = home
+  try {
+    const result = h.run(core(), project())
+
+    assert.equal(result.status, 0, result.output)
+    assert.doesNotMatch(result.stdout, /você desligou o plugin/)
+  } finally {
+    process.env.HOME = previous
+  }
+})
