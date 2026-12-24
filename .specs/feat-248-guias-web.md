@@ -32,7 +32,7 @@ O que reduz o risco:
 | `--no-web-guidance` em projeto sensível | O kit não declara o plugin | Não desinstala o que a pessoa instalou para si |
 | Exigir idade mínima dos pacotes no npm (`min-release-age`) | Evita versões recém-publicadas | Vale para todo o npm da máquina; a versão do npm em que entrou não foi confirmada |
 | Rodar o Claude em ambiente isolado (sandbox) | Limita o estrago | Precisa ser configurado pela pessoa |
-| Pedir versão fixa do pacote na regra do kit | O agente tenda a usar uma versão conhecida | É só instrução, não garantia; ver D8 |
+| Pedir versão fixa do pacote na regra do kit | O agente tende a usar uma versão conhecida | É só instrução, não garantia; ver D8 |
 
 Fixar a origem do plugin em uma versão não resolve: isso não fixa o pacote que ele executa.
 
@@ -53,20 +53,20 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-06 (issue): plugin desativado no projeto continua desativado, seja por estar marcado como desligado, seja por alguém ter apagado o que o kit pôs.
 - RN-07 (issue): o kit não libera a execução dos comandos do plugin nem cria pedido de permissão novo.
 - RN-08 (issue): a skill de extensões do Chrome fica bloqueada; a de guias de tela continua funcionando.
-- RN-09 (proposta técnica): o kit só põe itens novos (origem, bloqueio e arquivo de envio) quando o plugin está ligado na configuração do projeto ou será ligado naquela sincronização. Plugin desligado no projeto não recebe complementos.
+- RN-09 (proposta do sdd, a confirmar em D10): o kit só põe itens novos (origem, bloqueio e arquivo de envio) quando o plugin está ligado na configuração do projeto ou será ligado naquela sincronização. Plugin desligado no projeto não recebe complementos.
 - RN-10 (proposta técnica): se o projeto já declara uma origem com o mesmo nome apontando para outro lugar, o kit não declara o plugin e avisa. Se o projeto já cita o mesmo plugin vindo de outra origem, o kit não acrescenta o seu.
 
 **O que é do kit e o que é do usuário**
 
 - RN-11 (proposta técnica): o kit anota cada item que pôs e o valor que pôs. Só retira ou atualiza o que está anotado e continua igual. O que a pessoa pôs nunca vira do kit, mesmo que seja igual e mesmo que o registro de instalação seja recriado.
-- RN-12 (proposta técnica): lista ou grupo que ficar vazio por causa da retirada também sai. O que já estava vazio e o kit não tocou fica.
+- RN-12 (proposta técnica): lista ou grupo que ficar vazio por causa da retirada também sai, como já faz a retirada do filtro de testes. Efeito aceito: uma lista que a pessoa tinha deixado vazia antes de o kit usá-la também sai, sem mudar nada no funcionamento. Lista vazia que o kit não tocou fica.
 
 **Opções**
 
 - RN-13 (issue): `--no-web-guidance` retira o plugin, a origem e o bloqueio que o kit pôs, e a regra de uso, se não foi editada. A escolha fica guardada. `--web-guidance` desfaz a escolha.
 - RN-14 (issue): `--chrome-extensions` retira o bloqueio que o kit pôs e guarda a escolha. `--no-chrome-extensions` a desfaz.
 - RN-15 (proposta técnica): `--web-guidance` e `--no-chrome-extensions`, quando digitadas, repõem também o que a pessoa tinha apagado. Nenhuma opção troca um valor que a pessoa definiu, como o plugin marcado como desligado.
-- RN-16 (proposta técnica): as opções não fazem um projeto sem telas receber o plugin. A escolha é guardada mesmo assim. Com opções contrárias na mesma linha, vale a última.
+- RN-16 (proposta técnica; a guarda da escolha é proposta do sdd, a confirmar em D11): as opções não fazem um projeto sem telas receber o plugin. A escolha é guardada mesmo assim. Com opções contrárias na mesma linha, vale a última.
 
 **Envio de dados de uso**
 
@@ -101,7 +101,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 **Configuração que já existe**
 
 - CA-05 (RN-05): QUANDO o projeto já tem lista de bloqueios, outros plugins ou outras origens ENTÃO o sistema DEVE acrescentar só o que falta e manter o restante com os mesmos valores e na mesma ordem.
-- CA-06 (RN-06, RN-09): QUANDO o plugin já está desligado na configuração do projeto antes da primeira sincronização ENTÃO o sistema DEVE mantê-lo desligado, não pôr origem, bloqueio nem arquivo, e não sugerir ligá-lo.
+- CA-06 (RN-06, RN-09; depende de D10): QUANDO o plugin já está desligado na configuração do projeto antes da primeira sincronização ENTÃO o sistema DEVE mantê-lo desligado, não pôr origem, bloqueio nem arquivo, e não sugerir ligá-lo.
 - CA-07 (RN-06): QUANDO a pessoa apaga ou desliga o que o kit pôs ENTÃO as sincronizações seguintes NÃO DEVEM repor nem religar.
 - CA-08 (RN-10): QUANDO já existe uma origem de mesmo nome apontando para outro lugar ENTÃO o sistema NÃO DEVE declarar o plugin e DEVE avisar o motivo.
 - CA-09 (RN-10): QUANDO o projeto já cita o mesmo plugin vindo de outra origem ENTÃO o sistema NÃO DEVE acrescentar a sua origem nem o seu plugin. Se o citado estiver ligado, DEVE acrescentar o bloqueio e o arquivo de envio.
@@ -120,7 +120,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - CA-19 (RN-14): QUANDO se usa `--chrome-extensions` ENTÃO o sistema DEVE retirar só o bloqueio que o kit pôs, manter o plugin e guardar a escolha. A sincronização seguinte NÃO DEVE repor o bloqueio.
 - CA-20 (RN-14, RN-11): QUANDO o bloqueio foi posto pela pessoa e se usa `--chrome-extensions` ENTÃO o sistema DEVE mantê-lo e avisar que ele continua valendo.
 - CA-21 (RN-14, RN-15): QUANDO se usa `--no-chrome-extensions` ENTÃO o sistema DEVE desfazer a escolha e repor o bloqueio, se o plugin estiver ligado no projeto.
-- CA-22 (RN-16): QUANDO uma opção é usada em projeto sem telas ENTÃO o sistema DEVE guardar a escolha, não instalar nada e dizer que ela não tem efeito nele.
+- CA-22 (RN-16; depende de D11): QUANDO uma opção é usada em projeto sem telas ENTÃO o sistema DEVE guardar a escolha, não instalar nada e dizer que ela não tem efeito nele.
 - CA-23 (RN-16): QUANDO opções contrárias vão na mesma linha ENTÃO o sistema DEVE seguir a última.
 
 **Envio de dados de uso**
@@ -218,9 +218,11 @@ Base das páginas do Claude Code: https://code.claude.com/docs/en/
 
 Em `settings.applied`, cada item leva o identificador do valor posto (o mesmo cálculo de `hookId`), para saber se continua igual mesmo quando o modelo muda:
 
-- `extraKnownMarketplaces.googlechrome.<id>`
-- `enabledPlugins.modern-web-guidance@googlechrome.<id>`
-- `permissions.deny.<id>`
+- `webGuidance.extraKnownMarketplaces.googlechrome.<id>`
+- `webGuidance.enabledPlugins.modern-web-guidance@googlechrome.<id>`
+- `webGuidance.permissions.deny.<id>`
+
+O prefixo próprio é necessário: sem ele, `wasApplied('permissions')` e `wasApplied('permissions.deny')` dariam verdadeiro, e um modelo futuro do kit com essas chaves deixaria de ser aplicado.
 
 Em `options`, só o que foge do padrão: `webGuidance: false` e `chromeExtensions: true`.
 
@@ -270,7 +272,8 @@ Detalhes:
 - **PR #271 (#242, hoje só especificação):** mexe em `writeManifest`, `hashOf`, `syncFiles` e na seção "Atualizar" do README, e muda todas as entradas do registro deste repositório.
 - **#243 (branch ainda sem commits próprios nem especificação):** por inferência, deve mexer em `desiredFiles`, `syncFiles` e README.
 - **Ordem sugerida:** #271, #243 e depois esta, porque as duas corrigem a base que esta usa. Não é bloqueio: quem entrar depois mescla a `main`, resolve os conflitos e roda `npm run sync`.
-- Esta tarefa não deve mudar nada no `.claude/` deste repositório.
+- **Nome do `.mwgrc`:** a #243 trata de nomes que só diferem em maiúsculas. O `.mwgrc` fica fora das pastas gerenciadas e só é criado quando não existe, então nenhum cuidado extra é previsto. Conferir de novo quando a #243 tiver especificação.
+- Esta tarefa não deve mudar nenhum arquivo gerado do `.claude/` deste repositório. Só o `.claude/CLAUDE.md`, que é escrito à mão, muda na T3.
 
 ## Não confirmado
 
@@ -326,7 +329,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Detalhe: a regra não leva `paths`, porque a skill do plugin dispara antes de qualquer arquivo de tela ser aberto. Tem no máximo 60 linhas e não traz caminho de arquivo nem bloco de código.
 - Testes atuais que mudam, porque a regra do kit mudou: o que exige `paths` em toda regra de stack ganha exceção só para esta regra, com asserção de que ela não tem `paths`; o que compara a lista exata de regras dos perfis `frontend` e `default` passa a incluí-la. Nenhuma outra asserção é afrouxada.
 - Teste: integração. Falha primeiro: projeto com `react-dom` recebe a regra. Cobrir `next`, só `react`, sem telas, os quatro perfis e um padrão de texto para cada regra de RN-20 a RN-26.
-- Gate: `node --test tests/standards.test.js tests/content.test.js tests/self-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança no `.claude/`.
+- Gate: `node --test tests/standards.test.js tests/content.test.js tests/self-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança nos arquivos gerados.
 - Pronto quando: os testes passam e um commit leva só os arquivos da tarefa.
 - Modelo: padrao.
 - Status: pendente
@@ -369,7 +372,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Depende de: T1.
 - Reaproveita: `hookId`, `isPlainObject`, `appliedSettings`, `previousSettings`, `settingsReport` e a retirada de `removeTestFilterHook`.
 - Atende: RN-05, RN-06, RN-08 a RN-15; CA-05 a CA-15, CA-17 a CA-21, CA-28, CA-34, CA-35.
-- Detalhe: o modelo `web-guidance` sai da mescla geral, e a retirada roda mesmo sem outros modelos. Conferir que `permissions.deny.<id>` no registro não faz `wasApplied` barrar chaves de outros modelos sob `permissions`.
+- Detalhe: o modelo `web-guidance` sai da mescla geral, e a retirada roda mesmo sem outros modelos. Os itens usam o prefixo `webGuidance.` no registro, e um teste prova que outro modelo com chaves sob `permissions` continua sendo aplicado depois da retirada do bloqueio.
 - Teste: integração, com catálogo de teste que traz o modelo do Desenho. Falha primeiro: projeto que já tem `permissions.deny` recebe o bloqueio ao lado dos seus. Depois, um teste por célula distinta da tabela, sempre lendo de volta a configuração e o registro, e uma segunda rodada sem mudança. Prova por mutação na checagem de "registrado e igual".
 - Gate: `node --test tests/web-guidance-settings.test.js tests/settings.test.js tests/settings-hooks.test.js tests/hooks-test-filter.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: toda célula da tabela tem teste, os testes atuais passam sem alteração e um commit leva só os dois arquivos.
@@ -399,7 +402,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Reaproveita: o modelo escrito no Desenho.
 - Atende: RN-01 a RN-04, RN-07, RN-08; CA-01 a CA-04, CA-28, CA-34.
 - Teste: integração com o catálogo real. Falha primeiro: projeto novo com `react-dom` recebe os itens do CA-01. Cobrir `next`, só `react`, sem telas, os quatro perfis, projeto que já usava o kit, ciclo desligar e religar, ausência de `allow` e `ask`, e o repositório do kit sem nenhum item.
-- Gate: `node --test tests/web-guidance.test.js tests/self-sync.test.js tests/content.test.js tests/package-install.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança no `.claude/`.
+- Gate: `node --test tests/web-guidance.test.js tests/self-sync.test.js tests/content.test.js tests/package-install.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança nos arquivos gerados.
 - Pronto quando: o gate de tarefa e o de fase passam, o pacote leva o modelo e a regra, e um commit leva só os arquivos da tarefa.
 - Modelo: padrao.
 - Status: pendente
@@ -419,3 +422,5 @@ Do dono do kit:
 - **D7. Projeto que deixa de ser web perde o plugin?** Hoje o kit retira arquivos nesse caso, mas não configurações. Recomendação: retirar o que o kit pôs e está igual, para o plugin não ficar ligado sem a regra que o controla.
 - **D8. A regra do kit deve pedir uma versão fixa do pacote no comando?** Recomendação: não nesta entrega. É só instrução, exigiria atualização constante e contraria o comando do plugin.
 - **D9. O risco de segurança descrito acima é aceito com o plugin ligado por padrão?** Recomendação: aceitar com as medidas propostas (permissão sempre pedida, envio desligado e opção de desligar).
+- **D10. Projeto com o plugin desligado recebe o bloqueio e o arquivo de envio desligado?** Pela RN-09, não recebe nada. O efeito é que quem liga o plugin só para si nesse projeto fica com a skill de extensões liberada e o envio ligado. Recomendação: manter a RN-09, porque o projeto recusou o plugin e não deve receber arquivos dele.
+- **D11. Guardar a escolha das opções em projeto sem telas?** Recomendação: sim, como já faz `--format`, para valer se o projeto ganhar telas depois.
