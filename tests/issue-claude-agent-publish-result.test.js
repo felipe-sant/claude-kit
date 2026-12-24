@@ -5,7 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
-const { publishAgentResult, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
+const { publishAgentResult, publishWorkflowRefusal, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
 const { retryPolicy } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'fetch-with-retry.js'))
 
 const openPullRequestPath = path.join(h.repoRoot, '.github', 'issue-agent', 'open-pull-request.js')
@@ -312,4 +312,31 @@ test('"aguardando resposta" posta à mão recebe a pergunta, sem falar em repeti
   const [body] = commentBodies(context.calls)
   assert.match(body, /### Opções/)
   assert.doesNotMatch(body, /não foi repetida/)
+})
+
+function runMain({ refused, labels = ['Size: P'] }) {
+  const checkDir = h.tempDir('recusa')
+  if (refused) h.write(path.join(checkDir, 'workflow-refused'), 'yes\n')
+  const calls = useStubbedGitHub(labels)
+  return publishWorkflowRefusal({ issueNumber: ISSUE, repository: REPOSITORY, token: WORKFLOW_TOKEN, link: LINK, checkDir })
+    .then((published) => ({ published, calls, checkDir }))
+}
+
+test('recusa por automação põe o bloqueio e explica que tirá-lo não resolve', async () => {
+  const context = await runMain({ refused: true })
+  assert.equal(context.published, true)
+  assert.deepEqual(labelBodies(context.calls), [[BLOCK_SECURITY]])
+  const [body] = commentBodies(context.calls)
+  assert.match(body, /<!-- jerry-bloqueio: Bloqueio: segurança ou automação -->/)
+  assert.match(body, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
+  assert.match(body, /work\.bundle/)
+  assert.match(body, /7 dias/)
+  assert.doesNotMatch(body, /Para o Jerry retomar/)
+  assert.equal(agentCommented(context.checkDir), true)
+})
+
+test('sem a marca de recusa nada é publicado', async () => {
+  const context = await runMain({ refused: false })
+  assert.equal(context.published, false)
+  assert.equal(context.calls.length, 0)
 })

@@ -353,3 +353,26 @@ test('issue com mais de uma etiqueta de tamanho não entra na fila e o pedido ex
   const unsized = issue({ labels: [] })
   assert.match(selectAgent({ issues: [unsized], branches: [], requested: String(unsized.number) }).reason, /exatamente uma etiqueta de tamanho/)
 })
+
+const failure = { author: 'jerry-the-helper[bot]', body: 'Falhou.\n\n<!-- issue-agent-falha -->' }
+const older = (overrides) => issue({ createdAt: '2025-01-01T00:00:00Z', ...overrides })
+
+test('issue que falhou na última tentativa fica atrás da não tentada mais nova', () => {
+  const failed = older({ comments: [failure] })
+  const fresh = issue()
+  assert.equal(select([failed, fresh]).prIssue, fresh.number)
+  assert.equal(select([failed]).prIssue, failed.number)
+})
+
+test('falha resolvida ou marca escrita por outra pessoa não atrasam a issue', () => {
+  const resolved = older({ comments: [{ ...failure, body: `${failure.body}\n<!-- issue-agent-falha-resolvida -->` }] })
+  const imitated = older({ comments: [{ ...failure, author: 'alguem' }] })
+  for (const target of [resolved, imitated]) assert.equal(select([issue(), target]).prIssue, target.number)
+})
+
+test('fila só com falhas segue da mais antiga e o pedido manual não muda', () => {
+  const first = older({ comments: [failure] })
+  const second = issue({ comments: [failure] })
+  assert.equal(select([second, first]).prIssue, first.number)
+  assert.equal(select([first, second], { requested: String(second.number) }).prIssue, second.number)
+})

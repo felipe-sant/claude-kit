@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS } = require('./issue-vocabulary')
+const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, PACKAGE_RECOVERY } = require('./issue-vocabulary')
 const { fetchCommentedLabels } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
@@ -12,6 +12,14 @@ const AGENT_RESULT_FILE = 'agent-result.json'
 const AGENT_COMMENTED_FILE = 'agent-commented'
 const KINDS = ['blocked', 'resized', 'stopped']
 const WAITING_LABEL = 'aguardando resposta'
+const SECURITY_LABEL = 'Bloqueio: segurança ou automação'
+const REFUSAL_PARTS = [
+  'O agente de issues terminou o trabalho, mas o pull request não foi aberto.',
+  'Motivo: a mudança mexe nas automações do GitHub, que a automação não consegue enviar.',
+  blockMark([SECURITY_LABEL]),
+  'O time precisa fazer essa mudança. Tirar o bloqueio não resolve.',
+  PACKAGE_RECOVERY
+]
 const SIZE_PREFIX = 'Size:'
 const SIZE_PREFIX_PATTERN = /^Size: /
 const INVALID_RESULT = 'O resultado do agente não pode ser lido.'
@@ -125,6 +133,16 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
   fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
 }
 
+async function publishWorkflowRefusal({ issueNumber, repository, token, link, checkDir }) {
+  if (!fs.existsSync(path.join(checkDir, WORKFLOW_REFUSED_FILE))) return false
+  const url = issueUrl(repository, issueNumber)
+  const issue = await githubRequest(token, url, 'GET')
+  if (!issue.labels.some((label) => label.name === SECURITY_LABEL)) await githubRequest(token, `${url}/labels`, 'POST', { labels: [SECURITY_LABEL] })
+  await createIssueComment(issueNumber, [...REFUSAL_PARTS, `Acompanhe a execução: ${link}`].join('\n\n'))
+  fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
+  return true
+}
+
 function parseIssueNumber(value) {
   if (!ISSUE_NUMBER_PATTERN.test(value || '')) throw new Error('Informe o número da issue.')
   return Number(value)
@@ -132,16 +150,13 @@ function parseIssueNumber(value) {
 
 async function main() {
   const [resultFile, issueArgument] = process.argv.slice(2)
-  if (!resultFile || !fs.existsSync(resultFile)) return
+  const hasResult = Boolean(resultFile) && fs.existsSync(resultFile)
+  const refused = Boolean(process.env.CHECK_DIR) && fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE))
+  if (!hasResult && !refused) return
   const issueNumber = parseIssueNumber(issueArgument)
-  await publishAgentResult({
-    text: fs.readFileSync(resultFile, 'utf8'),
-    issueNumber,
-    repository: process.env.GITHUB_REPOSITORY,
-    token: process.env.GITHUB_TOKEN,
-    link: process.env.RUN_LINK,
-    checkDir: process.env.CHECK_DIR
-  })
+  const context = { issueNumber, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN, link: process.env.RUN_LINK, checkDir: process.env.CHECK_DIR }
+  if (refused) await publishWorkflowRefusal(context)
+  else await publishAgentResult({ ...context, text: fs.readFileSync(resultFile, 'utf8') })
   console.log(`Resultado do agente publicado na issue ${issueNumber}.`)
 }
 
@@ -152,4 +167,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { publishAgentResult, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE }
+module.exports = { publishAgentResult, publishWorkflowRefusal, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE }

@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
-const { SIZE_LABELS, SMALL_SIZE_LABELS, BLOCK_LABELS, REQUIRED_LABELS } = require('./issue-vocabulary')
+const { SIZE_LABELS, SMALL_SIZE_LABELS, BLOCK_LABELS, REQUIRED_LABELS, RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK } = require('./issue-vocabulary')
 
 const MAX_CLASSIFY = 10
 const COLLABORATOR_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR']
@@ -63,6 +63,14 @@ function isBaseEligible(issue) {
 
 function byOldest(first, second) {
   return new Date(first.createdAt) - new Date(second.createdAt) || first.number - second.number
+}
+
+function isUnresolvedFailure(comment) {
+  return RECOGNIZED_AUTHORS.includes(comment.author) && comment.body.includes(FAILURE_MARK) && !comment.body.includes(RESOLVED_MARK)
+}
+
+function byUntriedThenOldest(first, second) {
+  return Number(first.comments.some(isUnresolvedFailure)) - Number(second.comments.some(isUnresolvedFailure)) || byOldest(first, second)
 }
 
 const REQUESTED_ISSUE_PATTERN = /^[1-9][0-9]*$/
@@ -129,7 +137,7 @@ function selectAgent({ issues, branches, requested, ranToday = false }) {
 
   if (isAutomaticRequest(requested)) {
     if (ranToday) return { prIssue: '', reason: DAY_USED_REASON }
-    const queued = issues.filter((issue) => isQueuedSmall(issue, branches, openNumbers)).sort(byOldest)
+    const queued = issues.filter((issue) => isQueuedSmall(issue, branches, openNumbers)).sort(byUntriedThenOldest)
     if (queued.length === 0) return { prIssue: '', reason: 'Nenhuma issue PP ou P na fila.' }
     return { prIssue: queued[0].number, reason: `Pull request da issue ${queued[0].number}.` }
   }

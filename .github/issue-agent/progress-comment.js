@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request } = require('./select-issues')
 const { createIssueComment, updateIssueComment, deleteIssueComment } = require('./issue-comment')
-const { RECOGNIZED_AUTHORS } = require('./issue-vocabulary')
+const { RECOGNIZED_AUTHORS, FAILURE_MARK, RESOLVED_MARK, PACKAGE_RECOVERY } = require('./issue-vocabulary')
 const { decisionProblems } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
@@ -12,9 +12,6 @@ const REPORT_DATA_FILE = 'report-data.json'
 const STOP_RESULT_FILE = 'agent-result.json'
 const BUNDLE_FILE = 'work.bundle'
 const PACKAGE_KEPT = 'O pacote está no artefato pacote-do-agente desta execução e fica guardado por 7 dias.'
-const RECOVERY = 'O trabalho está guardado no artefato pacote-do-agente desta execução por 7 dias. Para recuperar, baixe o artefato na página da execução e traga a branch do arquivo work.bundle com git fetch.'
-const FAILURE_MARK = '<!-- issue-agent-falha -->'
-const RESOLVED_MARK = '<!-- issue-agent-falha-resolvida -->'
 const PAGE_SIZE = 100
 const MAX_LISTED_COMMANDS = 3
 const MAX_COMMAND_LENGTH = 200
@@ -59,7 +56,7 @@ function describeOutcome(state) {
     return `O agente de issues falhou durante a execução.${denied}`
   }
   if (state.openOutcome === 'failure') {
-    const recovery = state.savedWork ? ` ${RECOVERY}` : ''
+    const recovery = state.savedWork ? ` ${PACKAGE_RECOVERY}` : ''
     return `O agente terminou, mas o pull request não foi aberto: ${state.failureReason || 'motivo não informado'}${recovery}`
   }
   if (state.agentCommented) return 'O agente de issues terminou sem abrir pull request e explicou o motivo em um comentário nesta issue.'

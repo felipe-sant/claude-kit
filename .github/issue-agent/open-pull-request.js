@@ -6,6 +6,7 @@ const { fetchWithRetry } = require('./fetch-with-retry')
 const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
+const { WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
@@ -361,7 +362,10 @@ async function main() {
   const changesetProblem = checkChangesetNote(changedFiles, branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
   const workflowProblem = checkWorkflowFiles(changedFiles, runUrlOf(repository))
-  if (workflowProblem) throw new Refusal(workflowProblem)
+  if (workflowProblem) {
+    fs.writeFileSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE), 'yes\n')
+    throw new Refusal(workflowProblem)
+  }
   const risks = branchRisks(changedFiles, imported)
 
   pushBranch(token, imported, branch)

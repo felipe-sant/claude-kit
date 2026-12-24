@@ -800,3 +800,13 @@ test('pull request já aberto informa se é rascunho', async () => {
     assert.match(result.output, new RegExp(`pull_request_draft=${draft}\n`))
   }
 })
+
+test('a recusa por mexer nas automações deixa a marca para o bloqueio, fora do pacote do agente', async () => {
+  const fs = require('node:fs')
+  const context = buildPackage({ files: { ...NOTE, '.github/workflows/outro.yml': 'name: x\n' } })
+  await publish(context)
+  assert.ok(fs.existsSync(path.join(context.checkDir, 'workflow-refused')))
+  const common = buildPackage()
+  await publish(common)
+  assert.equal(fs.existsSync(path.join(common.checkDir, 'workflow-refused')), false)
+})
