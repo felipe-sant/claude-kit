@@ -113,7 +113,7 @@ test('a classificação de tamanho não mostra o aviso de falha do agente', () =
 test('o git é limitado aos subcomandos necessários e o checkout só cria branch', () => {
   const allowed = allowedOf(job('agent'))
   assert.ok(!allowed.includes('Bash(git:*)'))
-  for (const subcommand of ['add', 'commit', 'push', 'switch', 'status', 'diff', 'log', 'branch', 'show', 'rev-parse']) {
+  for (const subcommand of ['add', 'commit', 'switch', 'status', 'diff', 'log', 'branch', 'show', 'rev-parse']) {
     assert.ok(allowed.includes(`Bash(git ${subcommand}:*)`), `faltou permitir: git ${subcommand}`)
   }
   assert.ok(allowed.includes('Bash(git checkout -b:*)'))
@@ -460,4 +460,8 @@ test('os passos da publicação seguem a ordem', () => {
   const names = ['Fatos de antes', 'Pacote do agente', 'Token do aplicativo', 'Abertura do pull request', 'Registro do comentário do agente', 'Conferência final', 'Limpeza', 'Fim do acompanhamento']
   const positions = names.map((name) => block.indexOf(`- name: ${name}`))
   assert.ok(positions.every((position, index) => position > (positions[index - 1] ?? -1)), String(positions))
+})
+
+test('o agente não tem permissão de enviar branch', () => {
+  assert.doesNotMatch(allowedOf(job('agent')), /git push/)
 })
