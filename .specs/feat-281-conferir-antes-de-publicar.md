@@ -1,6 +1,6 @@
 # Conferir o kit antes de publicar e explicar como se adaptar a uma versão que quebra
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/281-conferir-antes-de-publicar
@@ -82,7 +82,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
   - A concorrência não muda.
 - Teste: unitário, sobre o texto do workflow. Falham primeiro os testes novos de permissões por job, dependência entre jobs, condição de cada um, comandos das checagens e ausência de `npm ci` na publicação. As asserções atuais que fixam o job único mudam porque a estrutura mudou; as demais proteções ficam. CA-06 a CA-08 dependem do GitHub: aqui só se confere a estrutura e os testes já existentes da decisão.
 - Gate: `node --test tests/release-workflow.test.js tests/release-scripts.test.js tests/workflow-actions-version.test.js`, `npm run lint` e `actionlint`.
-- Status: pendente
+- Status: em-andamento
 
 ### T2 [P] Dizer como se adaptar à 2.0.0
 
@@ -95,7 +95,7 @@ Um dev só (`dev-devops`). As tarefas não dividem arquivos nem mexem em conteú
 - Pronto quando: o texto está na entrada 2.0.0, nenhuma outra linha mudou e `extractChangelogSection` devolve a seção com ele.
 - Teste: nenhum, é texto. Conferir a extração por comando.
 - Gate: `node --test tests/release-scripts.test.js` e `npm run lint`.
-- Status: pendente
+- Status: em-andamento
 
 Texto aprovado:
 
@@ -134,7 +134,7 @@ Frase aprovada: "Na nota `major`, o corpo também diz como se adaptar: o que que
 - Pronto quando: a checagem de notas aceita o arquivo.
 - Teste: nenhum.
 - Gate: `npm run lint`.
-- Status: pendente
+- Status: em-andamento
 
 ## Dúvidas
 
