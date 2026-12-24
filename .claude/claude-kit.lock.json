@@ -96,8 +96,8 @@
       "version": "2.0.0"
     },
     ".claude/rules/package-types-standard.md": {
-      "hash": "63f6bca9eb3560362fd1b0d89f544f3d0cce0339291fced14c74bbd55228b95f",
-      "normalizedHash": "01504fe1c537adcc10b6575e5d98a9abbcaeb3c02d6d935f79be7e4bf40b0677",
+      "hash": "7527557487e6cfb131abdf94e301df40823c03a3ae45c1dba77c99ccb2670a22",
+      "normalizedHash": "21a5077ce91d55447cee1aa4e6041422fa88703f8033d0cdc271ed4a916ca46f",
       "version": "2.0.0"
     },
     ".claude/rules/package-versioning-standard.md": {
