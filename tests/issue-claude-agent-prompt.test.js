@@ -248,3 +248,7 @@ test('cada fluxo traz só os próprios passos', () => {
 test('o aviso da especificação cita só a pasta de automações que a publicação recusa', () => {
   assert.ok(flowOf('spec').includes('(os da pasta `.github/workflows`)'))
 })
+
+test('a correção pedida pelo qa volta ao reviewer antes de publicar', () => {
+  assert.ok(flowOf('build').includes('passe a correção de novo pelo reviewer antes de chamar o qa outra vez e antes de publicar'))
+})
