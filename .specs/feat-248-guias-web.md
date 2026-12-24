@@ -319,7 +319,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance-options.test.js tests/format-flag.test.js tests/repo-type.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: os testes novos falharam antes e passam depois, e o gate passa. Commit só com os dois arquivos.
 - Modelo: padrao.
-- Status: pendente
+- Status: feita (commit 242a611; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T2 [P] Stack web e regra de uso dos guias
 
@@ -335,7 +335,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/standards.test.js tests/content.test.js tests/self-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança nos arquivos gerados.
 - Pronto quando: os testes passam e um commit leva só os arquivos da tarefa.
 - Modelo: padrao.
-- Status: pendente
+- Status: feita (commit 396ff5e; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T3 [P] README, orientação do repositório e nota de mudança
 
@@ -350,7 +350,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/team.test.js tests/standards.test.js tests/content.test.js tests/self-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o CA-31 é conferido item a item no README e o gate passa. Commit só com os três arquivos.
 - Modelo: padrao.
-- Status: pendente
+- Status: feita (commits 14f0d3f e b8d74a2, este com a frase do README sobre os perfis; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T4 [P] Skills de componente e de página apontam para a regra
 
@@ -365,7 +365,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/standards.test.js tests/content.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o gate passa e um commit leva só os três arquivos.
 - Modelo: economico.
-- Status: pendente
+- Status: feita (commit de8e15b; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T5 [P] Mescla própria do plugin, da origem e do bloqueio
 
@@ -380,7 +380,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance-settings.test.js tests/settings.test.js tests/settings-hooks.test.js tests/hooks-test-filter.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: toda célula da tabela tem teste, os testes atuais passam sem alteração e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: pendente
+- Status: feita (commit 476d85a; extra: aff7b59 isola a configuração pessoal nos testes da mescla; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T6 Arquivo de envio desligado e avisos
 
@@ -394,7 +394,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance-notices.test.js tests/web-guidance-settings.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o gate passa e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: pendente
+- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T7 Ativar nos projetos e conferir de ponta a ponta
 
@@ -408,7 +408,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance.test.js tests/self-sync.test.js tests/content.test.js tests/package-install.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança nos arquivos gerados.
 - Pronto quando: o gate de tarefa e o de fase passam, o pacote leva o modelo e a regra, e um commit leva só os arquivos da tarefa.
 - Modelo: padrao.
-- Status: pendente
+- Status: feita (commit 4cc3146; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ## Dúvidas
 
