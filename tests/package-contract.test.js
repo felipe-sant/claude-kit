@@ -16,7 +16,7 @@ test('o pacote se chama @felipe-sant/claude-kit, é público e leva só os arqui
   assert.notEqual(pkg.private, true)
   assert.equal(pkg.publishConfig.access, 'public')
   assert.equal(pkg.bin['ai-sync'], 'bin/ai-sync.js')
-  assert.deepEqual([...pkg.files].sort(), ['agents', 'bin', 'catalog.json', 'profiles', 'rules', 'skills', 'stacks', 'templates'])
+  assert.deepEqual([...pkg.files].sort(), ['agents', 'bin', 'catalog.json', 'hooks', 'profiles', 'rules', 'skills', 'stacks', 'templates'])
   assert.match(pkg.repository.url, /github\.com\/felipe-sant\/claude-kit/)
   assert.equal(pkg.dependencies, undefined)
   assert.ok(pkg.devDependencies['@changesets/cli'])

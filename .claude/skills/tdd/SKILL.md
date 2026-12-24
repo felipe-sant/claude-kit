@@ -46,8 +46,8 @@ Para saber se os testes pegam defeitos de verdade, depois de tudo passando:
 
 1. Escolha um comportamento coberto e coloque de propósito um defeito pequeno no código: inverta uma condição, troque um limite, remova uma validação ou devolva um valor fixo.
 2. Rode os testes e confira que algum falha.
-3. Desfaça o defeito, só o que você colocou, e confira que os testes voltam a passar.
-4. Se nenhum teste falhou, o comportamento está sem proteção: escreva o teste que falta, veja-o falhar com o defeito, desfaça o defeito e confira que passa.
+3. Desfaça o defeito, só o que você colocou, e confira que os testes voltam a passar. Restaure como manda o `testing-standard` (`.claude/rules/testing-standard.md`).
+4. Se nenhum teste falhou, o comportamento está sem proteção: escreva o teste que falta, veja-o falhar com o defeito, desfaça o defeito e confira que passa. Vale o mesmo para o teste que continua passando com o comportamento quebrado, como o que só repete o que o dublê devolve: em gravação, leia de volta o que ficou salvo.
 
 Faça isso nos comportamentos principais, um defeito por vez, e registre o resultado junto da tabela de adequação.
 
