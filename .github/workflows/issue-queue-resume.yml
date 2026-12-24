@@ -2,9 +2,9 @@ name: Issue Queue Resume
 
 on:
   pull_request:
-    types: [closed]
+    types: [closed, labeled]
   issues:
-    types: [labeled, unlabeled]
+    types: [unlabeled]
 
 permissions: {}
 
@@ -12,9 +12,29 @@ jobs:
   pull-request-closed:
     name: Pull request fechado
     if: >-
+      github.event.action == 'closed' &&
       github.event.sender.type == 'User' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(github.event.pull_request.body, 'Aberto pelo agente de issues.')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Confere a fila
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run issue-claude-agent.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  pull-request-approved:
+    name: Especificação aprovada
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'Spec Aprovada' &&
+      github.event.sender.type == 'User' &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.body, 'Aberto pelo agente de issues.') &&
+      contains(github.event.pull_request.labels.*.name, 'Spec')
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -29,10 +49,7 @@ jobs:
     if: >-
       github.event.issue.state == 'open' &&
       github.event.sender.type == 'User' &&
-      (
-        (github.event.action == 'labeled' && github.event.label.name == 'Spec Aprovada') ||
-        (github.event.action == 'unlabeled' && contains(fromJSON('["Aguardando Resposta","Bloqueio: mudança que quebra","Bloqueio: segurança ou automação","Bloqueio: apagar arquivo","Bloqueio: não reproduz","Bloqueio: problema que voltou"]'), github.event.label.name))
-      )
+      github.event.action == 'unlabeled' && contains(fromJSON('["Aguardando Resposta","Bloqueio: mudança que quebra","Bloqueio: segurança ou automação","Bloqueio: apagar arquivo","Bloqueio: não reproduz","Bloqueio: problema que voltou"]'), github.event.label.name)
     runs-on: ubuntu-latest
     permissions:
       actions: write
