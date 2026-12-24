@@ -2,4 +2,4 @@
 "@felipe-sant/claude-kit": patch
 ---
 
-O dev passa a esperar e a pedir de novo o relatório do agente de especificação e do executor. O relatório começa dizendo a que pedido responde, e o agente de especificação só manda o relatório à orchestrator, completo, como último recurso.
+Em time de agentes, o dev pede o relatório do agente de especificação por mensagem ao próprio nome e encerra a vez para recebê-lo. Se o relatório não vier, pede uma vez, confere o histórico e segue, avisando.

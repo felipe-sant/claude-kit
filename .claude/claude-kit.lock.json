@@ -36,8 +36,8 @@
       "version": "2.0.0"
     },
     ".claude/agents/sdd.md": {
-      "hash": "1f4bba92c319e1adf0461c0f408319f3a1f530ea15198f5a675ca72038deee96",
-      "normalizedHash": "3058b1fd1eeb83daaf184ed3eb0d75d80ee2c069dd1b3a81a12a59633201d1dd",
+      "hash": "3befaaa4859bbaddd006afa23d282e73a9fa39df1cd119b8a985b5735ab2afea",
+      "normalizedHash": "c7deeed9bdae85736e63fead85c9eabf62bfa642ff47181337e1d93dd5be3591",
       "version": "2.0.0"
     },
     ".claude/rules/code-standard.md": {

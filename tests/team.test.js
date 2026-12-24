@@ -258,6 +258,16 @@ test('os devs pedem o relatório por mensagem em time, seguem uma sequência só
   }
 })
 
+test('o sdd envia o relatório ao nome recebido, sem relatório em dobro, e usa a orchestrator como último recurso', () => {
+  const sdd = body('sdd')
+  assert.match(sdd, /Quando o pedido ou a mensagem trouxer o nome de quem chamou e pedir o relatório pelo SendMessage, envie o relatório inteiro a esse nome antes de encerrar e feche com uma linha só dizendo a quem o enviou, sem repetir o relatório\./)
+  assert.match(sdd, /Se a entrega como retorno da chamada for recusada e você ainda não o enviou, envie-o com o SendMessage ao nome recebido\./)
+  assert.match(sdd, /A recusa do retorno não quer dizer que quem chamou você encerrou\./)
+  assert.match(sdd, /Mandar o relatório à orchestrator \(`main`\) é o último recurso, só quando a entrega ao chamador falhou, e leva a cópia completa do relatório com o nome de quem chamou, nunca só o aviso de que ele encerrou\./)
+  assert.match(sdd, /Entregue o relatório uma única vez a cada pedido e pare: não reenvie o mesmo aviso nem repita o relatório\./)
+  assert.doesNotMatch(sdd, /Se o retorno da chamada não chegar a quem o chamou/)
+})
+
 test('o relatório do sdd e do executor começa dizendo a que pedido responde', () => {
   assert.match(body('sdd'), /O relatório começa com uma linha dizendo a que pedido responde \(a tarefa e quem pediu\)\./)
   const executor = body('executor')

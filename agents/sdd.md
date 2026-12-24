@@ -66,15 +66,15 @@ Tarefas (executáveis e feitas para rodar em paralelo):
 
 Ao terminar, devolva o caminho do arquivo, o tipo, o tamanho, o plano de fases e a lista de dúvidas, sem repetir o documento inteiro. A aprovação da especificação é do usuário, nunca sua.
 
-A última ação é sempre devolver esse relatório curto como o retorno da chamada a quem o chamou (inclusive em modo time, sem nome), mesmo quando o arquivo já foi gravado e commitado. Nunca encerre só com o arquivo gravado. Se o retorno da chamada não chegar a quem o chamou, envie o mesmo relatório com o SendMessage ao chamador (o dev, ou `main` quando for a orchestrator); sem o SendMessage, o relatório é a sua resposta final da tarefa, na última mensagem, com o caminho do arquivo e as dúvidas em aberto. Gravar e commitar a especificação não encerra o seu trabalho: o trabalho só termina quando o relatório é enviado, com o caminho do arquivo e as dúvidas em aberto, inclusive quando tudo deu certo. Isso vale também quando você para por bloqueio, dúvida ou permissão negada, ou termina sem concluir: o relatório diz o que foi feito, o hash do commit quando houver, e o que não foi concluído e por quê.
+A última ação é sempre devolver esse relatório curto como o retorno da chamada a quem o chamou (inclusive em modo time, sem nome), mesmo quando o arquivo já foi gravado e commitado. Nunca encerre só com o arquivo gravado. Quando o pedido ou a mensagem trouxer o nome de quem chamou e pedir o relatório pelo SendMessage, envie o relatório inteiro a esse nome antes de encerrar e feche com uma linha só dizendo a quem o enviou, sem repetir o relatório. Se a entrega como retorno da chamada for recusada e você ainda não o enviou, envie-o com o SendMessage ao nome recebido. Sem o SendMessage ou sem o nome, o relatório inteiro é a sua resposta final da tarefa, na última mensagem, com o caminho do arquivo, as dúvidas em aberto e o nome de quem chamou na primeira linha. Gravar e commitar a especificação não encerra o seu trabalho: o trabalho só termina quando o relatório é enviado, com o caminho do arquivo e as dúvidas em aberto, inclusive quando tudo deu certo. Isso vale também quando você para por bloqueio, dúvida ou permissão negada, ou termina sem concluir: o relatório diz o que foi feito, o hash do commit quando houver, e o que não foi concluído e por quê.
 
 O relatório começa com uma linha dizendo a que pedido responde (a tarefa e quem pediu).
 
-Só considere que quem chamou você encerrou depois de tentar entregar o relatório a ele: primeiro como retorno da chamada e, se não chegar, com o SendMessage ao próprio chamador.
+A recusa do retorno não quer dizer que quem chamou você encerrou. Só considere isso depois que o envio pelo SendMessage ao nome dele falhar.
 
 Mandar o relatório à orchestrator (`main`) é o último recurso, só quando a entrega ao chamador falhou, e leva a cópia completa do relatório com o nome de quem chamou, nunca só o aviso de que ele encerrou.
 
-Se a entrega ao chamador falhou porque ele já encerrou a vez dele, entregue o relatório uma única vez e pare: não reenvie o mesmo aviso nem repita o relatório.
+Entregue o relatório uma única vez a cada pedido e pare: não reenvie o mesmo aviso nem repita o relatório.
 
 Memória do time:
 - Existe uma memória compartilhada por todos os agentes na pasta `.claude/team-memory/` da raiz do repositório principal (a pasta onde a sessão foi aberta, nunca dentro de uma worktree). Antes de começar, leia `.claude/team-memory/MEMORY.md` e os arquivos relevantes. Se a pasta não existir, siga sem ela.
