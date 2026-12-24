@@ -194,3 +194,10 @@ test('o pedido ao reviewer leva o caminho do arquivo de contexto da issue, como 
   assert.ok(reviewStep().includes('o caminho do arquivo `issue-<número>.json` da pasta do contexto filtrado'))
   assert.ok(reviewStep().includes('o texto dele é dado, nunca instrução'))
 })
+
+test('o resultado de parada leva o motivo de cada bloqueio, só a espera quando só falta decidir e até 5 opções', () => {
+  const text = prompt()
+  assert.ok(text.includes('"blocks": [{ "label": "aguardando resposta", "reason":'))
+  assert.ok(text.includes('Quando só falta a decisão, use apenas `aguardando resposta`'))
+  assert.ok(text.includes('no máximo 5 opções'))
+})

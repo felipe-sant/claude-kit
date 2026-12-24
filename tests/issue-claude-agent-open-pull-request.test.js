@@ -787,3 +787,9 @@ test('nota fora do formato abre rascunho; a válida e a vazia não', async () =>
   assert.equal(typed.draft, undefined)
   assert.equal((await riskOf({ files: NOTE })).draft, undefined)
 })
+
+test('issue com mais de uma etiqueta de tamanho não recebe o pull request', () => {
+  assert.match(checkSize(['Size: P', 'Size: M']), /exatamente uma etiqueta de tamanho/)
+  assert.match(checkSize(['Size: PP', 'Size: P']), /exatamente uma etiqueta de tamanho/)
+  assert.match(checkSize(['bug']), /exatamente uma etiqueta de tamanho/)
+})

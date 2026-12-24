@@ -21,16 +21,16 @@ function hasSizeLabel(issue) {
   return issue.labels.some((label) => label.startsWith(SIZE_PREFIX))
 }
 
-function sizesOf(issue) {
-  return issue.labels.filter((label) => SIZE_LABELS.includes(label))
-}
-
 function blocksOf(issue) {
   return issue.labels.filter((label) => BLOCK_LABELS.includes(label))
 }
 
+function sizeLabelsOf(issue) {
+  return issue.labels.filter((label) => label.startsWith(SIZE_PREFIX))
+}
+
 function isSmallSized(issue) {
-  const sizes = sizesOf(issue)
+  const sizes = sizeLabelsOf(issue)
   return sizes.length === 1 && SMALL_SIZE_LABELS.includes(sizes[0])
 }
 
@@ -100,9 +100,9 @@ function blockReason(number, blocks) {
 }
 
 function sizeReason(number, issue) {
-  const sizes = sizesOf(issue)
-  if (sizes.some((size) => !SMALL_SIZE_LABELS.includes(size))) return `A issue ${number} tem o tamanho Size: M, Size: G ou Size: XG.`
-  if (sizes.length !== 1) return `A issue ${number} não tem exatamente um tamanho: Size: PP ou Size: P.`
+  const sizes = sizeLabelsOf(issue)
+  if (sizes.length !== 1) return `A issue ${number} precisa ter exatamente uma etiqueta de tamanho: ${SIZE_LABELS.join(', ')}.`
+  if (!SMALL_SIZE_LABELS.includes(sizes[0])) return `A issue ${number} tem o tamanho Size: M, Size: G ou Size: XG.`
   return ''
 }
 

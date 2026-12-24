@@ -71,7 +71,7 @@ Se a issue não cabe em PP ou P, se precisa de decisão do dono ou de um bloquei
 {
   "kind": "blocked",
   "reason": "Texto curto do motivo.",
-  "blocks": ["aguardando resposta"],
+  "blocks": [{ "label": "aguardando resposta", "reason": "Motivo do bloqueio em uma frase." }],
   "size": "Size: P",
   "decision": {
     "understood": "O que você entendeu da issue.",
@@ -86,7 +86,7 @@ Se a issue não cabe em PP ou P, se precisa de decisão do dono ou de um bloquei
 
 - `kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.
 - `reason`: o motivo em português simples, sem caminhos de arquivo nem código.
-- `blocks`: as etiquetas de bloqueio, sem repetir, só destes valores: `aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`. Em `stopped`, a lista fica vazia.
+- `blocks`: um item por bloqueio, com `label` (a etiqueta, sem repetir) e `reason` (o motivo em uma frase simples). Quando só falta a decisão, use apenas `aguardando resposta`. Em `decision`, são no máximo 5 opções. A `label` só aceita estes valores: `aguardando resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`. Em `stopped`, a lista fica vazia.
 - `size`: em `blocked` e `stopped`, o tamanho atual da issue (`Size: PP` ou `Size: P`). Em `resized`, o tamanho que a issue realmente tem: `Size: P`, `Size: M`, `Size: G` ou `Size: XG`.
 - `decision`: só quando `blocks` tem `aguardando resposta`. Escreva em português simples, sem caminhos de arquivo nem código.
 

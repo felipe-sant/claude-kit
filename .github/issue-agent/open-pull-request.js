@@ -34,6 +34,7 @@ const ARTIFACT_DAYS = 7
 const UNPROCESSABLE_STATUS = 422
 const DRAFT_REFUSAL = 'O pull request foi pedido como rascunho, mas o GitHub recusou o pedido: nada foi aberto como pronto.'
 const CATALOG_FILE = path.join(__dirname, '..', '..', 'catalog.json')
+const SIZE_PREFIX = 'Size:'
 const GENERATED_SOURCE_FOLDER = 'rules/'
 const COPIED_STATUSES = ['added', 'modified']
 const NOTE_FILE_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/
@@ -95,7 +96,9 @@ function buildTitle(branch, issueNumber, issueTitle) {
 
 function checkSize(labels) {
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi aberto.'
-  return SMALL_SIZE_LABELS.some((label) => labels.includes(label)) ? '' : `A issue deixou de ser ${SMALL_SIZE_LABELS.join(' ou ')}: o pull request não foi aberto.`
+  const sizes = labels.filter((label) => label.startsWith(SIZE_PREFIX))
+  if (sizes.length !== 1) return 'A issue precisa ter exatamente uma etiqueta de tamanho: o pull request não foi aberto.'
+  return SMALL_SIZE_LABELS.includes(sizes[0]) ? '' : `A issue deixou de ser ${SMALL_SIZE_LABELS.join(' ou ')}: o pull request não foi aberto.`
 }
 
 function hasChangesetNote(files) {

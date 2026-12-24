@@ -16,6 +16,10 @@ function isKept(comment) {
   return COLLABORATOR_ASSOCIATIONS.includes(comment.author_association) || isOwnBlockComment(comment)
 }
 
+function commentedLabels(comments) {
+  return comments.filter(isOwnBlockComment).flatMap((comment) => findBlockMarks(comment.body).flat())
+}
+
 function buildContext(issue, comments) {
   return {
     number: issue.number,
@@ -55,6 +59,10 @@ async function fetchComments(token, repository, number) {
   }
 }
 
+async function fetchCommentedLabels(token, repository, number) {
+  return commentedLabels(await fetchComments(token, repository, number))
+}
+
 async function main() {
   const token = process.env.GITHUB_TOKEN
   const repository = process.env.GITHUB_REPOSITORY
@@ -78,4 +86,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { buildContext, writeContexts, request }
+module.exports = { buildContext, writeContexts, request, fetchCommentedLabels }

@@ -194,9 +194,9 @@ const refusals = [
   ['com tamanho M', { labels: ['Size: M'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
   ['com tamanho G', { labels: ['Size: G'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
   ['com tamanho XG', { labels: ['Size: XG'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
-  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'tem o tamanho Size: M, Size: G ou Size: XG.'],
-  ['sem tamanho', { labels: [] }, 'não tem exatamente um tamanho: Size: PP ou Size: P.'],
-  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'não tem exatamente um tamanho: Size: PP ou Size: P.'],
+  ['com tamanho P e M', { labels: ['Size: P', 'Size: M'] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
+  ['sem tamanho', { labels: [] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
+  ['com PP e P ao mesmo tempo', { labels: ['Size: PP', 'Size: P'] }, 'precisa ter exatamente uma etiqueta de tamanho: Size: PP, Size: P, Size: M, Size: G, Size: XG.'],
   ['com a etiqueta aguardando resposta', { labels: ['Size: P', 'aguardando resposta'] }, 'tem etiqueta de bloqueio: aguardando resposta.'],
   ['com duas etiquetas de bloqueio', { labels: ['Size: P', 'Bloqueio: apagar arquivo', 'Bloqueio: não reproduz'] }, 'tem etiqueta de bloqueio: Bloqueio: apagar arquivo, Bloqueio: não reproduz.']
 ]
@@ -342,4 +342,14 @@ test('com muitos pull requests do agente abertos, o disparo à mão da issue con
   const target = issue()
   const openPulls = Array.from({ length: 50 }, () => ({ author: 'claude[bot]', body: '' }))
   assert.equal(select([target], { requested: String(target.number), openPulls }).prIssue, target.number)
+})
+
+test('issue com mais de uma etiqueta de tamanho não entra na fila e o pedido explica o motivo', () => {
+  for (const labels of [['Size: P', 'Size: GG'], ['Size: PP', 'Size: P']]) {
+    const target = issue({ labels })
+    assert.equal(select([target]).prIssue, '')
+    assert.match(selectAgent({ issues: [target], branches: [], requested: String(target.number) }).reason, /exatamente uma etiqueta de tamanho/)
+  }
+  const unsized = issue({ labels: [] })
+  assert.match(selectAgent({ issues: [unsized], branches: [], requested: String(unsized.number) }).reason, /exatamente uma etiqueta de tamanho/)
 })

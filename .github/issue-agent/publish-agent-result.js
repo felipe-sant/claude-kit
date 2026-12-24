@@ -2,8 +2,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, BLOCK_LABELS } = require('./issue-vocabulary')
-const { decisionProblems, decisionMessage, blockMark, removalText, neutralizeMarks, isFilledText } = require('./decision-message')
+const { SIZE_LABELS } = require('./issue-vocabulary')
+const { fetchCommentedLabels } = require('./issue-context')
+const { removeLabels } = require('./label-rollback')
+const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
 const AGENT_RESULT_FILE = 'agent-result.json'
@@ -45,13 +47,6 @@ function currentSizeOf(labels) {
   return sizes[0]
 }
 
-function blocksProblems(blocks) {
-  if (!Array.isArray(blocks)) return ['os bloqueios não são uma lista']
-  if (blocks.some((block) => !BLOCK_LABELS.includes(block))) return ['um bloqueio não está na lista de etiquetas']
-  if (new Set(blocks).size !== blocks.length) return ['um bloqueio aparece mais de uma vez']
-  return []
-}
-
 function sizeProblems(result, currentSize) {
   if (!SIZE_LABELS.includes(result.size)) return ['o tamanho não está na lista']
   if (result.kind === 'resized') return SIZE_LABELS.indexOf(result.size) > SIZE_LABELS.indexOf(currentSize) ? [] : ['o tamanho novo não é maior que o atual']
@@ -66,7 +61,7 @@ function kindProblems(result) {
 }
 
 function decisionRules(result) {
-  const waiting = result.blocks.includes(WAITING_LABEL)
+  const waiting = labelsOf(result.blocks).includes(WAITING_LABEL)
   if (result.decision === undefined) return waiting ? ['"aguardando resposta" sem decisão'] : []
   return [...decisionProblems(result.decision), ...(waiting ? [] : ['há decisão sem a etiqueta aguardando resposta'])]
 }
@@ -88,31 +83,44 @@ function headlineOf(result, currentSize) {
   return 'O agente de issues parou nesta issue e não abriu pull request.'
 }
 
-function commentBody(result, currentSize, waiting, link) {
-  const parts = [headlineOf(result, currentSize), `Motivo: ${neutralizeMarks(result.reason)}`]
-  if (result.blocks.length > 0) parts.push(blockMark(result.blocks), removalText(result.blocks))
-  if (result.decision !== undefined) parts.push(waiting ? WAITING_NOTICE : decisionMessage(result.decision))
+function commentBody(result, currentSize, repeated, link) {
+  const parts = [headlineOf(result, currentSize), `Motivo: ${neutralizeText(result.reason)}`]
+  if (result.blocks.length > 0) parts.push(blockMark(labelsOf(result.blocks)), blockReasonsText(result.blocks), removalText(labelsOf(result.blocks)))
+  if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
   parts.push(`Acompanhe a execução: ${link}`)
   return parts.join('\n\n')
 }
 
 function labelsToAdd(result, currentSize, current) {
   const sizeLabels = result.kind === 'resized' ? [result.size] : []
-  return [...sizeLabels, ...result.blocks].filter((name) => !current.includes(name) && name !== currentSize)
+  return [...sizeLabels, ...labelsOf(result.blocks)].filter((name) => !current.includes(name) && name !== currentSize)
+}
+
+async function commentOrRollBack({ issueNumber, body, token, url, addedLabels }) {
+  try {
+    await createIssueComment(issueNumber, body)
+  } catch (error) {
+    const leftover = await removeLabels(token, url, addedLabels.filter((label) => label === WAITING_LABEL))
+    if (leftover.length === 0) throw error
+    throw new Error(`${error.message} A etiqueta ${leftover.join(', ')} ficou na issue e precisa ser tirada à mão.`, { cause: error })
+  }
 }
 
 async function publishAgentResult({ text, issueNumber, repository, token, link, checkDir }) {
   const result = readResult(text)
-  const issue = await githubRequest(token, issueUrl(repository, issueNumber), 'GET')
+  const url = issueUrl(repository, issueNumber)
+  const issue = await githubRequest(token, url, 'GET')
   const current = issue.labels.map((label) => label.name)
   const currentSize = currentSizeOf(current)
   const problems = problemsOf(result, currentSize)
   if (problems.length > 0) throw new Error(`O resultado do agente não pode ser publicado: ${problems.join('; ')}.`)
-  const waiting = current.includes(WAITING_LABEL)
-  const newLabels = labelsToAdd(result, currentSize, current)
-  if (newLabels.length > 0) await githubRequest(token, `${issueUrl(repository, issueNumber)}/labels`, 'POST', { labels: newLabels })
-  if (result.kind === 'resized') await githubRequest(token, `${issueUrl(repository, issueNumber)}/labels/${encodeURIComponent(currentSize)}`, 'DELETE')
-  await createIssueComment(issueNumber, commentBody(result, currentSize, waiting, link))
+  const asked = current.includes(WAITING_LABEL) && (await fetchCommentedLabels(token, repository, issueNumber)).includes(WAITING_LABEL)
+  const body = commentBody(result, currentSize, asked, link)
+  if (body.length > MAX_COMMENT_LENGTH) throw new Error('O resultado do agente não pode ser publicado: o comentário ficaria grande demais.')
+  const addedLabels = labelsToAdd(result, currentSize, current)
+  if (addedLabels.length > 0) await githubRequest(token, `${url}/labels`, 'POST', { labels: addedLabels })
+  if (result.kind === 'resized') await githubRequest(token, `${url}/labels/${encodeURIComponent(currentSize)}`, 'DELETE')
+  await commentOrRollBack({ issueNumber, body, token, url, addedLabels })
   fs.writeFileSync(path.join(checkDir, AGENT_COMMENTED_FILE), 'yes\n')
 }
 
