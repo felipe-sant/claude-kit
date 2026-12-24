@@ -1,6 +1,6 @@
 # Adicionar a skill que guia a criação de uma página completa
 
-> Status: aprovada
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/172-skill-criar-pagina
