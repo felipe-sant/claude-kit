@@ -32,13 +32,14 @@ Palavras usadas aqui:
 - RN-09: Quando o limite de uso do Claude é atingido, ou o Jerry falha sem deixar relatório, a execução não chama a próxima. Conflito da especificação com a principal, branch apagada e nome de branch inválido são falhas só daquela issue, e a fila segue. Fonte: proposta do dev (D-04).
 - RN-10: Execução cancelada não chama a próxima. Fonte: proposta do dev.
 - RN-11: É pull request do Jerry o que está aberto no próprio repositório (nunca em cópia de terceiros), tem branch no formato tipo/número-descrição e traz, em linha própria, "Aberto pelo agente de issues.". O autor não é usado, porque varia. Fonte: proposta do dev.
-- RN-12: Todo pull request do Jerry aberto conta como esperando o dono, exceto o que tem a etiqueta "só especificação" e cuja issue está com "especificação aprovada": esse espera o Jerry (M) ou o time (G). A M aprovada que tem etiqueta de bloqueio conta, porque espera o dono. Depois da entrega da M, ele perde "só especificação" e volta a contar, mesmo que a issue continue aprovada. Fonte: proposta do dev (D-05).
+- RN-12: Todo pull request do Jerry aberto conta como esperando o dono, exceto o que tem a etiqueta "Spec" e cuja issue está com "Spec Aprovada": esse espera o Jerry (M) ou o time (G). A M aprovada que tem etiqueta de bloqueio conta, porque espera o dono. Depois da entrega da M, ele perde "Spec" e volta a contar, mesmo que a issue continue aprovada. Fonte: proposta do dev (D-05).
 - RN-13: Quando nada começa, o resumo da execução diz o motivo em linguagem simples. Fonte: issue #261.
 - RN-14: Duas execuções nunca trabalham ao mesmo tempo, e nenhuma classificação nem pedido manual em espera se perde por causa da fila. Fonte: issue #261; incluir o pedido manual é proposta do dev.
 - RN-15: Cada escolha olha a situação daquele momento e mantém a ordem atual: M aprovada, depois as que não falharam, da mais antiga para a mais nova. Dependência aberta continua impedindo começar, e a retomada continua sem olhar dependência. Fonte: comportamento atual.
-- RN-16: Quando uma pessoa põe "especificação aprovada" em uma issue aberta, ou tira dela uma etiqueta de bloqueio ou "aguardando resposta", a fila é conferida na hora. A mesma mudança feita por robô (o Jerry, o aplicativo ou a automação do GitHub) não dispara, para ele não acionar a si mesmo. O disparo é automático, sem número, e segue todas as regras de fila, inclusive RN-08. Fonte: proposta da orchestrator, aprovada pelo usuário.
+- RN-16: Quando uma pessoa põe "Spec Aprovada" em uma issue aberta, ou tira dela uma etiqueta de bloqueio ou "Aguardando Resposta", a fila é conferida na hora. A mesma mudança feita por robô (o Jerry, o aplicativo ou a automação do GitHub) não dispara, para ele não acionar a si mesmo. O disparo é automático, sem número, e segue todas as regras de fila, inclusive RN-08. Fonte: proposta da orchestrator, aprovada pelo usuário.
 - RN-17: A execução só chama a próxima depois de ver, no registro de tentativas do GitHub, a dupla de issue e fase que acabou de rodar. São até 3 leituras, com 5 segundos entre elas. Se a dupla não aparecer, a fila para e o resumo diz o motivo. Fonte: pedido da orchestrator durante a implementação, para o usuário conferir.
 - RN-18: O comentário de bloqueio de uma issue que o Jerry pode retomar avisa que, tirado o bloqueio no mesmo dia da tentativa, ela só volta sozinha no dia seguinte, ou antes por pedido manual. Fonte: pedido da orchestrator durante a implementação, para o usuário conferir; decorre de RN-08 e D-03.
+- RN-19: O Jerry usa os nomes que o dono deu às etiquetas no GitHub em 24/12: "Spec Aprovada" (antes, especificação aprovada), "Spec" (antes, só especificação) e "Aguardando Resposta" (antes, aguardando resposta). Bug, enhancement e documentation viraram "Bug", "Feat" e "Doc". Tamanhos e bloqueios não mudaram. Bloqueio marcado em comentário antigo continua reconhecido, sem diferenciar maiúsculas. Fonte: usuário, relatado pelo dev.
 
 ## Critérios de aceite
 
@@ -85,10 +86,15 @@ Pedido manual, espera e motivos:
 
 Etiquetas mudadas por pessoa:
 
-- CA-24: QUANDO uma pessoa põe "especificação aprovada" em uma issue aberta ENTÃO o sistema DEVE conferir a fila na hora, sem número de issue. (RN-16)
-- CA-25: QUANDO uma pessoa tira de uma issue aberta uma etiqueta de bloqueio ou "aguardando resposta" ENTÃO o sistema DEVE conferir a fila na hora, sem número de issue. (RN-16)
+- CA-24: QUANDO uma pessoa põe "Spec Aprovada" em uma issue aberta ENTÃO o sistema DEVE conferir a fila na hora, sem número de issue. (RN-16)
+- CA-25: QUANDO uma pessoa tira de uma issue aberta uma etiqueta de bloqueio ou "Aguardando Resposta" ENTÃO o sistema DEVE conferir a fila na hora, sem número de issue. (RN-16)
 - CA-26: QUANDO a mesma mudança é feita por robô, ou a etiqueta posta ou tirada é qualquer outra, ENTÃO o sistema NÃO DEVE disparar. (RN-16)
 - CA-27: QUANDO a issue está fechada ENTÃO a mudança de etiqueta NÃO DEVE disparar. (RN-16)
+
+Nomes das etiquetas:
+
+- CA-30: QUANDO o Jerry lê, põe ou cita uma etiqueta ENTÃO ele DEVE usar o nome novo. (RN-19)
+- CA-31: QUANDO um comentário antigo registra "aguardando resposta" em minúsculas ENTÃO o sistema DEVE reconhecê-lo como a etiqueta "Aguardando Resposta". (RN-19)
 
 ## Critérios de sucesso
 
@@ -239,6 +245,8 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Nome de branch inválido na retomada também deixa a fila seguir (RN-09).
 - O aviso de RN-18 alterou `.github/issue-agent/publish-agent-result.js`, fora do previsto em T5.
 - Os testes acrescentados depois da revisão estão em c8c965d.
+- Os nomes novos das etiquetas (RN-19, CA-30 e CA-31) entraram em 25d9be5, fora das tarefas previstas. Nos scripts, os nomes ficam só no vocabulário, e um teste confere os que os fluxos escrevem. Gate relatado pelo dev: 1905 testes, lint, conferência do ai-sync e actionlint passando.
+- Os modelos de issue e as regras que citam etiquetas não mudaram: esperam decisão da orchestrator.
 
 ## Dúvidas
 
