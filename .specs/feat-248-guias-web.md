@@ -1,6 +1,6 @@
 # Guias de tela do Modern Web Guidance nos projetos web
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/248-guias-web
@@ -12,9 +12,9 @@ Issue: #248 de felipe-sant/claude-kit.
 
 Fazer o kit declarar, nos projetos web, o plugin público Modern Web Guidance, do Google Chrome, que traz guias atuais sobre partes da tela em que é fácil errar (diálogos, menus, foco, animações, avisos de erro, suporte dos navegadores). O kit define a ordem: primeiro o projeto, depois os guias. O envio de dados de uso já vem desligado, a skill de extensões do Chrome vem bloqueada e tudo pode ser desligado.
 
-Limite importante: o kit declara o plugin, mas não o instala. Cada pessoa precisa instalá-lo uma vez na própria máquina (ver RN-04 e a dúvida D1).
+Limite importante: o kit declara o plugin, mas não o instala. Cada pessoa precisa instalá-lo uma vez na própria máquina (ver RN-04 e a decisão D1).
 
-## Risco de segurança (para o dono decidir)
+## Risco de segurança (aceito pelo dono em D9)
 
 O que acontece quando o plugin é usado:
 
@@ -54,7 +54,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-06 (issue): plugin desativado no projeto continua desativado, seja por estar marcado como desligado, seja por alguém ter apagado o que o kit pôs.
 - RN-07 (issue): o kit não libera a execução dos comandos do plugin nem cria pedido de permissão novo.
 - RN-08 (issue): a skill de extensões do Chrome fica bloqueada; a de guias de tela continua funcionando.
-- RN-09 (proposta do sdd, a confirmar em D10): o kit só põe itens novos (origem, bloqueio e arquivo de envio) quando o plugin está ligado na configuração do projeto ou será ligado naquela sincronização. Plugin desligado no projeto não recebe complementos.
+- RN-09 (proposta do sdd, aprovada em D10): o kit só põe itens novos (origem, bloqueio e arquivo de envio) quando o plugin está ligado na configuração do projeto ou será ligado naquela sincronização. Plugin desligado no projeto não recebe complementos.
 - RN-10 (proposta técnica): se o projeto já declara uma origem com o mesmo nome apontando para outro lugar, o kit não declara o plugin e avisa. Se o projeto já cita o mesmo plugin vindo de outra origem, o kit não acrescenta o seu.
 
 **O que é do kit e o que é do usuário**
@@ -67,7 +67,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-13 (issue): `--no-web-guidance` retira o plugin, a origem e o bloqueio que o kit pôs, e a regra de uso, se não foi editada. A escolha fica guardada. `--web-guidance` desfaz a escolha.
 - RN-14 (issue): `--chrome-extensions` retira o bloqueio que o kit pôs e guarda a escolha. `--no-chrome-extensions` a desfaz.
 - RN-15 (proposta técnica): `--web-guidance` e `--no-chrome-extensions`, quando digitadas, repõem também o que a pessoa tinha apagado. Nenhuma opção troca um valor que a pessoa definiu, como o plugin marcado como desligado.
-- RN-16 (proposta técnica; a guarda da escolha é proposta do sdd, a confirmar em D11): as opções não fazem um projeto sem telas receber o plugin. A escolha é guardada mesmo assim. Com opções contrárias na mesma linha, vale a última.
+- RN-16 (proposta técnica; a guarda da escolha é proposta do sdd, aprovada em D11): as opções não fazem um projeto sem telas receber o plugin. A escolha é guardada mesmo assim. Com opções contrárias na mesma linha, vale a última.
 
 **Envio de dados de uso**
 
@@ -102,7 +102,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 **Configuração que já existe**
 
 - CA-05 (RN-05): QUANDO o projeto já tem lista de bloqueios, outros plugins ou outras origens ENTÃO o sistema DEVE acrescentar só o que falta e manter o restante com os mesmos valores e na mesma ordem.
-- CA-06 (RN-06, RN-09; depende de D10): QUANDO o plugin já está desligado na configuração do projeto antes da primeira sincronização ENTÃO o sistema DEVE mantê-lo desligado, não pôr origem, bloqueio nem arquivo, e não sugerir ligá-lo.
+- CA-06 (RN-06, RN-09; decidido em D10): QUANDO o plugin já está desligado na configuração do projeto antes da primeira sincronização ENTÃO o sistema DEVE mantê-lo desligado, não pôr origem, bloqueio nem arquivo, e não sugerir ligá-lo.
 - CA-07 (RN-06): QUANDO a pessoa apaga ou desliga o que o kit pôs ENTÃO as sincronizações seguintes NÃO DEVEM repor nem religar.
 - CA-08 (RN-10): QUANDO já existe uma origem de mesmo nome apontando para outro lugar ENTÃO o sistema NÃO DEVE declarar o plugin e DEVE avisar o motivo.
 - CA-09 (RN-10): QUANDO o projeto já cita o mesmo plugin vindo de outra origem ENTÃO o sistema NÃO DEVE acrescentar a sua origem nem o seu plugin. Se o citado estiver ligado, DEVE acrescentar o bloqueio e o arquivo de envio.
@@ -121,7 +121,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - CA-19 (RN-14): QUANDO se usa `--chrome-extensions` ENTÃO o sistema DEVE retirar só o bloqueio que o kit pôs, manter o plugin e guardar a escolha. A sincronização seguinte NÃO DEVE repor o bloqueio.
 - CA-20 (RN-14, RN-11): QUANDO o bloqueio foi posto pela pessoa e se usa `--chrome-extensions` ENTÃO o sistema DEVE mantê-lo e avisar que ele continua valendo.
 - CA-21 (RN-14, RN-15): QUANDO se usa `--no-chrome-extensions` ENTÃO o sistema DEVE desfazer a escolha e repor o bloqueio, se o plugin estiver ligado no projeto.
-- CA-22 (RN-16; depende de D11): QUANDO uma opção é usada em projeto sem telas ENTÃO o sistema DEVE guardar a escolha, não instalar nada e dizer que ela não tem efeito nele.
+- CA-22 (RN-16; decidido em D11): QUANDO uma opção é usada em projeto sem telas ENTÃO o sistema DEVE guardar a escolha, não instalar nada e dizer que ela não tem efeito nele.
 - CA-23 (RN-16): QUANDO opções contrárias vão na mesma linha ENTÃO o sistema DEVE seguir a última.
 
 **Envio de dados de uso**
@@ -135,18 +135,18 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 
 - CA-28 (RN-07): QUANDO qualquer sincronização termina ENTÃO o sistema NÃO DEVE ter criado liberação nem pedido de permissão para os comandos do plugin.
 - CA-29 (RN-28, RN-04): QUANDO os itens são acrescentados, em projeto novo ou que já usava o kit, ENTÃO a saída DEVE listar o que entrou, como desligar, que cada pessoa precisa instalar o plugin uma vez e quais arquivos commitar para valer para o time. O arquivo de envio (`.mwgrc`) DEVE ser citado entre eles, com o motivo: numa cópia de trabalho (worktree) sem ele, o envio fica ligado, salvo se a pessoa o desligou para si.
-- CA-30 (RN-28; depende de D4): QUANDO a pessoa desligou o plugin na configuração pessoal dela e o projeto o liga ENTÃO o sistema DEVE avisar e explicar como desligá-lo só para ela, sem alterar a configuração pessoal. Se ela já o desligou na configuração local do projeto, NÃO DEVE avisar.
+- CA-30 (RN-28; decidido em D4): QUANDO a pessoa desligou o plugin na configuração pessoal dela e o projeto o liga ENTÃO o sistema DEVE avisar e explicar como desligá-lo só para ela, sem alterar a configuração pessoal. Se ela já o desligou na configuração local do projeto, NÃO DEVE avisar.
 - CA-31 (RN-28): QUANDO alguém lê o README ou a ajuda do comando ENTÃO DEVE encontrar as quatro opções. O README DEVE trazer também o que é ativado, a instalação por pessoa, a confiança na origem, o envio desligado e o risco de executar a versão mais recente.
 
 **Uso pelos agentes**
 
-- CA-32 (RN-20 a RN-26): QUANDO a regra de uso é lida ENTÃO ela DEVE conter cada uma dessas orientações e dizer que vence o "obrigatório" do plugin. DEVE também citar pelo nome os comandos permitidos (`search`, `retrieve` e `list`) e os proibidos (`install`, `update`, `uninstall` e os que começam com `set-allow-`), e mandar avisar o usuário quando houver atualização ou guia bloqueado.
+- CA-32 (RN-20 a RN-26): QUANDO a regra de uso é lida ENTÃO ela DEVE conter cada uma dessas orientações e dizer que vence o "obrigatório" do plugin. DEVE também citar pelo nome os comandos permitidos (`search`, `retrieve` e `list`) e os proibidos (`legacy-scan`, `install`, `update`, `uninstall` e os que começam com `set-allow-`), e mandar avisar o usuário quando houver atualização ou guia bloqueado.
 - CA-33 (RN-27, RN-25): QUANDO as skills de componente e de página são lidas ENTÃO DEVEM apontar para a regra "se instalada", sem repetir o conteúdo, e continuar funcionando sem ela.
 
 **Não regressão**
 
 - CA-34: QUANDO o projeto não é web e nenhuma opção nova é usada ENTÃO a sincronização DEVE se comportar como antes, sem item novo no registro.
-- CA-35 (depende de D7): QUANDO o projeto deixa de ser web ou troca para um perfil sem telas ENTÃO o sistema DEVE retirar o que o kit pôs e continua igual, sem guardar escolha. Se voltar a ser web, os itens voltam, menos os que a pessoa tinha apagado.
+- CA-35 (decidido em D7): QUANDO o projeto deixa de ser web ou troca para um perfil sem telas ENTÃO o sistema DEVE retirar o que o kit pôs e continua igual, sem guardar escolha. Se voltar a ser web, os itens voltam, menos os que a pessoa tinha apagado.
 
 Não há tela nesta tarefa, então os critérios de celular e computador não se aplicam.
 
@@ -413,7 +413,9 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 
 Product-owner: nenhuma.
 
-Do dono do kit:
+Do dono do kit: nenhuma em aberto. O usuário aprovou a especificação em 2026-12-24, conforme relato do Dev Back 3, com todas as recomendações de D1 a D12, inclusive o risco de segurança com o plugin declarado por padrão (D9). O agente não usa o comando `legacy-scan`.
+
+Decisões, cada uma conforme a recomendação:
 
 - **D1. Declarar basta?** A issue pede que o kit "ative" o plugin, mas ele só carrega depois que cada pessoa o instala. Recomendação: aceitar, avisando na saída e no README.
 - **D2. Vue, Angular e Svelte ficam de fora?** O kit não tem stack para eles. Recomendação: sim, e abrir outra issue se houver interesse.
