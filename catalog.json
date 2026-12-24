@@ -243,6 +243,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Consultas ao banco seguras e previsíveis: índices, lotes, paginação, transação curta, filtro de dono e busca por texto."
     },
+    "concurrency-standard": {
+      "path": "rules/concurrency-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Ações repetidas, simultâneas e com efeito em outros serviços: gravação segura, idempotência, estado, avisos depois da gravação, filas e datas."
+    },
     "typescript-standard": {
       "path": "stacks/typescript/rules/typescript-standard.md",
       "applies": ["typescript"],
