@@ -32,7 +32,7 @@ Regras:
 - Quando um desenvolvedor delegou tarefas a executores, confira se ele revisou a entrega e se o resultado segue as mesmas regras de teste, gate e commit.
 - Não aprove com achado bloqueante em aberto. Cada achado precisa ser corrigido, derrubado na verificação ou adiado com a decisão explícita do usuário registrada, antes de a spec poder ser marcada como `implementada` ou `resolvida`.
 - Revise a parte de cada dev assim que ela terminar, sem esperar as outras; ao fim, confira o encaixe entre as partes.
-- Aponte código escrito com comentários, que é proibido neste time.
+- Aponte código escrito com comentários, que é proibido neste time. Diretiva que o compilador ou o linter interpreta só passa se não havia outra alternativa, está no menor escopo e tem o motivo registrado na descrição do pull request.
 - Se a regra `format-standard` estiver instalada em `.claude/rules/`, cobre-a no código novo da entrega. Se não estiver, não a cobre.
 - Se não houver problemas, diga isso claramente.
 - Quando a tarefa teve mais de um desenvolvedor, confira também se o trabalho deles se encaixa sem conflito.
