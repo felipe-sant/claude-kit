@@ -6,6 +6,10 @@ const MIN_SECRET_LENGTH = 8
 const SECRET_ENV_NAMES = ['CLAUDE_CODE_OAUTH_TOKEN', 'GITHUB_TOKEN', 'ACTION_TOKEN']
 const OUTPUT_NAME = 'claude-execution-output.json'
 const DATA_NAME = 'report-data.json'
+const AGENT_TOOLS = ['Agent', 'Task']
+const REVIEWER_AGENT = 'reviewer'
+const BACKGROUND_STATUS = 'async_launched'
+const BACKGROUND_PATTERN = /async agent launched/i
 const LIMIT_PATTERN = /usage limit|limit reached|rate limit|limite de uso|hit your .*limit|\d+-hour limit|weekly limit/i
 const TOKEN_PATTERNS = [
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
@@ -45,8 +49,30 @@ function limitWasReached(messages) {
   return messages.some((message) => message && message.type === 'result' && message.is_error === true && LIMIT_PATTERN.test(String(message.result || '')))
 }
 
+function mainBlocks(messages, type) {
+  return messages
+    .filter((message) => message && message.type === type && !message.parent_tool_use_id && Array.isArray(message.message?.content))
+    .flatMap((message) => message.message.content.map((block) => ({ block, message })))
+}
+
+function isReviewCall(block) {
+  return block.type === 'tool_use' && AGENT_TOOLS.includes(block.name) && block.input?.subagent_type === REVIEWER_AGENT && block.input.run_in_background !== true
+}
+
+function hasFinished({ block, message }) {
+  if (block.is_error === true) return false
+  if (message.tool_use_result?.status === BACKGROUND_STATUS) return false
+  return !BACKGROUND_PATTERN.test(JSON.stringify(block.content || ''))
+}
+
+function reviewerWasCalled(messages) {
+  if (!Array.isArray(messages)) return false
+  const calls = new Set(mainBlocks(messages, 'assistant').filter(({ block }) => isReviewCall(block)).map(({ block }) => block.id))
+  return mainBlocks(messages, 'user').some((entry) => entry.block.type === 'tool_result' && calls.has(entry.block.tool_use_id) && hasFinished(entry))
+}
+
 function buildReportData(messages) {
-  return { denied: deniedCommands(messages), limitReached: limitWasReached(messages) }
+  return { denied: deniedCommands(messages), limitReached: limitWasReached(messages), reviewed: reviewerWasCalled(messages) }
 }
 
 function buildSummary(commands) {

@@ -123,10 +123,10 @@ test('grava só a versão filtrada e o resumo sem o segredo', () => {
 test('os dados do relatório trazem os comandos barrados e se o limite de uso foi atingido', () => {
   const { buildReportData } = require(scriptPath)
   const limit = [{ type: 'result', is_error: true, result: 'Claude AI usage limit reached|1700000000' }]
-  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true })
+  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true, reviewed: false })
   const denied = [{ type: 'result', is_error: false, result: 'ok', permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }]
-  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false })
-  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false })
+  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false, reviewed: false })
+  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false, reviewed: false })
 })
 
 test('a execução grava o arquivo de dados do relatório ao lado da saída filtrada', () => {
@@ -136,7 +136,7 @@ test('a execução grava o arquivo de dados do relatório ao lado da saída filt
   const { result, outputDir } = runScript(source)
   assert.equal(result.status, 0)
   const data = JSON.parse(fs.readFileSync(path.join(outputDir, 'saida', 'report-data.json'), 'utf8'))
-  assert.deepEqual(data, { denied: ['Agent'], limitReached: false })
+  assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false })
   fs.rmSync(outputDir, { recursive: true })
   fs.rmSync(dir, { recursive: true })
 })
@@ -153,4 +153,54 @@ test('reconhece as mensagens reais de limite de uso do Claude', () => {
     assert.equal(buildReportData([{ type: 'result', is_error: true, result }]).limitReached, true, result)
   }
   assert.equal(buildReportData([{ type: 'result', is_error: true, result: 'Erro qualquer de rede' }]).limitReached, false)
+})
+
+const reviewCall = ({ id = 't1', type = 'reviewer', name = 'Agent', parent = null, background } = {}) => ({
+  type: 'assistant',
+  parent_tool_use_id: parent,
+  message: { content: [{ type: 'tool_use', id, name, input: { subagent_type: type, prompt: 'revise', ...(background === undefined ? {} : { run_in_background: background }) } }] }
+})
+
+const reviewReturn = ({ id = 't1', isError, status = 'completed', text = 'sem achados' } = {}) => ({
+  type: 'user',
+  parent_tool_use_id: null,
+  message: { content: [{ type: 'tool_result', tool_use_id: id, ...(isError === undefined ? {} : { is_error: isError }), content: [{ type: 'text', text }] }] },
+  ...(status === null ? {} : { tool_use_result: { status } })
+})
+
+const reviewed = (messages) => require(scriptPath).buildReportData(messages).reviewed
+
+test('chamada ao reviewer pelo agente principal com retorno sem erro conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn()]), true)
+  assert.equal(reviewed([reviewCall({ name: 'Task' }), reviewReturn({ status: null })]), true)
+})
+
+test('com várias chamadas basta uma com retorno sem erro', () => {
+  assert.equal(reviewed([reviewCall({ id: 'a' }), reviewReturn({ id: 'a', isError: true }), reviewCall({ id: 'b' }), reviewReturn({ id: 'b' })]), true)
+})
+
+test('sem chamada ao reviewer não conta como revisão', () => {
+  assert.equal(reviewed([]), false)
+  assert.equal(reviewed([reviewCall({ type: 'sdd' }), reviewReturn()]), false)
+})
+
+test('chamada com erro, barrada ou sem resposta não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ isError: true })]), false)
+  assert.equal(reviewed([reviewCall()]), false)
+  assert.equal(reviewed([reviewCall(), reviewReturn({ id: 'outro' })]), false)
+})
+
+test('reviewer posto em segundo plano não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall(), reviewReturn({ status: 'async_launched' })]), false)
+  assert.equal(reviewed([reviewCall({ background: true }), reviewReturn({ status: null })]), false)
+  assert.equal(reviewed([reviewCall(), reviewReturn({ status: null, text: 'Async agent launched successfully.' })]), false)
+})
+
+test('chamada feita por um subagente não conta como revisão', () => {
+  assert.equal(reviewed([reviewCall({ parent: 'pai' }), reviewReturn()]), false)
+})
+
+test('registro que não é uma lista não conta como revisão nem derruba o relatório', () => {
+  assert.equal(reviewed({ type: 'x' }), false)
+  assert.equal(reviewed([null, { type: 'assistant' }, { type: 'user', message: { content: 'texto' } }]), false)
 })
