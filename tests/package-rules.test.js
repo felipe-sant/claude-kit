@@ -1,0 +1,178 @@
+const { test, afterEach } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const h = require('./helpers')
+const PACKAGE_RULES = require('./package-rule-names')
+
+afterEach(h.cleanup)
+
+const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json'), 'utf8'))
+const profiles = fs.readdirSync(path.join(h.repoRoot, 'profiles')).map((file) => file.replace('.json', ''))
+const OPENING = 'Esta regra vale para repositórios do tipo pacote publicado.'
+
+const CONTRACT = {
+  'package-content-standard': {
+    paths: ['package.json', '.npmignore', 'composer.json', '.gitattributes'],
+    points: {
+      'lista de inclusão': /lista de inclusão, nunca de exclusão/,
+      'configuração interna fora': /Nenhuma configuração interna de desenvolvimento vai no pacote/,
+      'conferência antes de publicar': /Antes de publicar, confira a lista do que vai no pacote/,
+      'como conferir no npm': /`npm pack --dry-run`/
+    }
+  }
+}
+
+const rulePath = (name) => `.claude/rules/${name}.md`
+const ruleText = (name) => fs.readFileSync(path.join(h.repoRoot, catalog.rules[name].path), 'utf8')
+const lock = (target) => JSON.parse(h.read(target, '.claude/claude-kit.lock.json'))
+
+function sync(target, ...args) {
+  const result = h.run(h.repoRoot, target, ...args)
+  assert.equal(result.status, 0, result.output)
+  return result
+}
+
+const installedPackageRules = (target) => {
+  const dir = path.join(target, '.claude', 'rules')
+  if (!fs.existsSync(dir)) return []
+  return fs.readdirSync(dir).filter((file) => file.startsWith('package-')).map((file) => file.replace('.md', '')).sort()
+}
+
+const everyRule = [...PACKAGE_RULES].sort()
+
+test('com o tipo pacote publicado o projeto recebe a regra de conteúdo publicado', () => {
+  const target = h.makeTarget()
+
+  sync(target, '--type', 'package')
+
+  assert.ok(h.exists(target, rulePath('package-content-standard')))
+})
+
+test('com o tipo pacote publicado informado o projeto recebe cada regra de pacote uma vez', () => {
+  const target = h.makeTarget()
+
+  const result = sync(target, '--type', 'package')
+
+  assert.deepEqual(installedPackageRules(target), everyRule)
+  for (const name of PACKAGE_RULES) {
+    assert.equal(result.output.split(`  ${rulePath(name)}\n`).length, 2, result.output)
+    assert.equal(h.read(target, rulePath(name)), ruleText(name), name)
+  }
+})
+
+test('pacote publicável descoberto recebe as regras de pacote', () => {
+  const target = h.makeTarget({ 'package.json': JSON.stringify({ name: 'lib', version: '1.0.0', files: ['index.js'] }) })
+
+  sync(target)
+
+  assert.deepEqual(installedPackageRules(target), everyRule)
+})
+
+const WITHOUT_PACKAGE_RULES = {
+  'tipo aplicação': [{}, ['--type', 'app']],
+  'tipo serviço': [{}, ['--type', 'service']],
+  'sem tipo e sem terminal': [{}, []],
+  'com React e TypeScript': [{ 'package.json': JSON.stringify({ dependencies: { react: '18' }, devDependencies: { typescript: '5' } }) }, []],
+  'com NestJS': [{ 'package.json': JSON.stringify({ dependencies: { '@nestjs/core': '10' } }) }, []],
+  'com AdonisJS': [{ 'package.json': JSON.stringify({ dependencies: { '@adonisjs/core': '6' } }) }, []],
+  'com Laravel': [{ 'composer.json': JSON.stringify({ require: { 'laravel/framework': '11' } }) }, []]
+}
+
+for (const [situation, [files, args]] of Object.entries(WITHOUT_PACKAGE_RULES)) {
+  test(`projeto ${situation} não recebe regra de pacote publicado`, () => {
+    const target = h.makeTarget(files)
+
+    sync(target, ...args)
+
+    assert.deepEqual(installedPackageRules(target), [])
+  })
+}
+
+for (const profile of profiles) {
+  test(`com o perfil ${profile} só o tipo pacote publicado recebe as regras de pacote`, () => {
+    const published = h.makeTarget()
+    sync(published, '--profile', profile, '--type', 'package')
+
+    assert.deepEqual(installedPackageRules(published), everyRule)
+    for (const type of ['app', 'service']) {
+      const target = h.makeTarget()
+      sync(target, '--profile', profile, '--type', type)
+      assert.deepEqual(installedPackageRules(target), [], type)
+    }
+  })
+}
+
+test('trocar para aplicação retira as regras de pacote não editadas', () => {
+  const target = h.makeTarget()
+  sync(target, '--type', 'package')
+
+  sync(target, '--type', 'app')
+
+  assert.deepEqual(installedPackageRules(target), [])
+})
+
+test('trocar para aplicação mantém a regra de pacote editada e avisa', () => {
+  const [edited] = PACKAGE_RULES
+  const target = h.makeTarget()
+  sync(target, '--type', 'package')
+  h.write(path.join(target, rulePath(edited)), '# Minha versão\n')
+
+  const result = sync(target, '--type', 'app')
+
+  assert.deepEqual(installedPackageRules(target), [edited])
+  assert.equal(h.read(target, rulePath(edited)), '# Minha versão\n')
+  assert.ok(result.output.includes(`${rulePath(edited)}: saiu do claude-kit, mas você editou este arquivo; não removi.`), result.output)
+})
+
+test('arquivo do usuário com o nome de uma regra de pacote só muda com --force', () => {
+  const files = Object.fromEntries(PACKAGE_RULES.map((name) => [rulePath(name), '# Do usuário\n']))
+  const target = h.makeTarget(files)
+
+  sync(target, '--type', 'package')
+
+  for (const name of PACKAGE_RULES) assert.equal(h.read(target, rulePath(name)), '# Do usuário\n', name)
+
+  sync(target, '--force')
+
+  for (const name of PACKAGE_RULES) assert.equal(h.read(target, rulePath(name)), ruleText(name), name)
+})
+
+test('a configuração gerada do próprio kit traz as regras de pacote', () => {
+  for (const name of PACKAGE_RULES) {
+    assert.ok(lock(h.repoRoot).files[rulePath(name)], name)
+    assert.equal(h.read(h.repoRoot, rulePath(name)), ruleText(name), name)
+  }
+})
+
+test('o contrato cobre exatamente as regras de pacote do catálogo', () => {
+  const inCatalog = Object.keys(catalog.rules).filter((name) => name.startsWith('package-'))
+
+  assert.deepEqual(inCatalog.sort(), everyRule)
+  assert.deepEqual(Object.keys(CONTRACT).sort(), everyRule)
+})
+
+for (const [name, { paths, points }] of Object.entries(CONTRACT)) {
+  const bodyLines = () => ruleText(name).split('\n---\n')[1].replace(OPENING, '').split('\n')
+
+  test(`${name} é curta, vale só para pacote publicado e não traz código nem caminho de pasta`, () => {
+    const text = ruleText(name)
+    const [header, body] = text.split('\n---\n')
+    const lines = body.trim().split('\n')
+
+    assert.deepEqual(catalog.rules[name].applies, ['package'])
+    assert.equal(catalog.rules[name].path, `rules/${name}.md`)
+    assert.deepEqual([...header.matchAll(/^ {2}- "(.+)"$/gm)].map((match) => match[1]), paths)
+    assert.match(lines[0], /^# /)
+    assert.ok(lines[2].startsWith(OPENING), lines[2])
+    assert.ok(text.split('\n').length <= 60, `${text.split('\n').length} linhas`)
+    assert.doesNotMatch(text, /```/)
+    assert.doesNotMatch(text, /(^|[\s`(])(\/home\/|\/Users\/|[A-Za-z]:\\|src\/|\.\.\/)/)
+  })
+
+  for (const [point, pattern] of Object.entries(points)) {
+    test(`${name} traz o ponto obrigatório: ${point}`, () => {
+      assert.equal(bodyLines().filter((line) => pattern.test(line)).length, 1, `${pattern}`)
+    })
+  }
+}

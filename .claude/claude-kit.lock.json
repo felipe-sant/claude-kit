@@ -52,6 +52,10 @@
       "hash": "3ceed5ba4e778e9fc262d87b98d9776e5d1fda383190f7dc9bd558958815c42d",
       "version": "2.0.0"
     },
+    ".claude/rules/package-content-standard.md": {
+      "hash": "b99605f66b88acfacc4fa945b35fbec5862728a358ba3b06130ec530040826a4",
+      "version": "2.0.0"
+    },
     ".claude/rules/pull-request-standard.md": {
       "hash": "c49698ea362db560c828ae886036d47e7b9eda9b3cb63b84e1e411b37ffb1426",
       "version": "2.0.0"

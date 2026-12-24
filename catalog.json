@@ -206,6 +206,11 @@
       "applies": ["format"],
       "description": "Padrão de estilo de código para JavaScript e TypeScript, instalado só pela opção --format."
     },
+    "package-content-standard": {
+      "path": "rules/package-content-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: lista explícita do que vai no pacote, nada de configuração interna e conferência antes de publicar."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],
