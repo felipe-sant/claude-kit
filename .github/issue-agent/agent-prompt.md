@@ -48,8 +48,8 @@ Para a issue do pull request:
    - nota vazia para documentação, CI ou testes.
 
    Nas notas patch e minor, o arquivo começa com uma linha de três hifens, depois a linha `"@felipe-sant/claude-kit": patch` (ou `minor`), depois outra linha de três hifens, uma linha em branco e uma ou duas linhas em português simples, sem caminho de arquivo nem código, que dizem o que mudou para quem usa o time. Na nota vazia, o arquivo tem só as duas linhas de três hifens, uma em seguida da outra, sem nada entre elas. Inclua a nota de mudança no commit pelo caminho e nunca rode `npx changeset`.
-4. Antes de enviar a branch, rode `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Só envie com os três passando.
-5. Depois dos três passando, envie a branch com `git push origin <branch>`. Grave a descrição do pull request com a ferramenta de escrita no arquivo da descrição indicado em "Valores desta execução", seguindo a skill `create-pull-request` no formato. Nunca abra o pull request: a automação o abre depois, com o título e o vínculo com a issue.
+4. Antes de dar o trabalho por pronto, rode `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Só grave a descrição com os três passando.
+5. Nunca envie a branch: a automação envia a branch e abre o pull request. Deixe os commits na branch local. Grave a descrição por último, só com tudo pronto: sem ela, nada é enviado. Grave a descrição do pull request com a ferramenta de escrita no arquivo da descrição indicado em "Valores desta execução", seguindo a skill `create-pull-request` no formato. Nunca abra o pull request: a automação o abre depois, com o título e o vínculo com a issue.
 6. A descrição traz, nesta ordem, estas três seções, cada uma com o título e um texto sem caminhos de arquivo nem código, em linguagem simples:
    - `## O que muda`: o que mudou e por quê.
    - `## Como foi verificado`: o que foi rodado, o resultado e o que não foi testado.
@@ -58,11 +58,11 @@ Para a issue do pull request:
 
 ## Se algo der errado
 
-Se um comando for negado, a execução falhar ou travar, ou você não conseguir terminar, comente na issue o que houve, com o link da execução, em um único parágrafo, sem linha começando com cerquilha, sem crase e sem cifrão, porque um comentário com linha começando com cerquilha também é negado. Use o link que vem pronto em "Valores desta execução". Não apague a branch enviada: a automação cuida dela.
+Se um comando for negado, a execução falhar ou travar, ou você não conseguir terminar, comente na issue o que houve, com o link da execução, em um único parágrafo, sem linha começando com cerquilha, sem crase e sem cifrão, porque um comentário com linha começando com cerquilha também é negado. Use o link que vem pronto em "Valores desta execução". Nesse caso, não grave a descrição do pull request.
 
 ## Se a issue P for maior do que parecia
 
-Isso vale também quando a mudança se mostra major pela regra de versão. Pare, apague a branch local, não envie branch nem abra pull request. Comente na issue o motivo, sem a marca de classificação, e troque `Size: P` por `Size: M`. Nunca deixe comentário com a marca de classificação. Use o link da execução que vem pronto em "Valores desta execução" e nunca leia variáveis de ambiente.
+Isso vale também quando a mudança se mostra major pela regra de versão. Pare, apague a branch local e não grave a descrição do pull request. Comente na issue o motivo, sem a marca de classificação, e troque `Size: P` por `Size: M`. Nunca deixe comentário com a marca de classificação. Use o link da execução que vem pronto em "Valores desta execução" e nunca leia variáveis de ambiente.
 
 ## Limites
 

@@ -1,12 +1,21 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { fetchWithRetry } = require('./fetch-with-retry')
+const { AGENT_COMMENTED_FILE } = require('./progress-comment')
 
 const API_URL = 'https://api.github.com'
-const PAGE_SIZE = 100
 const PULL_REQUEST_LINE = 'Aberto pelo agente de issues.'
 const DESCRIPTION_FILE = 'pull-request-body.md'
+const BRANCHES_FILE = 'branches.json'
+const BUNDLE_FILE = 'work.bundle'
+const PUBLICATION_REF_PREFIX = 'refs/publication/'
+const ALLOWED_BRANCH_NAME = /^[a-z]+\/[0-9]+-[\p{L}\p{M}\p{N}._/-]*$/u
+const SERVER_URL = 'https://github.com'
+const DIFF_STATUSES = { A: 'added', D: 'removed', M: 'modified', R: 'renamed' }
+const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
+const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
 const SIZE_SMALL = 'Size: P'
@@ -26,9 +35,13 @@ const COMMIT_TYPES = {
   revert: 'Revert :rewind:'
 }
 
-function findIssueBranch(branches, existingBranches, issueNumber) {
+function newIssueBranches(branches, existingBranches, issueNumber) {
   const pattern = new RegExp(`^(?:${Object.keys(COMMIT_TYPES).join('|')})/${issueNumber}-`)
-  const found = branches.filter((name) => pattern.test(name) && !existingBranches.includes(name))
+  return branches.filter((name) => pattern.test(name) && !existingBranches.includes(name))
+}
+
+function findIssueBranch(branches, existingBranches, issueNumber) {
+  const found = newIssueBranches(branches, existingBranches, issueNumber)
   return { branch: found.length === 1 ? found[0] : '', count: found.length }
 }
 
@@ -72,7 +85,12 @@ function checkChangesetNote(files, branch) {
   return hasChangesetNote(files) ? '' : `A branch ${branch} não traz a nota de mudança.`
 }
 
-class Refusal extends Error {}
+class Refusal extends Error {
+  constructor(message, detail = '') {
+    super(message)
+    this.detail = detail
+  }
+}
 
 function recordOutputs(file, values) {
   if (!file) return
@@ -107,57 +125,142 @@ async function createPullRequest(token, url, payload) {
   throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.${detail}${hint}`)
 }
 
-async function fetchAllPages(token, url) {
-  const items = []
-  for (let page = 1; ; page += 1) {
-    const batch = await request(token, `${url}${url.includes('?') ? '&' : '?'}per_page=${PAGE_SIZE}&page=${page}`)
-    items.push(...batch)
-    if (batch.length < PAGE_SIZE) return items
-  }
-}
-
 function readExistingBranches(issueNumber) {
   const file = path.join(process.env.CHECK_DIR || '', `branches-${issueNumber}`)
   if (!process.env.CHECK_DIR || !fs.existsSync(file)) throw new Refusal('Falta a foto das branches de antes da execução.')
   return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line !== '')
 }
 
+function runGit(args, env = process.env) {
+  return spawnSync('git', args, { encoding: 'utf8', env })
+}
+
+function git(...args) {
+  const result = runGit(args)
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
+  return result.stdout.trim()
+}
+
+function readPackageBranches(packageDir) {
+  let branches
+  try {
+    branches = JSON.parse(fs.readFileSync(path.join(packageDir, BRANCHES_FILE), 'utf8'))
+  } catch (error) {
+    throw new Refusal(UNREADABLE_PACKAGE, error.message)
+  }
+  if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw new Refusal(UNREADABLE_PACKAGE)
+  return branches
+}
+
+function isAllowedBranchName(branch) {
+  return ALLOWED_BRANCH_NAME.test(branch)
+}
+
+function choosePackageBranch(listed, existingBranches, issueNumber) {
+  const { branch, count } = findIssueBranch(listed, existingBranches, issueNumber)
+  if (count !== listed.length) throw new Refusal(`O pacote traz uma branch que não segue o padrão da issue ${issueNumber} ou que já existia antes da execução.`)
+  if (count > 1) throw new Refusal(`Há mais de uma branch nova da issue ${issueNumber}: o pull request não foi aberto.`)
+  if (branch && !isAllowedBranchName(branch)) throw new Refusal('O pacote traz um nome de branch com caracteres fora do permitido: o pull request não foi aberto.')
+  return branch
+}
+
+function agentGaveUp(packageDir) {
+  const commented = path.join(process.env.CHECK_DIR || '', AGENT_COMMENTED_FILE)
+  if (!process.env.CHECK_DIR || !fs.existsSync(commented)) return false
+  return fs.readFileSync(commented, 'utf8').trim() === 'yes' && !fs.existsSync(path.join(packageDir, DESCRIPTION_FILE))
+}
+
+function readDescription(packageDir) {
+  const file = path.join(packageDir, DESCRIPTION_FILE)
+  if (!fs.existsSync(file)) throw new Refusal('O agente não gravou o arquivo da descrição do pull request.')
+  const description = fs.readFileSync(file, 'utf8')
+  const problem = validateDescription(description)
+  if (problem) throw new Refusal(problem)
+  return description
+}
+
+function importBranch(packageDir, branch) {
+  const bundle = path.resolve(packageDir, BUNDLE_FILE)
+  if (!fs.existsSync(bundle)) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
+  const ref = `refs/heads/${branch}`
+  const heads = git('bundle', 'list-heads', bundle).split('\n').map((line) => line.split(' ')[1])
+  if (heads.length !== 1 || heads[0] !== ref) throw new Refusal(`O pacote de commits não traz a branch ${branch}.`)
+  const imported = `${PUBLICATION_REF_PREFIX}${branch}`
+  git('fetch', '--no-tags', '--quiet', bundle, `+${ref}:${imported}`)
+  return imported
+}
+
+function branchFiles(base, imported) {
+  const fields = git('diff', '--name-status', '-M', '-z', `origin/${base}...${imported}`).split('\0').filter(Boolean)
+  const files = []
+  let position = 0
+  while (position < fields.length) {
+    const status = fields[position][0]
+    const names = status === 'R' || status === 'C' ? 2 : 1
+    files.push({ status: DIFF_STATUSES[status] || 'modified', filename: fields[position + names] })
+    position += names + 1
+  }
+  return files
+}
+
+function pushEnvironment(token) {
+  const credential = Buffer.from(`x-access-token:${token}`).toString('base64')
+  return {
+    ...process.env,
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: `http.${process.env.GITHUB_SERVER_URL || SERVER_URL}/.extraheader`,
+    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credential}`
+  }
+}
+
+function pushBranch(token, imported, branch) {
+  const result = runGit(['push', '--quiet', 'origin', `${imported}:refs/heads/${branch}`], pushEnvironment(token))
+  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${NEXT_STEP}`, result.stderr.trim())
+}
+
+function reportFailure(error, outputFile) {
+  if (error.detail) console.log(error.detail)
+  console.log(`::error::${error.message}`)
+  recordOutputs(outputFile, { failure_reason: error.message })
+}
+
 async function main() {
-  const [contextDir, issueArgument] = process.argv.slice(2)
+  const [packageDir, issueArgument] = process.argv.slice(2)
   const token = process.env.GITHUB_TOKEN
   const repository = process.env.GITHUB_REPOSITORY
   if (!token) throw new Refusal('Falta a variável GITHUB_TOKEN.')
   if (!repository) throw new Refusal('Falta a variável GITHUB_REPOSITORY.')
-  if (!contextDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do contexto e o número da issue.')
+  if (!packageDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do pacote e o número da issue.')
   const issueNumber = Number(issueArgument)
 
-  const branches = (await fetchAllPages(token, `${API_URL}/repos/${repository}/branches`)).map((branch) => branch.name)
-  const { branch, count } = findIssueBranch(branches, readExistingBranches(issueNumber), issueNumber)
-  if (count === 0) {
+  const listed = readPackageBranches(packageDir)
+  if (listed.length === 0) {
     console.log(`Nenhuma branch nova da issue ${issueNumber}: nada a abrir.`)
     return
   }
-  if (count > 1) throw new Refusal(`Há mais de uma branch nova da issue ${issueNumber}: o pull request não foi aberto.`)
+  if (agentGaveUp(packageDir)) {
+    console.log(`O agente explicou na issue ${issueNumber} por que parou e não gravou a descrição: nada a publicar.`)
+    return
+  }
+  const branch = choosePackageBranch(listed, readExistingBranches(issueNumber), issueNumber)
 
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
   const sizeProblem = checkSize(issue.labels.map((label) => label.name))
   if (sizeProblem) throw new Refusal(sizeProblem)
 
-  const descriptionFile = path.join(contextDir, DESCRIPTION_FILE)
-  if (!fs.existsSync(descriptionFile)) throw new Refusal('O agente não gravou o arquivo da descrição do pull request.')
-  const description = fs.readFileSync(descriptionFile, 'utf8')
-  const descriptionProblem = validateDescription(description)
-  if (descriptionProblem) throw new Refusal(descriptionProblem)
+  const description = readDescription(packageDir)
 
   const base = (await request(token, `${API_URL}/repos/${repository}`)).default_branch
-  const comparison = await request(token, `${API_URL}/repos/${repository}/compare/${base}...${branch}`)
-  if (comparison.ahead_by < 1) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
+  const imported = importBranch(packageDir, branch)
+  if (Number(git('rev-list', '--count', `origin/${base}..${imported}`)) < 1) throw new Refusal(`A branch ${branch} não tem commits além da principal.`)
 
-  const changesetProblem = checkChangesetNote(comparison.files || [], branch)
+  const changesetProblem = checkChangesetNote(branchFiles(base, imported), branch)
   if (changesetProblem) throw new Refusal(changesetProblem)
 
+  pushBranch(token, imported, branch)
+
   const owner = repository.split('/')[0]
-  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${branch}`)
+  const openPulls = await request(token, `${API_URL}/repos/${repository}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`)
   if (openPulls.length > 0) {
     console.log(`Já há pull request aberto da branch ${branch}.`)
     recordOutputs(process.env.GITHUB_OUTPUT, { pull_request_url: openPulls[0].html_url })
@@ -176,10 +279,9 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.log(`::error::${error.message}`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { failure_reason: error.message })
+    reportFailure(error, process.env.GITHUB_OUTPUT)
     process.exit(1)
   })
 }
 
-module.exports = { main, recordOutputs, createPullRequest, findIssueBranch, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }

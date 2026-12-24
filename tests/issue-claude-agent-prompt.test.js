@@ -121,7 +121,7 @@ test('as instruções não mandam escrever o vínculo na descrição', () => {
 
 test('as instruções não mandam o agente abrir o pull request', () => {
   assert.doesNotMatch(prompt(), /Antes de abrir o pull request|Só abra com/)
-  assert.ok(prompt().includes('Antes de enviar a branch, rode'))
+  assert.ok(prompt().includes('Antes de dar o trabalho por pronto, rode'))
 })
 
 test('as instruções mandam comentar na issue o que houve uma única vez', () => {
@@ -131,4 +131,13 @@ test('as instruções mandam comentar na issue o que houve uma única vez', () =
 test('a orientação de comentar quando algo dá errado é uma frase só, com a condição e a ordem juntas', () => {
   assert.doesNotMatch(prompt(), /terminar\. Comente/)
   assert.match(prompt(), /não conseguir terminar, comente na issue o que houve, com o link da execução/)
+})
+
+test('as instruções mandam não enviar a branch, porque a automação envia', () => {
+  assert.ok(prompt().includes('Nunca envie a branch: a automação envia a branch e abre o pull request'))
+  assert.doesNotMatch(prompt(), /git push origin|envie a branch com|Só envie|branch enviada/)
+})
+
+test('a descrição é gravada por último, só com tudo pronto', () => {
+  assert.ok(prompt().includes('Grave a descrição por último, só com tudo pronto: sem ela, nada é enviado'))
 })

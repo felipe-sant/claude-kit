@@ -123,7 +123,7 @@ test('o arquivo da descrição tem o mesmo nome no script e na automação', () 
 
 test('o script de abertura é chamado pela automação e existe', () => {
   assert.ok(exists('.github', 'issue-agent', 'open-pull-request.js'))
-  assert.ok(claudeAgent.includes('node .github/issue-agent/open-pull-request.js "$CONTEXT_DIR" "$PR_ISSUE"'))
+  assert.ok(claudeAgent.includes('node .github/issue-agent/open-pull-request.js "$PACKAGE_DIR" "$PR_ISSUE"'))
 })
 
 test('a linha fixa do pull request é a mesma no script de abertura e na automação', () => {
