@@ -1,5 +1,31 @@
 # @felipe-sant/claude-kit
 
+## 2.0.0
+
+### Major Changes
+
+- [#233](https://github.com/felipe-sant/claude-kit/pull/233) [`7a36eb7`](https://github.com/felipe-sant/claude-kit/commit/7a36eb7b5321b4c8f1e3d34ecdaa0b242ba38dc3) Thanks [@felipe-sant](https://github.com/felipe-sant)! - A revisão tem níveis por risco e passada de mau uso. Muda o fluxo do time: a orchestrator manda outro agente tentar derrubar os achados que bloqueiam antes de voltarem ao dev, com no máximo 3 rodadas.
+
+### Minor Changes
+
+- [#238](https://github.com/felipe-sant/claude-kit/pull/238) [`ddac8a9`](https://github.com/felipe-sant/claude-kit/commit/ddac8a90fa80b803a79daebcf89cd49f4647eb8d) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Projetos de backend (NestJS, Laravel e AdonisJS) passam a receber quatro regras novas: padrão de API ([#216](https://github.com/felipe-sant/claude-kit/issues/216)), contrato REST ([#216](https://github.com/felipe-sant/claude-kit/issues/216)), observabilidade e segurança HTTP ([#217](https://github.com/felipe-sant/claude-kit/issues/217)). O padrão de testes agora exige os testes de quem não pode acessar em rota nova ou alterada ([#227](https://github.com/felipe-sant/claude-kit/issues/227)). Cada uma diz o que é obrigatório, o que é escolha do projeto e como testar. Projetos de frontend e sem stack reconhecida não as recebem.
+
+- [#235](https://github.com/felipe-sant/claude-kit/pull/235) [`3212c69`](https://github.com/felipe-sant/claude-kit/commit/3212c694ec8f44860f3ee86fc65ab906c4762a55) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Projetos de backend (NestJS, Laravel e AdonisJS) passam a receber quatro regras novas: acesso a banco de dados ([#218](https://github.com/felipe-sant/claude-kit/issues/218)), mudança de esquema em etapas ([#224](https://github.com/felipe-sant/claude-kit/issues/224)), consultas seguras e previsíveis ([#225](https://github.com/felipe-sant/claude-kit/issues/225)) e ações repetidas, simultâneas e com efeito em outros serviços ([#226](https://github.com/felipe-sant/claude-kit/issues/226)). Projetos de frontend e sem stack reconhecida não as recebem.
+
+- [#234](https://github.com/felipe-sant/claude-kit/pull/234) [`f320c1a`](https://github.com/felipe-sant/claude-kit/commit/f320c1a3b96db417c52854de6a725652162c64f9) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Nova regra de containers e entrega contínua para projetos de backend (NestJS, Laravel e AdonisJS): imagem em etapas sem privilégios, compose com migração, CI que sobe o container e atualização automática de dependências.
+
+- [#240](https://github.com/felipe-sant/claude-kit/pull/240) [`27cb5e4`](https://github.com/felipe-sant/claude-kit/commit/27cb5e41ca8bb382bd4a27514b5698ac51ad5a1b) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Projetos de backend (NestJS, Laravel e AdonisJS) passam a receber cinco skills: `schema-migration` (migração de banco em etapas), `container-setup` (containers e ambiente local), `database-domain` (domínio com banco), `log-error-review` (revisão de logs e erros) e `backend-security-audit` (auditoria de segurança do backend). A `nestjs-module` passa a apontar o domínio com banco para a `database-domain`.
+
+- [#241](https://github.com/felipe-sant/claude-kit/pull/241) [`da5ce7c`](https://github.com/felipe-sant/claude-kit/commit/da5ce7c9a91cadd7d670bec69f68e2186791e015) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Os agentes de backend, fullstack, banco, infraestrutura, revisão, QA e especificação agora seguem e conferem as regras de backend instaladas.
+
+- [#236](https://github.com/felipe-sant/claude-kit/pull/236) [`82b7c10`](https://github.com/felipe-sant/claude-kit/commit/82b7c102b78de4a83930a49e6338415ebdb28645) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Gancho opcional, ligado por `ai-sync --test-filter`, que mostra ao agente só as falhas e o resumo dos testes, sem as linhas dos que passaram. Com ele ligado, os comandos de teste reconhecidos rodam sem pedir confirmação. Diverge da regra de ganchos sem arquivos no projeto (RN-02 da especificação 131): quando o comando falha, o PostToolUseFailure só aceita `additionalContext`, e o PostToolUse só troca a saída (`updatedToolOutput`) quando o comando passa; por isso é preciso reescrever o comando, e o filtro fica num arquivo.
+
+### Patch Changes
+
+- [#230](https://github.com/felipe-sant/claude-kit/pull/230) [`04f4748`](https://github.com/felipe-sant/claude-kit/commit/04f47487b378bd3824098ea92a5d44d0554aafd4) Thanks [@ajudante-jerry](https://github.com/apps/ajudante-jerry)! - O padrão de testes e a skill de TDD agora pedem ler de volta o que foi gravado e descrevem a prova por mutação e como restaurar o arquivo sem mexer no trabalho de outros agentes. O padrão de testes também descreve as rotas só de teste para infraestrutura, e o revisor faz a prova só numa worktree descartável e aponta teste que não falharia.
+
+- [#232](https://github.com/felipe-sant/claude-kit/pull/232) [`b461ac5`](https://github.com/felipe-sant/claude-kit/commit/b461ac5c657b9800900776d21da2febd603e2b9e) Thanks [@felipe-sant](https://github.com/felipe-sant)! - A regra de git com vários agentes agora diz como dividir a pasta de trabalho: um agente instala as dependências por vez, cada um usa portas e nomes de containers próprios e limpa só o que criou, e o `--amend` segue as condições de reescrita do histórico. A pasta de especificações continua versionada por padrão; o projeto que optar por ignorá-la assume o custo, e o `sdd` deixa de commitá-la nesse caso.
+
 ## 1.5.0
 
 ### Minor Changes

@@ -2,123 +2,123 @@
   "files": {
     ".claude/agents/dev-backend.md": {
       "hash": "4b6627acb8c19249513489a2941f83485ae51c199701a61098627f26ef508fca",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/dev-devops.md": {
       "hash": "308b93c3b7a44dff6ef0078873b6c86f98a15f6e2e991554001b79abda6a1810",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/dev-doc.md": {
       "hash": "ba07917de23a3851825ece55f3cbc2459e99ba3e22238663724f257da9461335",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/executor.md": {
       "hash": "3c8f7938244d54a1e6d0d8ca6c405b3d62ba44c8afefd8b5dcde0299e47ac735",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/product-owner.md": {
       "hash": "2eb3d116b03f31402d3f7d40117f8e1d1c45980df200568d2c84ad1c08265939",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/qa.md": {
       "hash": "004bd17b9dc510d45f42b5d28db5562b0c6a03bb02b2bc2c64bbc30888557dfe",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/reviewer.md": {
       "hash": "699b8fdde0b871846c12b7ba80c1bb61c7bdc0484e40cebd01675c509b1c4b5d",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/agents/sdd.md": {
       "hash": "81a5f504604e8262eea3ffb9692cdd122d3a00ce3c0f25ce7d8ca4b26f4f8f5e",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/code-standard.md": {
       "hash": "68dbbe15146d21e06f25115b0ac43919ecf626d1381bda0c3a7506d0433d197d",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/commit-standard.md": {
       "hash": "e8c5dc1b45d12df909680300b2852b5c38d2a1530fe2f51bf0f9aff2285778b3",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/feedback-standard.md": {
       "hash": "babe9c2346b706073145823e55a8a7f14b178afcd3e21f915222617006bcc35d",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/git-standard.md": {
       "hash": "e4056a960d80a5e408fc703582d05c563e68f804b3be663186b1b1354313b7e4",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/issue-standard.md": {
       "hash": "c8119fab0ce8262d327404a0ed79418205a9a839dac12e8fa57d51efabb3133e",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/pull-request-standard.md": {
       "hash": "865577e8ef1481674eef1baaee9c8ca918f0eff40b5d105d4a1b750664ec7ae4",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/review-standard.md": {
       "hash": "63d5d5771fef30e3c917f04d663370b63946241f0b7a2731673e11de79112f2f",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/security-standard.md": {
       "hash": "7a90692bfc2fde993ab76802543447eaa819238e70e115fab004a715bef95ce7",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/rules/testing-standard.md": {
       "hash": "9fa14ff0d5430d947766a43881024c4d22fb5bc7d6a5343f8641f41d9c350822",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/bug-investigation/SKILL.md": {
       "hash": "a23aa1716f9cdbf06a93a260599d7073c630c9ca1193f5cbf1ac39abbb7eac63",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/code-review/backend-pitfalls.md": {
       "hash": "3bbfa666b0abd31c63b96e0dd3fa8edca96eba5f9e2923725cd10c8bb11910d4",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/code-review/SKILL.md": {
       "hash": "57879b89682a537f04dfb71ea98177d320f392398d28e18d30b6fffb3be7db64",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/commit-message/SKILL.md": {
       "hash": "b30840e7fa8c1c5b095d5c2d9d66debad599f280ffe5543b0faf1c9b6e449316",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/create-pull-request/SKILL.md": {
       "hash": "6ce900787a5c66ba61e44403403927d1fe0ec0d1a9e9c1ee40a53266687fd832",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/documentation/SKILL.md": {
       "hash": "ebcf8a1cbf8111b3916d3708215e2d405d3058e703f5511e85e610cdc8e43bf2",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/non-functional-check/SKILL.md": {
       "hash": "2786c33017f9fb51246ea5b3857bc81d4561974a0e406cabdc759ef9ec652adf",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/tdd/SKILL.md": {
       "hash": "071d05add9d47fb8ba9efb19150922d0a605abca6759730d64adb0f9b7d3ed61",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".claude/skills/team-setup/SKILL.md": {
       "hash": "ba4e9abb54172069527fe5b8b464f425db96ec3fc21b691928fee0032b7f6a8b",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".github/CONTRIBUTING.md": {
       "hash": "e8c5dc1b45d12df909680300b2852b5c38d2a1530fe2f51bf0f9aff2285778b3",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".github/ISSUE_TEMPLATE/bug.md": {
       "hash": "de9d6ffe9235b5f36be942275ac5600b804483f653750f480150bd8c0e146f4c",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".github/ISSUE_TEMPLATE/feature.md": {
       "hash": "cf22d9f21a98dff01ed3bc9f65d61c680cbb840b8ec057eb0be75ed349f87044",
-      "version": "1.5.0"
+      "version": "2.0.0"
     },
     ".github/pull_request_template.md": {
       "hash": "4a74783f0cd2a5625f6325fbd7115bc66211f429cb14d343456399131e4a369e",
-      "version": "1.5.0"
+      "version": "2.0.0"
     }
   },
   "settings": {
