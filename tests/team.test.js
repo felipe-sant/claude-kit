@@ -325,6 +325,10 @@ test('o README documenta a permissão de commit, a coautoria por repositório e 
   assert.match(readme, /"attribution": \{ "commit": "", "pr": "" \}/)
 })
 
+test('em time, a orchestrator diz a cada integrante o próprio nome, exatamente como o criou', () => {
+  assert.match(teamSetup(), /Em time, ao criar um integrante ou delegar trabalho a ele, diga a ele o próprio nome no time, exatamente como foi criado \(por exemplo, `rika-po`, se o formato com parênteses foi recusado\): é o endereço em que ele recebe os relatórios dos ajudantes\./)
+})
+
 test('a sessão principal vira a orchestrator pela skill team-setup, sem agente orchestrator', () => {
   const text = teamSetup()
   const profiles = fs.readdirSync(path.join(repoRoot, 'profiles'))
