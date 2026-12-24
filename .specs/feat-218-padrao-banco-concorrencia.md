@@ -116,7 +116,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack (`projeto nestjs recebe os padrões gerais...`) com o nome novo no mapa; os testes de React, TypeScript, Redux, tradução e sem stack já garantem que ela não entra em outros projetos.
 - Gate: `node --test tests/standards.test.js`, `npm run lint`, `node bin/ai-sync.js --check` sem aviso.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit a360cb3; gate da fase passou com lint, 909 testes, check e sync sem mudança)
 
 ### T2: Regra de mudança de esquema
 
@@ -130,7 +130,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack com o nome novo no mapa.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 152fd47; gate da fase passou com lint, 909 testes, check e sync sem mudança)
 
 ### T3: Regra de consultas
 
@@ -144,7 +144,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack com o nome novo no mapa.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 71cb118; gate da fase passou com lint, 909 testes, check e sync sem mudança)
 
 ### T4: Regra de ações repetidas e simultâneas
 
@@ -158,7 +158,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack com o nome novo no mapa.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 419314c; gate da fase passou com lint, 909 testes, check e sync sem mudança)
 
 ### T5: README [P]
 
@@ -172,7 +172,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 5f2a07d; gate da fase passou com lint, 909 testes, check e sync sem mudança)
 
 ### T6: Nota de mudança [P]
 
@@ -186,7 +186,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 3212c69; gate da fase passou com lint, 909 testes, check e sync sem mudança)
 
 ## Dúvidas
 
