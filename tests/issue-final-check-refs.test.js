@@ -1,11 +1,12 @@
-const { test } = require('node:test')
+const { test, after: afterAll } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-require('./isolated-env')
+const h = require('./helpers')
 const { readWorkflow, jobBlock } = require('./issue-workflow-helpers')
+
+afterAll(h.cleanup)
 
 const agentText = readWorkflow('issue-claude-agent.yml')
 const sizeSetText = readWorkflow('issue-size-set.yml')
@@ -59,7 +60,7 @@ test('a classificação não reprova mais a lista inteira de branches', () => {
 const EMPTY_STATE = 'none'
 
 function runSizeSetCheck({ mainBefore, mainAfter, headsBefore, headsAfter, compare }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'final-check-'))
+  const dir = h.tempDir('final-check')
   const bin = path.join(dir, 'bin')
   const check = path.join(dir, 'check')
   fs.mkdirSync(bin)
@@ -181,7 +182,7 @@ function labelLines(labels) {
 }
 
 function runPublishCheck({ before, after, published }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-check-'))
+  const dir = h.tempDir('publish-check')
   const bin = path.join(dir, 'bin')
   const check = path.join(dir, 'check')
   fs.mkdirSync(bin)

@@ -1,7 +1,9 @@
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const h = require('./helpers')
+
+after(h.cleanup)
 
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'progress-comment.js')
 const { buildStartMessage, buildEndMessage, readPackageFacts } = require(scriptPath)
