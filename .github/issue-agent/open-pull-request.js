@@ -518,8 +518,10 @@ async function attempt(notes, note, action) {
   }
 }
 
-function staleTextNote(issueNumber) {
-  return `O código foi enviado, mas não foi possível atualizar o título e a descrição do pull request, que continua rascunho. Atualize o texto à mão, com "Closes #${issueNumber}", tire a etiqueta "${SPEC_ONLY_LABEL}" e marque como pronto.`
+function staleTextNote(issueNumber, blocked) {
+  const nextStep = `Atualize o texto à mão, com "Closes #${issueNumber}", tire a etiqueta "${SPEC_ONLY_LABEL}"`
+  const ready = blocked ? `${nextStep}. Há bloqueio em aberto na revisão: só marque como pronto depois de resolver o bloqueio.` : `${nextStep} e marque como pronto.`
+  return `O código foi enviado, mas não foi possível atualizar o título e a descrição do pull request, que continua rascunho. ${ready}`
 }
 
 async function finishResumedPullRequest({ token, repository, issueNumber, specPull, title, body, risks, blocked, confirmed, notes }) {
@@ -527,7 +529,7 @@ async function finishResumedPullRequest({ token, repository, issueNumber, specPu
   try {
     await updatePullRequest(pullToken, repository, specPull.number, { title, body })
   } catch {
-    notes.push(staleTextNote(issueNumber))
+    notes.push(staleTextNote(issueNumber, blocked))
     return true
   }
   let labelRemoved = true

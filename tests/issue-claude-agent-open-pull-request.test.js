@@ -1333,3 +1333,12 @@ test('na retomada recusada por mexer nas automações, a issue recebe o bloqueio
   const comment = posted.find((call) => call.url.endsWith('/comments')).body.body
   assert.match(comment, /O time precisa fazer essa mudança\. Tirar o bloqueio não resolve\./)
 })
+
+test('com o texto não atualizado e bloqueio em aberto, o aviso só manda marcar como pronto depois de resolver o bloqueio', async () => {
+  const context = continuationPackage()
+  require('node:fs').writeFileSync(path.join(context.packageDir, 'review-blocked.md'), '')
+  const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: [specPullRequest()], respond: buildResponder({ patch: 422 }), extraEnv: BUILD_ENV })
+  assert.match(result.output, /Há bloqueio em aberto na revisão/)
+  assert.match(result.output, /só marque como pronto depois de resolver o bloqueio/)
+  assert.doesNotMatch(result.output, /e marque como pronto\./)
+})
