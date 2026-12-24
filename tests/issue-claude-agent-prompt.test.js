@@ -187,7 +187,8 @@ test('as instruções mandam gravar o sinal quando algo que bloqueia fica em abe
 })
 
 test('falha do reviewer não é desistência: o pull request sai marcado', () => {
-  assert.ok(section('Se algo der errado').includes('não grave resultado de parada por isso, conte na descrição o que houve e grave a descrição, que o pull request sai marcado'))
+  assert.ok(section('Se algo der errado').includes('não grave resultado de parada por isso, conte na descrição o que houve e grave a descrição'))
+  assert.ok(section('Se algo der errado').includes('O pull request só sai marcado como sem revisão quando o reviewer não respondeu'))
 })
 
 test('o pedido ao reviewer leva o caminho do arquivo de contexto da issue, como dado', () => {
@@ -206,4 +207,8 @@ test('comando negado durante a revisão não é desistência; fora dela é parad
   const text = section('Se algo der errado')
   assert.ok(text.includes('Se um comando for negado fora da revisão'))
   assert.ok(text.includes('Falha do reviewer ou comando negado durante a revisão não é desistência: não grave resultado de parada por isso'))
+})
+
+test('checagens que falham depois da correção não deixam gravar a descrição', () => {
+  assert.ok(reviewStep().includes('Se as checagens falharem depois da correção, não grave a descrição do pull request'))
 })
