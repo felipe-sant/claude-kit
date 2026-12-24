@@ -14,7 +14,8 @@ const PUBLICATION_REF_PREFIX = 'refs/publication/'
 const ALLOWED_BRANCH_NAME = /^[a-z]+\/[0-9]+-[\p{L}\p{M}\p{N}._/-]*$/u
 const SERVER_URL = 'https://github.com'
 const DIFF_STATUSES = { A: 'added', D: 'removed', M: 'modified', R: 'renamed' }
-const UNREADABLE_PACKAGE = 'O pacote do agente não chegou ou não pode ser lido.'
+const NEXT_STEP = 'Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução.'
+const UNREADABLE_PACKAGE = `O pacote do agente não chegou ou não pode ser lido. ${NEXT_STEP}`
 const FORBIDDEN_STATUS = 403
 const PERMISSION_HINT = 'Ligue a opção "Allow GitHub Actions to create and approve pull requests" em Settings > Actions > General > Workflow permissions.'
 const SIZE_SMALL = 'Size: P'
@@ -84,7 +85,12 @@ function checkChangesetNote(files, branch) {
   return hasChangesetNote(files) ? '' : `A branch ${branch} não traz a nota de mudança.`
 }
 
-class Refusal extends Error {}
+class Refusal extends Error {
+  constructor(message, detail = '') {
+    super(message)
+    this.detail = detail
+  }
+}
 
 function recordOutputs(file, values) {
   if (!file) return
@@ -131,7 +137,7 @@ function runGit(args, env = process.env) {
 
 function git(...args) {
   const result = runGit(args)
-  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE)
+  if (result.status !== 0) throw new Refusal(UNREADABLE_PACKAGE, result.stderr.trim())
   return result.stdout.trim()
 }
 
@@ -139,8 +145,8 @@ function readPackageBranches(packageDir) {
   let branches
   try {
     branches = JSON.parse(fs.readFileSync(path.join(packageDir, BRANCHES_FILE), 'utf8'))
-  } catch {
-    throw new Refusal(UNREADABLE_PACKAGE)
+  } catch (error) {
+    throw new Refusal(UNREADABLE_PACKAGE, error.message)
   }
   if (!Array.isArray(branches) || !branches.every((name) => typeof name === 'string')) throw new Refusal(UNREADABLE_PACKAGE)
   return branches
@@ -209,7 +215,13 @@ function pushEnvironment(token) {
 
 function pushBranch(token, imported, branch) {
   const result = runGit(['push', '--quiet', 'origin', `${imported}:refs/heads/${branch}`], pushEnvironment(token))
-  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado: ${result.stderr.trim()}`)
+  if (result.status !== 0) throw new Refusal(`O envio da branch ${branch} foi recusado. ${NEXT_STEP}`, result.stderr.trim())
+}
+
+function reportFailure(error, outputFile) {
+  if (error.detail) console.log(error.detail)
+  console.log(`::error::${error.message}`)
+  recordOutputs(outputFile, { failure_reason: error.message })
 }
 
 async function main() {
@@ -267,10 +279,9 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.log(`::error::${error.message}`)
-    recordOutputs(process.env.GITHUB_OUTPUT, { failure_reason: error.message })
+    reportFailure(error, process.env.GITHUB_OUTPUT)
     process.exit(1)
   })
 }
 
-module.exports = { main, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }
+module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE }

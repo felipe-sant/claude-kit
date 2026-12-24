@@ -540,3 +540,44 @@ test('comentário do agente não esconde pacote que não chegou', async () => {
   const context = commented(buildPackage({ body: null }))
   await assertRefused({ ...context, packageDir: path.join(context.root, 'nada') }, /pacote do agente não chegou/)
 })
+
+const NEXT_STEP = /Próximo passo: rode o agente de issues de novo nesta issue e, se repetir, abra o registro da execução\.$/
+
+function reportOf(error) {
+  const fs = require('node:fs')
+  const { reportFailure } = require(scriptPath)
+  const file = path.join(h2.tempDir('falha'), 'saida')
+  const lines = []
+  const log = console.log
+  console.log = (line) => lines.push(line)
+  try {
+    reportFailure(error, file)
+  } finally {
+    console.log = log
+  }
+  return { output: fs.readFileSync(file, 'utf8'), log: lines.join('\n') }
+}
+
+test('envio recusado grava uma frase simples, sem a resposta do git', async () => {
+  const result = await publish(buildPackage({ rejectPush: true }))
+  const { output, log } = reportOf(result.outcome)
+  assert.match(output, /^failure_reason=O envio da branch fix\/95-algo foi recusado\. /)
+  assert.match(output.trim(), NEXT_STEP)
+  assert.doesNotMatch(output, /recusado pelo teste|remote:/)
+  assert.match(log, /recusado pelo teste/)
+  assert.ok(!log.includes(Buffer.from('x-access-token:token').toString('base64')))
+})
+
+test('pacote ausente ou ilegível diz o próximo passo na issue e deixa o detalhe no registro', async () => {
+  const fs = require('node:fs')
+  const missing = buildPackage()
+  const absent = reportOf((await publish({ ...missing, packageDir: path.join(missing.root, 'nada') })).outcome)
+  assert.match(absent.output.trim(), NEXT_STEP)
+  assert.match(absent.log, /branches\.json/)
+  const broken = buildPackage()
+  fs.writeFileSync(path.join(broken.packageDir, 'work.bundle'), 'lixo')
+  const unreadable = reportOf((await publish(broken)).outcome)
+  assert.match(unreadable.output.trim(), NEXT_STEP)
+  assert.doesNotMatch(unreadable.output, /bundle/)
+  assert.match(unreadable.log, /bundle/)
+})
