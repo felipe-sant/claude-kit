@@ -669,3 +669,25 @@ test('--check reprova lista de lugares do GitHub com caminho absoluto do Windows
     assert.match(result.stderr, /github\/a: "alternatives" tem caminho absoluto/)
   }
 })
+
+test('o registro é mantido quando o arquivo não é gravado por ser o mesmo do projeto', links, () => {
+  const core = guardedCore()
+  const target = h.makeTarget()
+  h.run(core, target)
+  const before = lockedFiles(target)[CONTRIBUTING]
+  link(target, 'CONTRIBUTING.md', CONTRIBUTING)
+  h.setContent(core, 'github/contributing.md', '# Novo\n')
+  h.run(core, target, '--force')
+
+  assert.deepEqual(lockedFiles(target)[CONTRIBUTING], before)
+})
+
+test('com --force, acha o mesmo arquivo mesmo quando ele não é o primeiro da lista', links, () => {
+  const core = guardedCore()
+  const target = h.makeTarget({ 'CONTRIBUTING.md': 'raiz\n', 'docs/CONTRIBUTING': MINE })
+  link(target, CONTRIBUTING, '../docs/CONTRIBUTING')
+  const result = h.run(core, target, '--force')
+
+  assert.match(result.output, /é o mesmo arquivo que docs\/CONTRIBUTING/)
+  assert.equal(h.read(target, 'docs/CONTRIBUTING'), MINE)
+})
