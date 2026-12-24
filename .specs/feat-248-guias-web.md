@@ -141,6 +141,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 
 - CA-28 (RN-07): QUANDO qualquer sincronização termina ENTÃO o sistema NÃO DEVE ter criado liberação nem pedido de permissão para os comandos do plugin.
 - CA-29 (RN-28, RN-04): QUANDO os itens são acrescentados, em projeto novo ou que já usava o kit, ENTÃO a saída DEVE listar o que entrou, como desligar, que cada pessoa precisa instalar o plugin uma vez e quais arquivos commitar para valer para o time. O arquivo de envio (`.mwgrc`) DEVE ser citado entre eles, com o motivo: numa cópia de trabalho (worktree) sem ele, o envio fica ligado, salvo se a pessoa o desligou para si.
+- CA-40 (exceção à RN-28 e ao CA-29): QUANDO os itens são acrescentados e o plugin está ligado por outra origem ENTÃO a saída NÃO DEVE mandar instalar o plugin do kit, mas DEVE manter o aviso de que ele executa pela internet a versão mais recente do pacote.
 - CA-30 (RN-28; decidido em D4): QUANDO a pessoa desligou o plugin na configuração pessoal dela e o projeto o liga ENTÃO o sistema DEVE avisar e explicar como desligá-lo só para ela, sem alterar a configuração pessoal. Se ela já o desligou na configuração local do projeto, NÃO DEVE avisar.
 - CA-31 (RN-28): QUANDO alguém lê o README ou a ajuda do comando ENTÃO DEVE encontrar as quatro opções. O README DEVE trazer também o que é ativado, a instalação por pessoa, a confiança na origem, o envio desligado e o risco de executar a versão mais recente.
 
@@ -399,12 +400,12 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Dev: Dev Back 3.
 - Depende de: T5.
 - Reaproveita: `leavesSyncedRoot`, `LINK_WARNING`, `report.warnings` e o modo como `hooks/test-filter.cjs` acha a pasta pessoal.
-- Atende: RN-04, RN-17 a RN-19, RN-28, RN-30; CA-13, CA-24 a CA-27, CA-29, CA-30, CA-38, CA-39.
+- Atende: RN-04, RN-17 a RN-19, RN-28, RN-30; CA-13, CA-24 a CA-27, CA-29, CA-30, CA-38 a CA-40.
 - Teste: integração. Falha primeiro: projeto web sem o arquivo passa a tê-lo com o envio desligado. Depois, um teste por linha da tabela do `.mwgrc`, inclusive com `--force`, e os avisos. Os testes que leem a configuração pessoal usam uma pasta temporária em `CLAUDE_CONFIG_DIR` ou `HOME`, passada ao processo pelo próprio teste, porque `h.run` não aceita variáveis; nunca leem a pasta real. Conferir que a configuração pessoal fica igual byte a byte.
 - Gate: `node --test tests/web-guidance-notices.test.js tests/web-guidance-settings.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o gate passa e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; d33ed02 trata a falha ao gravar o `.mwgrc` e o arquivo que esconde o de cima, com os testes "falha ao gravar o .mwgrc..." e "em subpasta de um repositório..." falhando antes; 897e24a isola a pasta pessoal nos testes do gancho de filtro; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; d33ed02 trata a falha ao gravar o `.mwgrc` e o arquivo que esconde o de cima, com os testes "falha ao gravar o .mwgrc..." e "em subpasta de um repositório..." falhando antes; 897e24a isola a pasta pessoal nos testes do gancho de filtro; c0230c4 mantém o aviso de risco com o plugin ligado por outra origem, com o teste "com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, com o aviso de risco..." falhando antes; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T7 Ativar nos projetos e conferir de ponta a ponta
 
@@ -428,7 +429,7 @@ Do dono do kit: nenhuma em aberto. O usuário aprovou a especificação em 2026-
 
 Acrescentadas depois da aprovação: RN-29, RN-30 e CA-36 a CA-39, pedidas na revisão e confirmadas pela orchestrator, conforme relato do Dev Back 3.
 
-Pendência, a decidir pela orchestrator: desde 7371e33, os avisos de instalar o plugin e de que ele executa a versão mais recente só saem quando o plugin está ligado pela origem do kit. A RN-28 e o CA-29 não preveem essa exceção.
+Exceção também posterior à aprovação: CA-40, decidida pela orchestrator como a opção mais próxima do que foi aprovado, conforme relato do Dev Back 3. Fecha a divergência entre a RN-28, o CA-29 e o commit 7371e33.
 
 Decisões, cada uma conforme a recomendação:
 
