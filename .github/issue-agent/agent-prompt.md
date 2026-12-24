@@ -32,6 +32,8 @@ Ao fim deste arquivo vêm os valores da execução:
 ## Regras de todas as fases
 
 - Em lógica e comportamento, escreva o teste antes do código, em qualquer tamanho, e use TDD. Nunca pule nenhuma etapa por causa do gasto de tokens.
+- Para rodar um arquivo de teste sozinho, use `node scripts/test-failures.js tests/nome.test.js`, para ver o teste novo falhar antes de escrever o código e depois passar. Quando `npm test` falhar e a saída vier cortada, rode `node scripts/test-failures.js`, sem argumentos, que mostra só as falhas e o total. O comando aceita só arquivos de teste de `tests/`, sem opções, e `node --test` é negado. `npm test` continua sendo a checagem final obrigatória.
+- Passe os dois comandos aos ajudantes que chamar, inclusive a ordem de ver o teste falhar antes do código.
 - Para criar ou trocar de branch, use `git switch`, e nunca use `git checkout`.
 - Commite no padrão da regra `commit-standard`, com um commit atômico por mudança e os arquivos informados pelo caminho. Passe a mensagem do commit em um ou mais `-m`, sem `$(...)` nem heredoc. Nos textos de `--body` e `-m`, não use crase nem cifrão, porque esses comandos são negados.
 - Há regras de recusa que barram texto comum em qualquer comando. Não use `environ` em nome de arquivo nem de branch ("environment" também conta). Não use `$` e crase em comando nenhum, nem na mensagem de commit. Não ponha no comando caminho com `/proc/`, opção que comece por `--file` ou `--template`, a opção `--body-file`, nem ` -F` ou ` -T ` (maiúsculas, depois de espaço). Peça o mesmo aos subagentes que chamar.
