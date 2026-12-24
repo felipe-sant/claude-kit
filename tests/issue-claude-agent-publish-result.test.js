@@ -8,6 +8,7 @@ const h = require('./helpers')
 const { publishAgentResult, publishWorkflowRefusal, AGENT_RESULT_FILE, AGENT_COMMENTED_FILE } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'publish-agent-result.js'))
 const { retryPolicy } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'fetch-with-retry.js'))
 
+const { selectAgent } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js'))
 const openPullRequestPath = path.join(h.repoRoot, '.github', 'issue-agent', 'open-pull-request.js')
 const WORKFLOW_TOKEN = 'workflow-token-de-teste-123456'
 const APP_TOKEN = 'app-token-de-teste-1234567890'
@@ -339,4 +340,26 @@ test('sem a marca de recusa nada é publicado', async () => {
   const context = await runMain({ refused: false })
   assert.equal(context.published, false)
   assert.equal(context.calls.length, 0)
+})
+
+test('parada técnica do agente põe a issue atrás da não tentada na fila', async () => {
+  const context = await publish(stopped())
+  const [body] = commentBodies(context.calls)
+  const queued = (number, createdAt, comments) => ({ number, createdAt, isPullRequest: false, authorAssociation: 'OWNER', assignees: [], labels: ['Size: P'], linkedPullRequests: 0, body: '', comments })
+  const stoppedIssue = queued(ISSUE, '2025-01-01T00:00:00Z', [{ author: 'jerry-the-helper[bot]', body }])
+  const untried = queued(9, '2026-01-01T00:00:00Z', [])
+  assert.equal(selectAgent({ issues: [stoppedIssue, untried], branches: [], requested: null }).prIssue, 9)
+})
+
+test('só a parada técnica leva a marca de falha', async () => {
+  for (const result of [blocked(), resized()]) {
+    const context = await publish(result)
+    assert.doesNotMatch(commentBodies(context.calls)[0], /issue-agent-falha/)
+  }
+})
+
+test('pergunta recusada desfaz só a espera e mantém os outros bloqueios', async () => {
+  const context = await publish(question({ blocks: blocksOf(WAITING, BLOCK_SECURITY) }), { commentStatusByToken: bothRefuse })
+  assert.deepEqual(labelBodies(context.calls), [[WAITING, BLOCK_SECURITY]])
+  assert.deepEqual(removals(context.calls), [WAITING])
 })

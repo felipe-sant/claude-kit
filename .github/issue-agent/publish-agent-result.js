@@ -2,8 +2,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
-const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, PACKAGE_RECOVERY } = require('./issue-vocabulary')
-const { fetchCommentedLabels } = require('./issue-context')
+const { SIZE_LABELS, WORKFLOW_REFUSED_FILE, PACKAGE_RECOVERY, FAILURE_MARK } = require('./issue-vocabulary')
+const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
 const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
 
@@ -97,6 +97,7 @@ function commentBody(result, currentSize, repeated, link) {
   if (result.decision !== undefined) parts.push(repeated ? WAITING_NOTICE : decisionMessage(result.decision))
   if (result.blocks.length > 0) parts.push(removalText(labelsOf(result.blocks), result.size))
   parts.push(`Acompanhe a execução: ${link}`)
+  if (result.kind === 'stopped') parts.push(FAILURE_MARK)
   return parts.join('\n\n')
 }
 
@@ -123,7 +124,7 @@ async function publishAgentResult({ text, issueNumber, repository, token, link, 
   const currentSize = currentSizeOf(current)
   const problems = problemsOf(result, currentSize)
   if (problems.length > 0) throw new Error(`O resultado do agente não pode ser publicado: ${problems.join('; ')}.`)
-  const asked = current.includes(WAITING_LABEL) && (await fetchCommentedLabels(token, repository, issueNumber)).includes(WAITING_LABEL)
+  const asked = current.includes(WAITING_LABEL) && labelsMarkedIn(await fetchBlockComments(token, repository, issueNumber)).includes(WAITING_LABEL)
   const body = commentBody(result, currentSize, asked, link)
   if (body.length > MAX_COMMENT_LENGTH) throw new Error('O resultado do agente não pode ser publicado: o comentário ficaria grande demais.')
   const addedLabels = labelsToAdd(result, currentSize, current)

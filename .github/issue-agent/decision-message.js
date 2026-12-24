@@ -5,6 +5,7 @@ const MAX_OPTIONS = 5
 const MAX_COMMENT_LENGTH = 65536
 const MENTION_PATTERN = /@(?=[A-Za-z0-9])/g
 const UNLINKED_AT = '@\u200b'
+const QUESTION_SECTION_PATTERN = /### Decisão necessária\n\n([^]*?)(?:\n\n|$)/g
 const BLOCK_MARK_PATTERN = /<!-- jerry-bloqueio: ([^]*?) -->/g
 const BLOCK_SEPARATOR = '; '
 const TEXT_FIELDS = ['understood', 'found', 'question', 'recommendation', 'answer']
@@ -22,8 +23,21 @@ function isFilledText(value) {
   return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_TEXT_LENGTH
 }
 
+function neutralizeMentions(text) {
+  return text.replace(MENTION_PATTERN, UNLINKED_AT)
+}
+
 function neutralizeText(text) {
-  return text.replace(/<!--/g, '&lt;!--').replace(/-->/g, '--&gt;').replace(MENTION_PATTERN, UNLINKED_AT)
+  return neutralizeMentions(text.replace(/<!--/g, '&lt;!--').replace(/-->/g, '--&gt;'))
+}
+
+function comparable(question) {
+  return question.toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+function wasAsked(bodies, question) {
+  const asked = bodies.flatMap((body) => [...body.matchAll(QUESTION_SECTION_PATTERN)].map((match) => comparable(match[1])))
+  return asked.includes(comparable(neutralizeText(question)))
 }
 
 function labelsOf(blocks) {
@@ -81,4 +95,4 @@ function removalText(blocks, size) {
   return `Para o Jerry retomar, retire estas etiquetas da issue: ${labels}. Ele só retoma quando nenhuma delas estiver na issue.`
 }
 
-module.exports = { MAX_TEXT_LENGTH, MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, findBlockMarks, removalText, neutralizeText, isFilledText }
+module.exports = { MAX_TEXT_LENGTH, MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, findBlockMarks, removalText, neutralizeText, neutralizeMentions, wasAsked, isFilledText }

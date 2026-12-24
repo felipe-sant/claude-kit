@@ -16,8 +16,8 @@ function isKept(comment) {
   return COLLABORATOR_ASSOCIATIONS.includes(comment.author_association) || isOwnBlockComment(comment)
 }
 
-function commentedLabels(comments) {
-  return comments.filter(isOwnBlockComment).flatMap((comment) => findBlockMarks(comment.body).flat())
+function labelsMarkedIn(bodies) {
+  return bodies.flatMap((body) => findBlockMarks(body).flat())
 }
 
 function buildContext(issue, comments) {
@@ -59,8 +59,8 @@ async function fetchComments(token, repository, number) {
   }
 }
 
-async function fetchCommentedLabels(token, repository, number) {
-  return commentedLabels(await fetchComments(token, repository, number))
+async function fetchBlockComments(token, repository, number) {
+  return (await fetchComments(token, repository, number)).filter(isOwnBlockComment).map((comment) => comment.body)
 }
 
 async function main() {
@@ -86,4 +86,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { buildContext, writeContexts, request, fetchCommentedLabels }
+module.exports = { buildContext, writeContexts, request, fetchBlockComments, labelsMarkedIn }

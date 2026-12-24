@@ -2,12 +2,13 @@ const fs = require('node:fs')
 const { fetchWithRetry } = require('./fetch-with-retry')
 const { createIssueComment } = require('./issue-comment')
 const { SIZE_LABELS, CLASSIFICATION_MARK } = require('./issue-vocabulary')
-const { fetchCommentedLabels } = require('./issue-context')
+const { fetchBlockComments, labelsMarkedIn } = require('./issue-context')
 const { removeLabels } = require('./label-rollback')
-const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, isFilledText } = require('./decision-message')
+const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decisionProblems, decisionMessage, blockMark, removalText, neutralizeText, wasAsked, isFilledText } = require('./decision-message')
 
 const API_URL = 'https://api.github.com'
 const WAITING_LABEL = 'aguardando resposta'
+const RELEASED_NOTICE = 'Também foram considerados, mas já estavam liberados e não foram repostos. Se o motivo ainda valer, reponha a etiqueta:'
 const XG_LABEL = 'Size: XG'
 const SIZE_PREFIX = 'Size:'
 const SIZE_PREFIX_PATTERN = /^Size: /
@@ -90,20 +91,25 @@ function checkItems(list, requested) {
   return { valid, problems }
 }
 
-function classificationBody(item, link, repeated) {
+function classificationBody({ item, released, link, repeated }) {
   const parts = [`${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeText(item.reason)}`]
   if (item.division) parts.push(`Como dividir: ${neutralizeText(item.division)}`)
   if (item.blocks.length > 0) parts.push(blockMark(labelsOf(item.blocks)), blockReasonsText(item.blocks))
   if (item.decision !== undefined) parts.push(repeated ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))
   if (item.blocks.length > 0) parts.push(removalText(labelsOf(item.blocks), item.size))
+  if (released.length > 0) parts.push(RELEASED_NOTICE, blockReasonsText(released))
   parts.push(`Acompanhe a execução: ${link}`)
   return parts.join('\n\n')
 }
 
-function withoutReleased(item, commented, current) {
-  const blocks = item.blocks.filter(({ label }) => !commented.includes(label) || current.includes(label))
-  const waiting = labelsOf(blocks).includes(WAITING_LABEL)
-  return { ...item, blocks, decision: waiting ? item.decision : undefined }
+function splitReleased(item, blockComments, current) {
+  const commented = labelsMarkedIn(blockComments)
+  const isNewQuestion = ({ label }) => label === WAITING_LABEL && item.decision !== undefined && !wasAsked(blockComments, item.decision.question)
+  const isReleased = (block) => commented.includes(block.label) && !current.includes(block.label) && !isNewQuestion(block)
+  const blocks = item.blocks.filter((block) => !isReleased(block))
+  const decision = labelsOf(blocks).includes(WAITING_LABEL) ? item.decision : undefined
+  const repeated = current.includes(WAITING_LABEL) && commented.includes(WAITING_LABEL)
+  return { pending: { ...item, blocks, decision }, released: item.blocks.filter(isReleased), repeated }
 }
 
 async function publishItem({ item, repository, token, link }) {
@@ -111,10 +117,9 @@ async function publishItem({ item, repository, token, link }) {
   const issue = await githubRequest(token, url, 'GET')
   const current = issue.labels.map((label) => label.name)
   if (current.some((name) => name.startsWith(SIZE_PREFIX))) return { outcome: 'skipped' }
-  const commented = item.blocks.length > 0 ? await fetchCommentedLabels(token, repository, item.number) : []
-  const pending = withoutReleased(item, commented, current)
-  const repeated = current.includes(WAITING_LABEL) && commented.includes(WAITING_LABEL)
-  const body = classificationBody(pending, link, repeated)
+  const blockComments = item.blocks.length > 0 ? await fetchBlockComments(token, repository, item.number) : []
+  const { pending, released, repeated } = splitReleased(item, blockComments, current)
+  const body = classificationBody({ item: pending, released, link, repeated })
   if (body.length > MAX_COMMENT_LENGTH) return { outcome: 'oversized' }
   const labels = [pending.size, ...labelsOf(pending.blocks)].filter((name) => !current.includes(name))
   await githubRequest(token, `${url}/labels`, 'POST', { labels })

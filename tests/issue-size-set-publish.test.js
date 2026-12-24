@@ -292,13 +292,16 @@ test('"aguardando resposta" posta à mão não faz falar em pergunta repetida', 
   assert.doesNotMatch(body, /não foi repetida/)
 })
 
-test('na reclassificação, bloqueio liberado não volta e pergunta respondida não se repete', async () => {
+test('na reclassificação, bloqueio liberado não volta e é citado com o motivo atual', async () => {
   const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: `<!-- jerry-bloqueio: ${WAITING}; ${BLOCK_DELETE} -->` }]
-  const reclassified = item({ blocks: blocksOf(WAITING, BLOCK_DELETE, BLOCK_SECURITY), decision })
+  const reclassified = item({ blocks: blocksOf(WAITING, BLOCK_DELETE, BLOCK_SECURITY), decision: { ...decision, question: 'Outra pergunta, ainda não feita?' } })
   const { calls } = await run([reclassified], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
-  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: P', BLOCK_SECURITY])
+  assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: P', WAITING, BLOCK_SECURITY])
   const body = commentCallsOf(calls, 5)[0].body.body
-  assert.doesNotMatch(body, /Decisão necessária|apagar arquivo/)
+  assert.match(body, /já estavam liberados/)
+  assert.match(body, /<!-- jerry-bloqueio: aguardando resposta; Bloqueio: segurança ou automação -->/)
+  assert.match(body, /Decisão necessária/)
+  assert.ok(body.includes(`- ${BLOCK_DELETE}: Motivo de ${BLOCK_DELETE}.`))
 })
 
 test('marca de bloqueio em comentário de outra pessoa não libera bloqueio', async () => {
@@ -322,4 +325,26 @@ test('as opções não saem com pontuação repetida', async () => {
   const body = commentCallsOf(calls, 5)[0].body.body
   assert.ok(body.includes('vantagens: Simples. Riscos: Mais lenta.'))
   assert.doesNotMatch(body, /\.\./)
+})
+
+async function reclassifyAfterAnswer(question) {
+  const first = await run([item({ size: 'Size: M', blocks: blocksOf(WAITING), decision })])
+  const asked = commentCallsOf(first.calls, 5)[0].body.body
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: asked }]
+  const again = item({ size: 'Size: M', blocks: blocksOf(WAITING), decision: { ...decision, question } })
+  const { calls } = await run([again], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  return { labels: labelCallOf(calls, 5).body.labels, body: commentCallsOf(calls, 5)[0].body.body }
+}
+
+test('na reclassificação, a pergunta já respondida não é repetida, mas é citada', async () => {
+  const { labels, body } = await reclassifyAfterAnswer('  qual forma SEGUIR? ')
+  assert.deepEqual(labels, ['Size: M'])
+  assert.doesNotMatch(body, /Decisão necessária/)
+  assert.ok(body.includes(`- ${WAITING}: Motivo de ${WAITING}.`))
+})
+
+test('na reclassificação, uma pergunta nova para a issue de novo', async () => {
+  const { labels, body } = await reclassifyAfterAnswer('Quem atualiza a documentação?')
+  assert.deepEqual(labels, ['Size: M', WAITING])
+  assert.match(body, /Quem atualiza a documentação\?/)
 })
