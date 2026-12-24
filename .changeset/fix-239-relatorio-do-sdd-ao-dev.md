@@ -2,4 +2,4 @@
 "@felipe-sant/claude-kit": patch
 ---
 
-Em time de agentes, o dev pede o relatório do agente de especificação por mensagem ao próprio nome e encerra a vez para recebê-lo. Se o relatório não vier, pede uma vez, confere o histórico e segue, avisando.
+Em time de agentes, o dev pede o relatório do agente de especificação e do executor por mensagem ao próprio nome e encerra a vez para recebê-lo. O executor passa a poder mandar mensagem, só para entregar o relatório a quem o chamou.

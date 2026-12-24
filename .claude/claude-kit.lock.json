@@ -1,23 +1,23 @@
 {
   "files": {
     ".claude/agents/dev-backend.md": {
-      "hash": "f15207b14259a6b7b37134f165e0771a161564da7fb8941abde567ed30b75e16",
-      "normalizedHash": "a6163a3c066f381e99d57219fd1f9a8328262cd09ace334bb1692d5f8236d6de",
+      "hash": "7035ce5f948be3854b582bdd047550e9797e7d6887a9e94a9ae233df5fe42144",
+      "normalizedHash": "54ea6fd18b87c27c92c9d69ebfe2bf866506967e64b4d2bab075f622b481e738",
       "version": "2.0.0"
     },
     ".claude/agents/dev-devops.md": {
-      "hash": "4b78b7add80cf7952036153ad5bda4bf0310018dba28f272d750cdaefc06e9d3",
-      "normalizedHash": "13d27abbb47cba180c65ebb824edce6b09d86ae485e6bbff4c55e2614d5aef60",
+      "hash": "5d992a17bb74d582937b7e65af8bcd817cb1b53ad6c657822770c465592397d3",
+      "normalizedHash": "8e6e240ecb09749e62df9dfb430e8bb9f346252b769ca7cbd6e7ae34096fdc1d",
       "version": "2.0.0"
     },
     ".claude/agents/dev-doc.md": {
-      "hash": "92d4fed0f13b37654f7931f839d15b14bfc4c6a113d24b2caeae7d05b5f1560a",
-      "normalizedHash": "e5e49da63dccbad531506691694e5f4ac223af9984d065d453cb95870b256c18",
+      "hash": "d090e874cb71c9d36d27a5409d1f237aa65d1b45cc74ed4ca1a9497096ef989e",
+      "normalizedHash": "56019f348a8771c33cec665e28ba81ed5c205c0b5b10b2f1599f60c4c81779be",
       "version": "2.0.0"
     },
     ".claude/agents/executor.md": {
-      "hash": "944afe353d26e6165ec233006cb9f949cb477a23e6f5a4caa030fb210acbd9ab",
-      "normalizedHash": "813f1d2caae12122fa94e7b6c1d48d8f095de6452595a9ddaac0924eea7ef553",
+      "hash": "1df45ae69b837fcaa861be035dfb6667e00c94343439701903be5aa53dba6703",
+      "normalizedHash": "65f0ec2c8d9203182b6a70eed44fa934114edc50731c9d45b764a18b13576bc2",
       "version": "2.0.0"
     },
     ".claude/agents/product-owner.md": {

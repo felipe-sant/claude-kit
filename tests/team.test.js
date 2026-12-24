@@ -242,16 +242,16 @@ test('os devs pedem o relatório por mensagem em time, seguem uma sequência só
     const text = body(name)
     const expected = [
       `Ao chamar o ${helpers}, peça que o relatório comece com uma linha dizendo a que pedido responde.`,
-      'Em time de agentes, em cada pedido ao `sdd` (na chamada e nas mensagens), escreva na primeira linha o seu nome de integrante e peça o relatório pelo SendMessage a esse nome: o retorno da chamada não chega a um integrante do time.',
+      `Em time de agentes, em cada pedido ${doc ? 'ao `sdd`' : 'ao `sdd` ou ao `executor`'} (na chamada e nas mensagens), escreva na primeira linha o seu nome de integrante e peça o relatório pelo SendMessage a esse nome: o retorno da chamada não chega a um integrante do time.`,
       'Em time de agentes, esperar um relatório é avisar a orchestrator, pelo SendMessage, do que você aguarda e encerrar a sua vez: a mensagem só chega com a vez encerrada. Não use `sleep` nem consulte repetidamente.',
       'Fora do time, espere o relatório antes de encerrar a sua vez: não encerre enquanto o ajudante ainda trabalha.',
-      '(1) em time, se pediu ao `sdd` o envio pelo SendMessage, encerre a vez para recebê-lo;',
+      '(1) em time, se pediu o envio pelo SendMessage, encerre a vez para recebê-lo;',
       'peça-o de novo ao mesmo agente (SendMessage), uma única vez',
       '(3) se ainda não vier, confira o histórico (`git log` e `git status --short`), siga com o que está gravado ou assuma a tarefa, e avise a orchestrator de que o relatório não chegou.',
       'Relatório cuja primeira linha aponta um pedido anterior é atrasado: use-o como resultado daquele pedido, nunca como pedido novo nem como resposta ao pedido atual.'
     ]
     for (const sentence of expected) assert.ok(text.includes(sentence), `${name}: ${sentence}`)
-    assert.equal(text.includes('o `executor` não tem o SendMessage'), !doc, `${name} trata o executor`)
+    assert.doesNotMatch(text, /não tem o SendMessage|ou se era o `executor`/, name)
     assert.doesNotMatch(text, /peça-o de novo ao mesmo agente \(SendMessage\) antes de encerrar/, name)
     assert.doesNotMatch(text, /antes de seguir esperando/, name)
     assert.doesNotMatch(text, /e peça o relatório ao mesmo agente \(SendMessage\), ou assuma a tarefa/, name)
@@ -268,11 +268,21 @@ test('o sdd envia o relatório ao nome recebido, sem relatório em dobro, e usa 
   assert.doesNotMatch(sdd, /Se o retorno da chamada não chegar a quem o chamou/)
 })
 
+test('o executor envia o relatório por SendMessage só a quem o chamou, como o sdd', () => {
+  assert.match(body('executor'), /^tools: .*\bSendMessage\b/m)
+  const executor = body('executor')
+  assert.match(executor, /Use o SendMessage só para enviar o seu relatório inteiro ao nome recebido: nunca para pedir trabalho, tirar dúvida com outro agente ou falar com o usuário\./)
+  assert.match(executor, /Quando o pedido ou a mensagem trouxer o nome de quem chamou e pedir o relatório pelo SendMessage, envie o relatório inteiro a esse nome antes de encerrar e feche com uma linha só dizendo a quem o enviou, sem repetir o relatório\./)
+  assert.match(executor, /Se a entrega como retorno da chamada for recusada e você ainda não o enviou, envie-o com o SendMessage ao nome recebido\./)
+  assert.match(executor, /Mandar o relatório à orchestrator \(`main`\) é o último recurso, só quando a entrega ao chamador falhou, e leva a cópia completa do relatório com o nome de quem chamou, nunca só o aviso de que ele encerrou\./)
+  assert.match(executor, /Entregue o relatório uma única vez a cada pedido e pare/)
+})
+
 test('o relatório do sdd e do executor começa dizendo a que pedido responde', () => {
   assert.match(body('sdd'), /O relatório começa com uma linha dizendo a que pedido responde \(a tarefa e quem pediu\)\./)
   const executor = body('executor')
   assert.match(executor, /O relatório começa com uma linha dizendo a que pedido responde \(a tarefa e o dev que pediu\)/)
-  assert.match(executor, /entregue-o como retorno da chamada ao dev que chamou você e não encerre antes de devolvê-lo/)
+  assert.match(executor, /não encerre antes de entregá-lo ao dev que chamou você/)
 })
 
 test('o README documenta a permissão de commit, a coautoria por repositório e o .env', () => {
