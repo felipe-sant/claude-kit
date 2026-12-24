@@ -41,7 +41,7 @@ const REPOSITORY = 'a/b'
 const NOW = new Date('2026-12-24T14:00:00Z')
 
 function issueNode(number) {
-  return { number, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: P' }] }, closedByPullRequestsReferences: { totalCount: 0 }, comments: { nodes: [] } }
+  return { number, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: P' }] }, closedByPullRequestsReferences: { totalCount: 0, nodes: [] }, comments: { nodes: [] } }
 }
 
 const announced = (number, stage = 'small') => ({ name: `Anúncio #${number} (${stage})`, status: 'completed', conclusion: 'success', completed_at: NOW.toISOString(), run_attempt: 1 })

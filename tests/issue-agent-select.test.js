@@ -62,7 +62,7 @@ test('normalizeIssue converte o nó da API para o formato da seleção', () => {
     authorAssociation: 'OWNER',
     assignees: { totalCount: 2 },
     labels: { nodes: [{ name: 'Size: P' }] },
-    closedByPullRequestsReferences: { totalCount: 1 },
+    closedByPullRequestsReferences: { totalCount: 1, nodes: [] },
     body: 'depende de #3',
     comments: { nodes: [{ body: 'oi', author: { login: 'claude', resourcePath: '/apps/claude' } }, { body: 'x', author: null }] }
   }
@@ -329,7 +329,7 @@ function issueNode(number, labels, comments = []) {
     authorAssociation: 'OWNER',
     assignees: { totalCount: 0 },
     labels: { nodes: labels.map((name) => ({ name })) },
-    closedByPullRequestsReferences: { totalCount: 0 },
+    closedByPullRequestsReferences: { totalCount: 0, nodes: [] },
     comments: { nodes: comments }
   }
 }
@@ -398,7 +398,7 @@ for (const label of ['Spec', 'Spec Aprovada']) {
 test('a seleção lê a pasta de especificações da principal e não escreve outra para a issue que já tem', () => {
   const root = h.tempDir('selecao')
   const stub = path.join(root, 'api.js')
-  const issue = { number: 7, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: M' }] }, closedByPullRequestsReferences: { totalCount: 0 }, comments: { nodes: [] } }
+  const issue = { number: 7, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: M' }] }, closedByPullRequestsReferences: { totalCount: 0, nodes: [] }, comments: { nodes: [] } }
   h.write(stub, `globalThis.fetch = async (url) => {
   const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
   if (url.endsWith('/graphql')) return answer({ data: { repository: { issues: { pageInfo: { hasNextPage: false }, nodes: [${JSON.stringify(issue)}] } } } })

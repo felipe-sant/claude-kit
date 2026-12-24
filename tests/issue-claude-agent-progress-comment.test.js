@@ -1,7 +1,9 @@
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const h = require('./helpers')
+
+after(h.cleanup)
 
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'progress-comment.js')
 const { buildStartMessage, buildEndMessage, readPackageFacts } = require(scriptPath)
@@ -99,9 +101,8 @@ test('com pull request aberto o comentário é editado mesmo que o agente tenha 
 
 function runEnd({ status, commented }) {
   const fs = require('node:fs')
-  const os = require('node:os')
   const { spawnSync } = require('node:child_process')
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acompanhamento-'))
+  const dir = h.tempDir('acompanhamento')
   const stub = path.join(dir, 'stub-fetch.js')
   const log = path.join(dir, 'calls.json')
   fs.writeFileSync(
@@ -135,7 +136,6 @@ function runEnd({ status, commented }) {
     }
   })
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
-  fs.rmSync(dir, { recursive: true })
   return { result, calls }
 }
 
@@ -193,9 +193,8 @@ function failureComment(id, extra = {}) {
 
 function runEndWithPull({ comments, failListing = false, failEditId = 0, pullRequestUrl = PULL_URL, report = null, riskReasons = '' }) {
   const fs = require('node:fs')
-  const os = require('node:os')
   const { spawnSync } = require('node:child_process')
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'acompanhamento-'))
+  const dir = h.tempDir('acompanhamento')
   const stub = path.join(dir, 'stub-fetch.js')
   const log = path.join(dir, 'calls.json')
   fs.writeFileSync(
@@ -240,7 +239,6 @@ function runEndWithPull({ comments, failListing = false, failEditId = 0, pullReq
     }
   })
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
-  fs.rmSync(dir, { recursive: true })
   const edits = calls.filter((call) => call.method === 'PATCH' && !call.url.endsWith('/777'))
   return { result, calls, edits }
 }

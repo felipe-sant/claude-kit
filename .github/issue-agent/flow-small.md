@@ -20,4 +20,3 @@ Esta fase faz o código de uma issue PP ou P e abre o pull request que fecha a i
    - `## O que muda`: o que mudou e por quê.
    - `## Como foi verificado`: o que foi rodado, o resultado e o que não foi testado. Conte também se houve revisão, o que ela achou, o que foi corrigido e o que ficou em aberto.
    - `## Observações`: o que ficou de fora, riscos e o que o revisor deve olhar com atenção.
-8. Não escreva o vínculo `Closes` nem a linha fixa do agente, que a automação acrescenta.

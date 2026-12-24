@@ -1,7 +1,6 @@
-const { test } = require('node:test')
+const { test, after } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
@@ -9,8 +8,10 @@ const h = require('./helpers')
 const scriptPath = path.join(h.repoRoot, '.github', 'issue-agent', 'apply-claude-guide.js')
 const { applyGuide, GUIDE_FILE, TARGET_FILE } = require(scriptPath)
 
+after(h.cleanup)
+
 function workspace() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-guide-'))
+  const dir = h.tempDir('apply-guide')
   const source = path.join(dir, 'issue-agent')
   fs.mkdirSync(source)
   const target = path.join(dir, 'CLAUDE.md')
@@ -64,7 +65,7 @@ test('rodado sem a pasta temporária da execução, recusa com mensagem e erro',
 
 test('rodado sem o texto preparado, recusa com erro e não altera o guia', () => {
   const before = fs.readFileSync(TARGET_FILE, 'utf8')
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-temp-'))
+  const temp = h.tempDir('runner-temp')
   const result = spawnSync('node', [scriptPath], { env: { ...process.env, RUNNER_TEMP: temp }, encoding: 'utf8' })
   assert.equal(result.status, 1)
   assert.match(result.stdout, /::error::/)

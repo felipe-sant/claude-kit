@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+require('./isolated-env')
 const { replaceVersionPrBoilerplate, projectPhrase } = require('../scripts/replace-version-pr-boilerplate')
 const h = require('./helpers')
 
