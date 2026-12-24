@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const h = require('./helpers')
 const { readWorkflow, jobBlock, topLevel } = require('./issue-workflow-helpers')
+const { SPEC_ONLY_LABEL } = require('../.github/issue-agent/issue-vocabulary.js')
 
 const FILE = 'issue-spec-draft-release.yml'
 const workflow = () => readWorkflow(FILE)
@@ -23,8 +24,9 @@ test('só roda para pull request do próprio repositório com a etiqueta de espe
     (list, item) => list.includes(item),
     labels
   )
-  assert.equal(runs('dono/repo', ['Spec']), true)
-  assert.equal(runs('outro/repo', ['Spec']), false)
+  assert.ok(job().includes(`contains(github.event.pull_request.labels.*.name, '${SPEC_ONLY_LABEL}')`))
+  assert.equal(runs('dono/repo', [SPEC_ONLY_LABEL]), true)
+  assert.equal(runs('outro/repo', [SPEC_ONLY_LABEL]), false)
   assert.equal(runs('dono/repo', ['Feat']), false)
 })
 

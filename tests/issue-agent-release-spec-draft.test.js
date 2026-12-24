@@ -28,7 +28,7 @@ function scenario({
   branch = 'feat/95-algo',
   repo = REPOSITORY,
   state = 'open',
-  fail = ''
+  fail = []
 } = {}) {
   const calls = []
   const reply = (payload, status = 200) => ({ ok: status < 400, status, json: async () => payload })
@@ -39,12 +39,12 @@ function scenario({
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, token, sent })
     if (where === '/graphql') {
-      if (fail === 'ready') return reply({ errors: [{ message: 'Resource not accessible by integration' }] })
+      if (fail.includes('ready')) return reply({ errors: [{ message: 'Resource not accessible by integration' }] })
       return reply({ data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } })
     }
-    if (method === 'PATCH') return reply({}, fail === 'text' ? 500 : 200)
-    if (method === 'DELETE') return reply({}, fail === 'label' ? 403 : 200)
-    if (method === 'POST') return reply([], fail === 'restore' ? 403 : 200)
+    if (method === 'PATCH') return reply({}, fail.includes('text') ? 500 : 200)
+    if (method === 'DELETE') return reply({}, fail.includes('label') ? 403 : 200)
+    if (method === 'POST') return reply([], fail.includes('restore') ? 403 : 200)
     if (where.startsWith('/repos/dono/repo/pulls/7/files')) {
       const page = Number(new URL(url).searchParams.get('page'))
       return reply(files.slice((page - 1) * 100, page * 100).map((file) => (typeof file === 'string' ? { filename: file } : file)))
@@ -129,19 +129,19 @@ test('pull request que já não é rascunho é limpo sem chamar a saída do rasc
 })
 
 test('se a troca do texto falha, a etiqueta e o rascunho ficam', async () => {
-  const calls = scenario({ fail: 'text' })
+  const calls = scenario({ fail: ['text'] })
   await assert.rejects(release(), /500/)
   assert.ok(steps(calls).every((step) => step.startsWith('PATCH')))
 })
 
 test('se a retirada da etiqueta falha, o rascunho fica', async () => {
-  const calls = scenario({ fail: 'label' })
+  const calls = scenario({ fail: ['label'] })
   await assert.rejects(release(), /403/)
   assert.ok(!steps(calls).includes('POST /graphql'))
 })
 
 test('se a saída do rascunho falha, a etiqueta volta e a execução termina com erro', async () => {
-  const calls = scenario({ fail: 'ready' })
+  const calls = scenario({ fail: ['ready'] })
   await assert.rejects(release(), /recusou tirar o pull request do rascunho/)
   const restored = writes(calls).at(-1)
   assert.equal(`${restored.method} ${restored.where}`, 'POST /repos/dono/repo/issues/7/labels')
@@ -149,10 +149,7 @@ test('se a saída do rascunho falha, a etiqueta volta e a execução termina com
 })
 
 test('se nem a etiqueta puder voltar, o erro diz para pô-la à mão', async () => {
-  globalThis.fetch = originalFetch
-  scenario({ fail: 'ready' })
-  const stub = globalThis.fetch
-  globalThis.fetch = async (url, options = {}) => (options.method === 'POST' && url.endsWith('/labels') ? { ok: false, status: 403, json: async () => ({}) } : stub(url, options))
+  scenario({ fail: ['ready', 'restore'] })
   await assert.rejects(release(), /ponha a etiqueta "Spec" à mão/)
 })
 
