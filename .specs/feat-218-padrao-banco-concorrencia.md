@@ -116,7 +116,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack (`projeto nestjs recebe os padrões gerais...`) com o nome novo no mapa; os testes de React, TypeScript, Redux, tradução e sem stack já garantem que ela não entra em outros projetos.
 - Gate: `node --test tests/standards.test.js`, `npm run lint`, `node bin/ai-sync.js --check` sem aviso.
 - Modelo: padrao
-- Status: feita (commit a360cb3; gate da fase passou com lint, 909 testes, check e sync sem mudança)
+- Status: feita (commit a360cb3; gate da fase passou com lint, 909 testes, check e sync sem mudança; vermelho antes: standards.test.js com 72 passando e 5 falhando (instalação por stack em nestjs, laravel, adonisjs, React com NestJS e Laravel com idiomas); depois 909 passando e 0 falhando; ajustes da revisão em 246bd4a, 6b66a86 e 1f97d3c)
 
 ### T2: Regra de mudança de esquema
 
@@ -130,7 +130,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack com o nome novo no mapa.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commit 152fd47; gate da fase passou com lint, 909 testes, check e sync sem mudança)
+- Status: feita (commit 152fd47; gate da fase passou com lint, 909 testes, check e sync sem mudança; vermelho antes: standards.test.js com 72 passando e 5 falhando (instalação por stack em nestjs, laravel, adonisjs, React com NestJS e Laravel com idiomas); depois 909 passando e 0 falhando; ajustes da revisão em 246bd4a, 6b66a86 e 1f97d3c)
 
 ### T3: Regra de consultas
 
@@ -144,7 +144,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack com o nome novo no mapa.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commit 71cb118; gate da fase passou com lint, 909 testes, check e sync sem mudança)
+- Status: feita (commit 71cb118; gate da fase passou com lint, 909 testes, check e sync sem mudança; vermelho antes: standards.test.js com 72 passando e 5 falhando (instalação por stack em nestjs, laravel, adonisjs, React com NestJS e Laravel com idiomas); depois 909 passando e 0 falhando; ajustes da revisão em 246bd4a, 6b66a86 e 1f97d3c)
 
 ### T4: Regra de ações repetidas e simultâneas
 
@@ -158,7 +158,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack com o nome novo no mapa.
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commit 419314c; gate da fase passou com lint, 909 testes, check e sync sem mudança)
+- Status: feita (commit 419314c; gate da fase passou com lint, 909 testes, check e sync sem mudança; vermelho antes: standards.test.js com 72 passando e 5 falhando (instalação por stack em nestjs, laravel, adonisjs, React com NestJS e Laravel com idiomas); depois 909 passando e 0 falhando; ajustes da revisão em 246bd4a, 6b66a86 e 1f97d3c)
 
 ### T5: README [P]
 
