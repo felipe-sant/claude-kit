@@ -1,6 +1,6 @@
 # O sincronizador cria um segundo arquivo quando o existente só difere em maiúsculas
 
-> Status: em-andamento (aprovada pelo usuário em 2026-12-24, com todas as recomendações)
+> Status: resolvida (aprovada pelo usuário em 2026-12-24, com todas as recomendações; reviewer-2 aprovou em 9a945c2, sem achado que bloqueie)
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/243-nome-em-maiusculas
@@ -46,7 +46,7 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - RN-03 (pedido): o aviso cita o nome real do arquivo e o nome usado pelo kit. As listas do resultado mostram o nome real.
 - RN-04 (usuário, 2026-12-24): com a opção de forçar, a variante única recebe o conteúdo do kit e mantém o próprio nome.
 - RN-05 (pedido): com mais de uma variante e sem o nome exato, o kit não cria, não escolhe e não altera nenhuma, mesmo ao forçar. Avisa listando todas.
-- RN-06 (usuário, 2026-12-24): com o nome exato e variantes juntos, o de nome exato segue como hoje e as variantes nunca são tocadas, mesmo ao forçar. A cada sincronização, um aviso diz que há dois, qual é o do kit e que o usuário deve ficar com um só. Exceção: ao forçar, se o nome exato (arquivo ou pasta) é um link que leva à variante, é conflito, e o kit avisa e não grava nada; sem forçar, segue como hoje. (Exceção incluída depois da aprovação, por decisão da orchestrator após a revisão.)
+- RN-06 (usuário, 2026-12-24): com o nome exato e variantes juntos, o de nome exato segue como hoje e as variantes nunca são tocadas, mesmo ao forçar. A cada sincronização, um aviso diz que há dois, qual é o do kit e que o usuário deve ficar com um só. Exceção: ao forçar, se o nome exato (arquivo ou pasta) é um link que leva à variante, direto, por uma cadeia de links ou por uma pasta-mãe ligada, é conflito, e o kit avisa e não grava nada; sem forçar, segue como hoje. (Exceção incluída depois da aprovação, por decisão da orchestrator após a revisão.)
 - RN-07 (usuário, 2026-12-24): quando uma pasta do caminho é variante, o kit não cria a pasta paralela nem grava, altera ou remove nada dentro dela, mesmo ao forçar. Mostra um único aviso por pasta, pedindo para renomeá-la, e mantém o que já estava registrado. Se a pasta de nome exato também existir, ela segue como hoje, com o aviso de que há duas.
 - RN-08 (pedido): variante que é link para fora do projeto ou quebrado recebe o aviso de link de hoje e nada é gravado. Vale também para pasta variante. Link para dentro segue as regras do arquivo, salvo a exceção da RN-06. (Pasta e exceção incluídas depois da aprovação.)
 - RN-09 (pedido): item que saiu do catálogo só é removido se estiver igual ao que foi instalado, no nome real. Havendo o nome exato, só ele pode ser removido.
@@ -82,7 +82,7 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - Fase 1 (paralelo): T1 [P] e T2 [P], do mesmo dev.
 - Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e uma sincronização em pasta temporária. O projeto não tem typecheck nem formatador.
 - **Encontro com a #242** (PR #271): por junção, sem rebase. Esta branch juntou a da #242 em d069a18 (commit 0dff16b) e, depois do merge do #271, a principal (commit 0a217ca). A correção da comparação de formatação saiu no PR #289 e foi juntada com a principal (78b3040) no commit 65deb78.
-- Gate de fase depois de 65deb78: 2366 de 2366 testes (2300 de 2300 depois de 0a217ca), lint, `--check`, sincronização em pasta temporária e `npm pack` passando.
+- Gate de fase depois de 9a945c2: 2377 testes, lint, `--check`, sincronização em pasta temporária e `npm pack` passando.
 - Antes do merge da #243: conferência manual em uma pasta do Windows pelo WSL (decisão 4). Feita, segundo o Dev Back.
 - Pontos de contato com a #242:
   - Decisão em `syncFiles`: primeiro resolver o nome real, depois comparar (exato ou ignorando a formatação). Variante só reformatada segue as RN-05 e RN-06 da #242; acrescentar um teste disso em T1.
@@ -109,7 +109,7 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - Gate: `node --test tests/name-case.test.js tests/ai-sync.test.js tests/github-files.test.js tests/symlinks.test.js`, `npm run lint` e `node bin/ai-sync.js --check`; `npm test` antes do commit.
 - Pronto quando: o primeiro teste falhou antes e passa depois; o gate passa; nenhum teste atual foi alterado, salvo a exceção do CA-14 (`tests/pull-request-template.test.js`); não há comentários no código; commits só com os arquivos da tarefa (foi mais de um, pelos ajustes do CA-12).
 - Modelo: padrao.
-- Status: feita (commits 6c9adb9, 41e156f, 67eb877 e 2ccc75d; gate passando, 2366 de 2366 testes na suíte completa).
+- Status: feita (commits 6c9adb9, 41e156f, 67eb877, 2ccc75d e 9a945c2, que ao forçar segue cada passo do link; gate passando, 2377 testes na suíte completa; reviewer-2 aprovou).
   - Falharam antes da correção: "não cria o segundo arquivo quando existe um seu só com outra caixa: modelo de pull request" (só "Criados", sem aviso; 32 de 33 falhavam); "não pede para renomear um arquivo que está no lugar da pasta"; e os de pasta no lugar do arquivo (EISDIR) e de arquivo no lugar da pasta (EEXIST), com o nome exato (8 de 46 falhavam).
   - Na correção depois da revisão (2ccc75d), falharam antes: "com --force, não grava através do nome exato que é link para a variante" e "avisa o link quando a pasta variante é um link quebrado" (7 falhavam).
   - Prova por mutação na preferência pelo nome exato, no laço de remoção e na remoção com link para fora.
