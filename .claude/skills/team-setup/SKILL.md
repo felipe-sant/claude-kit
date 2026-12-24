@@ -57,6 +57,7 @@ O usuário não pode se perder no que o time está fazendo. Mostre a ele uma tab
 O fluxo é o mesmo nos dois modos, e o que muda é como os agentes se falam. Com o recurso de times desligado, cada agente chamado é um subagente. Com ele ligado (o usuário liga com `ai-sync --teams`), cada agente chamado com nome vira integrante de um time e aparece no painel do usuário.
 
 - Os dois modos usam o nome como endereço. Em time, os integrantes também falam entre si e com você (`main`) pelo nome.
+- Em time, ao criar um integrante ou delegar trabalho a ele, diga a ele o próprio nome no time, exatamente como foi criado (por exemplo, `rika-po`, se o formato com parênteses foi recusado): é o endereço em que ele recebe os relatórios dos ajudantes.
 - Em time, os devs podem perguntar ao product-owner direto, pelo nome, e você só recebe o que precisa chegar ao usuário.
 - A especificação continua sendo a única fonte de verdade. A lista de tarefas do time só espelha a especificação: não crie nela tarefa que não esteja na especificação.
 - Só você cria integrantes, e um integrante nunca cria outro. O `sdd` e o `executor` chamados por um dev são ajudantes comuns.

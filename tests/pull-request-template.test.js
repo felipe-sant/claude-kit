@@ -258,23 +258,22 @@ test('modelos em outros lugares e outros arquivos do GitHub ficam intocados, com
   }
 })
 
-function filesystemIgnoresCase() {
-  const dir = h.tempDir('case')
-  fs.writeFileSync(path.join(dir, 'a.txt'), 'a')
-  return fs.existsSync(path.join(dir, 'A.TXT'))
-}
-
-test('modelo em maiúsculas do usuário fica intocado e sem aviso onde o sistema de arquivos diferencia maiúsculas', { skip: filesystemIgnoresCase() }, () => {
+test('modelo em maiúsculas do usuário é mantido com aviso, e com --force recebe o modelo do kit sem mudar de nome', () => {
   const upperCaseTemplate = '.github/PULL_REQUEST_TEMPLATE.md'
   const kit = copyKit()
   const target = h.makeTarget({ [upperCaseTemplate]: 'maiúsculas\n' })
+  const templateNames = () => fs.readdirSync(path.join(target, '.github')).filter((name) => name.toLowerCase() === 'pull_request_template.md')
 
-  for (const extra of [[], ['--force']]) {
-    const result = h.run(kit, target, ...extra)
-    assert.equal(result.status, 0, result.output)
-    assert.doesNotMatch(result.stdout, /Avisos/)
-    assert.equal(h.read(target, upperCaseTemplate), 'maiúsculas\n')
-  }
+  const kept = h.run(kit, target)
+  assert.equal(kept.status, 0, kept.output)
+  assert.match(kept.stdout, /PULL_REQUEST_TEMPLATE\.md \(no claude-kit: \.github\/pull_request_template\.md\): já existe um arquivo seu/)
+  assert.equal(h.read(target, upperCaseTemplate), 'maiúsculas\n')
+  assert.deepEqual(templateNames(), ['PULL_REQUEST_TEMPLATE.md'])
+
+  const forced = h.run(kit, target, '--force')
+  assert.equal(forced.status, 0, forced.output)
+  assert.equal(h.read(target, upperCaseTemplate), readRepoFile(templateFile))
+  assert.deepEqual(templateNames(), ['PULL_REQUEST_TEMPLATE.md'])
 })
 
 test('segunda execução sem mudanças não altera nada', () => {
