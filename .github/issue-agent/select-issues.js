@@ -595,6 +595,7 @@ module.exports = {
   normalizePull,
   specPullsOf,
   specPullsFor,
+  sizeOf,
   isBuildReady,
   runSelection,
   assertRequiredLabels,

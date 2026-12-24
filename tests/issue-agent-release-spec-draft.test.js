@@ -93,6 +93,7 @@ const KEPT_AS_DRAFT = [
   ['sem a aprovação', { issueLabels: ['Size: G'] }],
   ['de issue M', { issueLabels: ['Size: M', 'Spec Aprovada'] }],
   ['de issue XG', { issueLabels: ['Size: XG', 'Spec Aprovada'] }],
+  ['de issue com mais de uma etiqueta de tamanho', { issueLabels: ['Size: G', 'Size: M', 'Spec Aprovada'] }],
   ['de uma cópia do repositório', { repo: 'outro/repo' }],
   ['de cópia apagada', { repo: null }],
   ['sem a etiqueta, como depois de liberado e devolvido ao rascunho pelo dono', { labels: [] }],
