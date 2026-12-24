@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
+      issues: read
       pull-requests: read
       id-token: write
     env:
@@ -66,10 +66,6 @@ jobs:
           git ls-remote origin refs/heads/main | cut -f1 > "$CHECK_DIR/main"
           git ls-remote --heads origin | sort > "$CHECK_DIR/branches"
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open" --jq "[.[] | select(.user.login == \"claude[bot]\" or ((.body // \"\") | contains(\"$PULL_REQUEST_LINE\")))] | length" | awk '{total += $1} END {print total + 0}' > "$CHECK_DIR/pulls"
-          read -r -a numbers <<< "${CLASSIFY//,/ }"
-          for number in "${numbers[@]}"; do
-            gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '[.labels[].name | select(startswith("Size:") | not)] | sort | join(",")' > "$CHECK_DIR/labels-$number"
-          done
       - name: Contexto filtrado das issues
         run: |
           read -r -a numbers <<< "${CLASSIFY//,/ }"
@@ -97,15 +93,22 @@ jobs:
           claude_args: |
             --max-turns 60
             --add-dir ${{ runner.temp }}/issue-agent
-            --allowedTools "Read,Glob,Grep,Bash(gh issue comment:*),Bash(gh issue edit * --add-label *)"
+            --allowedTools "Read,Glob,Grep,Write"
             --disallowedTools 'Bash(*$*),Bash(*`*),Bash(*environ*),Bash(*/proc/*),Bash(*--body-file*),Bash(*--file*),Bash(*--template*),Bash(* -F*),Bash(* -T *),Bash(env:*),Bash(printenv:*),Bash(export:*),Bash(set:*),Bash(declare:*),Bash(cat *environ*),Bash(head *environ*),Bash(tail *environ*),Bash(echo *TOKEN*),Bash(printf *TOKEN*),Read(//proc/**),Bash(gh issue edit *--title*),Bash(gh issue edit *--body*),Bash(gh issue edit *--add-assignee*),Bash(gh issue edit *--remove-assignee*),Bash(gh issue edit *--add-project*),Bash(gh issue edit *--remove-project*),Bash(gh issue edit *--milestone*),Bash(gh pr merge:*),Bash(gh issue view:*),Bash(gh api:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push --force-with-lease:*),Bash(git push origin main:*),Bash(git push origin HEAD:main:*)'
             --permission-mode dontAsk
+      - name: Envio da classificação
+        if: always() && steps.claude.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: classificacao
+          path: ${{ runner.temp }}/issue-agent/classification.json
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Conferência final
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHECK_DIR: ${{ runner.temp }}/issue-check
-          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
         run: |
           failures=0
           fail() { echo "::error::$1"; failures=$((failures + 1)); }
@@ -141,26 +144,97 @@ jobs:
           open_agent_pulls=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open" --jq "[.[] | select(.user.login == \"claude[bot]\" or ((.body // \"\") | contains(\"$PULL_REQUEST_LINE\")))] | length" | awk '{total += $1} END {print total + 0}')
           echo "Pull requests do agente abertos: $open_agent_pulls"
           [ "$open_agent_pulls" -le "$(cat "$CHECK_DIR/pulls")" ] || fail "A classificação abriu pull request."
+          [ "$failures" -eq 0 ]
+
+  publish:
+    name: Publicação
+    needs: [select, classify]
+    if: ${{ !cancelled() && needs.select.result == 'success' && needs.select.outputs.classify != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      CLASSIFY: ${{ needs.select.outputs.classify }}
+      CLASSIFICATION_MARK: Tamanho definido pelo agente de issues
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Foto de antes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+        run: |
+          mkdir -p "$CHECK_DIR"
           read -r -a numbers <<< "${CLASSIFY//,/ }"
           for number in "${numbers[@]}"; do
-            sizes=$(gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '[.labels[].name | select(startswith("Size:"))] | length')
-            others=$(gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '[.labels[].name | select(startswith("Size:") | not)] | sort | join(",")')
-            marks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments" --jq "[.[] | select(.user.login == \"claude[bot]\") | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" | awk '{total += $1} END {print total + 0}')
-            echo "Issue $number: etiquetas de tamanho=$sizes, comentários de classificação=$marks"
-            [ "$marks" -le 1 ] || fail "A issue $number tem mais de um comentário de classificação."
-            [ "$sizes" -le 1 ] || fail "A issue $number tem mais de uma etiqueta de tamanho."
-            [ "$others" = "$(cat "$CHECK_DIR/labels-$number")" ] || fail "As etiquetas da issue $number que não são de tamanho mudaram."
-            if [ "$CLAUDE_OUTCOME" = "success" ]; then
-              [ "$sizes" -eq 1 ] || fail "A issue $number deveria ter exatamente uma etiqueta de tamanho."
-              [ "$marks" -eq 1 ] || fail "A issue $number ficou sem comentário de classificação."
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '.labels[].name' | sort > "$CHECK_DIR/labels-$number"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '[.labels[].name | select(startswith("Size:"))] | length' > "$CHECK_DIR/sizes-$number"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments" --jq "[.[] | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" | awk '{total += $1} END {print total + 0}' > "$CHECK_DIR/comments-$number"
+          done
+      - name: Resultado da classificação
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: classificacao
+          path: ${{ runner.temp }}/issue-publish
+      - name: Token de issues
+        id: issues-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-issues: write
+      - name: Publicação da classificação
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_COMMENT_TOKEN: ${{ steps.issues-token.outputs.token }}
+          RESULT_DIR: ${{ runner.temp }}/issue-publish
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+          PUBLISHED_FILE: ${{ runner.temp }}/issue-check/published
+          RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/issue-agent/publish-classification.js "$RESULT_DIR/classification.json"
+      - name: Conferência final
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_DIR: ${{ runner.temp }}/issue-check
+          PUBLISHED_FILE: ${{ runner.temp }}/issue-check/published
+        run: |
+          failures=0
+          fail() { echo "::error::$1"; failures=$((failures + 1)); }
+          touch "$PUBLISHED_FILE"
+          read -r -a numbers <<< "${CLASSIFY//,/ }"
+          for number in "${numbers[@]}"; do
+            if grep -qx "$number" "$PUBLISHED_FILE"; then expected=1; else expected=0; fi
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '.labels[].name' | sort > "$CHECK_DIR/labels-after-$number"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number" --jq '[.labels[].name | select(startswith("Size:"))] | length' > "$CHECK_DIR/sizes-after-$number"
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments" --jq "[.[] | select(.body | contains(\"$CLASSIFICATION_MARK\"))] | length" | awk '{total += $1} END {print total + 0}' > "$CHECK_DIR/comments-after-$number"
+            new_comments=$(( $(cat "$CHECK_DIR/comments-after-$number") - $(cat "$CHECK_DIR/comments-$number") ))
+            sizes_before=$(cat "$CHECK_DIR/sizes-$number")
+            sizes_after=$(cat "$CHECK_DIR/sizes-after-$number")
+            echo "Issue $number: publicada=$expected, comentários novos=$new_comments, etiquetas de tamanho=$sizes_after"
+            [ "$new_comments" -eq "$expected" ] || fail "A issue $number deveria ganhar $expected comentário de classificação e ganhou $new_comments."
+            if [ "$expected" -eq 1 ]; then
+              [ "$sizes_after" -eq 1 ] || fail "A issue $number foi publicada sem exatamente uma etiqueta de tamanho."
+            elif [ "$sizes_before" -eq 0 ] && [ "$sizes_after" -ge 1 ]; then
+              fail "A issue $number ganhou etiqueta de tamanho sem comentário de classificação."
             fi
+            comm -23 "$CHECK_DIR/labels-$number" "$CHECK_DIR/labels-after-$number" > "$CHECK_DIR/labels-lost-$number"
+            [ ! -s "$CHECK_DIR/labels-lost-$number" ] || fail "A issue $number perdeu etiquetas durante a publicação."
           done
           [ "$failures" -eq 0 ]
 
   chain:
     name: Encadeamento
-    needs: [select, classify]
-    if: ${{ !cancelled() && needs.select.result == 'success' && (needs.classify.result == 'success' || needs.classify.result == 'skipped') }}
+    needs: [select, classify, publish]
+    if: ${{ !cancelled() && needs.select.result == 'success' && (needs.classify.result == 'success' || needs.classify.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

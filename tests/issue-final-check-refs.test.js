@@ -171,3 +171,125 @@ test('a principal é comparada uma vez só e fica fora da conferência das branc
   assert.equal(result.status, 0, result.stdout + result.stderr)
   assert.deepEqual(result.compareCalls, ['a1...a2'])
 })
+
+const publishStep = finalCheckStep(jobBlock(sizeSetText, 'publish'))
+const PUBLISH_MARK = 'Tamanho definido pelo agente de issues'
+
+function labelLines(labels) {
+  return labels.length === 0 ? '' : `${[...labels].sort().join('\n')}\n`
+}
+
+function runPublishCheck({ before, after, published }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-check-'))
+  const bin = path.join(dir, 'bin')
+  const check = path.join(dir, 'check')
+  fs.mkdirSync(bin)
+  fs.mkdirSync(check)
+  for (const [number, state] of Object.entries(before)) {
+    fs.writeFileSync(path.join(check, `labels-${number}`), labelLines(state.labels))
+    fs.writeFileSync(path.join(check, `sizes-${number}`), `${state.labels.filter((name) => name.startsWith('Size:')).length}\n`)
+    fs.writeFileSync(path.join(check, `comments-${number}`), `${state.comments}\n`)
+  }
+  for (const [number, state] of Object.entries(after)) {
+    fs.writeFileSync(path.join(dir, `after-labels-${number}`), labelLines(state.labels))
+    fs.writeFileSync(path.join(dir, `after-sizes-${number}`), `${state.labels.filter((name) => name.startsWith('Size:')).length}\n`)
+    fs.writeFileSync(path.join(dir, `after-comments-${number}`), `${state.comments}\n`)
+  }
+  const publishedFile = path.join(check, 'published')
+  fs.writeFileSync(publishedFile, published.map((number) => `${number}\n`).join(''))
+  fs.writeFileSync(
+    path.join(bin, 'gh'),
+    [
+      '#!/bin/bash',
+      'url=""',
+      'for argument in "$@"; do case "$argument" in repos/*) url="$argument" ;; esac; done',
+      'number="${url##*/issues/}"',
+      'number="${number%%/*}"',
+      `if [[ "$url" == */comments ]]; then cat "${dir}/after-comments-$number"`,
+      `elif [[ "$*" == *startswith* ]]; then cat "${dir}/after-sizes-$number"`,
+      `else cat "${dir}/after-labels-$number"; fi`,
+      ''
+    ].join('\n'),
+    { mode: 0o755 }
+  )
+  const script = runScript(publishStep)
+  return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      CHECK_DIR: check,
+      PUBLISHED_FILE: publishedFile,
+      GITHUB_REPOSITORY: 'o/r',
+      CLASSIFY: Object.keys(before).join(','),
+      CLASSIFICATION_MARK: PUBLISH_MARK,
+      GH_TOKEN: EMPTY_STATE
+    }
+  })
+}
+
+test('publicação com um comentário novo e um tamanho: aprova', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: [], comments: 0 } },
+    after: { 5: { labels: ['Size: P'], comments: 1 } },
+    published: [5]
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+test('publicação que aceita bloqueio posto pelo dono durante a execução: aprova', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: [], comments: 0 } },
+    after: { 5: { labels: ['Size: P', 'Bloqueio: não reproduz'], comments: 1 } },
+    published: [5]
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+test('issue publicada sem comentário novo: reprova dizendo quantos comentários deveria ter', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: [], comments: 0 } },
+    after: { 5: { labels: ['Size: P'], comments: 0 } },
+    published: [5]
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /::error::A issue 5 deveria ganhar 1 comentário de classificação e ganhou 0/)
+})
+
+test('issue publicada com dois comentários novos: reprova', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: [], comments: 0 } },
+    after: { 5: { labels: ['Size: P'], comments: 2 } },
+    published: [5]
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /::error::A issue 5 deveria ganhar 1 comentário de classificação e ganhou 2/)
+})
+
+test('etiqueta de tamanho que entrou sem publicação e sem comentário: reprova', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: [], comments: 0 } },
+    after: { 5: { labels: ['Size: P'], comments: 0 } },
+    published: []
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /::error::A issue 5 ganhou etiqueta de tamanho sem comentário de classificação/)
+})
+
+test('issue que já tinha tamanho e não foi publicada: aprova sem mexer nela', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: ['Size: G'], comments: 1 } },
+    after: { 5: { labels: ['Size: G'], comments: 1 } },
+    published: []
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+test('etiqueta que sumiu durante a publicação: reprova citando a issue', () => {
+  const result = runPublishCheck({
+    before: { 5: { labels: ['Bloqueio: não reproduz'], comments: 0 } },
+    after: { 5: { labels: ['Size: P'], comments: 1 } },
+    published: [5]
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stdout, /::error::A issue 5 perdeu etiquetas durante a publicação/)
+})
