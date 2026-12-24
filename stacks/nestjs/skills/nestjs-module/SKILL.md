@@ -7,6 +7,8 @@ description: Cria um módulo NestJS completo (module, controller, service e DTOs
 
 Entrega: um módulo registrado na aplicação, com controller, service, DTOs validados e testes.
 
+Se o recurso grava ou lê dados no banco, use a skill `database-domain`, que chama esta na etapa do módulo.
+
 ## Passos
 
 1. Olhe um módulo existente e siga a estrutura de pastas, o acesso a dados e a autenticação do projeto. Siga também `.claude/rules/nestjs-standard.md`.
