@@ -32,7 +32,7 @@ Palavras usadas aqui:
 - RN-09: Quando o limite de uso do Claude é atingido, ou o Jerry falha sem deixar relatório, a execução não chama a próxima. Conflito da especificação com a principal e branch apagada são falhas só daquela issue, e a fila segue. Fonte: proposta do dev (D-04).
 - RN-10: Execução cancelada não chama a próxima. Fonte: proposta do dev.
 - RN-11: É pull request do Jerry o que está aberto no próprio repositório (nunca em cópia de terceiros), tem branch no formato tipo/número-descrição e traz, em linha própria, "Aberto pelo agente de issues.". O autor não é usado, porque varia. Fonte: proposta do dev.
-- RN-12: Todo pull request do Jerry aberto conta como esperando o dono, exceto o que tem a etiqueta "só especificação" e cuja issue está com "especificação aprovada": esse espera o Jerry (M) ou o time (G). Depois da entrega da M, ele perde "só especificação" e volta a contar, mesmo que a issue continue aprovada. Fonte: proposta do dev (D-05).
+- RN-12: Todo pull request do Jerry aberto conta como esperando o dono, exceto o que tem a etiqueta "só especificação" e cuja issue está com "especificação aprovada": esse espera o Jerry (M) ou o time (G). A M aprovada que tem etiqueta de bloqueio conta, porque espera o dono. Depois da entrega da M, ele perde "só especificação" e volta a contar, mesmo que a issue continue aprovada. Fonte: proposta do dev (D-05).
 - RN-13: Quando nada começa, o resumo da execução diz o motivo em linguagem simples. Fonte: issue #261.
 - RN-14: Duas execuções nunca trabalham ao mesmo tempo, e nenhuma classificação nem pedido manual em espera se perde por causa da fila. Fonte: issue #261; incluir o pedido manual é proposta do dev.
 - RN-15: Cada escolha olha a situação daquele momento e mantém a ordem atual: M aprovada, depois as que não falharam, da mais antiga para a mais nova. Dependência aberta continua impedindo começar, e a retomada continua sem olhar dependência. Fonte: comportamento atual.
@@ -52,7 +52,7 @@ Limite de 3:
 - CA-06: QUANDO há 2 pull requests do Jerry esperando ENTÃO ele DEVE poder começar issue nova; com 3 ou mais, NÃO DEVE. (RN-03)
 - CA-07: QUANDO há 3 esperando e uma M aprovada pronta ENTÃO ela DEVE ser retomada. (RN-05)
 - CA-08: QUANDO o pull request é de uma pessoa, vem de cópia de terceiros ou só cita a frase do Jerry no meio do texto ENTÃO ele NÃO DEVE contar. (RN-11)
-- CA-09: QUANDO a especificação espera aprovação ENTÃO seu pull request DEVE contar; aprovada, NÃO DEVE; entregue o código da M, DEVE voltar a contar. (RN-12)
+- CA-09: QUANDO a especificação espera aprovação ENTÃO seu pull request DEVE contar; aprovada, NÃO DEVE; M aprovada com etiqueta de bloqueio na issue, DEVE; entregue o código da M, DEVE voltar a contar. (RN-12)
 - CA-10: QUANDO um pull request do Jerry é mesclado ou fechado por uma pessoa ENTÃO o sistema DEVE conferir a fila sem esperar o horário diário. Com o de uma pessoa ou de cópia de terceiros, NÃO DEVE. (RN-04)
 
 Falhas e fim garantido:
@@ -224,6 +224,6 @@ Só o usuário responde:
 - D-02: depois de um pedido manual, a fila segue? **Recomendado: sim**, porque a issue diz "ao terminar uma issue".
 - D-03: a espera até o dia seguinte vale também para a issue que parou com uma pergunta já respondida, ou foi aprovada de novo, no mesmo dia? **Recomendado: sim**, porque garante o fim da fila; para não esperar, basta o pedido manual.
 - D-04: parar a fila no limite de uso ou em falha sem relatório? É uma exceção ao "com sucesso ou não" da issue. **Recomendado: sim**; sem isso, a fila inteira falharia em sequência. O custo é que tempo esgotado também para a fila até o próximo disparo.
-- D-05: confirma o que conta nos 3 (RN-12)? **Recomendado: sim.** Uma G aprovada não conta enquanto está com o time.
+- D-05: confirma o que conta nos 3 (RN-12)? **Recomendado: sim.** Uma G aprovada não conta enquanto está com o time. Uma M aprovada conta se a issue tiver etiqueta de bloqueio, porque aí quem precisa agir é o dono.
 
 Aviso ao dono: a #261 mexe nas automações, que o Jerry não pode enviar. Convém pôr um responsável nela, para ele não a pegar.
