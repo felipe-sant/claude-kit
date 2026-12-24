@@ -121,3 +121,18 @@ test('o gancho de commit expõe a lista de gerados sem rodar ao ser carregado', 
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stdout.trim(), '9')
 })
+
+test('com conflito de texto e de gerado juntos, o agente só resolve o texto', () => {
+  const repo = repository({
+    onBranch: { 'a.txt': 'meu\n', [LOCK]: 'a.txt=meu b.txt=um\n' },
+    onMain: { 'a.txt': 'deles\n', [LOCK]: 'a.txt=deles b.txt=um\n' }
+  })
+  const aside = h.tempDir('config')
+  assert.deepEqual(stageForAgent({ ...repo, aside }).aside, [])
+  assert.doesNotMatch(read(repo.dir, LOCK), /^<<<<<<< /m)
+  h.write(path.join(repo.dir, 'a.txt'), 'os dois\n')
+  const result = finishAgent({ ...repo, aside })
+  assert.equal(result.state, 'atualizada')
+  assert.equal(result.regenerated, true)
+  assert.equal(git(repo.dir, 'show', `HEAD:${LOCK}`), 'a.txt=os dois b.txt=um')
+})

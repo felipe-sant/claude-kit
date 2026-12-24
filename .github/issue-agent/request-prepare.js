@@ -21,6 +21,8 @@ const conflicted = (dir) => lines(dir, ['diff', '--name-only', '-z', '--diff-fil
 
 const isUnder = (file, roots) => roots.some((root) => file === root || file.startsWith(`${root}/`))
 
+const isGenerated = (file) => isUnder(file, GENERATED_PATHS)
+
 const existsIn = (dir, revision, file) => run(dir, ['cat-file', '-e', `${revision}:${file}`], { allowFailure: true }).status === 0
 
 function syncProject(dir) {
@@ -61,7 +63,7 @@ function mergeMain(options) {
     return { state: 'em-dia', files: [], regenerated: false }
   }
   const files = startMerge(options)
-  const onlyGenerated = files.every((file) => isUnder(file, GENERATED_PATHS))
+  const onlyGenerated = files.every(isGenerated)
   if (!onlyGenerated) {
     abortMerge(dir)
     return { state: 'conflito', files, regenerated: false }
@@ -104,9 +106,10 @@ function stageForAgent(options) {
   const { dir, main, aside } = options
   const files = isUpToDate(options) ? [] : startMerge(options)
   if (isUpToDate(options)) run(dir, ['checkout', '-q', '-B', options.branch, options.head])
-  const held = files.filter((file) => isUnder(file, CONFIG_PATHS) && fs.existsSync(path.join(dir, file)))
+  const held = files.filter((file) => isUnder(file, CONFIG_PATHS) && !isGenerated(file) && fs.existsSync(path.join(dir, file)))
   for (const file of held) writeFile(path.join(aside, file), fs.readFileSync(path.join(dir, file)))
   useMainConfig(dir, main)
+  for (const file of files.filter((name) => isGenerated(name) && existsIn(dir, main, name))) writeFile(path.join(dir, file), blob(dir, `${main}:${file}`))
   writeFile(path.join(aside, STATE_FILE), JSON.stringify({ files, held }))
   return { files, aside: held }
 }
@@ -126,7 +129,7 @@ function finishAgent(options) {
   const { files, held } = JSON.parse(fs.readFileSync(path.join(aside, STATE_FILE), 'utf8'))
   restoreConfig(dir, aside, held)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
-  const unresolved = files.filter((file) => isUnresolved(dir, file))
+  const unresolved = files.filter((file) => !isGenerated(file) && isUnresolved(dir, file))
   if (unresolved.length > 0) {
     abortMerge(dir)
     return { state: 'conflito', files: unresolved, regenerated: false }
@@ -135,7 +138,7 @@ function finishAgent(options) {
   run(dir, ['add', '-u'])
   const created = lines(dir, ['ls-files', '-z', '--others', '--exclude-standard']).filter((file) => !isUnder(file, CONFIG_PATHS))
   if (created.length > 0) run(dir, ['add', '--', ...created])
-  const regenerated = regenerate({ ...options, main }, files.filter((file) => isUnder(file, GENERATED_PATHS)))
+  const regenerated = regenerate({ ...options, main }, files.filter(isGenerated))
   if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false }
   if (merging) commitMerge(dir)
   else run(dir, [...AUTHOR, 'commit', '-q', '--no-verify', '-m', 'Fix :bug: Corrige as checagens depois da junção'])
