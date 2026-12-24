@@ -189,7 +189,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
   5. Nos dois modos, conferir antes as etiquetas do repositório. Faltando alguma, encerrar com erro que lista os nomes, sem gerar saída de issue.
 - Atende: RN-03, RN-06, RN-15, RN-16, RN-21, RN-22, CA-04, CA-05, CA-10, CA-19 a CA-22, CA-29
 - Pronto quando: há teste para cada critério citado, incluindo a virada do dia em Brasília, execução em andamento, execução com trabalho pulado e pedido manual com bloqueio.
-- Teste: unitário, com API simulada. Falha primeiro: "issue sem etiqueta de tamanho e com comentário de classificação antigo volta a ser classificada". Testes que mudam: "comentário de classificação do agente impede nova classificação" (RN-03), os que citam só P, M e G (RN-01, RN-15) as permissões exatas de `select` (RN-15) e o de `issue-automations.test.js` que lê a marca de classificação no script de seleção, que passa a lê-la no vocabulário (RN-21).
+- Teste: unitário, com API simulada. Falha primeiro: "issue sem etiqueta de tamanho e com comentário de classificação antigo volta a ser classificada". Testes que mudam: "comentário de classificação do agente impede nova classificação" (RN-03), os que citam só P, M e G (RN-01, RN-15), as permissões exatas de `select` (RN-15) e o de `issue-automations.test.js` que lê a marca de classificação no script de seleção, que passa a lê-la no vocabulário (RN-21).
 - Gate: `node --test tests/issue-size-set-select.test.js tests/issue-claude-agent-select.test.js tests/issue-agent-select.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
 - Status: pendente
