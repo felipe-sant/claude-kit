@@ -461,7 +461,7 @@ test('M sem aprovação com pull request de especificação espera o dono e não
   assert.equal(select([waiting], { pulls }).prIssue, '')
   const manual = select([waiting], { requested: String(waiting.number), pulls })
   assert.equal(manual.prIssue, '')
-  assert.equal(manual.reason, `A issue ${waiting.number} espera a aprovação da especificação: ponha a etiqueta "especificação aprovada" na issue.`)
+  assert.equal(manual.reason, `A issue ${waiting.number} tem pull request de especificação aberto e está sem a etiqueta "especificação aprovada". Se o código ainda não foi enviado a ele, aprove com a etiqueta; se já foi, não a ponha: termine o pull request à mão.`)
 })
 
 test('M ou G antiga no pedido manual começa pela especificação', () => {

@@ -210,7 +210,7 @@ function smallRefusal(number, issue, branches, openNumbers) {
 function specRefusal(number, issue, branches, openNumbers, specPulls, specFiles) {
   const pullCount = specPullsFor(number, specPulls).length
   if (isApproved(issue)) return approvedRefusal(number, issue, pullCount)
-  if (pullCount > 0) return `A issue ${number} espera a aprovação da especificação: ponha a etiqueta "especificação aprovada" na issue.`
+  if (pullCount > 0) return `A issue ${number} tem pull request de especificação aberto e está sem a etiqueta "especificação aprovada". Se o código ainda não foi enviado a ele, aprove com a etiqueta; se já foi, não a ponha: termine o pull request à mão.`
   if (hasMergedSpec(issue, specFiles)) return `A issue ${number} já tem especificação na principal: continue a partir dela, o agente de issues não escreve outra.`
   return smallRefusal(number, issue, branches, openNumbers)
 }
