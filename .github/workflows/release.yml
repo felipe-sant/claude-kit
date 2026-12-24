@@ -12,8 +12,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Release
+  decide:
+    name: Decisão
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.prepare.outputs.publish }}
+      release: ${{ steps.prepare.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: prepare
+        run: node scripts/prepare-release.js
+
+  check:
+    name: Checagens
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: node bin/ai-sync.js --check
+      - run: npm pack --dry-run
+
+  publish:
+    name: Publicação
+    needs: [decide, check]
+    if: needs.decide.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -21,14 +64,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
       - run: npm install -g npm@^11.5.1
-      - run: npm ci
       - id: prepare
         run: node scripts/prepare-release.js
       - if: steps.prepare.outputs.publish == 'true'
