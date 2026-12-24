@@ -136,6 +136,31 @@ test('o modelo base não nega a leitura do .env e as regras mandam copiar sem ex
   assert.match(teamSetup(), /copia para ela, com `cp`, os arquivos de configuração locais/)
 })
 
+test('o padrão de testes exige os testes de quem não pode acessar em rota nova ou alterada', () => {
+  const rule = ruleText('testing-standard')
+
+  assert.match(rule, /## Rota nova ou alterada/)
+  assert.match(rule, /sem login/)
+  assert.match(rule, /sem a permissão/)
+  assert.match(rule, /login de outro dono/)
+  assert.match(rule, /registro não mudou/)
+  assert.match(rule, /rotas irmãs/)
+  assert.match(rule, /alterar ou apagar nunca exige menos que ler/)
+  assert.match(rule, /item pai bloqueado/)
+  assert.match(rule, /tempo real/)
+  assert.match(rule, /envio de arquivo/)
+  assert.match(rule, /arquivo não é guardado antes da autorização/)
+  assert.match(rule, /Dispensa quem só mexe em texto/)
+  assert.match(rule, /Prova por mutação|prova por mutação/)
+  assert.match(rule, /só dentro do teste/)
+})
+
+test('as regras de observabilidade e de segurança HTTP apontam o como testar para as rotas só de teste do padrão de testes', () => {
+  for (const name of ['observability-standard', 'http-security-standard']) {
+    assert.match(ruleText(name), /rotas só de teste do `testing-standard`/, name)
+  }
+})
+
 test('o padrão de segurança traz o roteiro de checagem antes de adicionar uma dependência', () => {
   const rule = ruleText('security-standard')
 

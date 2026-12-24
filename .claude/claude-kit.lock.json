@@ -25,7 +25,7 @@
       "version": "1.5.0"
     },
     ".claude/agents/reviewer.md": {
-      "hash": "745729261e1ca406ea5c3c069e4a800a24ccf10e7f44f74547fa9fd21234f0f3",
+      "hash": "7cdb0b6b7793e413d4df89f854c2976d8653e6b40fa374e1d8e10a47bc6ad28a",
       "version": "1.5.0"
     },
     ".claude/agents/sdd.md": {
@@ -65,15 +65,19 @@
       "version": "1.5.0"
     },
     ".claude/rules/testing-standard.md": {
-      "hash": "ae05ad8ad3f555e586f0dcd557769b31b91f8fbf5a100b5c416fe68ae3d0d17d",
+      "hash": "9fa14ff0d5430d947766a43881024c4d22fb5bc7d6a5343f8641f41d9c350822",
       "version": "1.5.0"
     },
     ".claude/skills/bug-investigation/SKILL.md": {
       "hash": "a23aa1716f9cdbf06a93a260599d7073c630c9ca1193f5cbf1ac39abbb7eac63",
       "version": "1.5.0"
     },
+    ".claude/skills/code-review/backend-pitfalls.md": {
+      "hash": "3bbfa666b0abd31c63b96e0dd3fa8edca96eba5f9e2923725cd10c8bb11910d4",
+      "version": "1.5.0"
+    },
     ".claude/skills/code-review/SKILL.md": {
-      "hash": "3b9f4d0b3f833328ceff57803d83df5416f1fcf1c4e7c204f1324e162b4f1fe7",
+      "hash": "57879b89682a537f04dfb71ea98177d320f392398d28e18d30b6fffb3be7db64",
       "version": "1.5.0"
     },
     ".claude/skills/commit-message/SKILL.md": {
@@ -97,7 +101,7 @@
       "version": "1.5.0"
     },
     ".claude/skills/team-setup/SKILL.md": {
-      "hash": "c07ca6631926cc018d5a5e8fd71d7c48b0c22fc77a436f665e2b7795bb4ec3ad",
+      "hash": "ba4e9abb54172069527fe5b8b464f425db96ec3fc21b691928fee0032b7f6a8b",
       "version": "1.5.0"
     },
     ".github/CONTRIBUTING.md": {
