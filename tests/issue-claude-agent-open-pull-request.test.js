@@ -1569,7 +1569,8 @@ for (const [draft, expected] of [[true, 'draft'], [false, 'ready']]) {
   test(`a retomada informa o estado ${expected} do pull request da especificação, também na recusa e na parada`, async () => {
     const context = continuationPackage()
     const pull = publishedSpec(context, { draft })
-    const refused = await resumeWith(context, { pull, labels: ['Size: M'] })
+    const refused = await resumeWith(context, { pull: { ...pull, labels: [{ name: 'Spec' }] } })
+    assert.match(refused.outcome.message, /perdeu a etiqueta "Spec Aprovada"/)
     assert.equal(outputValue(refused, 'spec_pull_state'), expected)
     require('node:fs').writeFileSync(path.join(context.packageDir, 'agent-result.json'), '{}')
     const stoppedRun = await resumeWith(context, { pull })

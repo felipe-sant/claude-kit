@@ -23,7 +23,7 @@ function issue(overrides = {}) {
 }
 
 function approvedPull(issueNumber, overrides = {}) {
-  return specPull(issueNumber, { labels: ['Spec', 'Spec Aprovada'], body: 'Texto.\n\nAberto pelo agente de issues.', ...overrides })
+  return specPull(issueNumber, { labels: ['Spec', 'Spec Aprovada'], ...overrides })
 }
 
 function select(issues, extra = {}) {
@@ -34,7 +34,7 @@ const agentComment = { author: 'claude[bot]', body: 'Tamanho definido pelo agent
 const newClassificationComment = { author: 'claude[bot]', body: '<!-- jerry-classificacao: nova -->\n\nTamanho definido pelo agente de issues: M.' }
 
 function specPull(issueNumber, overrides = {}) {
-  return { number: 1000 + issueNumber, branch: `feat/${issueNumber}-especificacao`, labels: ['Spec'], fromRepo: true, ...overrides }
+  return { number: 1000 + issueNumber, branch: `feat/${issueNumber}-especificacao`, labels: ['Spec'], fromRepo: true, body: 'Texto.\n\nAberto pelo agente de issues.', ...overrides }
 }
 
 test('P sem pull request, branch e responsável vira pr_issue', () => {
@@ -693,7 +693,8 @@ test('XG continua recusada no pedido manual, mesmo com a especificação aprovad
 test('a M com especificação de outra issue não é retomada por engano', () => {
   const approved = issue({ labels: ['Size: M', 'Spec Aprovada'], comments: [newClassificationComment] })
   const other = issue({ labels: ['Size: M', 'Spec Aprovada'] })
-  assert.notEqual(select([approved], { pulls: [approvedPull(other.number)] }).stage, 'build')
+  const result = select([approved], { pulls: [approvedPull(other.number)] })
+  assert.deepEqual([result.prIssue, result.stage, result.specPull], [approved.number, 'spec', ''])
 })
 
 test('M classificada pelo agente antes desta entrega, sem a marca nova, fica parada mesmo com o autor reconhecido', () => {

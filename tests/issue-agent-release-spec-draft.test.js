@@ -97,6 +97,7 @@ const KEPT_AS_DRAFT = [
   ['sem a aprovação', { labels: ['Spec'] }],
   ['com a aprovação só na issue', { labels: ['Spec'], issueLabels: ['Size: G', 'Spec Aprovada'] }],
   ['com a aprovação posta por robô', { approvedBy: 'Bot' }],
+  ['sem descrição', { body: null }],
   ['sem a linha do Jerry', { body: `${NEW_NOTICE}\n\nCorreção.` }],
   ['de issue M', { issueLabels: ['Size: M'] }],
   ['de issue XG', { issueLabels: ['Size: XG'] }],
@@ -138,7 +139,7 @@ test('pull request que já não é rascunho é limpo sem chamar a saída do rasc
   assert.deepEqual(steps(calls), ['PATCH /repos/dono/repo/pulls/7', 'DELETE /repos/dono/repo/issues/7/labels/Spec'])
 })
 
-test('descrição vazia não impede a saída do rascunho', async () => {
+test('descrição só com a linha do Jerry não impede a saída do rascunho', async () => {
   const calls = scenario({ body: 'Aberto pelo agente de issues.' })
   await release()
   assert.equal(writes(calls)[0].sent.body, 'Aberto pelo agente de issues.')
