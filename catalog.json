@@ -228,6 +228,11 @@
       "applies": ["adonisjs"],
       "description": "Padrão para aplicações AdonisJS."
     },
+    "container-standard": {
+      "path": "rules/container-standard.md",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Containers e entrega contínua para backend: imagem em etapas sem privilégios, compose com migração, CI que sobe o container e atualização automática de dependências."
+    },
     "typescript-standard": {
       "path": "stacks/typescript/rules/typescript-standard.md",
       "applies": ["typescript"],
