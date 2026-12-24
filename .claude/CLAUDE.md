@@ -18,6 +18,7 @@ Todo o texto dos agentes, das regras e da documentação é em **português**. N
 | `skills/` | Skills que valem para qualquer projeto, uma pasta por skill, copiadas para `.claude/skills/`. |
 | `stacks/<stack>/` | O que vale só para uma stack (`react`, `nestjs`, `laravel`...), com `agents/`, `rules/` e `skills/`. |
 | `templates/` | Modelos da configuração do Claude (base e gancho de formatação), mesclados em `.claude/settings.json` do projeto sem alterar o que o usuário definiu, o modelo de descrição de pull request (`pull-request.md`), entregue em `.github/pull_request_template.md`, e os modelos de issue (pasta `issue/`), entregues em `.github/ISSUE_TEMPLATE/`. |
+| `hooks/` | Scripts de gancho, registrados no grupo `hooks` do catálogo e copiados para `.claude/hooks/` dos repositórios. |
 | `profiles/` | Um `.json` por configuração, com as listas `agents`, `rules`, `skills` e `settings` (nomes do catálogo) que o repositório recebe. |
 | `lint/` | Regra do oxlint contra comentários e a checagem do formato de agentes, regras, skills e perfis. |
 | `tests/` | Testes do `ai-sync` e do formato do conteúdo, com `node --test`. |
@@ -26,7 +27,7 @@ Todo o texto dos agentes, das regras e da documentação é em **português**. N
 | `.changeset/` | Notas de mudança (uma por pull request) e a configuração da ferramenta de versões. |
 | `scripts/` | Scripts das automações de versão e publicação, em JS puro e sem dependências. |
 | `.github/workflows/changeset-check.yml`, `.github/workflows/version.yml` e `.github/workflows/release.yml` | Reprova o PR sem nota de mudança, abre o pull request de versão e, no merge dele, cria a tag e o Release e publica no npm. |
-| `bin/ai-sync.js` | Copia o conteúdo para um repositório. Sem `--profile`, detecta as stacks e aplica o que vale para todos mais o das stacks; com `--profile`, aplica só o perfil. Entrega também os itens do grupo `github` no `target` do catálogo, dentro de `.github/`. Registra o que instalou em `.claude/claude-kit.lock.json` e só atualiza ou remove arquivo instalado e sem alterações; `--force` sobrescreve os arquivos em conflito que o catálogo entrega. `--format` instala a regra de estilo de código (stack `format`, sem detecção) e guarda a escolha em `options` no registro; `--no-format` a desliga. |
+| `bin/ai-sync.js` | Copia o conteúdo para um repositório. Sem `--profile`, detecta as stacks e aplica o que vale para todos mais o das stacks; com `--profile`, aplica só o perfil. Entrega também os itens do grupo `github` no `target` do catálogo, dentro de `.github/`. Registra o que instalou em `.claude/claude-kit.lock.json` e só atualiza ou remove arquivo instalado e sem alterações; `--force` sobrescreve os arquivos em conflito que o catálogo entrega. `--format` instala a regra de estilo de código (stack `format`, sem detecção) e guarda a escolha em `options` no registro; `--no-format` a desliga. `--test-filter` instala o gancho opcional que mostra só as falhas dos testes (stack `test-filter`, sem detecção, desligado por padrão) e guarda a escolha em `options`; `--no-test-filter` o desliga e retira. |
 
 ## O time
 
