@@ -46,9 +46,9 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - RN-03 (pedido): o aviso cita o nome real do arquivo e o nome usado pelo kit. As listas do resultado mostram o nome real.
 - RN-04 (usuário, 2026-12-24): com a opção de forçar, a variante única recebe o conteúdo do kit e mantém o próprio nome.
 - RN-05 (pedido): com mais de uma variante e sem o nome exato, o kit não cria, não escolhe e não altera nenhuma, mesmo ao forçar. Avisa listando todas.
-- RN-06 (usuário, 2026-12-24): com o nome exato e variantes juntos, o de nome exato segue como hoje e as variantes nunca são tocadas, mesmo ao forçar. A cada sincronização, um aviso diz que há dois, qual é o do kit e que o usuário deve ficar com um só.
+- RN-06 (usuário, 2026-12-24): com o nome exato e variantes juntos, o de nome exato segue como hoje e as variantes nunca são tocadas, mesmo ao forçar. A cada sincronização, um aviso diz que há dois, qual é o do kit e que o usuário deve ficar com um só. Exceção: ao forçar, se o nome exato (arquivo ou pasta) é um link que leva à variante, é conflito, e o kit avisa e não grava nada; sem forçar, segue como hoje. (Exceção incluída depois da aprovação, por decisão da orchestrator após a revisão.)
 - RN-07 (usuário, 2026-12-24): quando uma pasta do caminho é variante, o kit não cria a pasta paralela nem grava, altera ou remove nada dentro dela, mesmo ao forçar. Mostra um único aviso por pasta, pedindo para renomeá-la, e mantém o que já estava registrado. Se a pasta de nome exato também existir, ela segue como hoje, com o aviso de que há duas.
-- RN-08 (pedido): variante que é link para fora do projeto ou quebrado recebe o aviso de link de hoje e nada é gravado. Link para dentro segue as regras do arquivo.
+- RN-08 (pedido): variante que é link para fora do projeto ou quebrado recebe o aviso de link de hoje e nada é gravado. Vale também para pasta variante. Link para dentro segue as regras do arquivo, salvo a exceção da RN-06. (Pasta e exceção incluídas depois da aprovação.)
 - RN-09 (pedido): item que saiu do catálogo só é removido se estiver igual ao que foi instalado, no nome real. Havendo o nome exato, só ele pode ser removido.
 - RN-10 (esta especificação): se o kit mudar só a caixa do nome de um item, o arquivo instalado continua acompanhado e não é removido como se tivesse saído do catálogo.
 - RN-11 (pedido): o formato do registro não muda, e ele guarda sempre o nome usado pelo kit.
@@ -61,9 +61,9 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - CA-04 (RN-01): QUANDO há registro e a variante difere do instalado e do kit ENTÃO o sistema DEVE preservá-la com o aviso de arquivo editado e manter o registro. Isso inclui o usuário que apagou a cópia do kit e ficou com a sua.
 - CA-05 (RN-04): QUANDO a sincronização é forçada com uma variante única ENTÃO o sistema DEVE trocar o conteúdo, manter o nome, deixar um arquivo só e listá-lo como sobrescrito. A sincronização seguinte DEVE ficar em dia.
 - CA-06 (RN-05): QUANDO há duas variantes sem o nome exato ENTÃO o sistema DEVE deixar as duas intactas, não criar outro e citar ambas no aviso, com e sem forçar.
-- CA-07 (RN-06): QUANDO existem o nome exato e uma variante ENTÃO o sistema DEVE tratar o exato como hoje, manter a variante intacta e avisar que há dois, em toda sincronização, com e sem forçar.
+- CA-07 (RN-06): QUANDO existem o nome exato e uma variante ENTÃO o sistema DEVE tratar o exato como hoje, manter a variante intacta e avisar que há dois, em toda sincronização, com e sem forçar. QUANDO a sincronização é forçada e o nome exato, de arquivo ou de pasta, é um link que leva à variante ENTÃO DEVE avisar o conflito, não gravar nada e manter o registro. (Segunda parte incluída depois da aprovação.)
 - CA-08 (RN-07): QUANDO a pasta do GitHub, de modelos, de agentes ou de uma skill é variante ENTÃO o sistema DEVE não criar outra pasta nem mexer dentro dela, manter o registro e mostrar um aviso por pasta, com e sem forçar.
-- CA-09 (RN-08): QUANDO a variante é link para fora ou quebrado ENTÃO o sistema DEVE mostrar o aviso de link e não alterar link nem alvo, com e sem forçar. QUANDO é link para dentro ENTÃO DEVE seguir CA-01 e CA-05.
+- CA-09 (RN-08): QUANDO a variante, arquivo ou pasta, é link para fora ou quebrado ENTÃO o sistema DEVE mostrar o aviso de link e não alterar link nem alvo, com e sem forçar. QUANDO é um arquivo com link para dentro ENTÃO DEVE seguir CA-01 e CA-05. (Pasta incluída depois da aprovação.)
 - CA-10 (RN-09): QUANDO um item sai do catálogo ENTÃO o sistema DEVE remover a variante registrada e intacta, manter a editada e, havendo os dois nomes, nunca remover a variante.
 - CA-11 (RN-10): QUANDO o kit muda só a caixa do nome de um item instalado ENTÃO o sistema DEVE manter o arquivo e continuar a acompanhá-lo, sem criar outro.
 - CA-12 (RN-01, RN-05): QUANDO no lugar de um arquivo do kit existe uma pasta, ou no lugar de uma pasta existe um arquivo, com o nome exato ou variante, ENTÃO o sistema DEVE avisar, não mexer, manter o que já estava registrado e concluir o restante da sincronização, com e sem forçar. (O nome exato foi incluído depois da aprovação, a pedido da orchestrator.)
@@ -81,8 +81,8 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 
 - Fase 1 (paralelo): T1 [P] e T2 [P], do mesmo dev.
 - Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e uma sincronização em pasta temporária. O projeto não tem typecheck nem formatador.
-- **Encontro com a #242** (PR #271): por junção, sem rebase. Esta branch juntou a da #242 em d069a18 (commit 0dff16b) e, depois do merge do #271, a principal (commit 0a217ca). A correção da comparação de formatação vai em outro PR e será juntada depois, com o gate de fase rodado outra vez.
-- Gate de fase depois de 0a217ca: 2300 de 2300 testes, lint, `--check`, sincronização em pasta temporária e `npm pack` passando.
+- **Encontro com a #242** (PR #271): por junção, sem rebase. Esta branch juntou a da #242 em d069a18 (commit 0dff16b) e, depois do merge do #271, a principal (commit 0a217ca). A correção da comparação de formatação saiu no PR #289 e foi juntada com a principal (78b3040) no commit 65deb78.
+- Gate de fase depois de 65deb78: 2366 de 2366 testes (2300 de 2300 depois de 0a217ca), lint, `--check`, sincronização em pasta temporária e `npm pack` passando.
 - Antes do merge da #243: conferência manual em uma pasta do Windows pelo WSL (decisão 4). Feita, segundo o Dev Back.
 - Pontos de contato com a #242:
   - Decisão em `syncFiles`: primeiro resolver o nome real, depois comparar (exato ou ignorando a formatação). Variante só reformatada segue as RN-05 e RN-06 da #242; acrescentar um teste disso em T1.
@@ -109,9 +109,10 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - Gate: `node --test tests/name-case.test.js tests/ai-sync.test.js tests/github-files.test.js tests/symlinks.test.js`, `npm run lint` e `node bin/ai-sync.js --check`; `npm test` antes do commit.
 - Pronto quando: o primeiro teste falhou antes e passa depois; o gate passa; nenhum teste atual foi alterado, salvo a exceção do CA-14 (`tests/pull-request-template.test.js`); não há comentários no código; commits só com os arquivos da tarefa (foi mais de um, pelos ajustes do CA-12).
 - Modelo: padrao.
-- Status: feita (commits 6c9adb9, 41e156f e 67eb877; gate passando, 2300 de 2300 testes na suíte completa).
+- Status: feita (commits 6c9adb9, 41e156f, 67eb877 e 2ccc75d; gate passando, 2366 de 2366 testes na suíte completa).
   - Falharam antes da correção: "não cria o segundo arquivo quando existe um seu só com outra caixa: modelo de pull request" (só "Criados", sem aviso; 32 de 33 falhavam); "não pede para renomear um arquivo que está no lugar da pasta"; e os de pasta no lugar do arquivo (EISDIR) e de arquivo no lugar da pasta (EEXIST), com o nome exato (8 de 46 falhavam).
-  - Prova por mutação na preferência pelo nome exato e no laço de remoção.
+  - Na correção depois da revisão (2ccc75d), falharam antes: "com --force, não grava através do nome exato que é link para a variante" e "avisa o link quando a pasta variante é um link quebrado" (7 falhavam).
+  - Prova por mutação na preferência pelo nome exato, no laço de remoção e na remoção com link para fora.
 
 ### T2 [P] Documentar e criar a nota de mudança
 
