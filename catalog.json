@@ -236,6 +236,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: tipos gerados do código e formato do código publicado declarado em cada ponto de entrada."
     },
+    "package-third-party-standard": {
+      "path": "rules/package-third-party-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: arquivo de terceiro só entra com a licença junto e compatível com a do pacote."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],

@@ -73,6 +73,15 @@ const CONTRACT = {
       'tipos por ponto de entrada': /Cada ponto de entrada diz onde estão os seus tipos/,
       'pacote sem código tipado': /declara o formato e dispensa os arquivos de tipos/
     }
+  },
+  'package-third-party-standard': {
+    paths: ['**/*.woff', '**/*.woff2', '**/*.ttf', '**/*.otf', '**/*.svg', '**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.gif', '**/*.webp', '**/LICENSE*', '**/NOTICE*'],
+    headline: ['a regra de arquivos de terceiros proíbe arquivo sem licença conhecida', /Arquivo sem licença conhecida/],
+    points: {
+      'licença junto': /vai com a licença dele junto/,
+      'compatível com a do pacote': /A licença precisa ser compatível com a do pacote/,
+      'sem licença não entra': /Arquivo sem licença conhecida, ou com licença incompatível, não entra no pacote/
+    }
   }
 }
 
