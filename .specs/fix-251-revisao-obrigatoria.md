@@ -1,6 +1,6 @@
 # Fazer o agente de issues revisar a mudança antes de entregá-la
 
-> Status: em-andamento
+> Status: resolvida (reviewer aprovou até f23dd9d, na segunda rodada, sem achado que bloqueia em aberto)
 > O usuário aprovou antecipadamente, sem ter lido o texto (relatado na mensagem que pediu esta especificação). As correções pedidas depois da revisão (T5 a T8) também foram aprovadas antecipadamente, segundo o team-lead.
 > Tipo: bug
 > Tamanho: media
@@ -108,6 +108,14 @@ Correções depois da revisão:
 - **Não verificado**: se o revisor funciona no ambiente da automação. Só uma execução real confirma. Se não funcionar, os pull requests sairão marcados como "sem revisão".
 - O dev fará uma prova local com o Claude Code. Ela não substitui a execução real.
 - Depois do merge, confirmar em uma issue pequena que o revisor respondeu, que o resultado está na descrição e que o pull request saiu sem a marca.
+
+Resultado da validação, relatado pela orchestrator:
+
+- Reviewer: aprovou até f23dd9d e rodou `npm test` nesse commit, com 1109 testes sem falhas.
+- QA: aprovou 7a0e01b, com ressalvas baixas.
+- Actionlint: limpo em 7a0e01b.
+- Não verificado: o revisor rodando de fato no GitHub Actions.
+- D-01 a D-03 continuam para o usuário confirmar.
 
 ## Fora do escopo
 
