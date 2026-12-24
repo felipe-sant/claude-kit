@@ -383,6 +383,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Imagem de container, etapa de migração e ambiente local com banco, com prova do container rodando."
     },
+    "database-domain": {
+      "path": "skills/database-domain",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Domínio completo com acesso a banco: contrato, falso, real, testes de contrato e de acesso, módulo e documentação."
+    },
     "nestjs-module": {
       "path": "stacks/nestjs/skills/nestjs-module",
       "applies": ["nestjs"],

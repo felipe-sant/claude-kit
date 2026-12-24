@@ -19,6 +19,10 @@ const skills = {
   'container-setup': {
     cites: ['container-standard', 'git-standard'],
     says: [/etapa de migração/, /um comando/, /saúde/, /sem privilégios/, /desligamento/, /tamanho/, /com o container rodando/, /não verificado/, /só o que você criou/]
+  },
+  'database-domain': {
+    cites: ['database-access-standard', 'query-standard', 'concurrency-standard', 'api-standard', 'api-contract-standard', 'testing-standard'],
+    says: [/contrato abstrato/, /mesma bateria/, /falsa e contra a real/, /sem login/, /outro dono/, /skill `schema-migration`/, /skill `nestjs-module`/]
   }
 }
 const names = Object.keys(skills)
@@ -117,3 +121,18 @@ for (const [name, expected] of Object.entries(skills)) {
     assert.doesNotMatch(examples, /(^|\s)(\/\/|\/\*|#|--\s|<!--)/)
   })
 }
+
+test('database-domain segue a ordem do contrato até a documentação', () => {
+  const titles = [...skillText('database-domain').matchAll(/^\d+\. \*\*([^*]+)\*\*/gm)].map((match) => match[1])
+  const order = [/Contrato/, /Testes de contrato/, /Acesso falso/, /Acesso real/, /Regra de negócio/, /Módulo e rotas/, /Testes de acesso/, /Documentação/]
+  const positions = order.map((pattern) => titles.findIndex((title) => pattern.test(title)))
+
+  assert.ok(positions.every((position) => position >= 0), titles.join(' | '))
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
+})
+
+test('nestjs-module aponta o domínio com banco para a database-domain', () => {
+  const text = fs.readFileSync(path.join(h.repoRoot, catalog.skills['nestjs-module'].path, 'SKILL.md'), 'utf8')
+
+  assert.match(text, /banco[^\n]*skill `database-domain`/)
+})
