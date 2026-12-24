@@ -1,6 +1,6 @@
 # Garantir que o relatório do agente de especificação e do executor chegue ao dev que o chamou
 
-> Status: aprovada
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/239-relatorio-do-sdd-ao-dev
@@ -96,7 +96,7 @@ Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado)
 - Teste: unitário de conteúdo em `tests/team.test.js`. Primeiro falha o teste novo "os devs esperam o relatório do ajudante, pedem de novo e reconhecem o atrasado", que percorre a lista `devs` mais `dev-doc` e confere as quatro frases (para o `dev-doc`, a versão só com o `sdd`). Os testes atuais das linhas 208 a 236 continuam passando sem alteração.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit 6438f1a; 2226 testes passaram; lint e ai-sync --check ok).
 
 ### T2 Agente de especificação e executor identificam o relatório e só desistem do chamador depois de tentar
 
@@ -116,7 +116,7 @@ Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado)
 - Teste: unitário de conteúdo em `tests/team.test.js`. Primeiro falham os testes novos "o sdd só desiste do chamador depois de tentar entregar e manda à orchestrator a cópia completa como último recurso" e "o relatório do sdd e do executor começa dizendo a que pedido responde". Os testes atuais continuam passando sem alteração.
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commit 6438f1a; 2226 testes passaram; lint e ai-sync --check ok).
 
 ### T3 [P] Nota de mudança
 
@@ -130,7 +130,7 @@ Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado)
 - Teste: nenhum (texto sem comportamento).
 - Gate: `npm run lint` e `npm test`. Sem typecheck nem formatador no projeto.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit 6438f1a; 2226 testes passaram; lint e ai-sync --check ok).
 
 ## Dúvidas
 
