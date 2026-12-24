@@ -246,7 +246,8 @@ test('os devs pedem o relatório por mensagem em time, seguem uma sequência só
       'Em time de agentes, esperar um relatório é avisar a orchestrator, pelo SendMessage, do que você aguarda e encerrar a sua vez: a mensagem só chega com a vez encerrada. Não use `sleep` nem consulte repetidamente.',
       'Fora do time, espere o relatório antes de encerrar a sua vez: não encerre enquanto o ajudante ainda trabalha.',
       '(1) em time, se pediu o envio pelo SendMessage, encerre a vez para recebê-lo;',
-      'peça-o de novo ao mesmo agente (SendMessage), uma única vez',
+      'peça-o de novo ao mesmo agente (SendMessage), uma única vez, e espere como acima;',
+      'no passo (3) dessa ordem: se ele estiver gravado, siga com ele.',
       '(3) se ainda não vier, confira o histórico (`git log` e `git status --short`), siga com o que está gravado ou assuma a tarefa, e avise a orchestrator de que o relatório não chegou.',
       'Relatório cuja primeira linha aponta um pedido anterior é atrasado: use-o como resultado daquele pedido, nunca como pedido novo nem como resposta ao pedido atual.'
     ]
@@ -271,11 +272,42 @@ test('o sdd envia o relatório ao nome recebido, sem relatório em dobro, e usa 
 test('o executor envia o relatório por SendMessage só a quem o chamou, como o sdd', () => {
   assert.match(body('executor'), /^tools: .*\bSendMessage\b/m)
   const executor = body('executor')
-  assert.match(executor, /Use o SendMessage só para enviar o seu relatório inteiro ao nome recebido: nunca para pedir trabalho, tirar dúvida com outro agente ou falar com o usuário\./)
+  assert.match(executor, /Use o SendMessage só para enviar o seu relatório inteiro ao nome recebido ou, como último recurso, à orchestrator \(`main`\): nunca para pedir trabalho, tirar dúvida com outro agente ou falar com o usuário\./)
   assert.match(executor, /Quando o pedido ou a mensagem trouxer o nome de quem chamou e pedir o relatório pelo SendMessage, envie o relatório inteiro a esse nome antes de encerrar e feche com uma linha só dizendo a quem o enviou, sem repetir o relatório\./)
   assert.match(executor, /Se a entrega como retorno da chamada for recusada e você ainda não o enviou, envie-o com o SendMessage ao nome recebido\./)
   assert.match(executor, /Mandar o relatório à orchestrator \(`main`\) é o último recurso, só quando a entrega ao chamador falhou, e leva a cópia completa do relatório com o nome de quem chamou, nunca só o aviso de que ele encerrou\./)
   assert.match(executor, /Entregue o relatório uma única vez a cada pedido e pare/)
+})
+
+test('o executor entrega sempre um relatório, uma vez, sem desistir do chamador nem criar agentes', () => {
+  const executor = body('executor')
+  const sentences = [
+    'Sem o nome, o relatório inteiro é a sua resposta final.',
+    'Nunca encerre sem relatório.',
+    'A recusa do retorno não quer dizer que quem chamou você encerrou.',
+    'não reenvie o mesmo aviso nem repita o relatório.',
+    'se você já enviou o relatório pelo SendMessage, o retorno é só a linha de fechamento; senão, é o relatório inteiro.',
+    'Os avisos que estas regras mandam dar ao dono de um arquivo ou à orchestrator vão no relatório, sem mensagem separada.'
+  ]
+  for (const sentence of sentences) assert.ok(executor.includes(sentence), sentence)
+  assert.doesNotMatch(executor, /sempre devolver esse relatório como o retorno da chamada/)
+  assert.doesNotMatch(executor, /^tools: .*\bAgent\b/m)
+})
+
+test('o sdd entrega o relatório mesmo sem o nome, sem repeti-lo no retorno e sem desistir antes de tentar', () => {
+  const sdd = body('sdd')
+  const sentences = [
+    '(inclusive em modo time, sem nome), salvo se já o enviou pelo SendMessage: aí o retorno é só a linha de fechamento.',
+    'Sem o SendMessage ou sem o nome, o relatório inteiro é a sua resposta final da tarefa',
+    'o nome de quem chamou, se souber, na primeira linha.',
+    'Só considere isso depois que o envio pelo SendMessage ao nome dele falhar.'
+  ]
+  for (const sentence of sentences) assert.ok(sdd.includes(sentence), sentence)
+})
+
+test('os devs só podem chamar os ajudantes previstos', () => {
+  for (const name of devs) assert.match(body(name), /^tools: Agent\(sdd, executor\), /m, name)
+  assert.match(body('dev-doc'), /^tools: Agent\(sdd\), /m)
 })
 
 test('o relatório do sdd e do executor começa dizendo a que pedido responde', () => {
