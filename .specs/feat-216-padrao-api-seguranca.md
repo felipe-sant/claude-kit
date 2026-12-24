@@ -112,7 +112,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check` (aviso de regra fora do catálogo esperado).
 - Commit: `Feat :sparkles: [#216] Adiciona o padrão de API para backend`
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 6cbd6fc; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
 
 ### T2 Texto da `api-contract-standard`
 
@@ -127,7 +127,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: o mesmo da T1.
 - Commit: `Feat :sparkles: [#216] Adiciona o padrão de contrato REST para backend`
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit c23e920; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
 
 ### T3 Texto da `observability-standard`
 
@@ -142,7 +142,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: o mesmo da T1.
 - Commit: `Feat :sparkles: [#217] Adiciona o padrão de observabilidade para backend`
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit b11ff2e; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
 
 ### T4 Texto da `http-security-standard`
 
@@ -157,7 +157,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: o mesmo da T1.
 - Commit: `Feat :sparkles: [#217] Adiciona o padrão de segurança HTTP para backend`
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit c8aa050; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
 
 ### T5 Testes de quem não pode acessar no padrão de testes
 
@@ -172,7 +172,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Commit: `Feat :sparkles: [#227] Exige testes de quem não pode acessar em rota nova ou alterada`
 - Modelo: padrao
-- Status: pendente
+- Status: pendente (à espera do pull request #230 na main)
 
 ### T6 Catálogo e testes de instalação e conteúdo das regras novas
 
@@ -195,7 +195,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `node --test tests/standards.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Commit: `Feat :sparkles: [#216] Instala os padrões de backend nas stacks NestJS, Laravel e AdonisJS`
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 01cd94f; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
 
 ### T7 README e nota de mudança
 
@@ -210,7 +210,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `npm run lint`, `npm test` e o gate de fase 1.
 - Commit: `Docs :bulb: [#216] Documenta os padrões de backend e adiciona a nota de mudança`
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit ddac8a9; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
 
 ## Dúvidas
 
