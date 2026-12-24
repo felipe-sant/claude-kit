@@ -324,6 +324,8 @@ function addsContent(name) {
 const FORMAT_STACK = 'format'
 const TEST_FILTER_STACK = 'test-filter'
 const WEB_STACK = 'web'
+const WEB_SETTINGS = 'web-guidance'
+const WEB_PREFIX = 'webGuidance.'
 const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
 
 const isWebItem = (group, name) => Boolean(catalog[group]?.[name]?.applies.includes(WEB_STACK))
@@ -1185,9 +1187,182 @@ function syncTestFilterHooks(existing, hooks) {
   hooks.forEach((hook) => change(existing, hook))
 }
 
+const originOf = (pluginKey) => pluginKey.slice(pluginKey.indexOf('@') + 1)
+
+const pluginNameOf = (pluginKey) => pluginKey.slice(0, pluginKey.indexOf('@') + 1)
+
+const isUnsetOr = (value, accepts) => value === undefined || accepts(value)
+
+const sameMarketplaceOrigin = (current, recommended) => current?.source?.source === recommended.source.source && sameIgnoringCase(String(current.source.repo), recommended.source.repo)
+
+function createSlot(label, idPath, recommended, { read, write, drop, isEquivalent }) {
+  const prefix = `${WEB_PREFIX}${idPath}.`
+  const entryFor = (value) => `${prefix}${hookId(value)}`
+  const entries = () => [...appliedSettings].filter((entry) => entry.startsWith(prefix))
+  const forget = () => entries().forEach((entry) => appliedSettings.delete(entry))
+  return {
+    label,
+    recommended,
+    read,
+    isMarked: () => entries().length > 0,
+    isOwned: () => read() !== undefined && appliedSettings.has(entryFor(read())),
+    isRecommendedKnown: () => appliedSettings.has(entryFor(recommended)),
+    isEquivalent: () => isEquivalent(read()),
+    put() {
+      write(JSON.parse(JSON.stringify(recommended)))
+      forget()
+      appliedSettings.add(entryFor(recommended))
+      settingsReport.added.push(label)
+    },
+    takeBack() {
+      drop()
+      forget()
+      settingsReport.removed.push(label)
+    }
+  }
+}
+
+function dropFromGroup(settings, groupName, key) {
+  delete settings[groupName][key]
+  if (Object.keys(settings[groupName]).length === 0) delete settings[groupName]
+}
+
+function createGroupSlot(settings, groupName, key, recommended, isEquivalent) {
+  return createSlot(`${groupName}.${key}`, `${groupName}.${key}`, recommended, {
+    read: () => settings[groupName]?.[key],
+    write: (value) => {
+      settings[groupName] = { ...settings[groupName], [key]: value }
+    },
+    drop: () => dropFromGroup(settings, groupName, key),
+    isEquivalent
+  })
+}
+
+function createDenySlot(settings, rule) {
+  const owned = (item) => appliedSettings.has(`${WEB_PREFIX}permissions.deny.${hookId(item)}`)
+  const position = () => {
+    const list = settings.permissions?.deny || []
+    const kitIndex = list.findIndex(owned)
+    return kitIndex === -1 ? list.indexOf(rule) : kitIndex
+  }
+  return createSlot(`permissions.deny (${rule})`, 'permissions.deny', rule, {
+    read: () => settings.permissions?.deny?.[position()],
+    write: (value) => {
+      const list = settings.permissions?.deny || []
+      const index = position()
+      settings.permissions = { ...settings.permissions, deny: index === -1 ? [...list, value] : list.map((item, at) => (at === index ? value : item)) }
+    },
+    drop: () => {
+      settings.permissions.deny.splice(position(), 1)
+      if (settings.permissions.deny.length === 0) dropFromGroup(settings, 'permissions', 'deny')
+    },
+    isEquivalent: (current) => current === rule
+  })
+}
+
+function webGuidanceParts(settings, template) {
+  const [marketName, marketplace] = Object.entries(template.extraKnownMarketplaces)[0]
+  const [pluginKey, enabled] = Object.entries(template.enabledPlugins)[0]
+  const valid = {
+    market: isUnsetOr(settings.extraKnownMarketplaces, isPlainObject),
+    plugin: isUnsetOr(settings.enabledPlugins, isPlainObject),
+    deny: isUnsetOr(settings.permissions, (permissions) => isPlainObject(permissions) && isUnsetOr(permissions.deny, Array.isArray))
+  }
+  return {
+    pluginKey,
+    valid,
+    market: valid.market && createGroupSlot(settings, 'extraKnownMarketplaces', marketName, marketplace, (current) => sameMarketplaceOrigin(current, marketplace)),
+    plugin: valid.plugin && createGroupSlot(settings, 'enabledPlugins', pluginKey, enabled, (current) => current === enabled),
+    deny: valid.deny && createDenySlot(settings, template.permissions.deny[0])
+  }
+}
+
+const citedPlugins = (settings, pluginKey) => Object.entries(isPlainObject(settings.enabledPlugins) ? settings.enabledPlugins : {}).filter(([key]) => key.startsWith(pluginNameOf(pluginKey)))
+
+const isPluginOn = (settings, pluginKey) => citedPlugins(settings, pluginKey).some(([, value]) => value === true)
+
+const warnSettings = (message) => report.warnings.push(`.claude/settings.json: ${message}`)
+
+function applyWebSlot(slot, { canAdd, restore }) {
+  const current = slot.read()
+  if (current === undefined) {
+    if (canAdd && (restore || !slot.isMarked())) slot.put()
+    return
+  }
+  if (slot.isOwned()) {
+    if (!slot.isRecommendedKnown()) slot.put()
+    return
+  }
+  const userKeptItOff = current === false
+  const userChangedOnlyDetails = slot.isEquivalent() && (!slot.isMarked() || slot.isRecommendedKnown())
+  if (!userKeptItOff && !userChangedOnlyDetails) settingsReport.suggested.push({ path: slot.label, current, recommended: slot.recommended })
+}
+
+function installWebGuidance(settings, template) {
+  const { pluginKey, valid, market, plugin, deny } = webGuidanceParts(settings, template)
+  for (const [part, name] of [['market', 'extraKnownMarketplaces'], ['plugin', 'enabledPlugins'], ['deny', 'permissions']]) {
+    if (!valid[part]) warnSettings(`"${name}" está em um formato inesperado; não mexi nele.`)
+  }
+
+  const conflict = market && market.read() !== undefined && !market.isOwned() && !market.isEquivalent()
+  if (conflict) warnSettings(`a origem "${originOf(pluginKey)}" já aponta para outro lugar; não declarei o plugin de guias de tela.`)
+  const otherOrigin = citedPlugins(settings, pluginKey).some(([key]) => key !== pluginKey)
+  const canDeclare = Boolean(market && plugin) && !conflict && !otherOrigin
+  const restore = webGuidance === true
+
+  let declared = false
+  if (canDeclare) {
+    const before = plugin.read()
+    applyWebSlot(plugin, { canAdd: true, restore })
+    declared = before === undefined && plugin.read() !== undefined
+    if (restore && plugin.read() === false) warnSettings('o plugin de guias de tela está desligado no projeto; mantive desligado.')
+    applyWebSlot(market, { canAdd: declared || plugin.read() === true, restore })
+  }
+  if (!deny) return
+  if (!chromeExtensionsOn) {
+    applyWebSlot(deny, { canAdd: isPluginOn(settings, pluginKey), restore: restore || chromeExtensions === false })
+  } else if (deny.isOwned()) {
+    deny.takeBack()
+  } else if (chromeExtensions === true && deny.read() !== undefined) {
+    warnSettings(`o bloqueio ${deny.recommended} não foi o kit que pôs e continua valendo.`)
+  }
+}
+
+function removeWebGuidance(settings, template) {
+  const { pluginKey, market, plugin, deny } = webGuidanceParts(settings, template)
+  const asked = webGuidance === false
+  const originInUse = () => Object.keys(isPlainObject(settings.enabledPlugins) ? settings.enabledPlugins : {}).some((key) => key !== pluginKey && originOf(key) === originOf(pluginKey))
+  let removed = false
+
+  for (const slot of [plugin, deny, market].filter(Boolean)) {
+    if (slot.isOwned()) {
+      if (slot === market && originInUse()) {
+        if (asked || removed) warnSettings('outro plugin do projeto usa a origem do plugin de guias de tela; mantive a origem.')
+        continue
+      }
+      slot.takeBack()
+      removed = true
+      continue
+    }
+    if (!asked || slot.read() === undefined) continue
+    if (slot.isMarked()) warnSettings(`${slot.label}: você mudou o que o kit pôs; mantive.`)
+    else if (slot.isEquivalent()) warnSettings(`${slot.label}: não foi o kit que pôs; mantive. Se não quiser mais, apague à mão.`)
+  }
+}
+
+function webGuidanceTemplate() {
+  const item = catalog.settings?.[WEB_SETTINGS]
+  if (!item || !fs.existsSync(path.join(root, item.path))) return null
+  const wanted = (config.settings || []).includes(WEB_SETTINGS)
+  const recorded = [...previousSettings].some((entry) => entry.startsWith(WEB_PREFIX))
+  const asked = webGuidance === false || chromeExtensions !== null
+  if (!wanted && !recorded && !asked) return null
+  return { change: wanted ? installWebGuidance : removeWebGuidance, template: readJson(path.join(root, item.path)) }
+}
+
 function applySettings() {
   const items = catalog.settings || {}
-  const names = (config.settings || []).filter((name) => !items[name]?.applies.includes(TEST_FILTER_STACK))
+  const names = (config.settings || []).filter((name) => name !== WEB_SETTINGS && !items[name]?.applies.includes(TEST_FILTER_STACK))
   const templates = names.map((name) => {
     const item = items[name]
     if (!item || !fs.existsSync(path.join(root, item.path))) {
@@ -1197,7 +1372,8 @@ function applySettings() {
     return readJson(path.join(root, item.path))
   })
   const filterHooks = testFilterOn || testFilterWasOn || testFilter === false ? testFilterHooks() : []
-  if (templates.length === 0 && filterHooks.length === 0) return
+  const webTemplate = webGuidanceTemplate()
+  if (templates.length === 0 && filterHooks.length === 0 && !webTemplate) return
   if (leavesSyncedRoot(path.join('.claude', 'settings.json'))) {
     report.warnings.push(`.claude/settings.json: ${LINK_WARNING}; não mexi nele.`)
     return
@@ -1224,6 +1400,7 @@ function applySettings() {
   mergeMissing(existing, recommendedOthers, '')
   if (isPlainObject(recommendedHooks)) mergeHooks(existing, recommendedHooks)
   syncTestFilterHooks(existing, filterHooks)
+  webTemplate?.change(existing, webTemplate.template)
   if (settingsReport.added.length === 0 && settingsReport.removed.length === 0) return
 
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true })
