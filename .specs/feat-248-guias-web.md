@@ -56,7 +56,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-08 (issue): a skill de extensões do Chrome fica bloqueada; a de guias de tela continua funcionando.
 - RN-09 (proposta do sdd, aprovada em D10): o kit só põe itens novos (origem, bloqueio e arquivo de envio) quando o plugin está ligado na configuração do projeto ou será ligado naquela sincronização. Plugin desligado no projeto não recebe complementos.
 - RN-10 (proposta técnica): se o projeto já declara uma origem com o mesmo nome apontando para outro lugar, o kit não declara o plugin e avisa. Se o projeto já cita o mesmo plugin vindo de outra origem, o kit não acrescenta o seu.
-- RN-29 (reviewer-2, confirmada pela orchestrator, conforme relato do Dev Back 3): o Claude Code aceita um nome alternativo para a lista de origens. Se o projeto só usa o alternativo, o kit grava nele. Se usa os dois, grava no principal, que é o que vale. O conflito da RN-10 é procurado nos dois. Ao desligar, sai só a entrada do kit, de onde estiver, e nenhuma lista com conteúdo da pessoa é apagada.
+- RN-29 (reviewer-2, confirmada pela orchestrator, conforme relato do Dev Back 3): o Claude Code aceita um nome alternativo para a lista de origens. Se o projeto só usa o alternativo, o kit grava nele. Se usa os dois, grava no principal, que é o que vale. O conflito da RN-10 é procurado nos dois. Ao desligar, sai só a entrada do kit, de onde estiver, e nenhuma lista com conteúdo da pessoa é apagada. Se a lista principal só tem a entrada do kit e a pessoa cria a alternativa depois, o kit avisa que a dela está sendo ignorada, sem mexer em nada.
 
 **O que é do kit e o que é do usuário**
 
@@ -75,7 +75,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-17 (issue; proposta técnica): o kit cria na raiz do projeto o arquivo de configuração do plugin com o envio desligado, só se ele não existir. Nunca o altera nem sobrescreve, nem com `--force`. Se existir sem o envio desligado, avisa.
 - RN-18 (proposta técnica): o arquivo não é removido pelo `--no-web-guidance`, porque o próprio plugin grava escolhas nele e porque deixá-lo mantém o envio desligado para quem usa o plugin por conta própria. A saída diz que ele pode ser apagado à mão.
 - RN-19 (proposta técnica): se a pessoa apagar o arquivo e o plugin continuar ligado, a próxima sincronização o cria de novo, porque sem ele o envio volta a ficar ligado. Quem quer o envio ligado deve dizer isso no próprio arquivo.
-- RN-30 (reviewer-2, confirmada pela orchestrator, conforme relato do Dev Back 3): se não der para gravar o arquivo de envio, a sincronização continua, avisa e guarda o registro do que instalou. Se o projeto está em uma subpasta de um repositório que já tem esse arquivo acima, o kit cria o novo e avisa que ele esconde o de cima.
+- RN-30 (reviewer-2, confirmada pela orchestrator, conforme relato do Dev Back 3): se não der para gravar o arquivo de envio, a sincronização continua, avisa e guarda o registro do que instalou. Se o projeto está em uma subpasta de um repositório que já tem esse arquivo acima, o kit cria o novo e avisa que ele esconde o de cima, salvo se o de cima só desliga o envio, porque então nada se perde.
 
 **Como os agentes usam os guias**
 
@@ -115,6 +115,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - CA-14 (RN-11): QUANDO a sincronização roda de novo sem mudança ENTÃO o sistema NÃO DEVE alterar arquivo nenhum nem duplicar item.
 - CA-36 (RN-29): QUANDO o projeto só usa o nome alternativo da lista de origens ENTÃO o sistema DEVE gravar nele, sem criar o principal. QUANDO usa os dois, DEVE gravar só no principal. QUANDO uma origem de mesmo nome aponta para outro lugar em qualquer um deles, NÃO DEVE declarar o plugin e DEVE avisar.
 - CA-37 (RN-29, RN-13): QUANDO se usa `--no-web-guidance` ENTÃO o sistema DEVE retirar a entrada do kit da lista em que ela estiver, mesmo que a pessoa tenha trocado de nome ou criado a outra lista depois, e manter o que é da pessoa.
+- CA-41 (RN-29): QUANDO a lista principal só tem a entrada que o kit pôs e a pessoa cria a alternativa com conteúdo ENTÃO o sistema DEVE avisar que a alternativa é ignorada e que `--no-web-guidance` desfaz isso, sem alterar a configuração. Alternativa vazia, ou principal com outras origens, NÃO DEVE gerar esse aviso.
 
 **Opções**
 
@@ -135,7 +136,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - CA-26 (RN-18): QUANDO se usa `--no-web-guidance` ENTÃO o sistema DEVE manter o arquivo e dizer que ele pode ser apagado.
 - CA-27 (RN-19): QUANDO a pessoa apagou o arquivo e o plugin continua ligado no projeto ENTÃO o sistema DEVE criá-lo de novo.
 - CA-38 (RN-30): QUANDO não é possível gravar o arquivo de envio ENTÃO o sistema DEVE avisar, terminar a sincronização e gravar o registro, de modo que `--no-web-guidance` continue retirando o que o kit pôs.
-- CA-39 (RN-30): QUANDO o arquivo é criado em uma subpasta de repositório que já tem um acima ENTÃO o sistema DEVE avisar que o novo esconde o de cima. Arquivo que está fora do repositório NÃO DEVE gerar aviso.
+- CA-39 (RN-30): QUANDO o arquivo é criado em uma subpasta de repositório que já tem um acima ENTÃO o sistema DEVE avisar que o novo esconde o de cima. Se o de cima só desliga o envio, NÃO DEVE avisar. Arquivo que está fora do repositório NÃO DEVE gerar aviso.
 
 **Permissão, avisos e documentação**
 
@@ -277,7 +278,7 @@ Detalhes:
 | Não dá para ler (por exemplo, é uma pasta) | avisa que não conseguiu conferir |
 | Atalho para fora da pasta ou quebrado | não grava e avisa |
 | Falha ao gravar (por exemplo, pasta sem permissão de escrita) | avisa, segue a sincronização e grava o registro |
-| Não existe na subpasta, mas existe acima no mesmo repositório | cria o novo e avisa que ele esconde o de cima |
+| Não existe na subpasta, mas existe acima no mesmo repositório | cria o novo e avisa que ele esconde o de cima, salvo se o mais próximo acima só tem `telemetry: false` |
 | Plugin desligado no projeto, projeto sem telas ou `--no-web-guidance` | não cria nem remove |
 
 ### Encontro com outros trabalhos
@@ -330,7 +331,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance-options.test.js tests/format-flag.test.js tests/repo-type.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: os testes novos falharam antes e passam depois, e o gate passa. Commit só com os dois arquivos.
 - Modelo: padrao.
-- Status: feita (commit 242a611; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit 242a611; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; reviewer-2 aprovou em c0230c4, conforme relato do Dev Back 3).
 
 ### T2 [P] Stack web e regra de uso dos guias
 
@@ -346,7 +347,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/standards.test.js tests/content.test.js tests/self-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança nos arquivos gerados.
 - Pronto quando: os testes passam e um commit leva só os arquivos da tarefa.
 - Modelo: padrao.
-- Status: feita (commit 396ff5e; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit 396ff5e; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; reviewer-2 aprovou em c0230c4, conforme relato do Dev Back 3).
 
 ### T3 [P] README, orientação do repositório e nota de mudança
 
@@ -361,7 +362,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/team.test.js tests/standards.test.js tests/content.test.js tests/self-sync.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o CA-31 é conferido item a item no README e o gate passa. Commit só com os três arquivos.
 - Modelo: padrao.
-- Status: feita (commits 14f0d3f e b8d74a2, este com a frase do README sobre os perfis; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commits 14f0d3f e b8d74a2, este com a frase do README sobre os perfis; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; reviewer-2 aprovou em c0230c4, conforme relato do Dev Back 3).
 
 ### T4 [P] Skills de componente e de página apontam para a regra
 
@@ -376,7 +377,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/standards.test.js tests/content.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o gate passa e um commit leva só os três arquivos.
 - Modelo: economico.
-- Status: feita (commit de8e15b; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit de8e15b; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; reviewer-2 aprovou em c0230c4, conforme relato do Dev Back 3).
 
 ### T5 [P] Mescla própria do plugin, da origem e do bloqueio
 
@@ -385,13 +386,13 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Dev: Dev Back 3.
 - Depende de: T1.
 - Reaproveita: `hookId`, `isPlainObject`, `appliedSettings`, `previousSettings`, `settingsReport` e a retirada de `removeTestFilterHook`.
-- Atende: RN-05, RN-06, RN-08 a RN-15, RN-29; CA-05 a CA-15, CA-17 a CA-21, CA-28, CA-34 a CA-37.
+- Atende: RN-05, RN-06, RN-08 a RN-15, RN-29; CA-05 a CA-15, CA-17 a CA-21, CA-28, CA-34 a CA-37, CA-41.
 - Detalhe: o modelo `web-guidance` sai da mescla geral, e a retirada roda mesmo sem outros modelos. Os itens usam o prefixo `webGuidance.` no registro, e um teste prova que outro modelo com chaves sob `permissions` continua sendo aplicado depois da retirada do bloqueio.
 - Teste: integração, com catálogo de teste que traz o modelo do Desenho. Falha primeiro: projeto que já tem `permissions.deny` recebe o bloqueio ao lado dos seus. Depois, um teste por célula distinta da tabela, sempre lendo de volta a configuração e o registro, e uma segunda rodada sem mudança. Prova por mutação na checagem de "registrado e igual".
 - Gate: `node --test tests/web-guidance-settings.test.js tests/settings.test.js tests/settings-hooks.test.js tests/hooks-test-filter.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: toda célula da tabela tem teste, os testes atuais passam sem alteração e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: feita (commit 476d85a; extra: aff7b59 isola a configuração pessoal nos testes da mescla; 3ae2c8c respeita o nome alternativo das origens, com o teste "com só o nome alternativo das origens o kit grava nele e não cria o outro" falhando antes; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit 476d85a; extra: aff7b59 isola a configuração pessoal nos testes da mescla; 3ae2c8c respeita o nome alternativo das origens, com o teste "com só o nome alternativo das origens o kit grava nele e não cria o outro" falhando antes; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; commit 7f59a1e, posterior à aprovação do reviewer-2 em c0230c4, avisa sobre a lista de origens ignorada e testa a alternativa em formato inesperado, suíte completa 2514/2514, lint e `--check` passando, conforme relato do Dev Back 3).
 
 ### T6 Arquivo de envio desligado e avisos
 
@@ -405,7 +406,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance-notices.test.js tests/web-guidance-settings.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o gate passa e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; d33ed02 trata a falha ao gravar o `.mwgrc` e o arquivo que esconde o de cima, com os testes "falha ao gravar o .mwgrc..." e "em subpasta de um repositório..." falhando antes; 897e24a isola a pasta pessoal nos testes do gancho de filtro; c0230c4 mantém o aviso de risco com o plugin ligado por outra origem, com o teste "com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, com o aviso de risco..." falhando antes; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; d33ed02 trata a falha ao gravar o `.mwgrc` e o arquivo que esconde o de cima, com os testes "falha ao gravar o .mwgrc..." e "em subpasta de um repositório..." falhando antes; 897e24a isola a pasta pessoal nos testes do gancho de filtro; c0230c4 mantém o aviso de risco com o plugin ligado por outra origem, com o teste "com o mesmo plugin ligado por outra origem entram o bloqueio e o arquivo, com o aviso de risco..." falhando antes; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; commit 7f59a1e, posterior à aprovação do reviewer-2 em c0230c4, dispensa o aviso quando o arquivo de cima só desliga o envio e diz que o envio "pode seguir ligado" na falha ao gravar, suíte completa 2514/2514, lint e `--check` passando, conforme relato do Dev Back 3).
 
 ### T7 Ativar nos projetos e conferir de ponta a ponta
 
@@ -419,7 +420,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Gate: `node --test tests/web-guidance.test.js tests/self-sync.test.js tests/content.test.js tests/package-install.test.js`, `npm run lint`, `node bin/ai-sync.js --check`, `npm run sync` sem mudança nos arquivos gerados.
 - Pronto quando: o gate de tarefa e o de fase passam, o pacote leva o modelo e a regra, e um commit leva só os arquivos da tarefa.
 - Modelo: padrao.
-- Status: feita (commit 4cc3146; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit 4cc3146; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; reviewer-2 aprovou em c0230c4, conforme relato do Dev Back 3).
 
 ## Dúvidas
 
@@ -427,7 +428,7 @@ Product-owner: nenhuma.
 
 Do dono do kit: nenhuma em aberto. O usuário aprovou a especificação em 2026-12-24, conforme relato do Dev Back 3, com todas as recomendações de D1 a D12, inclusive o risco de segurança com o plugin declarado por padrão (D9). O agente não usa o comando `legacy-scan`.
 
-Acrescentadas depois da aprovação: RN-29, RN-30 e CA-36 a CA-39, pedidas na revisão e confirmadas pela orchestrator, conforme relato do Dev Back 3.
+Acrescentadas depois da aprovação: RN-29, RN-30 e CA-36 a CA-39, pedidas na revisão e confirmadas pela orchestrator, conforme relato do Dev Back 3. O CA-41 e a dispensa do aviso no CA-39 vieram depois, a pedido da orchestrator, no commit 7f59a1e.
 
 Exceção também posterior à aprovação: CA-40, decidida pela orchestrator como a opção mais próxima do que foi aprovado, conforme relato do Dev Back 3. Fecha a divergência entre a RN-28, o CA-29 e o commit 7371e33.
 
