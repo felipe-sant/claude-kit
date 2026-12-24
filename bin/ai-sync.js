@@ -406,6 +406,39 @@ if (repoType && storedType !== undefined && !typeNames.includes(storedType)) {
 
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
+const MARKDOWN_BOLD_UNDERSCORE = /(^|[^\w])__(?=\S)(.+?)(?<=\S)__(?!\w)/g
+const MARKDOWN_EMPHASIS_UNDERSCORE = /(^|[^\w_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g
+const MARKDOWN_BULLET = /^(\s*)[*+]\s/
+const TABLE_SEPARATOR_CELL = /^(:?)-+(:?)$/
+
+function normalizeTableLine(line) {
+  const cells = line.trim().split('|').map((cell) => cell.trim())
+  const isSeparator = cells.every((cell) => cell === '' || TABLE_SEPARATOR_CELL.test(cell))
+  return cells.map((cell) => (isSeparator && cell !== '' ? cell.replace(TABLE_SEPARATOR_CELL, '$1---$2') : cell)).join('|')
+}
+
+function normalizeMarkdownLine(line) {
+  if (line.trim().startsWith('|')) return normalizeTableLine(line)
+  return line
+    .replace(MARKDOWN_BULLET, '$1- ')
+    .replace(MARKDOWN_BOLD_UNDERSCORE, '$1**$2**')
+    .replace(MARKDOWN_EMPHASIS_UNDERSCORE, '$1*$2*')
+}
+
+function normalizeText(text, markdown) {
+  const unified = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
+  const prepared = markdown ? unified.split('\n').map(normalizeMarkdownLine).join('\n') : unified
+  return prepared.replace(/\s+/g, ' ').trim()
+}
+
+const normalizedHashOf = (file) =>
+  crypto
+    .createHash('sha256')
+    .update(normalizeText(fs.readFileSync(file, 'utf8'), path.extname(file).toLowerCase() === '.md'))
+    .digest('hex')
+
+const entryOf = (hash, normalizedHash, version) => ({ hash, normalizedHash, version })
+
 function listFiles(abs) {
   if (!fs.statSync(abs).isDirectory()) return ['']
   const out = []
@@ -527,6 +560,7 @@ function syncFiles() {
   for (const [rel, from] of desired) {
     const dest = path.join(target, rel)
     const sourceHash = hashOf(from)
+    const sourceNormalized = normalizedHashOf(from)
     const recorded = previous[rel]
     if (leavesSyncedRoot(rel)) {
       if (recorded) manifest[rel] = recorded
@@ -537,9 +571,11 @@ function syncFiles() {
     const install = (list) => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
-      manifest[rel] = { hash: sourceHash, version: coreVersion }
+      manifest[rel] = entryOf(sourceHash, sourceNormalized, coreVersion)
       list.push(rel)
     }
+    const recordedMatchesSource = Boolean(recorded) && recorded.hash === sourceHash
+    const completedRecord = () => entryOf(sourceHash, sourceNormalized, recorded.version)
 
     if (!fs.existsSync(dest)) {
       install(report.created)
@@ -547,13 +583,15 @@ function syncFiles() {
     }
 
     const currentHash = hashOf(dest)
-    if (currentHash === sourceHash) {
-      manifest[rel] = recorded && recorded.hash === sourceHash ? recorded : { hash: sourceHash, version: coreVersion }
+    const currentNormalized = normalizedHashOf(dest)
+    if (currentHash === sourceHash || currentNormalized === sourceNormalized) {
+      manifest[rel] = recordedMatchesSource ? completedRecord() : entryOf(sourceHash, sourceNormalized, coreVersion)
       if (!recorded) report.adopted.push(rel)
       continue
     }
 
-    if (recorded && currentHash === recorded.hash) {
+    const recordedNormalized = recorded && (recorded.normalizedHash || (recordedMatchesSource ? sourceNormalized : undefined))
+    if (recorded && (currentHash === recorded.hash || (recordedNormalized && currentNormalized === recordedNormalized))) {
       install(report.updated)
       continue
     }
@@ -569,7 +607,7 @@ function syncFiles() {
       continue
     }
 
-    manifest[rel] = recorded
+    manifest[rel] = recordedMatchesSource ? completedRecord() : recorded
     report.kept.push(rel)
     const newer = sourceHash !== recorded.hash
     report.warnings.push(
@@ -591,7 +629,8 @@ function syncFiles() {
       continue
     }
     if (!fs.existsSync(dest)) continue
-    if (hashOf(dest) === recorded.hash) {
+    const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
+    if (untouched) {
       fs.rmSync(dest)
       pruneEmptyDirs(dest)
       report.removed.push(rel)
@@ -837,6 +876,15 @@ function applySettings() {
   settingsReport.created = !hadFile
 }
 
+function sameManifestContent(current, content) {
+  if (current === content) return true
+  try {
+    return JSON.stringify(JSON.parse(current)) === JSON.stringify(JSON.parse(content))
+  } catch {
+    return false
+  }
+}
+
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
@@ -845,7 +893,7 @@ function writeManifest() {
   const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
   const migrating = fs.existsSync(legacyManifestFile)
-  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !options && current === '')
+  const unchanged = sameManifestContent(current, content) || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !options && current === '')
   if (!unchanged || (migrating && !fs.existsSync(manifestFile))) {
     fs.mkdirSync(path.dirname(manifestFile), { recursive: true })
     fs.writeFileSync(manifestFile, content)
