@@ -241,7 +241,7 @@ Contratos entre as partes:
 - **Ordem das recusas em `build`**: a branch e o pull request de especificação são conferidos antes das etiquetas da issue.
 - **Limites conhecidos**:
   - o aviso de que a aprovação não pôde ser retirada chega como edição de comentário, que não notifica ninguém;
-  - quando a junção com a principal falha por conflito, o comentário não diz o estado do pull request da especificação;
+  - quando o trabalho do Jerry falha (limite de uso, limite de passos ou de tempo, ou conflito na junção com a principal), o comentário não diz o estado do pull request da especificação, porque o passo que o confere não roda;
   - o comentário pode repetir um ponto nos avisos de risco ou revisão e na lista de pendências.
 
 ## Plano de execução
