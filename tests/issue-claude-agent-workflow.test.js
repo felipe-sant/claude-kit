@@ -24,7 +24,7 @@ test('a automação se chama Issue Claude Agent', () => {
 
 test('dispara na mão com o campo issue opcional em texto e na varredura das 02:47', () => {
   const top = topLevel(text)
-  assert.match(top, /workflow_dispatch:\n\s+inputs:\n\s+issue:\n\s+description: "Número da issue \(vazio: a P mais antiga da fila\)"\n\s+required: false\n\s+type: string/)
+  assert.match(top, /workflow_dispatch:\n\s+inputs:\n\s+issue:\n\s+description: "Número da issue \(vazio: a PP ou P mais antiga da fila\)"\n\s+required: false\n\s+type: string/)
   assert.match(top, /schedule:\n\s+- cron: "47 5 \* \* \*"/)
   assert.doesNotMatch(top, /^\s+issues:/m)
   assert.doesNotMatch(text, /workflow_call/)

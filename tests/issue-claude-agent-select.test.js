@@ -376,3 +376,9 @@ test('fila só com falhas segue da mais antiga e o pedido manual não muda', () 
   assert.equal(select([second, first]).prIssue, first.number)
   assert.equal(select([first, second], { requested: String(second.number) }).prIssue, second.number)
 })
+
+test('tamanho que não existe é recusado como não reconhecido', () => {
+  const target = issue({ labels: ['Size: GG'] })
+  assert.equal(select([target]).prIssue, '')
+  assert.equal(selectAgent({ issues: [target], branches: [], requested: String(target.number) }).reason, `A issue ${target.number} tem a etiqueta Size: GG, que não é um tamanho reconhecido.`)
+})

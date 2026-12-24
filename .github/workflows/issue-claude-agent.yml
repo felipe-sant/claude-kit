@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       issue:
-        description: "Número da issue (vazio: a P mais antiga da fila)"
+        description: "Número da issue (vazio: a PP ou P mais antiga da fila)"
         required: false
         type: string
 

@@ -110,6 +110,7 @@ function blockReason(number, blocks) {
 function sizeReason(number, issue) {
   const sizes = sizeLabelsOf(issue)
   if (sizes.length !== 1) return `A issue ${number} precisa ter exatamente uma etiqueta de tamanho: ${SIZE_LABELS.join(', ')}.`
+  if (!SIZE_LABELS.includes(sizes[0])) return `A issue ${number} tem a etiqueta ${sizes[0]}, que não é um tamanho reconhecido.`
   if (!SMALL_SIZE_LABELS.includes(sizes[0])) return `A issue ${number} tem o tamanho Size: M, Size: G ou Size: XG.`
   return ''
 }
