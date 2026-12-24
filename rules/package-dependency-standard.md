@@ -30,4 +30,4 @@ Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do 
 
 **Como testar**
 - Instale o pacote gerado em um projeto vazio e use cada ponto de entrada: o que faltar aparece aí.
-- Rode os testes com a menor e a maior versão aceita de cada par.
+- Recomendado, não obrigatório: rode os testes com a menor e a maior versão aceita de cada par.

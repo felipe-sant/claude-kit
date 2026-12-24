@@ -25,6 +25,7 @@ const CONTRACT = {
     paths: ['package.json', 'composer.json'],
     headline: ['a regra de dependências exige dependência de pares com faixa de versões', /faixa de versões aceitas/],
     points: {
+      'menor e maior versão são recomendação': /Recomendado, não obrigatório: rode os testes com a menor e a maior versão/,
       'ferramenta de desenvolvimento fora das dependências do consumidor': /nunca é dependência que o consumidor instala/,
       'dependência de pares': /entra como dependência de pares/,
       'faixa de versões': /Toda dependência de pares declara a faixa de versões aceitas/,
@@ -45,6 +46,9 @@ const CONTRACT = {
     paths: ['package.json', 'composer.json', 'CHANGELOG.md', '.changeset/**'],
     headline: ['a regra de versionamento diz quando subir cada número da versão', /quando subir cada número da versão/],
     points: {
+      'automação é recomendação': /Recomendado, não obrigatório: a automação recusa/,
+      'zerar os números da direita': /Ao subir um número, zere os que ficam à direita/,
+      'convenção antes da 1.0.0': /Antes da 1\.0\.0.*é convenção deste padrão.*todo o resto, inclusive novidade e marcar como obsoleto, sobe a CORREÇÃO/,
       'mudança que quebra': /Remover ou renomear algo exportado/,
       'número maior': /Mudança que quebra quem usa sobe o número MAIOR/,
       'número menor': /Novidade compatível sobe o número MENOR/,
