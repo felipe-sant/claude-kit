@@ -52,6 +52,17 @@ const CONTRACT = {
       'histórico de mudanças': /Toda versão publicada tem uma entrada no histórico de mudanças/,
       'ferramenta de notas do projeto vence': /ferramenta de notas de versão, ela vence a escrita à mão/
     }
+  },
+  'package-public-api-standard': {
+    paths: ['package.json', '**/*.ts', '**/*.js', '**/*.mjs', '**/*.cjs', '**/*.php'],
+    headline: ['a regra de interface pública exige o aviso de obsoleto antes de remover', /Antes de remover algo, marque-o como obsoleto/],
+    points: {
+      'exportação declarada': /declara explicitamente o que exporta/,
+      'o resto é interno': /O que não está declarado é interno/,
+      'mudar sem quebrar': /Mude sem quebrar quando der/,
+      'obsoleto antes de remover': /Antes de remover algo, marque-o como obsoleto e avise quem usa/,
+      'prazo do aviso': /pelo menos uma versão de novidade compatível antes da versão que remove/
+    }
   }
 }
 

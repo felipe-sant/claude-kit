@@ -1,0 +1,32 @@
+---
+paths:
+  - "package.json"
+  - "**/*.ts"
+  - "**/*.js"
+  - "**/*.mjs"
+  - "**/*.cjs"
+  - "**/*.php"
+---
+
+# Padrão de interface pública de pacote
+
+Esta regra vale para repositórios do tipo pacote publicado. Complementa o `code-standard`.
+
+Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
+
+**Obrigatório**
+- O pacote declara explicitamente o que exporta: no npm, no campo `exports` do `package.json` (comandos, em `bin`); no Composer, a documentação lista as classes e funções públicas.
+- O que não está declarado é interno e pode mudar sem aviso. Não peça ao consumidor que importe arquivo interno.
+- Mudar o que é exportado segue o `package-versioning-standard`.
+- Mude sem quebrar quando der: acrescente em vez de trocar, deixe parâmetro novo opcional e mantenha o nome antigo apontando para o novo.
+- Antes de remover algo, marque-o como obsoleto e avise quem usa, dizendo o que usar no lugar e a partir de que versão.
+- O aviso sai em pelo menos uma versão de novidade compatível antes da versão que remove, e a remoção só acontece em versão que quebra.
+
+**O aviso**
+- Ele aparece no histórico de mudanças e onde o consumidor o veja ao usar: aviso em execução ou o recurso da linguagem que o editor mostra.
+- Prefira o que não é comentário. Marca que a ferramenta só lê dentro de comentário segue a exceção do `code-standard`.
+- O comando `npm deprecate` marca o pacote ou versões inteiras, e não uma função.
+
+**Como testar**
+- Um teste importa o pacote pelo nome e confere os pontos de entrada e o que cada um exporta.
+- O nome obsoleto continua funcionando, com teste, até ser removido.

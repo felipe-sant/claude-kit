@@ -226,6 +226,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: o que conta como mudança que quebra, quando subir cada número da versão e como registrar o histórico."
     },
+    "package-public-api-standard": {
+      "path": "rules/package-public-api-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: o que é exportado, como mudar sem quebrar e como avisar sobre o que vai sair."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],
