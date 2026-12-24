@@ -40,6 +40,8 @@ const guards = {
   'só para sem terminal depois de um comando simples negado': 'Só pare por falta de terminal depois que um comando da lista permitida, como `git status`, sozinho e sem argumentos extras, também for negado',
   'o motivo cita os comandos negados': 'cite no motivo quais comandos foram negados',
   'as regras de comando negado vão aos ajudantes': 'Copie as regras desta seção no pedido a cada ajudante, inclusive o sdd',
+  'ação proibida não se tenta por outro caminho': 'Ação proibida nestas instruções, como mesclar, enviar a branch ou buscar a issue de outro jeito, e as demais proibições, não se tenta por outro caminho',
+  'refazer vale só para a forma de um comando permitido': 'Esta seção vale só para a forma de escrever um comando permitido',
   'parada: grava o resultado de parada, sem comentar': 'Grave o resultado de parada no arquivo indicado em "Valores desta execução"',
   'parada: o resultado é um JSON com os três tipos': '`kind`: `blocked` para bloqueio ou decisão do dono, `resized` para issue maior do que parecia e `stopped` quando você não consegue terminar.',
   'parada: as etiquetas de bloqueio listadas': '`Aguardando Resposta`, `Bloqueio: mudança que quebra`, `Bloqueio: segurança ou automação`, `Bloqueio: apagar arquivo`, `Bloqueio: não reproduz` e `Bloqueio: problema que voltou`',

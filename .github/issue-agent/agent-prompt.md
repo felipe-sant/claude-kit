@@ -61,6 +61,7 @@ Nas notas patch e minor, o arquivo começa com uma linha de três hifens, depois
 - Um comando negado não quer dizer que o terminal foi negado: em geral, só aquela forma é negada. Refaça na forma permitida, um comando por vez, sem crase, sem `$` (nem `$?`) e sem `git -C`, porque você já está na raiz do repositório. O código de saída já aparece no resultado, e para ler e procurar, use Read, Grep e Glob.
 - Quando a especificação ou o gate mandar `node --test <arquivo>`, use `node scripts/test-failures.js <arquivo>` no lugar.
 - Só pare por falta de terminal depois que um comando da lista permitida, como `git status`, sozinho e sem argumentos extras, também for negado. Nesse caso, cite no motivo quais comandos foram negados, sem caminhos de arquivo.
+- Esta seção vale só para a forma de escrever um comando permitido. Ação proibida nestas instruções, como mesclar, enviar a branch ou buscar a issue de outro jeito, e as demais proibições, não se tenta por outro caminho: se o comando foi negado, não faça a ação.
 - Copie as regras desta seção no pedido a cada ajudante, inclusive o sdd.
 
 ## Quando parar
