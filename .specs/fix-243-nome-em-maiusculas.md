@@ -66,9 +66,9 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - CA-09 (RN-08): QUANDO a variante é link para fora ou quebrado ENTÃO o sistema DEVE mostrar o aviso de link e não alterar link nem alvo, com e sem forçar. QUANDO é link para dentro ENTÃO DEVE seguir CA-01 e CA-05.
 - CA-10 (RN-09): QUANDO um item sai do catálogo ENTÃO o sistema DEVE remover a variante registrada e intacta, manter a editada e, havendo os dois nomes, nunca remover a variante.
 - CA-11 (RN-10): QUANDO o kit muda só a caixa do nome de um item instalado ENTÃO o sistema DEVE manter o arquivo e continuar a acompanhá-lo, sem criar outro.
-- CA-12 (RN-01, RN-05): QUANDO no lugar do arquivo existe uma pasta com nome variante, ou no lugar da pasta existe um arquivo, ENTÃO o sistema DEVE avisar, não mexer e concluir o restante da sincronização.
+- CA-12 (RN-01, RN-05): QUANDO no lugar de um arquivo do kit existe uma pasta, ou no lugar de uma pasta existe um arquivo, com o nome exato ou variante, ENTÃO o sistema DEVE avisar, não mexer, manter o que já estava registrado e concluir o restante da sincronização, com e sem forçar. (O nome exato foi incluído depois da aprovação, a pedido da orchestrator.)
 - CA-13 (RN-03, RN-11): QUANDO o projeto é sincronizado em um sistema que não diferencia maiúsculas (simulado) e depois no Linux, com e sem forçar, ENTÃO o sistema DEVE manter um arquivo só e citar o nome real nos avisos.
-- CA-14 (não regressão): QUANDO não há variante ENTÃO o sistema DEVE se comportar como antes, inclusive sem aviso para arquivos na raiz e em outras pastas, e os testes atuais DEVEM passar sem alteração.
+- CA-14 (não regressão): QUANDO não há variante ENTÃO o sistema DEVE se comportar como antes, inclusive sem aviso para arquivos na raiz e em outras pastas, e os testes atuais DEVEM passar sem alteração. Única exceção: o teste da #177 que esperava o modelo em maiúsculas sem aviso, reescrito porque RN-01 e RN-04 invertem o que ele esperava.
 - CA-15 (RN-01, RN-04): QUANDO alguém lê a documentação ENTÃO DEVE encontrar o que acontece com um arquivo que só difere em maiúsculas, com e sem forçar.
 
 ## Fora do escopo
@@ -81,8 +81,9 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 
 - Fase 1 (paralelo): T1 [P] e T2 [P], do mesmo dev.
 - Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e uma sincronização em pasta temporária. O projeto não tem typecheck nem formatador.
-- **Encontro com a #242** (PR #271): por junção, sem rebase. Esta branch já juntou a da #242 em d069a18 (commit de junção 0dff16b) e juntará de novo quando sair a correção da comparação de formatação, com o gate de fase rodado outra vez. O PR da #243 só abre depois do merge do #271.
-- Antes do merge da #243: conferência manual em uma pasta do Windows pelo WSL (decisão 4).
+- **Encontro com a #242** (PR #271): por junção, sem rebase. Esta branch juntou a da #242 em d069a18 (commit 0dff16b) e, depois do merge do #271, a principal (commit 0a217ca). A correção da comparação de formatação vai em outro PR e será juntada depois, com o gate de fase rodado outra vez.
+- Gate de fase depois de 0a217ca: 2300 de 2300 testes, lint, `--check`, sincronização em pasta temporária e `npm pack` passando.
+- Antes do merge da #243: conferência manual em uma pasta do Windows pelo WSL (decisão 4). Feita, segundo o Dev Back.
 - Pontos de contato com a #242:
   - Decisão em `syncFiles`: primeiro resolver o nome real, depois comparar (exato ou ignorando a formatação). Variante só reformatada segue as RN-05 e RN-06 da #242; acrescentar um teste disso em T1.
   - Registro: a #242 acrescenta um campo à entrada; a #243 não muda o formato.
@@ -106,9 +107,11 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - Atende: RN-01 a RN-11; CA-01 a CA-14.
 - Teste: integração, pelo comando real, em pasta temporária, lendo de volta arquivos, nomes da pasta e registro. Primeiro a falhar: CA-01 com `PULL_REQUEST_TEMPLATE.md`. Depois, ao menos um por critério e prova por mutação na preferência pelo nome exato e no laço de remoção. Para o CA-13, `tests/case-insensitive-fs.js` faz o `fs` ignorar a caixa e é carregado com `node --require` em um `spawnSync` do próprio teste, porque `h.run` não aceita opções do node. Testes com dois nomes na mesma pasta levam `skip` onde o sistema não diferencia.
 - Gate: `node --test tests/name-case.test.js tests/ai-sync.test.js tests/github-files.test.js tests/symlinks.test.js`, `npm run lint` e `node bin/ai-sync.js --check`; `npm test` antes do commit.
-- Pronto quando: o primeiro teste falhou antes e passa depois; o gate passa; nenhum teste atual foi alterado; não há comentários no código; um commit só com esses três arquivos.
+- Pronto quando: o primeiro teste falhou antes e passa depois; o gate passa; nenhum teste atual foi alterado, salvo a exceção do CA-14 (`tests/pull-request-template.test.js`); não há comentários no código; commits só com os arquivos da tarefa (foi mais de um, pelos ajustes do CA-12).
 - Modelo: padrao.
-- Status: pendente.
+- Status: feita (commits 6c9adb9, 41e156f e 67eb877; gate passando, 2300 de 2300 testes na suíte completa).
+  - Falharam antes da correção: "não cria o segundo arquivo quando existe um seu só com outra caixa: modelo de pull request" (só "Criados", sem aviso; 32 de 33 falhavam); "não pede para renomear um arquivo que está no lugar da pasta"; e os de pasta no lugar do arquivo (EISDIR) e de arquivo no lugar da pasta (EEXIST), com o nome exato (8 de 46 falhavam).
+  - Prova por mutação na preferência pelo nome exato e no laço de remoção.
 
 ### T2 [P] Documentar e criar a nota de mudança
 
@@ -122,7 +125,7 @@ Hipótese, apoiada na leitura do código: o sincronizador pergunta ao sistema se
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Pronto quando: o README descreve o caso uma vez, sem repetir nos três parágrafos; a nota é patch; o gate passa; um commit só com esses dois arquivos.
 - Modelo: economico.
-- Status: pendente.
+- Status: feita (commit 3e60455; a nota ganhou uma frase em 67eb877; gate passando).
 
 ## Decisões do usuário
 
