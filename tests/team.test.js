@@ -568,3 +568,13 @@ test('o dev-fullstack segue as mesmas regras de backend do dev de backend', () =
   assert.match(text, /testes de quem não pode acessar.*ou por que não se aplicam/)
   assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
 })
+
+test('o dev de infraestrutura segue a regra de containers, mede a imagem e prova a saúde', () => {
+  const text = body('dev-devops')
+
+  for (const rule of ['container-standard']) assert.match(text, new RegExp('`' + rule + '`'), `deve citar ${rule}`)
+  assert.match(text, /Regra que não está instalada não se aplica/)
+  assert.match(text, /tamanho da imagem antes e depois.*justificativa.*saudável/)
+  assert.match(text, /portas e nomes só seus.*`\.claude\/rules\/git-standard\.md`/)
+  assert.match(text, /um commit atômico por tarefa\. Informe também quais regras instaladas em `\.claude\/rules\/` valem para a tarefa/)
+})

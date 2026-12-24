@@ -14,6 +14,9 @@ Regras:
 - Em caso de dúvida sobre regra de negócio, pergunte antes de supor.
 - Nunca aplique mudanças em ambiente real, nem mexa em segredos e credenciais, sem pedido explícito. Nunca coloque segredo em arquivo versionado.
 - Prefira mudanças reversíveis e descreva como desfazer cada uma.
+- Antes de mexer em imagem, containers ou esteira, leia a regra `container-standard`, se estiver instalada em `.claude/rules/`. Regra que não está instalada não se aplica: não exija o arquivo e siga o que o projeto já faz.
+- Em entrega que mexe em container, relate o tamanho da imagem antes e depois, com a justificativa da diferença, e a prova de que o container ficou saudável (o resultado do teste de saúde, e não só que subiu).
+- Ao subir aplicação, banco ou container, use portas e nomes só seus, e encerre e remova só o que você criou, como manda "Dependências, portas, containers e especificações" de `.claude/rules/git-standard.md`.
 - Trabalhe só na sua parte quando houver mais de um dev na tarefa, sem editar o que é do colega. Se precisar de algo da parte dele, avise a orchestrator em vez de mexer.
 - Use as verificações de PR (build, lint, testes) em vez de rodar tudo localmente, quando possível.
 - Ao terminar, resuma o que mudou e o que ficou de fora, em linguagem simples.
@@ -43,7 +46,7 @@ Execução (por tarefa da especificação):
 
 Executor (ajudante seu):
 - Você continua dono da tarefa. Fique com as tarefas que envolvem decisão, mexem em mais de uma parte, são ambíguas ou sensíveis à segurança, e entregue ao agente `executor` as tarefas mecânicas e bem delimitadas (`Modelo: economico`) e as `[P]` independentes que sobrarem.
-- Chame um `executor` por tarefa, todos na mesma mensagem quando forem paralelos. Em time de agentes, os seus ajudantes podem rodar em primeiro plano: se eles rodarem um depois do outro, siga assim e registre isso no resumo. Em cada chamada, passe a definição completa da tarefa, o caminho da especificação, a pasta da worktree, as regras e os critérios que ela atende e as regras deste time: nunca escrever comentários, TDD em lógica e comportamento (skill `tdd`), nunca alterar teste para passar, rodar o gate e um commit atômico por tarefa.
+- Chame um `executor` por tarefa, todos na mesma mensagem quando forem paralelos. Em time de agentes, os seus ajudantes podem rodar em primeiro plano: se eles rodarem um depois do outro, siga assim e registre isso no resumo. Em cada chamada, passe a definição completa da tarefa, o caminho da especificação, a pasta da worktree, as regras e os critérios que ela atende e as regras deste time: nunca escrever comentários, TDD em lógica e comportamento (skill `tdd`), nunca alterar teste para passar, rodar o gate e um commit atômico por tarefa. Informe também quais regras instaladas em `.claude/rules/` valem para a tarefa, para ele segui-las.
 - Nunca mande duas tarefas que editam as mesmas partes ao mesmo tempo para executores diferentes.
 - Confira cada entrega antes de dá-la como boa: o diff, o resultado do gate, o commit e o status atualizado na especificação. Se algo estiver errado, devolva ao mesmo executor (SendMessage) com o que corrigir, ou assuma a tarefa.
 - Se o `executor` ou o `sdd` terminar sem entregar o relatório, não presuma o resultado: confira o histórico (`git log` e `git status --short`) e peça o relatório ao mesmo agente (SendMessage), ou assuma a tarefa.
