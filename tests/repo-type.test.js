@@ -678,3 +678,15 @@ test('com o perfil que lista o item, a troca de tipo preserva o arquivo editado 
   assert.equal(h.read(target, RULE), '# Minha versão\n')
   assert.ok(back.output.includes(`${RULE}: já existe um arquivo seu com esse nome`), back.output)
 })
+
+for (const [stream, fd] of [['a entrada', '0'], ['a saída', '1']]) {
+  test(`com só ${stream} fora do terminal o sincronizador não pergunta`, () => {
+    const target = h.makeTarget()
+
+    const output = answer(typedCore(), target, 'service\n', [], { FAKE_TERMINAL_REDIRECTED_FD: fd })
+
+    assert.equal(questions(output), 0, output)
+    assert.equal(lock(target).options, undefined)
+    assert.ok(output.includes(typeLine('app', 'padrão, sem pergunta em automação')), output)
+  })
+}
