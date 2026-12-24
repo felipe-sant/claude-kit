@@ -555,3 +555,30 @@ test('com o registro antigo ilegível a recusa vem antes da pergunta', () => {
   assert.equal(result.status, 1, result.stdout)
   assert.equal(questions(result.stdout), 0, result.stdout)
 })
+
+const realLock = () => JSON.parse(h.read(h.repoRoot, LOCK))
+
+test('o registro do próprio kit guarda o tipo pacote publicado', () => {
+  assert.equal(realLock().options?.type, 'package')
+})
+
+test('com o catálogo real os três tipos instalam os mesmos arquivos e só o tipo guardado muda', () => {
+  const targets = ['app', 'package', 'service'].map((type) => {
+    const target = h.makeTarget()
+    sync(h.repoRoot, target, '--type', type)
+    assert.equal(lock(target).options.type, type)
+    return lock(target).files
+  })
+
+  assert.deepEqual(targets[1], targets[0])
+  assert.deepEqual(targets[2], targets[0])
+})
+
+test('com o catálogo real uma aplicação sem terminal não guarda opção nenhuma', () => {
+  const target = h.makeTarget({ 'package.json': JSON.stringify({ name: 'x', version: '1.0.0', private: true }) })
+
+  const result = sync(h.repoRoot, target)
+
+  assert.equal(lock(target).options, undefined)
+  assert.ok(result.output.includes(typeLine('app', 'padrão, sem terminal')), result.output)
+})
