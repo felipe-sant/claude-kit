@@ -1,6 +1,6 @@
 # Garantir que o relatório do agente de especificação e do executor chegue ao dev que o chamou
 
-> Status: implementada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: fix/239-relatorio-do-sdd-ao-dev
@@ -17,7 +17,8 @@ Num time de agentes, o dev chama o agente de especificação ou o executor e nã
 - em time, o dev diz o próprio nome ao agente de especificação ou ao executor, pede o relatório por mensagem e encerra a vez para recebê-lo;
 - se o relatório não vier, o dev o pede de novo uma única vez e depois confere o trabalho e segue;
 - o agente de especificação e o executor enviam o relatório inteiro ao dev e só recorrem à orchestrator se esse envio falhar;
-- todo relatório começa dizendo a que pedido responde.
+- todo relatório começa dizendo a que pedido responde;
+- em time, a orchestrator diz a cada integrante o nome dele no time, para que ele saiba qual endereço passar aos ajudantes.
 
 ## Resultado do ensaio
 
@@ -41,6 +42,7 @@ Feito em 2026-12-24, no Claude Code 2.1.358, só em time de agentes. O modo com 
 - RN-08: O executor entrega o relatório do mesmo jeito que o agente de especificação: envia o relatório inteiro por mensagem ao nome recebido, uma vez por pedido, e só recorre à orchestrator, com a cópia completa, se esse envio falhar. Usa a mensagem só para isso: nunca para pedir trabalho, tirar dúvida com outro agente ou falar com o usuário. Sem o nome de quem chamou, o relatório é a resposta final. Nunca encerra sem relatório. Fonte: issue #239 (primeiro comentário do dono), ensaio de 2026-12-24 e decisão do usuário de 2026-12-24 de dar ao executor a ferramenta de mandar mensagem; redação aprovada pelo usuário em 2026-12-24.
 - RN-09: O relatório é entregue uma única vez por pedido, sem reenvio nem repetição. Um novo pedido do dev (RN-02) é outro pedido e recebe outra entrega. A recusa do retorno não encerra a obrigação: antes de parar, o agente de especificação faz o envio da RN-05. Fonte: instruções atuais do agente de especificação e dos devs e ensaio de 2026-12-24 e pedido de revisão do dev; redação aprovada pelo usuário em 2026-12-24.
 - RN-10: O catálogo e os perfis não mudam. A cópia gerada do time neste repositório é regenerada depois das fontes, e a nota de mudança é do tipo correção (patch). Fonte: pedido desta especificação.
+- RN-11: Em time de agentes, ao criar um integrante ou delegar trabalho a ele, a orchestrator diz a ele o próprio nome no time, exatamente como foi criado, porque é o endereço em que ele recebe os relatórios dos ajudantes. Fonte: decisão do usuário de 2026-12-24, repassada pelo Dev Back 3.
 
 ## Critérios de aceite
 
@@ -67,6 +69,10 @@ Executor:
 - CA-15: QUANDO o envio do executor a quem o chamou falha ENTÃO as instruções DEVEM mandar enviar à orchestrator a cópia completa do relatório, com o nome de quem chamou, e só nesse caso. Cobre RN-08.
 - CA-16: QUANDO o executor usa a ferramenta de mandar mensagem ENTÃO as instruções DEVEM limitá-la à entrega do relatório e proibir pedir trabalho, tirar dúvida com outro agente ou falar com o usuário. Cobre RN-08.
 
+Orchestrator:
+
+- CA-17: QUANDO a orchestrator cria um integrante ou delega trabalho a ele, em time de agentes, ENTÃO as instruções dela DEVEM mandar dizer a ele o próprio nome no time, exatamente como foi criado, e explicar que é o endereço em que ele recebe os relatórios dos ajudantes. Cobre RN-11.
+
 O que já funcionava:
 
 - CA-11: QUANDO a mudança termina ENTÃO os testes que existiam antes do PR DEVEM passar sem mudança, e as frases que eles fixam DEVEM continuar no texto. Os três testes criados pelo próprio PR mudam, porque fixam frases que o ensaio mostrou erradas ou incompletas:
@@ -87,7 +93,6 @@ O que já funcionava:
 
 ## Fora do escopo
 
-- As instruções da orchestrator. Ela já manda repassar ao dev, na hora, o relatório que chegar a ela, e esta issue não pede mudança ali.
 - Garantir o funcionamento no modo com subagentes, que não foi testado.
 - Qualquer outro uso da mensagem pelo executor além de entregar o relatório. A ferramenta em si entrou no escopo por decisão do usuário de 2026-12-24 (T6).
 - Mudanças no catálogo, nos perfis, no README e no `ai-sync`.
@@ -95,7 +100,7 @@ O que já funcionava:
 
 ## Plano de execução
 
-Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado), o gancho de commit recusa o commit de uma enquanto a outra tem fonte alterada e não commitada. Por isso, a T2 só começa depois do commit da T1. As duas editam também o mesmo arquivo de testes, o que reforça a ordem. A T3 não mexe em fonte sincronizada e pode rodar junto com a T1. Pelo mesmo motivo, a T5 só começa depois do commit da T4, e a T6 depois do commit da T5.
+Nas tarefas que mudam definições de agentes (fontes do conteúdo sincronizado), o gancho de commit recusa o commit de uma enquanto a outra tem fonte alterada e não commitada. Por isso, a T2 só começa depois do commit da T1. As duas editam também o mesmo arquivo de testes, o que reforça a ordem. A T3 não mexe em fonte sincronizada e pode rodar junto com a T1. Pelo mesmo motivo, a T5 só começa depois do commit da T4, a T6 depois do commit da T5 e a T7 depois do commit da T6.
 
 Todas as tarefas estão feitas e ficam como registro. Os textos de referência da T1 sobre esperar e pedir de novo, os da T2 sobre a entrega do agente de especificação e o corpo da nota da T3 são substituídos pela T4 e pela T5. A T6 substitui o que a T2, a T4 e a T5 dizem sobre o executor: o cabeçalho dele muda, ele passa a mandar mensagem, os devs deixam de tratá-lo como exceção e a nota de mudança passa a citar a entrega dele.
 
@@ -104,6 +109,7 @@ Todas as tarefas estão feitas e ficam como registro. Os textos de referência d
 - Fase 3 (sequencial, depois da aprovação da nova redação pelo usuário): T4
 - Fase 4 (sequencial, depois do commit da T4): T5
 - Fase 5 (sequencial, depois do commit da T5): T6
+- Fase 6 (sequencial, depois do commit da T6 e da decisão do usuário de 2026-12-24): T7
 - Gate de fase (ao fim de cada fase, antes do reviewer): `npm run lint`, `npm test`, `node bin/ai-sync.js --check`, `npm run sync` sem deixar diferença na cópia gerada (`git status --short` limpo depois do commit) e `npm pack --dry-run`. O projeto não tem build, typecheck nem formatador.
 
 ## Tarefas
@@ -203,6 +209,20 @@ Todas as tarefas estão feitas e ficam como registro. Os textos de referência d
 - Modelo: padrao.
 - Status: feita (commit 255a9f2; 2315 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck). Correções da revisão no commit 3da11b4: 2318 testes passaram; lint e ai-sync --check ok; revisão aprovada, sem bloqueio.
 
+### T7 Orchestrator diz a cada integrante o nome dele no time
+
+- O quê: acrescentar às instruções da orchestrator, na parte sobre time de agentes, a regra de dizer a cada integrante o próprio nome, e citar isso na nota de mudança.
+- Onde: `skills/team-setup/SKILL.md`, `tests/team.test.js`, `.changeset/fix-239-relatorio-do-sdd-ao-dev.md` e a cópia gerada em `.claude/`.
+- Dev: Dev Back 3.
+- Depende de: T6 (commit feito) e decisão do usuário de 2026-12-24.
+- Reaproveita: a lista de regras do modo time que já existe na skill e a função `teamSetup` de `tests/team.test.js`.
+- Atende: RN-10, RN-11, CA-12, CA-17.
+- Pronto quando: a skill traz a regra; a nota de mudança a cita e continua `patch`; `npm run sync` regenerou a cópia; o gate passa; há um commit atômico.
+- Teste: unitário de conteúdo em `tests/team.test.js`: teste novo "em time, a orchestrator diz a cada integrante o próprio nome, exatamente como o criou", visto falhar antes da mudança.
+- Gate: `node --test tests/team.test.js`, `npm run lint`, `node bin/ai-sync.js --check` e `npm run sync` antes do commit. Sem typecheck nem formatador no projeto.
+- Modelo: economico.
+- Status: feita (commit 5362129; 2319 testes passaram; lint e ai-sync --check ok; o projeto não tem typecheck). Falta a conferência do reviewer.
+
 ## Dúvidas
 
 Para o product-owner:
@@ -219,7 +239,8 @@ Decididas pelo usuário em 2026-12-24:
 - A nova redação das RN-01, RN-02, RN-05, RN-06, RN-08 e RN-09 está aprovada.
 - O executor ganha a ferramenta de mandar mensagem, só para entregar o relatório a quem o chamou. Feito na T6.
 - As instruções do executor deixam de dizer que o relatório chega ao dev só como retorno da chamada. Resolvido pela decisão anterior, na T6.
+- A regra de a orchestrator dizer a cada integrante o nome dele no time entra neste PR. As instruções da orchestrator, antes fora do escopo, passam a fazer parte dele só nesse ponto. Feito na T7.
 
 Decidida pela regra de status da especificação:
 
-- O status final segue o campo Tipo do cabeçalho. Como o tipo é funcionalidade, é `implementada`, mesmo com a issue etiquetada como bug.
+- O status final segue o campo Tipo do cabeçalho. Como o tipo é funcionalidade, será `implementada`, depois da conferência do reviewer, mesmo com a issue etiquetada como bug.
