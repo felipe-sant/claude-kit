@@ -78,7 +78,7 @@ const guards = {
   'arquivo da descrição vem nos valores da execução': 'Arquivo da descrição do pull request',
   'grava a descrição com a ferramenta de escrita': 'Grave a descrição do pull request com a ferramenta de escrita',
   'nunca abre o pull request': 'Nunca abra o pull request: a automação o abre depois',
-  'não escreve o vínculo nem a linha fixa': 'Não escreva o vínculo `Closes` nem a linha fixa do agente, que a automação acrescenta',
+  'não escreve a linha fixa': 'Não escreva a linha fixa do agente, que a automação acrescenta',
   'o motivo da parada em um parágrafo, sem caminho nem código': 'o motivo em um único parágrafo, sem caminhos de arquivo nem código',
   'comenta quando um comando é negado': 'um comando for negado',
   'comenta quando a execução falha ou trava': 'a execução falhar ou travar',
@@ -93,6 +93,22 @@ const guards = {
 for (const [name, phrase] of Object.entries(guards)) {
   test(`as instruções trazem a guarda: ${name}`, () => {
     assert.ok(prompt().includes(phrase), `faltou: ${phrase}`)
+  })
+}
+
+const CLOSING_WARNING = 'Não escreva o vínculo `Closes`, que a automação acrescenta. Isso vale em todas as fases e vence o `pull-request-standard` e o modelo de descrição'
+const DENIED_TEXT_WARNINGS = ['`environ` em nome de arquivo nem de branch', '`$` e crase', '`/proc/`', '`--file`', '`--template`', 'corpo por arquivo do `gh`', '` -F`', '` -T `']
+
+for (const stage of ['spec', 'build', 'small']) {
+  const stageText = () => `${readInstruction('agent-prompt.md')}\n${flowOf(stage)}`
+
+  test(`a fase ${stage} avisa uma única vez que o vínculo não se escreve, acima do padrão de pull request`, () => {
+    assert.equal(stageText().split(CLOSING_WARNING).length - 1, 1)
+    assert.equal(stageText().match(/Não escreva o vínculo/g).length, 1)
+  })
+
+  test(`a fase ${stage} avisa do texto comum que as regras de recusa barram`, () => {
+    for (const warning of DENIED_TEXT_WARNINGS) assert.ok(stageText().includes(warning), `faltou: ${warning}`)
   })
 }
 
