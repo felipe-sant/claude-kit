@@ -591,7 +591,7 @@ test('o reviewer confere backend, banco e infraestrutura contra as regras instal
 })
 
 test('o qa confere quem não pode acessar e o que o teste automático não alcança', () => {
-  const text = body('qa')
+  const text = body('qa').split('\nRegras:\n')[1].split('\nMemória do time:\n')[0]
 
   assert.match(text, /sem login, sem a permissão e com login de outro dono.*perfil permitido como controle/)
   assert.match(text, /o registro não mudou/)
