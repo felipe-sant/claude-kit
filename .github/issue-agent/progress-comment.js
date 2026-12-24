@@ -115,17 +115,23 @@ const APPROVAL_FACTS = {
   absent: 'A issue já está sem a etiqueta "especificação aprovada".'
 }
 
-function reopenWay(kept, ending) {
-  const one = 'deixe um único pull request de especificação aberto'
-  const restart = kept ? 'Para recomeçar, feche o pull request, apague a branch e tire a etiqueta "especificação aprovada".' : 'Para recomeçar, feche o pull request e apague a branch.'
-  if (!kept) return `Para continuar, ${one} e então ponha a etiqueta "especificação aprovada" na issue. ${restart}`
-  const blocks = ending === 'blocked' ? '' : ' Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
-  return `Para continuar, ${one}.${blocks} ${restart}`
+function restartPulls(cause, kept) {
+  const release = kept ? ' e tire a etiqueta "especificação aprovada"' : ''
+  if (cause !== 'duplicated') return `Para recomeçar, feche o pull request${kept ? ', apague a branch' : ' e apague a branch'}${release}.`
+  return `Para recomeçar, feche todos os pull requests de especificação da issue${kept ? ', apague as branches deles' : ' e apague as branches deles'}${release}.`
 }
 
-function restartWay(kept) {
+function reopenWay(cause, kept, ending) {
+  const one = 'deixe um único pull request de especificação aberto'
+  if (!kept) return `Para continuar, ${one} e então ponha a etiqueta "especificação aprovada" na issue. ${restartPulls(cause, kept)}`
+  const blocks = ending === 'blocked' ? '' : ' Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
+  return `Para continuar, ${one}.${blocks} ${restartPulls(cause, kept)}`
+}
+
+function restartWay(kept, mayBeBlocked) {
   const release = kept ? ' tire a etiqueta "especificação aprovada",' : ''
-  return `Para recomeçar, feche o pull request de especificação, se ainda estiver aberto,${release} e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`
+  const way = `Para recomeçar, feche o pull request de especificação, se ainda estiver aberto,${release} e rode o agente de issues nesta issue de novo, para ele escrever outra especificação.`
+  return mayBeBlocked ? `${way} As etiquetas de bloqueio da issue também precisam sair.` : way
 }
 
 function unknownWay(kept) {
@@ -134,16 +140,23 @@ function unknownWay(kept) {
   return `Para tentar de novo, ${check}, e só então ponha a etiqueta "especificação aprovada".`
 }
 
+function stillApprovedText(cause) {
+  const resume = cause === 'unknown'
+    ? 'Confira o pull request de especificação: com um único aberto e a branch presente, o Jerry retoma a mudança.'
+    : 'Com um único pull request de especificação aberto, o Jerry retoma a mudança.'
+  return `A aprovação continua na issue: não foi possível retirá-la. ${resume} Para não retomar, tire a etiqueta "especificação aprovada" da issue à mão.`
+}
+
 function wayOut(cause, approval, ending) {
   const kept = approval === 'kept'
-  if (cause === 'gone') return restartWay(kept)
+  if (cause === 'gone') return restartWay(kept, kept)
   if (cause === 'unknown') return unknownWay(kept)
-  return reopenWay(kept, ending)
+  return reopenWay(cause, kept, ending)
 }
 
 function deadEndApprovalText(approval, cause, ending) {
-  const mayResume = cause === 'unknown' && approval === 'failed' ? 'Enquanto ela estiver na issue, o agente pode retomar a mudança sozinho.' : ''
-  return [APPROVAL_FACTS[approval], mayResume, wayOut(cause, approval, ending)].filter(Boolean).join(' ')
+  if (approval === 'failed' && cause !== 'gone') return stillApprovedText(cause)
+  return [APPROVAL_FACTS[approval], wayOut(cause, approval, ending)].filter(Boolean).join(' ')
 }
 
 function keptApprovalText(cause, ending) {

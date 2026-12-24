@@ -11,7 +11,18 @@ after(h.cleanup)
 
 const APPROVED = 'especificação aprovada'
 const BLOCK = 'Bloqueio: apagar arquivo'
-const PROMISE = /Para o Jerry retomar|o agente de issues retoma|Jerry retoma|Para tentar de novo, ponha/
+const PROMISE = /Para o Jerry retomar|o agente de issues retoma|Jerry retoma|Para tentar de novo, ponha|pode retomar a mudança sozinho/
+const STILL_APPROVED = 'A aprovação continua na issue: não foi possível retirá-la.'
+const BY_HAND_TO_STOP = 'Para não retomar, tire a etiqueta "especificação aprovada" da issue à mão.'
+const CONDITIONAL_RESUME = {
+  closed: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança. ${BY_HAND_TO_STOP}`,
+  duplicated: `${STILL_APPROVED} Com um único pull request de especificação aberto, o Jerry retoma a mudança. ${BY_HAND_TO_STOP}`,
+  unknown: `${STILL_APPROVED} Confira o pull request de especificação: com um único aberto e a branch presente, o Jerry retoma a mudança. ${BY_HAND_TO_STOP}`
+}
+const RESTART_PULLS = {
+  closed: /Para recomeçar, feche o pull request(,| e) apague a branch/,
+  duplicated: /Para recomeçar, feche todos os pull requests de especificação da issue(,| e) apague as branches deles/
+}
 const GONE = /A branch da especificação não existe mais no GitHub: não há o que retomar\./
 const RESTART = /Para recomeçar, /
 const stopped = (blocks) => ({ kind: blocks ? 'blocked' : 'stopped', reason: 'Parei.', blocks: blocks ? [{ label: BLOCK, reason: 'Motivo.' }] : [], size: 'Size: M' })
@@ -55,8 +66,14 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
               const labels = ['Size: M', APPROVED, ...(blocked && ending !== 'parada' ? [BLOCK] : [])]
               const done = await resumeEndingConcurrently({ result, refused, env, endEnv, labels })
               const comments = done.comments.join('\n')
-              if (!selectionWouldPick(done.labels, pulls, gone)) assert.doesNotMatch(comments, PROMISE, comments)
-              if (done.approval === 'failed') assert.match(comments, /tire a etiqueta "especificação aprovada" à mão/)
+              const conditional = !gone && done.approval === 'failed' && ending !== 'automação' ? CONDITIONAL_RESUME[state] : undefined
+              if (conditional) {
+                assert.ok(comments.includes(conditional), comments)
+                assert.equal(selectionWouldPick(done.labels, { count: 1 }, false), true)
+                assert.doesNotMatch(comments, /ponha a etiqueta|Para recomeçar|Para tentar de novo/)
+              }
+              if (!selectionWouldPick(done.labels, pulls, gone)) assert.doesNotMatch(conditional ? comments.replace(conditional, '') : comments, PROMISE, comments)
+              if (done.approval === 'failed') assert.match(comments, /tire a etiqueta "especificação aprovada"( da issue)? à mão/)
               assert.doesNotMatch(comments, /Não há branch com trabalho/)
               if (gone) {
                 assert.match(comments, GONE)
@@ -64,18 +81,19 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
                 if (ending !== 'automação') {
                   assert.match(comments, RESTART)
                   assert.equal(/tire a etiqueta "especificação aprovada", e rode/.test(comments), done.approval === 'kept')
+                  assert.equal(/Para recomeçar, [^]*As etiquetas de bloqueio da issue também precisam sair\./.test(comments), done.labels.includes(BLOCK))
                 }
                 assert.equal(comments.match(/não existe mais no GitHub/g).length, 1)
                 return
               }
               if (!(ending === 'automação' && state === 'unknown')) assert.match(comments, pulls.sentence)
               assert.doesNotMatch(comments, GONE)
-              if (['closed', 'duplicated'].includes(state) && ending !== 'automação') {
+              if (['closed', 'duplicated'].includes(state) && ending !== 'automação' && !conditional) {
                 const kept = done.approval === 'kept'
                 assert.match(comments, /deixe um único pull request de especificação aberto/)
-                assert.match(comments, /Para recomeçar, feche o pull request(,| e) apague a branch/)
+                assert.match(comments, RESTART_PULLS[state])
                 assert.equal(/então ponha a etiqueta/.test(comments), !kept)
-                assert.equal(/apague a branch e tire a etiqueta/.test(comments), kept)
+                assert.equal(/(apague a branch|apague as branches deles) e tire a etiqueta/.test(comments), kept)
                 if (done.labels.includes(BLOCK)) assert.match(comments, /etiquetas de bloqueio[^.]*sair/)
               }
               if (state === 'unknown') assert.doesNotMatch(comments, /continua aberto|foi fechado|mais de um pull request de especificação aberto para/)

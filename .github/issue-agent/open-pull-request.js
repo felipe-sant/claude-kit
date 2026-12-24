@@ -661,7 +661,13 @@ async function main() {
   const stage = process.env.STAGE
   if (!STAGES.includes(stage)) throw new Refusal(`Fase ausente ou desconhecida (${stage || 'vazia'}): o pull request não foi aberto.`)
 
-  const listed = readPackageBranches(packageDir)
+  let listed
+  try {
+    listed = readPackageBranches(packageDir)
+  } catch (error) {
+    if (stage === BUILD_STAGE) await reportSpecPullState(token, repository, issueNumber)
+    throw error
+  }
   if (listed.length === 0) {
     if (stage === BUILD_STAGE) await reportSpecPullState(token, repository, issueNumber)
     console.log(`Nenhuma branch nova da issue ${issueNumber}: nada a abrir.`)

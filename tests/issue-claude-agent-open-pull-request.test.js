@@ -1598,3 +1598,20 @@ for (const [name, prepare, pull, expected] of [
     assert.doesNotMatch(comments, /Para o Jerry retomar|o agente de issues retoma|Para tentar de novo, ponha/)
   })
 }
+
+for (const [name, damage] of [
+  ['sem a lista de branches', (context) => require('node:fs').rmSync(path.join(context.packageDir, 'branches.json'))],
+  ['com a lista de branches ilegível', (context) => require('node:fs').writeFileSync(path.join(context.packageDir, 'branches.json'), '{')],
+  ['que não chegou', (context) => require('node:fs').rmSync(context.packageDir, { recursive: true })]
+]) {
+  for (const [state, pulls] of [['closed', []], ['duplicated', [specPullRequest(), specPullRequest({ number: 2 })]]]) {
+    test(`com o pacote ${name}, a retomada recusa e ainda informa o estado ${state}`, async () => {
+      const context = continuationPackage()
+      damage(context)
+      const result = await publish(context, { labels: APPROVED_LABELS, stage: 'build', openPulls: pulls, respond: buildResponder(), extraEnv: BUILD_ENV })
+      assert.ok(result.outcome)
+      assert.equal(outputValue(result, 'spec_pull_state'), state)
+      assert.equal(result.calls.filter((call) => call.method !== 'GET').length, 0)
+    })
+  }
+}
