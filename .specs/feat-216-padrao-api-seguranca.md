@@ -142,7 +142,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: o mesmo da T1.
 - Commit: `Feat :sparkles: [#217] Adiciona o padrão de observabilidade para backend`
 - Modelo: padrao
-- Status: feita (commit b11ff2e; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
+- Status: feita (commit b11ff2e; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança; o "como testar" passou a apontar para as rotas só de teste no commit ba0fa17, gate: lint ok, 966 testes sem falha, check ok)
 
 ### T4 Texto da `http-security-standard`
 
@@ -157,7 +157,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: o mesmo da T1.
 - Commit: `Feat :sparkles: [#217] Adiciona o padrão de segurança HTTP para backend`
 - Modelo: padrao
-- Status: feita (commit c8aa050; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
+- Status: feita (commit c8aa050; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança; o "como testar" passou a apontar para as rotas só de teste no commit ba0fa17, gate: lint ok, 966 testes sem falha, check ok)
 
 ### T5 Testes de quem não pode acessar no padrão de testes
 
@@ -172,7 +172,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `node --test tests/team.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`.
 - Commit: `Feat :sparkles: [#227] Exige testes de quem não pode acessar em rota nova ou alterada`
 - Modelo: padrao
-- Status: pendente (à espera do pull request #230 na main)
+- Status: feita (commit c81cae2, depois da atualização com a main no merge e346e9f, que trouxe o #230; teste de conteúdo escrito antes e visto falhar; gate: lint ok, 966 testes sem falha, check ok)
 
 ### T6 Catálogo e testes de instalação e conteúdo das regras novas
 
@@ -210,7 +210,7 @@ Regras comuns das tarefas T1 a T4:
 - Gate: `npm run lint`, `npm test` e o gate de fase 1.
 - Commit: `Docs :bulb: [#216] Documenta os padrões de backend e adiciona a nota de mudança`
 - Modelo: economico
-- Status: feita (commit ddac8a9; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança)
+- Status: feita (commit ddac8a9; gate de fase: lint ok, 916 testes passando, check ok e sync sem mudança; README e nota passaram a citar os testes de acesso no commit 593b75d, gate: lint ok, 966 testes sem falha, check ok)
 
 ## Dúvidas
 
