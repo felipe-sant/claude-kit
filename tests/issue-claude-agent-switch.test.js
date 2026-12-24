@@ -24,13 +24,22 @@ function switchScript() {
     .join('\n')
 }
 
-function scenario({ conflict = false, specBranch = SPEC_BRANCH, remoteBranch = SPEC_BRANCH } = {}) {
+function scenario({ conflict = false, generated = false, specBranch = SPEC_BRANCH, remoteBranch = SPEC_BRANCH } = {}) {
   const { root, remote, seed, clone } = repo.makeRemote()
+  const lock = '.claude/claude-kit.lock.json'
+  if (generated) {
+    const regenerate = `node -e "require('fs').writeFileSync('${lock}', require('fs').readdirSync('.').filter((name) => name.endsWith('.txt')).join(' '))"`
+    repo.commitFile(seed, 'package.json', JSON.stringify({ name: 'x', version: '1.0.0', scripts: { sync: regenerate } }), 'Build :rocket: sync')
+    repo.commitFile(seed, lock, 'base\n', 'Chore :see_no_evil: gerado')
+    repo.git(seed, 'push', '-q', 'origin', 'main')
+  }
   repo.git(seed, 'switch', '-q', '-c', remoteBranch)
+  if (generated) repo.commitFile(seed, lock, 'branch\n', 'Chore :see_no_evil: gerado da branch')
   repo.commitFile(seed, 'codigo.txt', 'da branch\n', 'Feat :sparkles: [#95] Código da branch')
   repo.git(seed, 'push', '-q', 'origin', remoteBranch)
   repo.git(seed, 'switch', '-q', 'main')
   repo.commitFile(seed, conflict ? 'codigo.txt' : 'outro.txt', conflict ? 'da principal\n' : 'outro\n', 'Docs :bulb: principal avançou')
+  if (generated) repo.commitFile(seed, lock, 'principal\n', 'Chore :see_no_evil: gerado da principal')
   repo.git(seed, 'push', '-q', 'origin', 'main')
   const workspace = clone('runner')
   const checkDir = path.join(root, 'conferencia')
@@ -60,6 +69,22 @@ test('se a junção com a principal dá conflito, a execução para com o motivo
   assert.match(context.output(), /merge_failure=A branch da especificação não pôde ser juntada com a principal/)
   assert.equal(repo.git(context.workspace, 'status', '--porcelain'), '')
   assert.equal(fs.existsSync(path.join(context.checkDir, 'merged-head')), false)
+})
+
+test('conflito só em arquivo gerado é refeito e a retomada segue', () => {
+  const context = scenario({ generated: true })
+  assert.equal(context.result.status, 0, context.result.stdout + context.result.stderr)
+  assert.equal(fs.readFileSync(path.join(context.workspace, '.claude', 'claude-kit.lock.json'), 'utf8'), 'codigo.txt outro.txt')
+  assert.equal(repo.git(context.workspace, 'status', '--porcelain'), '')
+  const head = repo.git(context.workspace, 'rev-parse', 'HEAD')
+  assert.equal(fs.readFileSync(path.join(context.checkDir, 'merged-head'), 'utf8').trim(), head)
+})
+
+test('o conflito que sobra indica como chamar o Jerry, sem marcar ninguém, e a cópia da automação leva o que o preparo usa', () => {
+  const context = scenario({ conflict: true })
+  assert.match(context.output(), /marque o Jerry e peça para atualizar a branch, ou resolva o conflito à mão/)
+  assert.doesNotMatch(context.output(), /@/)
+  assert.match(jobBlock(readWorkflow('issue-claude-agent.yml'), 'agent'), /cp -R \.githooks "\$AUTOMATION_DIR\/\.\.\/\.\.\/"/)
 })
 
 test('um nome de branch fora do padrão da issue para antes de qualquer comando e não executa nada', () => {

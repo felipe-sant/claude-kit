@@ -151,10 +151,17 @@ function bundleWork({ dir, branch, head, main }, outDir) {
   run(dir, ['bundle', 'create', path.resolve(outDir, BUNDLE_FILE), branch, `^${head}`, `^${main}`])
 }
 
+function resumeSpecBranch(dir) {
+  const head = run(dir, ['rev-parse', 'HEAD']).stdout.trim()
+  const branch = run(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim()
+  if (mergeMain({ dir, branch, head, main: 'origin/main' }).state === 'conflito') process.exit(1)
+}
+
 function cli(mode) {
   const { BRANCH, HEAD_SHA, MAIN_SHA, ASIDE_DIR, OUT_DIR } = process.env
   const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, aside: ASIDE_DIR }
   if (mode === 'stage') return console.log(JSON.stringify(stageForAgent(options)))
+  if (mode === 'resume') return resumeSpecBranch(process.cwd())
   const result = mode === 'finish' ? finishAgent(options) : mergeMain(options)
   writeFile(path.join(OUT_DIR, STATE_FILE), JSON.stringify(result))
   bundleWork(options, OUT_DIR)
