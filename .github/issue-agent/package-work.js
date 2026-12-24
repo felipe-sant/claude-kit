@@ -21,11 +21,11 @@ function packageWork(outDir, issueNumber, contextDir, reportDir) {
   const local = git('for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(Boolean)
   const branches = newIssueBranches(local, readExistingBranches(issueNumber), issueNumber)
   fs.mkdirSync(outDir, { recursive: true })
-  fs.writeFileSync(path.join(outDir, BRANCHES_FILE), JSON.stringify(branches))
-  const withCommits = branches.filter((branch) => Number(git('rev-list', '--count', `${BASE_REF}..refs/heads/${branch}`)) > 0)
-  if (withCommits.length > 0) git('bundle', 'create', path.resolve(outDir, BUNDLE_FILE), ...withCommits, `^${BASE_REF}`)
   copyRegularFile(path.join(contextDir, DESCRIPTION_FILE), path.join(outDir, DESCRIPTION_FILE))
   copyRegularFile(path.join(reportDir, DATA_NAME), path.join(outDir, DATA_NAME))
+  const withCommits = branches.filter((branch) => Number(git('rev-list', '--count', `${BASE_REF}..refs/heads/${branch}`)) > 0)
+  if (withCommits.length > 0) git('bundle', 'create', path.resolve(outDir, BUNDLE_FILE), ...withCommits, `^${BASE_REF}`)
+  fs.writeFileSync(path.join(outDir, BRANCHES_FILE), JSON.stringify(branches))
 }
 
 if (require.main === module) {

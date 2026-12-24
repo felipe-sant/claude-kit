@@ -86,3 +86,11 @@ test('sem a foto das branches de antes o script falha', () => {
   assert.notEqual(result.status, 0)
   assert.match(result.stdout, /Falta a foto das branches/)
 })
+
+test('se o pacote de commits falha, o relatório fica e a lista de branches não é gravada', () => {
+  const context = scenario({ branches: [{ name: 'fix/95-algo' }], body: 'descrição\n', report: '{"denied":["x"]}' })
+  fs.mkdirSync(path.join(context.outDir, 'work.bundle'), { recursive: true })
+  assert.notEqual(context.run().status, 0)
+  assert.equal(context.has('branches.json'), false)
+  assert.equal(context.read('report-data.json'), '{"denied":["x"]}')
+})
