@@ -1,6 +1,7 @@
 # Publicar o trabalho do agente de issues em uma etapa separada
 
-> Status: em-andamento
+> Status: implementada
+> Revisão: aprovada pelo reviewer na segunda rodada (25e51ed), sem achado que bloqueia em aberto, e aprovada pelo qa. O reviewer rodou o `actionlint` 1.7.12, limpo, e o `npm test`, com 1062 testes sem falhas. A execução real no GitHub Actions não foi verificada.
 > O usuário aprovou antecipadamente, sem ter lido o texto (relatado na mensagem que pediu esta especificação). As correções da revisão (T6 a T12) também foram aprovadas antecipadamente, conforme a mensagem que as pediu.
 > Tipo: funcionalidade
 > Tamanho: media
