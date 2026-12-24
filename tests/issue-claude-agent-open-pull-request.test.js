@@ -971,3 +971,23 @@ test('sem o commit publicado, ou com um que não existe, a retomada avisa que n�
     assert.match(await resumedBodyWith(continuationPackage(), body), SPEC_UNKNOWN, body)
   }
 })
+
+async function credentialsOfPush(context, extraEnv) {
+  const fs = require('node:fs')
+  const log = path.join(context.root, 'credenciais')
+  const bin = path.join(context.root, 'atalho')
+  const realGit = require('node:child_process').execFileSync('which', ['git'], { encoding: 'utf8' }).trim()
+  fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\n[ "$1" = push ] && printf '%s\\n' "$GIT_CONFIG_VALUE_0" >> '${log}'\nexec '${realGit}' "$@"\n`, { mode: 0o755 })
+  const result = await resume(context, { PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...extraEnv })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  return fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => Buffer.from(line.replace('AUTHORIZATION: basic ', ''), 'base64').toString())
+}
+
+test('o envio da retomada usa a credencial do token de envio do aplicativo', async () => {
+  assert.deepEqual(await credentialsOfPush(continuationPackage(), { PUSH_TOKEN: 'token-de-envio' }), ['x-access-token:token-de-envio'])
+})
+
+test('sem o token de envio, o envio da retomada usa a credencial da automação', async () => {
+  assert.deepEqual(await credentialsOfPush(continuationPackage(), {}), ['x-access-token:token'])
+})
