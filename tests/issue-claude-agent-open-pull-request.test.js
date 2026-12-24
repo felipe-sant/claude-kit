@@ -810,3 +810,8 @@ test('a recusa por mexer nas automações deixa a marca para o bloqueio, fora do
   await publish(common)
   assert.equal(fs.existsSync(path.join(common.checkDir, 'workflow-refused')), false)
 })
+
+test('mudança no texto de apoio das notas não conta como nota fora do formato', async () => {
+  const { draft } = await riskOf({ files: { ...NOTE, '.changeset/README.md': 'Como escrever uma nota.\n' } })
+  assert.equal(draft, undefined)
+})
