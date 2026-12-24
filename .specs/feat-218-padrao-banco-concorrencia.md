@@ -1,6 +1,6 @@
 # Regras de banco de dados e de ações simultâneas para backend
 
-> Status: em-andamento
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/218-padrao-banco-concorrencia
@@ -116,7 +116,7 @@ Um só executor (dev-database). As tarefas T1 a T4 mexem nas mesmas fontes sincr
 - Teste: unitário; primeiro falha o teste de instalação por stack (`projeto nestjs recebe os padrões gerais...`) com o nome novo no mapa; os testes de React, TypeScript, Redux, tradução e sem stack já garantem que ela não entra em outros projetos.
 - Gate: `node --test tests/standards.test.js`, `npm run lint`, `node bin/ai-sync.js --check` sem aviso.
 - Modelo: padrao
-- Status: feita (commit a360cb3; gate da fase passou com lint, 909 testes, check e sync sem mudança; vermelho antes: standards.test.js com 72 passando e 5 falhando (instalação por stack em nestjs, laravel, adonisjs, React com NestJS e Laravel com idiomas); depois 909 passando e 0 falhando; ajustes da revisão em 246bd4a, 6b66a86 e 1f97d3c)
+- Status: feita (commit a360cb3; gate da fase passou com lint, 909 testes, check e sync sem mudança; vermelho antes: standards.test.js com 72 passando e 5 falhando (instalação por stack em nestjs, laravel, adonisjs, React com NestJS e Laravel com idiomas); depois 909 passando e 0 falhando; ajustes da revisão em 246bd4a, 6b66a86 e 1f97d3c; correção da linha 18 da regra, que volta a exigir o contrato com implementação falsa, em 17b3a2a; aprovada pelo reviewer no 17b3a2a, sem achado em aberto)
 
 ### T2: Regra de mudança de esquema
 
