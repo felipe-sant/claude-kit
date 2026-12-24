@@ -809,3 +809,13 @@ test('ligação que não veio na lista continua contando', () => {
 test('a consulta pede o que identifica o pull request da especificação ligado à issue', () => {
   assert.match(ISSUES_QUERY, /closedByPullRequestsReferences\(first: 10, includeClosedPrs: true\) \{ totalCount nodes \{ merged isCrossRepository headRefName body labels\(first: 20\) \{ nodes \{ name \} \} \} \}/)
 })
+
+test('M que espera a aprovação, com a especificação ligada, não é escolhida', () => {
+  const result = select([linkedIssue(['Size: M'], [linkedNode(190)])], { pulls: [specPull(190)] })
+  assert.equal(result.prIssue, '')
+})
+
+test('M aprovada com outro pull request ligado além do da especificação não é retomada', () => {
+  const target = linkedIssue(APPROVED_MEDIUM, [linkedNode(190), linkedNode(190, { headRefName: 'fix/190-outro', labels: { nodes: [] } })])
+  assert.equal(select([target], { pulls: [specPull(190)] }).prIssue, '')
+})
