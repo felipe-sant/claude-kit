@@ -155,7 +155,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: a matriz cai com um erro lançado em cada um dos três passos, um por vez, inclusive depois de o comentário já ter sido gravado, e com uma mensagem diferente em um passo que já deveria falhar; gate verde com a matriz, `tests/issue-claude-agent-resume-endings.test.js` e `tests/issue-claude-agent-open-pull-request.test.js`.
 - Teste: a própria matriz, com prova por mutação.
 - Modelo: padrao
-- Status: feita. Commit cb5dc3e. Na prova por mutação, a matriz falhou com um erro em cada um dos três passos e com a mensagem trocada. Gate: 475 testes verdes em 3 arquivos e lint verde.
+- Status: feita. Commit cb5dc3e. Na prova por mutação, a matriz falhou com um erro em cada um dos três passos e com a mensagem trocada; com o erro lançado depois de o comentário já gravado, caíram 240 casos. Gate: 475 testes verdes em 3 arquivos e lint verde.
 
 ### T5: Nota de mudança
 
@@ -166,7 +166,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa.
 - Pronto quando: `npx changeset status --since=origin/main` termina sem erro; gate de fase verde.
 - Teste: nenhum.
 - Modelo: economico
-- Status: feita. Commit 60266de. Nota vazia criada. Gate de fase: 2278 testes verdes e lint verde.
+- Status: feita. Commit 60266de. Nota vazia criada. `npx changeset status --since=origin/main` terminou sem erro após o merge 8fd93f9. Gate de fase: 2278 testes verdes e lint verde.
 
 ## Dúvidas
 
