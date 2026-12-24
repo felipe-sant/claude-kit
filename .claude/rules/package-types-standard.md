@@ -14,6 +14,8 @@ Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do 
 
 **Obrigatório**
 - Os arquivos de tipos publicados são gerados do próprio código, no build, e nunca escritos à mão em paralelo.
+- Exceção: pacote escrito só em JavaScript pode ter os arquivos de tipos escritos à mão, desde que um teste confira que eles batem com o código.
+- Esse teste confere que cada ponto de entrada exporta exatamente os valores que os tipos declaram (o que só existe como tipo, como uma interface, fica de fora), e que um exemplo de uso passa na checagem de tipos e, ao ser executado, dá o resultado esperado.
 - O pacote declara o formato do código publicado: módulo moderno, formato antigo (CommonJS) ou os dois. No npm, no campo `type` e, para os dois, em entradas separadas de `import` e `require`.
 - Cada ponto de entrada diz onde estão os seus tipos. Em `exports`, a condição `types` vem primeiro dentro de cada entrada.
 - Com os dois formatos, cada um aponta para os tipos do mesmo formato.
