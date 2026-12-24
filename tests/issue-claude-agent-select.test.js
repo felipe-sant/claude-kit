@@ -204,6 +204,16 @@ test('com 3 esperando e a M aprovada bloqueada, o motivo cita o bloqueio junto d
   assert.equal(result.reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number} (a issue ${approved.number} tem etiqueta de bloqueio: Aguardando Resposta, Bloqueio: apagar arquivo).`)
 })
 
+test('a G aprovada só passa a contar no limite depois que o pull request perde a etiqueta de especificação', () => {
+  const large = issue({ labels: ['Size: G', 'Spec Aprovada'] })
+  const own = jerrySpecPull(large.number)
+  const target = issue()
+  const others = [jerryPull(901), jerryPull(902)]
+  assert.equal(select([large, target], { pulls: [...others, own] }).prIssue, target.number)
+  const released = { ...own, labels: [] }
+  assert.equal(select([large, target], { pulls: [...others, released] }).reason, `Há 3 pull requests esperando você: #2901, #2902, #${own.number}.`)
+})
+
 test('o bloqueio de uma especificação ainda não aprovada não entra na lista de pull requests', () => {
   const waiting = issue({ labels: ['Size: M', 'Aguardando Resposta'] })
   const result = select([waiting], { pulls: [jerryPull(901), jerryPull(902), jerrySpecPull(waiting.number)] })
