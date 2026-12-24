@@ -40,6 +40,9 @@ const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
 const NOT_A_TEST_COMMAND = 2
 const COMMAND_NOT_FOUND = 127
 const SIGNAL_EXIT_BASE = 128
+const EVERY_COMMAND = ['*', 'Bash']
+const BASH_RULE = /^Bash\((.*)\)$/
+const OPEN_ENDING = /(:\*| \*)$/
 
 function packageTestLength(words) {
   if (!PACKAGE_MANAGERS.includes(words[0])) return 0
@@ -66,11 +69,52 @@ function isTestCommand(words) {
 
 const quote = (value) => (SAFE_WORD.test(value) ? value : `'${value}'`)
 
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function ruleMatches(rule, command) {
+  if (EVERY_COMMAND.includes(rule)) return true
+  const pattern = BASH_RULE.exec(rule)?.[1]
+  if (pattern === undefined) return false
+  const body = pattern.replace(OPEN_ENDING, '')
+  const ending = body === pattern ? '' : '( .*)?'
+  return new RegExp(`^${body.split('*').map(literal).join('.*')}${ending}$`).test(command)
+}
+
+function restrictingRules(file, required) {
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT' && !required) return []
+    throw error
+  }
+  const settings = JSON.parse(text)
+  const permissions = isPlainObject(settings) ? (settings.permissions ?? {}) : null
+  if (!isPlainObject(permissions)) throw new Error(file)
+  const rules = [permissions.deny ?? [], permissions.ask ?? []]
+  if (!rules.every((list) => Array.isArray(list) && list.every((rule) => typeof rule === 'string'))) throw new Error(file)
+  return rules.flat()
+}
+
+function isRestrictedByUser(command) {
+  const projectFolder = path.resolve(__dirname, '..')
+  const userFolder = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
+  const rules = [
+    ...restrictingRules(path.join(userFolder, 'settings.json'), false),
+    ...restrictingRules(path.join(projectFolder, 'settings.json'), true),
+    ...restrictingRules(path.join(projectFolder, 'settings.local.json'), false)
+  ]
+  return rules.some((rule) => ruleMatches(rule, command))
+}
+
 function rewrittenInput(payload) {
   const input = payload?.tool_input
   const command = input?.command
   if (typeof command !== 'string' || input.run_in_background || !SAFE_COMMAND.test(command)) return null
-  if (__filename.includes("'") || !isTestCommand(command.split(/ +/))) return null
+  const words = command.split(/ +/)
+  if (__filename.includes("'") || !isTestCommand(words) || isRestrictedByUser(words.join(' '))) return null
   return { ...input, command: `node ${quote(__filename)} ${command}` }
 }
 

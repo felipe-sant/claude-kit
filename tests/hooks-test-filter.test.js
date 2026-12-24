@@ -130,7 +130,7 @@ function runHook(target, toolInput, env = {}) {
     input: typeof toolInput === 'string' ? toolInput : JSON.stringify({ tool_name: 'Bash', tool_input: toolInput }),
     cwd: target,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, CLAUDE_PROJECT_DIR: target, ...env }
+    env: { PATH: process.env.PATH, HOME: h.tempDir('home'), CLAUDE_PROJECT_DIR: target, ...env }
   })
   assert.equal(result.status, 0, result.stderr)
   return result.stdout
@@ -399,4 +399,75 @@ test('--no-test-filter retira o gancho intacto mesmo sem o registro do ai-sync',
   sync(target, '--no-test-filter')
 
   assert.deepEqual(filterEntries(target), [])
+})
+
+const SOURCES = {
+  usuario: (target, home) => path.join(home, '.claude', 'settings.json'),
+  projeto: (target) => path.join(target, SETTINGS),
+  local: (target) => path.join(target, '.claude', 'settings.local.json')
+}
+
+function hookWithRules(source, content, command = 'npm test') {
+  const target = enabledTarget()
+  const home = h.tempDir('home')
+  const hookCommand = filterEntries(target)[0].hooks[0].command
+  const file = SOURCES[source](target, home)
+  if (content === null) fs.rmSync(file, { force: true })
+  else h.write(file, typeof content === 'string' ? content : JSON.stringify(content))
+  const result = spawnSync('/bin/sh', ['-c', hookCommand], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+    cwd: target,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: home, CLAUDE_PROJECT_DIR: target }
+  })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout
+}
+
+for (const source of Object.keys(SOURCES)) {
+  for (const list of ['deny', 'ask']) {
+    test(`regra ${list} nas configurações de ${source} que casa com o comando impede a reescrita`, () => {
+      assert.equal(hookWithRules(source, { permissions: { [list]: ['Bash(npm test)'] } }), '')
+    })
+  }
+}
+
+test('regras com prefixo e curinga que casam com o comando impedem a reescrita', () => {
+  const cases = [
+    ['Bash(npm test:*)', 'npm test'],
+    ['Bash(npm test:*)', 'npm test -- --run'],
+    ['Bash(npm:*)', 'npm test'],
+    ['Bash(npm test *)', 'npm test'],
+    ['Bash(npm *)', 'npm run test:unit'],
+    ['Bash(npm * --coverage)', 'npm test --coverage'],
+    ['Bash(*vitest*)', 'npx vitest run'],
+    ['Bash(*)', 'npm test'],
+    ['Bash', 'npm test'],
+    ['*', 'npm test'],
+    ['Bash(npm test)', 'npm   test']
+  ]
+  for (const [rule, command] of cases) assert.equal(hookWithRules('usuario', { permissions: { deny: [rule] } }, command), '', `${rule} ${command}`)
+})
+
+test('regra que não casa com o comando não impede a reescrita', () => {
+  const rules = ['Bash(npm publish)', 'Bash(npm test)', 'Bash(npm te:*)', 'Bash(git *)', 'Read(./.env)']
+  const output = hookWithRules('projeto', { ...{ permissions: { deny: rules, ask: [], allow: ['Bash(npm:*)'] } }, hooks: {} }, 'npm test --coverage')
+
+  assert.match(output, /"permissionDecision":"allow"/)
+})
+
+test('sem arquivo de configuração do usuário ou local o gancho segue agindo', () => {
+  assert.match(hookWithRules('usuario', null), /allow/)
+  assert.match(hookWithRules('local', null), /allow/)
+})
+
+test('sem o arquivo de configuração do projeto o gancho não age', () => {
+  assert.equal(hookWithRules('projeto', null), '')
+})
+
+test('configuração ilegível ou em formato inesperado faz o gancho não agir', () => {
+  const broken = ['{ ruim', '[]', { permissions: [] }, { permissions: { deny: 'Bash' } }, { permissions: { ask: [1] } }]
+  for (const source of Object.keys(SOURCES)) {
+    for (const content of broken) assert.equal(hookWithRules(source, content), '', `${source} ${JSON.stringify(content)}`)
+  }
 })
