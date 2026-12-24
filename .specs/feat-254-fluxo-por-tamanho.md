@@ -1,6 +1,7 @@
 # Dar ao agente de issues um fluxo completo por tamanho, com especificação nas issues médias e grandes
 
-> Status: em-andamento
+> Status: implementada
+> Aprovação: reviewer e qa aprovaram em bf26392, com 1823 testes sem falhas; nada da retomada foi verificado no GitHub real.
 > O usuário aprovou antecipadamente, sem ter lido o texto (relatado na mensagem que pediu esta especificação).
 > Tipo: funcionalidade
 > Tamanho: grande
