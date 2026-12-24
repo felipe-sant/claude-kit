@@ -367,3 +367,21 @@ for (const label of ['só especificação', 'especificação aprovada']) {
     }
   })
 }
+
+test('a seleção lê a pasta de especificações da principal e não escreve outra para a issue que já tem', () => {
+  const root = h.tempDir('selecao')
+  const stub = path.join(root, 'api.js')
+  const issue = { number: 7, createdAt: '2025-01-01T00:00:00Z', body: '', authorAssociation: 'OWNER', assignees: { totalCount: 0 }, labels: { nodes: [{ name: 'Size: M' }] }, closedByPullRequestsReferences: { totalCount: 0 }, comments: { nodes: [] } }
+  h.write(stub, `globalThis.fetch = async (url) => {
+  const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
+  if (url.endsWith('/graphql')) return answer({ data: { repository: { issues: { pageInfo: { hasNextPage: false }, nodes: [${JSON.stringify(issue)}] } } } })
+  if (url.includes('/labels')) return answer(${JSON.stringify(REQUIRED_LABELS.map((name) => ({ name })))})
+  return answer([])
+}
+`)
+  h.write(path.join(root, '.specs', 'feat-7-algo.md'), '# Algo\n')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'select-issues.js')
+  const result = spawnSync(process.execPath, ['-r', stub, script, 'agent'], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'a/b', REQUESTED_ISSUE: '7' } })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /já tem especificação na principal/)
+})
