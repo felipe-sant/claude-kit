@@ -1442,3 +1442,52 @@ test('com a branch apagada, a retomada diz que não há o que retomar, sem manda
   assert.equal(outputValue(result, 'resume_end'), 'gone')
   assert.equal(outputValue(result, 'spec_pull_state'), '')
 })
+
+async function specStateOnly(context, pulls) {
+  const argv = process.argv
+  const { main } = require(scriptPath)
+  const output = path.join(context.root, 'saida-estado')
+  const values = { GITHUB_TOKEN: 'token', GITHUB_REPOSITORY: 'dono/repo', GITHUB_SERVER_URL: 'https://github.com', GITHUB_OUTPUT: output, ...BUILD_ENV }
+  const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]))
+  const cwd = process.cwd()
+  const calls = []
+  Object.assign(process.env, values)
+  process.argv = ['node', 'open-pull-request.js', '--spec-pull-state', '95']
+  process.chdir(context.publisher)
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push(options.method || 'GET')
+    return { ok: true, status: 200, json: async () => pulls }
+  }
+  try {
+    await main()
+    const fs = require('node:fs')
+    return { calls, output: fs.existsSync(output) ? fs.readFileSync(output, 'utf8') : '' }
+  } finally {
+    globalThis.fetch = originalFetch
+    process.argv = argv
+    process.chdir(cwd)
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  }
+}
+
+for (const [name, pulls, expected] of [
+  ['em rascunho', [specPullRequest()], 'draft'],
+  ['já pronto', [specPullRequest({ draft: false })], 'ready'],
+  ['não encontrado', [], undefined]
+]) {
+  test(`quando o agente falha, a publicação confere o pull request da especificação ${name} sem alterar nada`, async () => {
+    const result = await specStateOnly(continuationPackage(), pulls)
+    assert.equal(outputValue(result, 'spec_pull_state'), expected)
+    assert.ok(result.calls.every((method) => method === 'GET'))
+  })
+}
+
+test('quando o agente falha e a branch foi apagada, a conferência informa que não há o que retomar', async () => {
+  const context = continuationPackage()
+  repo.git(context.remote, 'update-ref', '-d', `refs/heads/${CONTINUATION_BRANCH}`)
+  const result = await specStateOnly(context, [])
+  assert.equal(outputValue(result, 'resume_end'), 'gone')
+})

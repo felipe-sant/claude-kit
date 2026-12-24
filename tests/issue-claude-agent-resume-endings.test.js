@@ -282,3 +282,23 @@ for (const [name, endEnv, expected, report] of [
     assert.doesNotMatch(comments[0], /continua aberto/)
   })
 }
+
+test('na falha do agente com o pull request conferido, o comentário diz que ele continua aberto em rascunho', () => {
+  const { comments } = resumeEnding({ endEnv: skippedOpen })
+  assert.match(comments[0], /falhou durante a execução/)
+  assert.match(comments[0], PULL_OPEN)
+})
+
+test('com resultado ilegível, o comentário diz o estado do pull request conferido', () => {
+  const { comments } = resumeEnding({ result: { kind: 'qualquer' } })
+  assert.match(comments[0], /o resultado que ele gravou não pôde ser lido ou publicado/)
+  assert.match(comments[0], PULL_OPEN)
+  assert.match(comments[0], REMOVED)
+})
+
+test('sem um único pull request de especificação, o comentário diz o motivo e não diz que ele continua aberto', () => {
+  const reason = 'A branch não tem um único pull request de especificação aberto: o pull request não foi atualizado.'
+  const { comments } = resumeEnding({ env: { SPEC_PULL_STATE: '' }, endEnv: { OPEN_OUTCOME: 'failure', FAILURE_REASON: reason } })
+  assert.match(comments[0], /não tem um único pull request de especificação aberto/)
+  assert.doesNotMatch(comments[0], /continua aberto/)
+})

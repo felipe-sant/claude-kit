@@ -37,6 +37,7 @@ const UNPROCESSABLE_STATUS = 422
 const STAGES = ['small', 'spec', 'build']
 const SPEC_STAGE = 'spec'
 const BUILD_STAGE = 'build'
+const SPEC_PULL_STATE_MODE = '--spec-pull-state'
 const BUILD_SIZE_LABEL = 'Size: M'
 const TEAM_SIZE_LABELS = ['Size: G', 'Size: XG']
 const UNVALIDATED_TITLE_SUFFIX = ' (sem validação)'
@@ -635,6 +636,7 @@ async function main() {
   const repository = process.env.GITHUB_REPOSITORY
   if (!token) throw new Refusal('Falta a variável GITHUB_TOKEN.')
   if (!repository) throw new Refusal('Falta a variável GITHUB_REPOSITORY.')
+  if (packageDir === SPEC_PULL_STATE_MODE) return reportSpecPullState(token, repository, Number(issueArgument))
   if (!packageDir || !/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Refusal('Informe a pasta do pacote e o número da issue.')
   const issueNumber = Number(issueArgument)
   if (fs.existsSync(path.join(packageDir, AGENT_RESULT_FILE))) {
