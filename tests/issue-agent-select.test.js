@@ -395,6 +395,11 @@ test('a etiqueta posta por robô não conta na leitura da fila', async () => {
   assert.equal(result.outputs.pr_issue, '')
 })
 
+test('a etiqueta posta por autor apagado, sem ator, não aprova', async () => {
+  const { result } = await selectOnApi(approvedOnly([{ ...labeled('User'), actor: null }]))
+  assert.equal(result.outputs.pr_issue, '')
+})
+
 test('vale quem pôs a etiqueta por último, e outras etiquetas não entram na conta', async () => {
   const { result } = await selectOnApi(approvedOnly([labeled('Bot'), labeled('User'), labeled('Bot', 'Spec')]))
   assert.equal(result.outputs.stage, 'build')

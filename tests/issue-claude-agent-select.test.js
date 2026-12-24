@@ -632,6 +632,22 @@ test('a aprovação em um pull request que não é o de especificação não ret
   assert.equal(select([waiting], { pulls }).prIssue, '')
 })
 
+const approvalBesideSpec = (number) => [specPull(number), approvedPull(number, { number: 9001, labels: ['Spec Aprovada'] })]
+
+test('no pedido manual, a aprovação em outro pull request ao lado do de especificação sem aprovação é recusada', () => {
+  const waiting = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  const result = select([waiting], { pulls: approvalBesideSpec(waiting.number), requested: String(waiting.number) })
+  assert.equal(result.prIssue, '')
+  assert.match(result.reason, /sem a etiqueta "Spec Aprovada" posta por uma pessoa/)
+})
+
+test('no limite de três, a aprovação em outro pull request não tira da espera o de especificação sem aprovação', () => {
+  const waiting = issue({ labels: ['Size: M'], comments: [newClassificationComment] })
+  const result = select([waiting, issue()], { pulls: [jerryPull(901), ...approvalBesideSpec(waiting.number)] })
+  assert.equal(result.prIssue, '')
+  assert.match(result.reason, /Há 3 pull requests esperando você/)
+})
+
 test('M aprovada no pedido manual sem pull request diz o motivo', () => {
   const approved = issue({ labels: ['Size: M'] })
   const result = select([approved], { requested: String(approved.number), pulls: [approvedPull(approved.number, { labels: ['Spec Aprovada'] })] })

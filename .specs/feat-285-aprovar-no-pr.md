@@ -1,6 +1,6 @@
 # Aprovar a especificação pela etiqueta no pull request, e não na issue
 
-> Status: aprovada
+> Status: implementada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/285-aprovar-no-pr
@@ -192,7 +192,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 - Pronto quando: os critérios passam, a tabela `SPEC_WAITING` continua com os mesmos resultados lendo do pull request, e o número de chamadas é conferido em teste; gate verde.
 - Teste: unitário e integração com API simulada. Falham primeiro: M aprovada só no pull request é retomada; aprovada só na issue, não.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 97e9f96; vermelho antes: 17 testes, ex.: "a etiqueta de aprovação só na issue não aprova nada e a M segue esperando o dono"; testes reforçados depois, provados por mutação, em 81fe283 e d347a18; gate final em d347a18: npm test com 2433 passando, lint ok, --check ok; a conferir na validação real: ler quem pôs a etiqueta com as permissões atuais; limite aceito: o autor do pull request não é conferido, então quem tem escrita no repositório pode forjar a branch e a linha do Jerry; aprovada pelo reviewer em 3bf6def).
 
 ### T2 [P]: A etiqueta no pull request acorda a fila
 
@@ -205,7 +205,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 - Pronto quando: cada condição tem um caso que falha sem ela; actionlint verde no CI; gate verde.
 - Teste: unitário. Falham primeiro: etiqueta no pull request dispara; etiqueta na issue não; outra etiqueta não aciona o trabalho de fechamento.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit 8ca2564; vermelho antes: 8 testes, ex.: "a aprovação posta na issue não confere a fila"; gate final em d347a18: npm test com 2433 passando, lint ok, --check ok; actionlint ok após o último merge da principal (93e567c), sem mudança no workflow depois; a conferir na validação real: a etiqueta em um pull request real acordar a fila, inclusive em um já aberto; aprovada pelo reviewer em 3bf6def).
 
 ### T3 [P]: Publicação e retirada no pull request
 
@@ -218,7 +218,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 - Pronto quando: o teste lê de volta as etiquetas dos dois lados; os 240 casos da matriz continuam com o mesmo resultado de aprovação; gate verde.
 - Teste: unitário e integração. Falham primeiro: retirada no pull request com a issue intacta; publicação recusada quando só a issue tem a etiqueta.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit d44fec5; vermelho antes: 156 testes, ex.: a publicação recusava com "A issue perdeu a etiqueta"; testes reforçados depois, provados por mutação, em 81fe283 e d347a18; gate final em d347a18: npm test com 2433 passando, lint ok, --check ok; a conferir na validação real: retirar a etiqueta de um pull request fechado; aprovada pelo reviewer em 3bf6def).
 
 ### T4 [P]: Saída do rascunho da G
 
@@ -230,7 +230,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 - Pronto quando: os casos atuais passam com a etiqueta no pull request, e com ela só na issue nada muda nele; gate verde.
 - Teste: unitário. Falha primeiro: G aprovada só no pull request sai do rascunho.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit e718096; vermelho antes: 15 testes, ex.: "a G aprovada com código troca o texto, tira a etiqueta e só então sai do rascunho"; testes reforçados depois, provados por mutação, em 81fe283; gate final em d347a18: npm test com 2433 passando, lint ok, --check ok; aprovada pelo reviewer em 3bf6def).
 
 ### T5: Textos
 
@@ -241,7 +241,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 - Pronto quando: os textos saem como propostos, e a matriz falha se algum final mandar pôr ou tirar a etiqueta "na issue" ou "da issue"; gate verde.
 - Teste: unitário e matriz. Falha primeiro: a conferência nova da matriz.
 - Modelo: padrao
-- Status: pendente
+- Status: feita (commit e41a3e3; vermelho antes: 270 testes, ex.: "quando a aprovação foi retirada, o fim diz como tentar de novo"; gate final em d347a18: npm test com 2433 passando, lint ok, --check ok; aprovada pelo reviewer em 3bf6def).
 
 ### T6: Guia do repositório e nota de mudança
 
@@ -252,7 +252,7 @@ Um só desenvolvedor (dev-devops), um commit por tarefa, depois de a #260 entrar
 - Pronto quando: só os dois trechos mudam no guia; `npx changeset status --since=origin/main` termina sem erro; gate de fase verde.
 - Teste: nenhum.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commits ba5904c, nota de mudança vazia, e 3bf6def, trechos do guia aplicados pela orchestrator; sem teste, como previsto; gate final em d347a18: npm test com 2433 passando, lint ok, --check ok, changeset status sem erro; aprovada pelo reviewer em 3bf6def).
 
 ## Dúvidas
 

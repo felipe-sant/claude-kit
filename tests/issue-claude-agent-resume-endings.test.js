@@ -43,6 +43,11 @@ test('se a etiqueta de aprovação não sai, o comentário da parada não diz qu
   assert.match(comments[0], /Não foi possível retirar a aprovação do pull request: tire a etiqueta "Spec Aprovada" dele à mão/)
 })
 
+test('sem o resultado da retirada da aprovação, o comentário manda conferir a etiqueta no pull request', () => {
+  const { comments } = resumeEnding({ result: stopped, endEnv: { APPROVAL_RELEASE: '' } })
+  assert.match(comments[0], /Confira se a etiqueta "Spec Aprovada" continua no pull request\./)
+})
+
 test('se o comentário da parada não pode ser editado, o acompanhamento fica e diz o estado da issue', () => {
   const { comments } = resumeEnding({ result: stopped, env: { FAIL_EDIT: '2' } })
   assert.equal(comments.length, 2)
