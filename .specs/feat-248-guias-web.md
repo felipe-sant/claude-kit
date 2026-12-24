@@ -56,6 +56,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-08 (issue): a skill de extensões do Chrome fica bloqueada; a de guias de tela continua funcionando.
 - RN-09 (proposta do sdd, aprovada em D10): o kit só põe itens novos (origem, bloqueio e arquivo de envio) quando o plugin está ligado na configuração do projeto ou será ligado naquela sincronização. Plugin desligado no projeto não recebe complementos.
 - RN-10 (proposta técnica): se o projeto já declara uma origem com o mesmo nome apontando para outro lugar, o kit não declara o plugin e avisa. Se o projeto já cita o mesmo plugin vindo de outra origem, o kit não acrescenta o seu.
+- RN-29 (reviewer-2, confirmada pela orchestrator, conforme relato do Dev Back 3): o Claude Code aceita um nome alternativo para a lista de origens. Se o projeto só usa o alternativo, o kit grava nele. Se usa os dois, grava no principal, que é o que vale. O conflito da RN-10 é procurado nos dois. Ao desligar, sai só a entrada do kit, de onde estiver, e nenhuma lista com conteúdo da pessoa é apagada.
 
 **O que é do kit e o que é do usuário**
 
@@ -74,6 +75,7 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - RN-17 (issue; proposta técnica): o kit cria na raiz do projeto o arquivo de configuração do plugin com o envio desligado, só se ele não existir. Nunca o altera nem sobrescreve, nem com `--force`. Se existir sem o envio desligado, avisa.
 - RN-18 (proposta técnica): o arquivo não é removido pelo `--no-web-guidance`, porque o próprio plugin grava escolhas nele e porque deixá-lo mantém o envio desligado para quem usa o plugin por conta própria. A saída diz que ele pode ser apagado à mão.
 - RN-19 (proposta técnica): se a pessoa apagar o arquivo e o plugin continuar ligado, a próxima sincronização o cria de novo, porque sem ele o envio volta a ficar ligado. Quem quer o envio ligado deve dizer isso no próprio arquivo.
+- RN-30 (reviewer-2, confirmada pela orchestrator, conforme relato do Dev Back 3): se não der para gravar o arquivo de envio, a sincronização continua, avisa e guarda o registro do que instalou. Se o projeto está em uma subpasta de um repositório que já tem esse arquivo acima, o kit cria o novo e avisa que ele esconde o de cima.
 
 **Como os agentes usam os guias**
 
@@ -111,6 +113,8 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - CA-12 (RN-11): QUANDO o registro de instalação é apagado e recriado ENTÃO o sistema DEVE manter os itens presentes sem anotá-los como do kit; `--no-web-guidance` depois disso DEVE mantê-los e avisar como retirá-los.
 - CA-13 (RN-05, RN-09): QUANDO a configuração não é um JSON válido ou é um atalho para fora da pasta ENTÃO o sistema NÃO DEVE alterá-la nem criar o arquivo de envio, e DEVE avisar. QUANDO só um grupo dela tem formato inesperado ENTÃO o sistema DEVE manter esse grupo como está e avisar.
 - CA-14 (RN-11): QUANDO a sincronização roda de novo sem mudança ENTÃO o sistema NÃO DEVE alterar arquivo nenhum nem duplicar item.
+- CA-36 (RN-29): QUANDO o projeto só usa o nome alternativo da lista de origens ENTÃO o sistema DEVE gravar nele, sem criar o principal. QUANDO usa os dois, DEVE gravar só no principal. QUANDO uma origem de mesmo nome aponta para outro lugar em qualquer um deles, NÃO DEVE declarar o plugin e DEVE avisar.
+- CA-37 (RN-29, RN-13): QUANDO se usa `--no-web-guidance` ENTÃO o sistema DEVE retirar a entrada do kit da lista em que ela estiver, mesmo que a pessoa tenha trocado de nome ou criado a outra lista depois, e manter o que é da pessoa.
 
 **Opções**
 
@@ -130,6 +134,8 @@ Fontes: "issue" é a #248, com a decisão do dono registrada nela; "proposta té
 - CA-25 (RN-17): QUANDO o lugar do arquivo é um atalho para fora da pasta ou quebrado ENTÃO o sistema NÃO DEVE gravar por ele e DEVE avisar.
 - CA-26 (RN-18): QUANDO se usa `--no-web-guidance` ENTÃO o sistema DEVE manter o arquivo e dizer que ele pode ser apagado.
 - CA-27 (RN-19): QUANDO a pessoa apagou o arquivo e o plugin continua ligado no projeto ENTÃO o sistema DEVE criá-lo de novo.
+- CA-38 (RN-30): QUANDO não é possível gravar o arquivo de envio ENTÃO o sistema DEVE avisar, terminar a sincronização e gravar o registro, de modo que `--no-web-guidance` continue retirando o que o kit pôs.
+- CA-39 (RN-30): QUANDO o arquivo é criado em uma subpasta de repositório que já tem um acima ENTÃO o sistema DEVE avisar que o novo esconde o de cima. Arquivo que está fora do repositório NÃO DEVE gerar aviso.
 
 **Permissão, avisos e documentação**
 
@@ -175,6 +181,7 @@ Base das páginas do Claude Code: https://code.claude.com/docs/en/
 | Fato | Fonte |
 | --- | --- |
 | `enabledPlugins` é `{"<plugin>@<marketplace>": bool}` e `extraKnownMarketplaces` é `{nome: {source: {source: "github", repo, ref?}, autoUpdate?}}` | [marketplace-reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md), [settings-reference](https://code.claude.com/docs/en/settings-reference#extraknownmarketplaces) |
+| A partir da 2.1.232, `additionalMarketplaces` é aceito como outro nome de `extraKnownMarketplaces`; com os dois no mesmo arquivo, vale `extraKnownMarketplaces` | [settings-reference](https://code.claude.com/docs/en/settings-reference), "Marketplace key aliases", conferida pelo Dev Back 3 |
 | Plugin ligado só na configuração do projeto não carrega até ser instalado na máquina: `claude plugin install modern-web-guidance@googlechrome --scope project` (ou `--scope user`), depois `/reload-plugins` ou sessão nova | [loading](https://code.claude.com/docs/en/plugins/loading.md), "Enabled in project settings but not installed" |
 | Origem e plugin do projeto só valem depois de a pessoa confiar na pasta; sem confiança, inclusive com `-p`, a origem é ignorada sem mensagem | [loading](https://code.claude.com/docs/en/plugins/loading.md) |
 | Regras `deny` valem mesmo sem confiança | [permissions](https://code.claude.com/docs/en/permissions.md) |
@@ -251,6 +258,7 @@ Detalhes:
 
 - A decisão sobre P é tomada antes de gravar O e D, para nunca ficar uma parte sem a outra.
 - Origem equivalente: `source` igual a `github` e o mesmo `repo`, sem diferenciar maiúsculas. Qualquer outra forma conta como outro lugar.
+- Nome alternativo (RN-29): a coluna O vale para `extraKnownMarketplaces` ou, se só ele existir, para `additionalMarketplaces`. O registro usa sempre o prefixo com `extraKnownMarketplaces`, seja qual for o nome em que a entrada foi gravada.
 - "Plugin ligado no projeto" é qualquer chave `modern-web-guidance@<origem>` com `true` no `.claude/settings.json` ao fim da mescla.
 - `false` em `.claude/settings.local.json`: o kit não toca, porque já vence.
 - `false` na configuração pessoal (`CLAUDE_CONFIG_DIR` ou `~/.claude`): só leitura, para o aviso do CA-30. Arquivo ausente ou inválido é ignorado.
@@ -267,6 +275,8 @@ Detalhes:
 | Existe, inválido | nada; o envio já fica desligado |
 | Não dá para ler (por exemplo, é uma pasta) | avisa que não conseguiu conferir |
 | Atalho para fora da pasta ou quebrado | não grava e avisa |
+| Falha ao gravar (por exemplo, pasta sem permissão de escrita) | avisa, segue a sincronização e grava o registro |
+| Não existe na subpasta, mas existe acima no mesmo repositório | cria o novo e avisa que ele esconde o de cima |
 | Plugin desligado no projeto, projeto sem telas ou `--no-web-guidance` | não cria nem remove |
 
 ### Encontro com outros trabalhos
@@ -374,13 +384,13 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Dev: Dev Back 3.
 - Depende de: T1.
 - Reaproveita: `hookId`, `isPlainObject`, `appliedSettings`, `previousSettings`, `settingsReport` e a retirada de `removeTestFilterHook`.
-- Atende: RN-05, RN-06, RN-08 a RN-15; CA-05 a CA-15, CA-17 a CA-21, CA-28, CA-34, CA-35.
+- Atende: RN-05, RN-06, RN-08 a RN-15, RN-29; CA-05 a CA-15, CA-17 a CA-21, CA-28, CA-34 a CA-37.
 - Detalhe: o modelo `web-guidance` sai da mescla geral, e a retirada roda mesmo sem outros modelos. Os itens usam o prefixo `webGuidance.` no registro, e um teste prova que outro modelo com chaves sob `permissions` continua sendo aplicado depois da retirada do bloqueio.
 - Teste: integração, com catálogo de teste que traz o modelo do Desenho. Falha primeiro: projeto que já tem `permissions.deny` recebe o bloqueio ao lado dos seus. Depois, um teste por célula distinta da tabela, sempre lendo de volta a configuração e o registro, e uma segunda rodada sem mudança. Prova por mutação na checagem de "registrado e igual".
 - Gate: `node --test tests/web-guidance-settings.test.js tests/settings.test.js tests/settings-hooks.test.js tests/hooks-test-filter.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: toda célula da tabela tem teste, os testes atuais passam sem alteração e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: feita (commit 476d85a; extra: aff7b59 isola a configuração pessoal nos testes da mescla; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit 476d85a; extra: aff7b59 isola a configuração pessoal nos testes da mescla; 3ae2c8c respeita o nome alternativo das origens, com o teste "com só o nome alternativo das origens o kit grava nele e não cria o outro" falhando antes; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T6 Arquivo de envio desligado e avisos
 
@@ -389,12 +399,12 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - Dev: Dev Back 3.
 - Depende de: T5.
 - Reaproveita: `leavesSyncedRoot`, `LINK_WARNING`, `report.warnings` e o modo como `hooks/test-filter.cjs` acha a pasta pessoal.
-- Atende: RN-04, RN-17 a RN-19, RN-28; CA-13, CA-24 a CA-27, CA-29, CA-30.
+- Atende: RN-04, RN-17 a RN-19, RN-28, RN-30; CA-13, CA-24 a CA-27, CA-29, CA-30, CA-38, CA-39.
 - Teste: integração. Falha primeiro: projeto web sem o arquivo passa a tê-lo com o envio desligado. Depois, um teste por linha da tabela do `.mwgrc`, inclusive com `--force`, e os avisos. Os testes que leem a configuração pessoal usam uma pasta temporária em `CLAUDE_CONFIG_DIR` ou `HOME`, passada ao processo pelo próprio teste, porque `h.run` não aceita variáveis; nunca leem a pasta real. Conferir que a configuração pessoal fica igual byte a byte.
 - Gate: `node --test tests/web-guidance-notices.test.js tests/web-guidance-settings.test.js tests/symlinks.test.js`, `npm run lint`, `node bin/ai-sync.js --check`.
 - Pronto quando: o gate passa e um commit leva só os dois arquivos.
 - Modelo: padrao.
-- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; suíte completa 2489/2489, lint e `--check` passando, conforme relato do Dev Back 3; em revisão com o reviewer).
+- Status: feita (commit a49b4a2; extras: 7371e33 corrige o aviso, que só manda instalar o plugin do kit quando o projeto o liga pela origem do kit, e 150d4a6 dá uma configuração pessoal vazia a todos os testes que sincronizam; d33ed02 trata a falha ao gravar o `.mwgrc` e o arquivo que esconde o de cima, com os testes "falha ao gravar o .mwgrc..." e "em subpasta de um repositório..." falhando antes; 897e24a isola a pasta pessoal nos testes do gancho de filtro; depois da mesclagem da `main` em 94c74b7, suíte completa 2508/2508, lint, `--check` e pacote passando, conforme relato do Dev Back 3; em revisão com o reviewer).
 
 ### T7 Ativar nos projetos e conferir de ponta a ponta
 
@@ -415,6 +425,10 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 Product-owner: nenhuma.
 
 Do dono do kit: nenhuma em aberto. O usuário aprovou a especificação em 2026-12-24, conforme relato do Dev Back 3, com todas as recomendações de D1 a D12, inclusive o risco de segurança com o plugin declarado por padrão (D9). O agente não usa o comando `legacy-scan`.
+
+Acrescentadas depois da aprovação: RN-29, RN-30 e CA-36 a CA-39, pedidas na revisão e confirmadas pela orchestrator, conforme relato do Dev Back 3.
+
+Pendência, a decidir pela orchestrator: desde 7371e33, os avisos de instalar o plugin e de que ele executa a versão mais recente só saem quando o plugin está ligado pela origem do kit. A RN-28 e o CA-29 não preveem essa exceção.
 
 Decisões, cada uma conforme a recomendação:
 
