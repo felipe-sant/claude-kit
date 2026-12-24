@@ -18,8 +18,8 @@ Esta tarefa dá ao kit uma forma de saber o tipo do repositório: uma lista fech
 - RN-02: Quem não informa o tipo, e cujo repositório não tem tipo descoberto, fica com o padrão, aplicação (`app`). Fonte: issue #190 e respostas do usuário na issue #190 (D-2).
 - RN-03: O tipo é informado por uma opção nova do sincronizador, `--type <tipo>`. Só os tipos da lista são aceitos; outro valor, ou a opção sem valor, é recusado com a lista dos aceitos, e nada é copiado. Fonte: issue #190 (lista fechada).
 - RN-04: O tipo escolhido fica guardado no registro do que foi instalado, no mesmo lugar em que já ficam as escolhas das opções `--format` e `--test-filter`, sem arquivo novo, e vale nas próximas sincronizações sem repetir a opção. Fonte: issue #190 e respostas do usuário na issue #190 (D-3).
-- RN-05: Quando o tipo ainda não foi informado nem guardado, o sincronizador tenta descobri-lo. É pacote publicado o repositório com um pacote npm publicável na raiz: tem nome e versão, não é privado e traz ao menos um sinal de publicação (configuração de publicação, lista de arquivos publicados, comando instalável ou pontos de entrada exportados). Composer, outros gerenciadores e repositório com vários pacotes não são descobertos: a pessoa informa o tipo. Fonte: issue #190 e respostas do usuário na issue #190 (D-4); como reconhecer o repositório com vários pacotes está em D-11.
-- RN-06: Quando o tipo não foi informado, não está guardado e não foi descoberto, o sincronizador pergunta o tipo, mostrando a lista e o padrão. Ele só pergunta quando há uma pessoa no terminal; sem terminal (automação, gancho de commit, CI), usa o padrão sem perguntar e avisa como escolher. Fonte: issue #190 e respostas do usuário na issue #190 (D-5).
+- RN-05: Quando o tipo ainda não foi informado nem guardado, o sincronizador tenta descobri-lo. É pacote publicado o repositório com um pacote npm publicável na raiz: tem nome e versão, não é privado e traz ao menos um sinal de publicação (configuração de publicação, lista de arquivos publicados, comando instalável ou pontos de entrada exportados). Composer, outros gerenciadores e repositório com vários pacotes não são descobertos: a pessoa informa o tipo. Fonte: issue #190 e respostas do usuário na issue #190 (D-4); como reconhecer o repositório com vários pacotes está em D-11. A configuração do pnpm só conta quando lista pacotes ou quando não dá para lê-la; se traz só ajustes, não impede a descoberta. Fonte deste detalhe: decisão da orchestrator durante a implementação.
+- RN-06: Quando o tipo não foi informado, não está guardado e não foi descoberto, o sincronizador pergunta o tipo, mostrando a lista e o padrão. Ele só pergunta quando há uma pessoa no terminal; sem terminal (automação, gancho de commit, CI), usa o padrão sem perguntar e avisa como escolher. Fonte: issue #190 e respostas do usuário na issue #190 (D-5). Quando o ambiente se identifica como automação (CI), vale como sem terminal, mesmo que haja um. Fonte deste detalhe: decisão da orchestrator durante a implementação.
 - RN-07: Tipo descoberto e tipo respondido na pergunta ficam guardados como o informado pela opção. O padrão usado sem terminal não é guardado, para que a próxima sincronização em terminal ainda pergunte. Fonte: issue #190 e respostas do usuário na issue #190 (D-6). Guardar o descoberto significa que ele não muda sozinho se o repositório deixar de ser publicável.
 - RN-08: A ordem de decisão do tipo é: a opção da rodada, depois o tipo guardado, depois o descoberto, depois a resposta da pergunta, e por fim o padrão. Fonte: issue #190 (pergunta "quando ainda não foi informado").
 - RN-09: Agentes, regras e skills podem ser registrados para um ou mais tipos, e só são instalados quando o repositório é de um desses tipos. Isso vale com e sem a escolha de perfil. Fonte: issue #190. Ganchos, modelos de configuração e arquivos do GitHub ficam de fora (D-10).
@@ -48,12 +48,12 @@ Esta tarefa dá ao kit uma forma de saber o tipo do repositório: uma lista fech
 ### Descoberta, pergunta e padrão
 
 - CA-08: QUANDO o repositório tem um pacote npm publicável na raiz (RN-05), não há tipo guardado e a rodada não tem `--type` ENTÃO o sincronizador DEVE usar o tipo pacote publicado sem perguntar, guardá-lo e mostrar que ele foi descoberto. Cobre RN-05, RN-07.
-- CA-09: QUANDO o pacote da raiz é privado ou não tem sinal de publicação, só há pacote em uma subpasta, o projeto é só de Composer ou outro gerenciador, ou o repositório tem vários pacotes ENTÃO ele NÃO DEVE ser descoberto como pacote publicado. Cobre RN-05.
+- CA-09: QUANDO o pacote da raiz é privado ou não tem sinal de publicação, só há pacote em uma subpasta, o projeto é só de Composer ou outro gerenciador, ou o repositório tem vários pacotes (ou uma configuração do pnpm que não pode ser lida) ENTÃO ele NÃO DEVE ser descoberto como pacote publicado; se a configuração do pnpm traz só ajustes, sem listar pacotes, ela NÃO DEVE impedir a descoberta. Cobre RN-05.
 - CA-10: QUANDO o tipo não foi informado, não está guardado, não foi descoberto e o sincronizador roda em um terminal com uma pessoa ENTÃO ele DEVE perguntar o tipo, mostrando a lista e o padrão, e guardar a resposta. Cobre RN-06, RN-07.
 - CA-11: QUANDO a pessoa responde à pergunta só com Enter ENTÃO o sincronizador DEVE usar o tipo padrão e guardá-lo. Cobre RN-02, RN-06, RN-07.
 - CA-12: QUANDO a pessoa responde à pergunta com um valor fora da lista ENTÃO o sincronizador DEVE dizer que o valor não é aceito, listar os tipos e perguntar de novo, sem copiar nada antes de ter um tipo válido. Cobre RN-03, RN-06.
 - CA-13: QUANDO a entrada da pergunta termina sem resposta (por exemplo, a pessoa fecha a entrada) ENTÃO o sincronizador DEVE usar o tipo padrão sem guardá-lo, seguir a sincronização e mostrar que usou o padrão por falta de resposta e como escolher outro com `--type`. Cobre RN-06, RN-07.
-- CA-14: QUANDO o tipo não foi informado, não está guardado, não foi descoberto e o sincronizador roda sem terminal ENTÃO ele NÃO DEVE perguntar nem ficar parado esperando, DEVE usar o tipo padrão sem guardá-lo e DEVE mostrar que usou o padrão e como escolher outro com `--type`. Cobre RN-02, RN-06, RN-07.
+- CA-14: QUANDO o tipo não foi informado, não está guardado, não foi descoberto e o sincronizador roda sem terminal, ou em automação (CI) mesmo com terminal, ENTÃO ele NÃO DEVE perguntar nem ficar parado esperando, DEVE usar o tipo padrão sem guardá-lo e DEVE mostrar que usou o padrão e como escolher outro com `--type`. Cobre RN-02, RN-06, RN-07.
 - CA-15: QUANDO o registro do que foi instalado é de uma versão anterior, sem tipo guardado, e o projeto não é pacote publicável, e o sincronizador roda sem terminal ENTÃO ele DEVE produzir os mesmos arquivos e o mesmo registro de hoje, e a única diferença no relatório DEVE ser a linha do tipo. Cobre RN-14.
 - CA-16: QUANDO o tipo está guardado no registro com um valor que não existe mais na lista ENTÃO o sincronizador DEVE tratar como se não houvesse tipo guardado (descobrir, perguntar ou usar o padrão), avisar que o tipo guardado não é mais aceito, e NÃO DEVE terminar com erro. Cobre RN-03, RN-14.
 - CA-17: QUANDO o registro do que foi instalado é apagado depois de escolher um tipo ENTÃO a escolha DEVE se perder e o tipo DEVE ser decidido de novo pela ordem da RN-08, sem alterar nem apagar arquivos já instalados que deixaram de ser acompanhados. Cobre RN-08, RN-13.
@@ -130,8 +130,8 @@ Esta seção é técnica e serve aos devs.
 ### Contrato (fixo nesta especificação, usado pelas tarefas de documentação e de catálogo)
 
 - Opção: `--type <tipo>`; a última vence; sem valor ou com valor fora da lista: `Tipo "<valor>" não é aceito. Tipos aceitos: app, package, service.` (sem valor, ou seguida de outra opção: `Falta o tipo depois de --type. Tipos aceitos: app, package, service.`), saída com erro, nada copiado e registro intacto. A validação acontece antes de qualquer cópia.
-- Ordem de decisão: `--type` da rodada; `options.type` do registro, se ainda estiver na lista; descoberta; pergunta (só com entrada e saída em terminal); padrão.
-- Descoberta de `publishable`: só na raiz do repositório, `package.json` com `name` e `version`, sem `"private": true` e com pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Não é descoberto se a raiz declara vários pacotes: `workspaces` no `package.json` ou um `pnpm-workspace.yaml` (D-11). Arquivo ilegível conta como ausente.
+- Ordem de decisão: `--type` da rodada; `options.type` do registro, se ainda estiver na lista; descoberta; pergunta (só com entrada e saída em terminal e fora de CI); padrão. Está em CI quando a variável `CI` está definida com valor diferente de vazio, `0` e `false`; nesse caso a origem é `padrão, sem terminal`.
+- Descoberta de `publishable`: só na raiz do repositório, `package.json` com `name` e `version`, sem `"private": true` e com pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Não é descoberto se a raiz declara vários pacotes: `workspaces` no `package.json` ou um `pnpm-workspace.yaml` com a chave `packages` no primeiro nível, escrito entre chaves ou que não pode ser lido (D-11); só com ajustes, não conta. `package.json` ilegível conta como ausente.
 - Pergunta: `Qual é o tipo deste repositório? (app, package, service) [app]: `. Enter vazio usa o padrão e guarda; valor inválido mostra `Tipo "<valor>" não é aceito. Tipos aceitos: app, package, service.` e pergunta de novo; fim da entrada usa o padrão sem guardar. A leitura é síncrona da entrada padrão, sem dependência nova.
 - Registro: `options.type` gravado quando o tipo veio de `--type`, do registro, da descoberta ou da resposta; não gravado quando veio do padrão sem terminal ou do fim da entrada. Sem tipo gravado e sem as outras opções, a chave `options` não aparece e o registro fica byte a byte igual ao de hoje. Dentro de `options`, a ordem é `format`, `testFilter`, `type`.
 - Catálogo sem `types`: a opção `--type` é recusada, com `Tipos aceitos: nenhum.` no fim da mensagem, nada é descoberto nem perguntado e a linha do tipo não aparece.
@@ -152,7 +152,7 @@ A única fonte sincronizada tocada é o `catalog.json`, na T4. Ela vai por últi
 - Fase 3 (sequencial, Dev Back): T4
 - Gate de fase, em cada uma: `npm run lint`, `npm test`, `node bin/ai-sync.js --check`, `npm pack --dry-run` e `npm run sync` seguido de `git status --short` sem mudança.
 - Na fase 3, antes do reviewer, também a conferência à mão em pasta temporária:
-  `T=$(mktemp -d) && printf '{"name":"x","version":"1.0.0","files":["index.js"]}\n' > "$T/package.json" && node bin/ai-sync.js "$T" < /dev/null && cp -r "$T/.claude" "$T/antes" && node bin/ai-sync.js "$T" --type app < /dev/null && diff -r "$T/antes" "$T/.claude"; rm -rf "$T"` (na primeira rodada o tipo é descoberto como `package`; na segunda, a única diferença é `options.type` no registro).
+  `T=$(mktemp -d) && printf '{"name":"x","version":"1.0.0","files":["index.js"]}\n' > "$T/package.json" && node bin/ai-sync.js "$T" < /dev/null && cp -r "$T/.claude" "$T/antes" && node bin/ai-sync.js "$T" --type app < /dev/null && diff -r "$T/antes" "$T/.claude"; rm -rf "$T"` (na primeira rodada o tipo é descoberto como `package`; na segunda, a única diferença é `options.type` no registro). Feita em 9bc0617, sem problema, segundo o relato do Dev Back.
 
 O projeto não tem typecheck, build nem formatador: o gate é testes, lint, checagem do catálogo e sincronização sem mudança.
 
@@ -175,7 +175,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`. Deve falhar primeiro "a checagem do catálogo aceita um item com applies de tipo" (hoje acusa stack desconhecida).
 - Gate: `node --test tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (28de7af; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
+- Status: feita (28de7af; gate completo em 9bc0617: 1989 de 1989 testes, lint, checagem do catálogo, sincronização sem diferença e conferência do pacote)
 
 ### T2 Opção `--type`, tipo guardado, descoberta e troca de tipo
 
@@ -205,7 +205,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`, um teste por item acima. Deve falhar primeiro "com --type package o projeto recebe o item do tipo e o registro guarda o tipo" (hoje `--type` é lido como a pasta de destino).
 - Gate: `node --test tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (360d0bb, ajuste em e672e13; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
+- Status: feita (360d0bb, ajustes em e672e13 e 9bc0617; gate completo em 9bc0617: 1989 de 1989 testes, lint, checagem do catálogo, sincronização sem diferença e conferência do pacote)
 
 ### T3 Pergunta do tipo no terminal
 
@@ -228,7 +228,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`. Deve falhar primeiro "em terminal sem tipo o sincronizador pergunta e guarda a resposta".
 - Gate: `node --test tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (3dbf3de, ajuste em e672e13; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
+- Status: feita (3dbf3de, ajustes em e672e13 e e0d33c1; gate completo em 9bc0617: 1989 de 1989 testes, lint, checagem do catálogo, sincronização sem diferença e conferência do pacote)
 
 ### T4 Tipos no catálogo real e o próprio kit como pacote
 
@@ -248,7 +248,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: integração com `node --test`. Deve falhar primeiro "o registro do próprio kit guarda o tipo pacote publicado". Os testes de sincronia mudam só na preparação da pasta de comparação, por causa da RN-18; o que eles exigem continua igual.
 - Gate: `node --test tests/self-sync.test.js tests/repo-type.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
 - Modelo: padrao
-- Status: feita (343e8a3; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
+- Status: feita (343e8a3; gate completo em 9bc0617: 1989 de 1989 testes, lint, checagem do catálogo, sincronização sem diferença e conferência do pacote)
 
 ### T5 [P] Documentação dos tipos
 
@@ -262,7 +262,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (só texto).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (ed3d0dc; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
+- Status: feita (ed3d0dc; gate completo em 9bc0617: 1989 de 1989 testes, lint, checagem do catálogo, sincronização sem diferença e conferência do pacote)
 
 ### T6 [P] Nota de mudança minor
 
@@ -276,7 +276,7 @@ O projeto não tem typecheck, build nem formatador: o gate é testes, lint, chec
 - Teste: nenhum (a checagem de nota de mudança do CI confere).
 - Gate: `npm run lint` e `npm test`.
 - Modelo: economico
-- Status: feita (2133f74; em e672e13, 104 testes de tipo, sincronia e versão, lint e checagem do catálogo passam)
+- Status: feita (2133f74; gate completo em 9bc0617: 1989 de 1989 testes, lint, checagem do catálogo, sincronização sem diferença e conferência do pacote)
 
 ## Dúvidas
 
