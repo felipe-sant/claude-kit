@@ -1,6 +1,6 @@
 # Fazer o agente de issues seguir a fila em vez de parar em uma issue por dia
 
-> Status: em-revisao
+> Status: aprovada
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/261-fila-continua
@@ -14,7 +14,7 @@ O Jerry, o agente de issues, hoje trabalha em uma issue por dia, e até uma exec
 
 Palavras usadas aqui:
 
-- **Execução automática**: a que começa sem número de issue, pelo horário diário, pelo fim de outra execução, pela classificação ou por um pull request fechado.
+- **Execução automática**: a que começa sem número de issue, pelo horário diário, pelo fim de outra execução, pela classificação, por um pull request fechado ou por uma etiqueta mudada por pessoa (RN-16).
 - **Pedido manual**: a execução em que o dono informou o número da issue. Disparo manual sem número é automático.
 - **Fase**: mudança pequena (PP e P), especificação (M e G) ou retomada (M aprovada).
 - **Dia**: sempre no horário de Brasília.
@@ -36,6 +36,7 @@ Palavras usadas aqui:
 - RN-13: Quando nada começa, o resumo da execução diz o motivo em linguagem simples. Fonte: issue #261.
 - RN-14: Duas execuções nunca trabalham ao mesmo tempo, e nenhuma classificação nem pedido manual em espera se perde por causa da fila. Fonte: issue #261; incluir o pedido manual é proposta do dev.
 - RN-15: Cada escolha olha a situação daquele momento e mantém a ordem atual: M aprovada, depois as que não falharam, da mais antiga para a mais nova. Dependência aberta continua impedindo começar, e a retomada continua sem olhar dependência. Fonte: comportamento atual.
+- RN-16: Quando uma pessoa põe "especificação aprovada" em uma issue aberta, ou tira dela uma etiqueta de bloqueio ou "aguardando resposta", a fila é conferida na hora. A mesma mudança feita por robô (o Jerry, o aplicativo ou a automação do GitHub) não dispara, para ele não acionar a si mesmo. O disparo é automático, sem número, e segue todas as regras de fila, inclusive RN-08. Fonte: proposta da orchestrator, aprovada pelo usuário.
 
 ## Critérios de aceite
 
@@ -74,14 +75,20 @@ Pedido manual, espera e motivos:
 - CA-22: QUANDO nada começa ENTÃO o resumo DEVE dizer qual é o caso: "há 3 pull requests esperando você: #a, #b, #c", as issues que restam já foram tentadas hoje e voltam amanhã, ou não há issue livre. (RN-13)
 - CA-23: QUANDO a retomada falha ENTÃO o comentário na issue DEVE dizer que, aprovada de novo, ela volta no dia seguinte ou por pedido manual. (RN-07, D-03)
 
+Etiquetas mudadas por pessoa:
+
+- CA-24: QUANDO uma pessoa põe "especificação aprovada" em uma issue aberta ENTÃO o sistema DEVE conferir a fila na hora, sem número de issue. (RN-16)
+- CA-25: QUANDO uma pessoa tira de uma issue aberta uma etiqueta de bloqueio ou "aguardando resposta" ENTÃO o sistema DEVE conferir a fila na hora, sem número de issue. (RN-16)
+- CA-26: QUANDO a mesma mudança é feita por robô, ou a etiqueta posta ou tirada é qualquer outra, ENTÃO o sistema NÃO DEVE disparar. (RN-16)
+- CA-27: QUANDO a issue está fechada ENTÃO a mudança de etiqueta NÃO DEVE disparar. (RN-16)
+
 ## Critérios de sucesso
 
 - Provado pelos testes: as escolhas, os motivos, quando a próxima é chamada e a configuração das automações.
-- Só se prova no GitHub, depois da mesclagem: uma issue emenda na outra, fechar um pull request do Jerry reabre a fila e uma issue nova aberta durante o trabalho é classificada (T7).
+- Só se prova no GitHub, depois da mesclagem: uma issue emenda na outra, fechar um pull request do Jerry reabre a fila, uma aprovação retoma a M sozinha e uma issue nova aberta durante o trabalho é classificada (T7).
 
 ## Fora do escopo
 
-- Retomar no instante da aprovação: a issue não pede. A aprovação é vista no próximo disparo, no horário diário ou no pedido manual.
 - Trabalhar em mais de uma issue ao mesmo tempo.
 - Mudar a classificação, as etapas por tamanho ou os bloqueios.
 - Fazer a retomada olhar dependências.
@@ -93,6 +100,7 @@ Pedido manual, espera e motivos:
 3. **Elo.** Um job Encadeamento no fim da execução, que só roda se ela começou uma issue e não foi cancelada. Decide se pode seguir (tabela), faz a seleção de novo e, havendo escolha, dispara uma única execução sem número. Ela escolhe outra vez quando começa. Se o disparo falhar, a fila espera o próximo disparo.
 4. **Pull request fechado.** Uma automação à parte, em `pull_request_target` com `closed`, sem baixar código, só com `actions: write` e fora do grupo `issue-agent`. Confere na condição do job que a origem é o próprio repositório e que a descrição traz a frase do Jerry, e dispara o agente. Nenhum texto do pull request entra em comando. A conferência exata de RN-11 fica na seleção.
 5. **Espera.** `queue: max` no grupo `issue-agent` das duas automações, mantendo `cancel-in-progress: false` (D-01).
+6. **Etiqueta mudada por pessoa.** Na automação do item 4 ou em uma irmã dela, evento `issues` com `labeled` e `unlabeled`, com as mesmas travas: sem baixar código, só com `actions: write` e fora do grupo `issue-agent`. A condição do job confere que a issue está aberta, que quem mudou é uma pessoa e que a etiqueta é uma das de RN-16. Nenhum texto da issue nem nome de etiqueta entra em comando.
 
 | Como o agente terminou | A fila segue? |
 | --- | --- |
@@ -109,7 +117,8 @@ Riscos aceitos:
 - Ao mesclar, a issue ligada pode constar como aberta por alguns segundos e segurar quem depende dela. O próximo disparo cobre.
 - Pull request mesclado ou fechado pela própria automação do GitHub não gera aviso. O próximo disparo cobre.
 - Branch de pessoa com a mesma linha do Jerry conta como dele. É raro e só segura a fila.
-- RN-09 barra só o elo. Uma classificação ou um pull request fechado ainda pode chamar uma tentativa com o limite esgotado, gastando a vez de outra issue naquele dia.
+- Tirar vários bloqueios de uma vez gera vários disparos. Está bem: eles rodam um de cada vez, e a seleção resolve cada um pela situação do momento.
+- RN-09 barra só o elo. Uma classificação, um pull request fechado ou uma etiqueta mudada ainda pode chamar uma tentativa com o limite esgotado, gastando a vez de outra issue naquele dia.
 - Falha geral que deixe relatório sem falar em limite, como uma credencial vencida, pode fazer cada issue da fila falhar uma vez no dia.
 
 ## Plano de execução
@@ -155,7 +164,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - O quê: liga `queue: max` nas duas automações e libera só essa mensagem no actionlint.
 - Onde: `.github/workflows/issue-claude-agent.yml`, `.github/workflows/issue-size-set.yml`, `.github/workflows/ci.yml`, `tests/ci-actionlint.test.js`, testes das duas automações.
 - Dev: dev-devops. Modelo: padrao.
-- Depende de: T2 e resposta de D-01.
+- Depende de: T2.
 - Reaproveita: o grupo `issue-agent`.
 - Atende: RN-14; CA-21.
 - Pronto quando: as duas automações usam a mesma configuração; o teste do actionlint aceita exatamente uma exceção, a da chave `queue`, e reprova qualquer outra. O teste muda por decisão do usuário em D-01.
@@ -163,16 +172,16 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Gate: `node --test tests/ci-actionlint.test.js tests/issue-automations.test.js tests/issue-size-set-workflow.test.js tests/issue-claude-agent-workflow.test.js`, `npm run lint` e actionlint com a exceção.
 - Status: pendente
 
-### T4: Retomar quando um pull request fecha [P]
+### T4: Conferir a fila quando um pull request fecha ou uma etiqueta muda [P]
 
-- O quê: cria a automação do item 4 do desenho.
-- Onde: novo `.github/workflows/issue-queue-resume.yml` e novo `tests/issue-queue-resume-workflow.test.js`.
+- O quê: cria as automações dos itens 4 e 6 do desenho, em um arquivo ou em dois irmãos.
+- Onde: novo `.github/workflows/issue-queue-resume.yml` (e, se forem dois, um irmão) e novo `tests/issue-queue-resume-workflow.test.js`.
 - Dev: dev-devops. Modelo: padrao.
 - Depende de: nada.
-- Reaproveita: o comando de disparo da classificação.
-- Atende: RN-04; CA-10.
-- Pronto quando: os testes provam evento, condição, permissão única, ausência de checkout e de grupo `issue-agent`, e nenhum dado do pull request dentro de comando.
-- Teste: do texto da automação. Falha primeiro: a automação existe e só escuta `closed`.
+- Reaproveita: o comando de disparo da classificação e a lista de etiquetas de `issue-vocabulary.js`.
+- Atende: RN-04, RN-16; CA-10, CA-24 a CA-27.
+- Pronto quando: os testes provam eventos, condições, permissão única, ausência de checkout e de grupo `issue-agent`, disparo sem número, e nenhum dado do pull request, da issue ou da etiqueta dentro de comando; um teste prova que as etiquetas de bloqueio da condição são as mesmas do vocabulário.
+- Teste: do texto da automação. Falha primeiro: a automação existe e escuta só `closed`, para pull request, e só `labeled` e `unlabeled`, para issue.
 - Gate: `node --test tests/issue-queue-resume-workflow.test.js`, `npm run lint` e actionlint.
 - Status: pendente
 
@@ -196,7 +205,7 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Dev: dev-devops. Modelo: economico.
 - Depende de: T3, T4 e T5.
 - Reaproveita: a descrição atual das automações.
-- Atende: RN-01 a RN-05.
+- Atende: RN-01 a RN-05, RN-16.
 - Pronto quando: nenhum texto do repositório, fora das especificações antigas, fala em uma issue por dia.
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
@@ -209,8 +218,8 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 - Dev: dev-devops, com o dono.
 - Depende de: mesclagem e T6.
 - Reaproveita: o horário diário, sem disparo extra.
-- Atende: CA-02, CA-10, CA-21, CA-22.
-- Pronto quando: há link de uma execução que chamou a próxima, de uma vinda de pull request fechado e de uma que disse por que não começou.
+- Atende: CA-02, CA-10, CA-21, CA-22, CA-24.
+- Pronto quando: há link de uma execução que chamou a próxima, de uma vinda de pull request fechado, de uma aprovação que retomou a M sozinha e de uma que disse por que não começou.
 - Teste: nenhum. Gate: conferência manual.
 - Status: pendente
 
@@ -218,12 +227,12 @@ Um só dev (`dev-devops`), com teste primeiro e sem comentários no código. O p
 
 Do product-owner: nenhuma.
 
-Só o usuário responde:
+Do usuário: nenhuma em aberto. Ele respondeu sim ao recomendado em D-01 a D-05 e aprovou o acréscimo de RN-16, conforme relatado pela orchestrator.
 
-- D-01 (trava só a T3): usar `queue: max`? É a opção oficial do GitHub para guardar até 100 execuções em espera; hoje cabe uma, e a nova cancela a anterior. O verificador usado no CI ainda não conhece a opção e a reprova, então é preciso liberar só essa mensagem e ajustar o teste que proíbe exceções. **Recomendado: sim.** Alternativa: o elo não dispara se já houver execução esperando. Ela não cumpre CA-21 por inteiro: dois disparos em segundos ainda se cancelam, e um pedido manual em espera pode se perder.
-- D-02: depois de um pedido manual, a fila segue? **Recomendado: sim**, porque a issue diz "ao terminar uma issue".
-- D-03: a espera até o dia seguinte vale também para a issue que parou com uma pergunta já respondida, ou foi aprovada de novo, no mesmo dia? **Recomendado: sim**, porque garante o fim da fila; para não esperar, basta o pedido manual.
-- D-04: parar a fila no limite de uso ou em falha sem relatório? É uma exceção ao "com sucesso ou não" da issue. **Recomendado: sim**; sem isso, a fila inteira falharia em sequência. O custo é que tempo esgotado também para a fila até o próximo disparo.
-- D-05: confirma o que conta nos 3 (RN-12)? **Recomendado: sim.** Uma G aprovada não conta enquanto está com o time. Uma M aprovada conta se a issue tiver etiqueta de bloqueio, porque aí quem precisa agir é o dono.
+- D-01 (respondida: sim): usar `queue: max`? É a opção oficial do GitHub para guardar até 100 execuções em espera; hoje cabe uma, e a nova cancela a anterior. O verificador usado no CI ainda não conhece a opção e a reprova, então é preciso liberar só essa mensagem e ajustar o teste que proíbe exceções. **Recomendado: sim.** Alternativa: o elo não dispara se já houver execução esperando. Ela não cumpre CA-21 por inteiro: dois disparos em segundos ainda se cancelam, e um pedido manual em espera pode se perder.
+- D-02 (respondida: sim): depois de um pedido manual, a fila segue? **Recomendado: sim**, porque a issue diz "ao terminar uma issue".
+- D-03 (respondida: sim): a espera até o dia seguinte vale também para a issue que parou com uma pergunta já respondida, ou foi aprovada de novo, no mesmo dia? **Recomendado: sim**, porque garante o fim da fila; para não esperar, basta o pedido manual.
+- D-04 (respondida: sim): parar a fila no limite de uso ou em falha sem relatório? É uma exceção ao "com sucesso ou não" da issue. **Recomendado: sim**; sem isso, a fila inteira falharia em sequência. O custo é que tempo esgotado também para a fila até o próximo disparo.
+- D-05 (respondida: sim): confirma o que conta nos 3 (RN-12)? **Recomendado: sim.** Uma G aprovada não conta enquanto está com o time. Uma M aprovada conta se a issue tiver etiqueta de bloqueio, porque aí quem precisa agir é o dono.
 
 Aviso ao dono: a #261 mexe nas automações, que o Jerry não pode enviar. Convém pôr um responsável nela, para ele não a pegar.
