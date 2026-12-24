@@ -15,6 +15,10 @@ const skills = {
   'schema-migration': {
     cites: ['schema-migration-standard', 'database-access-standard', 'git-standard'],
     says: [/etapa/, /banco descartável/, /existe e está válido/, /ordem de publicação/, /desfazer/, /não dá/, /sem pedido explícito/]
+  },
+  'container-setup': {
+    cites: ['container-standard', 'git-standard'],
+    says: [/etapa de migração/, /um comando/, /saúde/, /sem privilégios/, /desligamento/, /tamanho/, /com o container rodando/, /não verificado/, /só o que você criou/]
   }
 }
 const names = Object.keys(skills)

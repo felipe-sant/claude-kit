@@ -378,6 +378,11 @@
       "applies": ["nestjs", "laravel", "adonisjs"],
       "description": "Migração de banco em etapas, com teste primeiro, prova em banco descartável e conferência no próprio banco."
     },
+    "container-setup": {
+      "path": "skills/container-setup",
+      "applies": ["nestjs", "laravel", "adonisjs"],
+      "description": "Imagem de container, etapa de migração e ambiente local com banco, com prova do container rodando."
+    },
     "nestjs-module": {
       "path": "stacks/nestjs/skills/nestjs-module",
       "applies": ["nestjs"],
