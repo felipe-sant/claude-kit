@@ -8,7 +8,7 @@ const { MAX_COMMENT_LENGTH, labelsOf, blocksProblems, blockReasonsText, decision
 
 const API_URL = 'https://api.github.com'
 const WAITING_LABEL = 'aguardando resposta'
-const RELEASED_NOTICE = 'Também foram considerados, mas já estavam liberados e não foram repostos. Se o motivo ainda valer, reponha a etiqueta:'
+const RELEASED_NOTICE = 'Também foram considerados, mas o dono já os tinha liberado, por isso não foram repostos. Se o motivo ainda valer, ponha a etiqueta de volta:'
 const XG_LABEL = 'Size: XG'
 const SIZE_PREFIX = 'Size:'
 const SIZE_PREFIX_PATTERN = /^Size: /
@@ -112,6 +112,10 @@ function splitReleased(item, blockComments, current) {
   return { pending: { ...item, blocks, decision }, released: item.blocks.filter(isReleased), repeated }
 }
 
+function releasedLine(number, { label, reason }) {
+  return `Issue ${number}: ${label} ficou de fora porque o dono já o tinha liberado. Motivo atual: ${reason.replace(/\s+/g, ' ')} Para repor, ponha a etiqueta de volta.`
+}
+
 async function publishItem({ item, repository, token, link }) {
   const url = issueUrl(repository, item.number)
   const issue = await githubRequest(token, url, 'GET')
@@ -128,7 +132,7 @@ async function publishItem({ item, repository, token, link }) {
   } catch {
     return { outcome: 'failed', leftover: await removeLabels(token, url, labels) }
   }
-  return { outcome: 'published' }
+  return { outcome: 'published', released: released.map((block) => releasedLine(item.number, block)) }
 }
 
 function omittedProblems(list, requested) {
@@ -144,6 +148,7 @@ async function publishClassification({ text, requested, repository, token, link 
   const failed = []
   const notices = []
   const leftover = []
+  const released = []
   for (const item of valid) {
     try {
       const result = await publishItem({ item, repository, token, link })
@@ -152,12 +157,15 @@ async function publishClassification({ text, requested, repository, token, link 
       else if (result.outcome === 'failed') {
         failed.push(item.number)
         leftover.push(...result.leftover.map((label) => `issue ${item.number}: ${label}`))
-      } else published.push(item.number)
+      } else {
+        published.push(item.number)
+        released.push(...result.released)
+      }
     } catch {
       failed.push(item.number)
     }
   }
-  return { published, failed, notices, problems, leftover }
+  return { published, failed, notices, problems, leftover, released }
 }
 
 function readResultFile(file) {
@@ -176,6 +184,7 @@ async function main() {
     link: process.env.RUN_LINK
   })
   for (const problem of result.problems) console.log(`::warning::${problem}`)
+  for (const line of result.released) console.log(line)
   for (const number of result.notices) console.log(`A issue ${number} já tem tamanho: não foi alterada.`)
   if (process.env.PUBLISHED_FILE) fs.writeFileSync(process.env.PUBLISHED_FILE, result.published.map((number) => `${number}\n`).join(''))
   const stuck = result.leftover.length > 0 ? ` Etiquetas que ficaram e precisam ser tiradas à mão: ${result.leftover.join(', ')}.` : ''

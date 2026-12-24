@@ -298,7 +298,8 @@ test('na reclassificação, bloqueio liberado não volta e é citado com o motiv
   const { calls } = await run([reclassified], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
   assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: P', WAITING, BLOCK_SECURITY])
   const body = commentCallsOf(calls, 5)[0].body.body
-  assert.match(body, /já estavam liberados/)
+  assert.match(body, /o dono já os tinha liberado/)
+  assert.match(body, /ponha a etiqueta de volta/)
   assert.match(body, /<!-- jerry-bloqueio: aguardando resposta; Bloqueio: segurança ou automação -->/)
   assert.match(body, /Decisão necessária/)
   assert.ok(body.includes(`- ${BLOCK_DELETE}: Motivo de ${BLOCK_DELETE}.`))
@@ -347,4 +348,11 @@ test('na reclassificação, uma pergunta nova para a issue de novo', async () =>
   const { labels, body } = await reclassifyAfterAnswer('Quem atualiza a documentação?')
   assert.deepEqual(labels, ['Size: M', WAITING])
   assert.match(body, /Quem atualiza a documentação\?/)
+})
+
+test('o registro da execução diz qual bloqueio ficou de fora, o motivo atual e como repor, em uma linha', async () => {
+  const comments = [{ user: { login: 'jerry-the-helper[bot]', type: 'Bot' }, body: `<!-- jerry-bloqueio: ${BLOCK_DELETE} -->` }]
+  const blocks = [{ label: BLOCK_DELETE, reason: 'Outro motivo.\n::error::falso' }]
+  const { result } = await run([item({ blocks })], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
+  assert.deepEqual(result.released, [`Issue 5: ${BLOCK_DELETE} ficou de fora porque o dono já o tinha liberado. Motivo atual: Outro motivo. ::error::falso Para repor, ponha a etiqueta de volta.`])
 })
