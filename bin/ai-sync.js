@@ -18,7 +18,7 @@ let typeRequest = null
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
@@ -293,7 +293,7 @@ function decideType(storedType) {
   const discovered = discoverType()
   if (discovered) return { name: discovered, origin: 'descoberto', saved: true }
   const fallback = typeNames.find((name) => types[name].default === true)
-  if (!hasPersonAtTerminal()) return { name: fallback, origin: 'padrão, sem terminal', saved: false }
+  if (!hasPersonAtTerminal()) return { name: fallback, origin: 'padrão, sem pergunta em automação', saved: false }
   const answered = askType(fallback)
   if (answered) return { name: answered, origin: 'respondido', saved: true }
   return { name: fallback, origin: 'padrão, sem resposta', saved: false }
@@ -850,6 +850,10 @@ function printSettingsReport() {
   }
 }
 
+function typeChanged() {
+  return Boolean(repoType) && typeNames.includes(storedType) && storedType !== repoType.name
+}
+
 function printReport() {
   const sections = [
     ['Criados', report.created],
@@ -865,7 +869,7 @@ function printReport() {
     list.forEach((f) => console.log(`  ${f}`))
   }
   const settingsChanged = settingsReport.created || settingsReport.added.length > 0 || settingsReport.removed.length > 0
-  if (Object.values(report).every((l) => l.length === 0) && !settingsChanged) console.log('Tudo em dia, nada mudou.')
+  if (Object.values(report).every((l) => l.length === 0) && !settingsChanged && !typeChanged()) console.log('Tudo em dia, nada mudou.')
   printSettingsReport()
   const agentsDir = path.join('.claude', 'agents') + path.sep
   const agentsChanged = [...report.created, ...report.updated, ...report.overwritten, ...report.removed].some((f) => f.startsWith(agentsDir))
@@ -987,9 +991,8 @@ if (testFilterInstalled) console.log('\nFiltro de testes ligado (para desligar, 
 else if (testFilterWasOn && !testFilterOn) console.log('\nFiltro de testes desligado (--no-test-filter).')
 function printType() {
   if (!repoType) return
-  const changed = typeNames.includes(storedType) && storedType !== repoType.name
   const line = `Tipo do repositório: ${repoType.name} (${repoType.origin}). Para mudar, use --type <tipo>.`
-  console.log(changed ? `Tipo do repositório mudou de ${storedType} para ${repoType.name}.\n${line}` : line)
+  console.log(typeChanged() ? `Tipo do repositório mudou de ${storedType} para ${repoType.name}.\n${line}` : line)
 }
 
 printType()

@@ -259,7 +259,7 @@ for (const [situation, files] of NOT_DISCOVERED) {
     const result = sync(typedCore(), target, '--profile', 'basic')
 
     assertHasTypeFiles(target, false)
-    assert.ok(result.output.includes(typeLine('app', 'padrão, sem terminal')), result.output)
+    assert.ok(result.output.includes(typeLine('app', 'padrão, sem pergunta em automação')), result.output)
     assert.equal(lock(target).options, undefined)
   })
 }
@@ -282,7 +282,7 @@ test('dependência com o nome de um tipo não muda o tipo', () => {
   const result = sync(typedCore(), target)
 
   assertHasTypeFiles(target, false)
-  assert.ok(result.output.includes(typeLine('app', 'padrão, sem terminal')), result.output)
+  assert.ok(result.output.includes(typeLine('app', 'padrão, sem pergunta em automação')), result.output)
   assert.match(result.output, /Stacks detectadas: nenhuma/)
 })
 
@@ -345,6 +345,17 @@ test('trocar o tipo retira o que não foi editado e mostra a mudança', () => {
   assert.ok(result.output.includes(`Tipo do repositório mudou de package para app.\n${typeLine('app', 'informado')}`), result.output)
 })
 
+test('trocar o tipo sem mudança de arquivo não diz que nada mudou', () => {
+  const core = typedCore()
+  const target = h.makeTarget()
+  sync(core, target, '--type', 'app')
+
+  const result = sync(core, target, '--type', 'service')
+
+  assert.ok(result.output.includes('Tipo do repositório mudou de app para service.'), result.output)
+  assert.doesNotMatch(result.output, NOTHING_CHANGED)
+})
+
 test('trocar o tipo mantém o que o usuário editou, inclusive na volta ao tipo anterior', () => {
   const core = typedCore()
   const target = h.makeTarget()
@@ -402,7 +413,7 @@ test('com o registro apagado o tipo é decidido de novo e nada instalado é apag
   const result = sync(core, target)
 
   assertHasTypeFiles(target, true)
-  assert.ok(result.output.includes(typeLine('app', 'padrão, sem terminal')), result.output)
+  assert.ok(result.output.includes(typeLine('app', 'padrão, sem pergunta em automação')), result.output)
 })
 
 test('a lista de stacks detectadas não cita o tipo e a frase do que vale para todos some quando o tipo instala algo', () => {
@@ -438,7 +449,7 @@ test('a ajuda cita --type, os tipos, o padrão e que a escolha fica guardada', (
   const result = h.run(typedCore(), null, '--help')
 
   assert.ok(result.output.includes('[--type app|package|service]'), result.output)
-  assert.ok(result.output.includes('--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta.'), result.output)
+  assert.ok(result.output.includes('--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.'), result.output)
 })
 
 test('com um catálogo sem tipos --type é recusado e nenhuma linha de tipo aparece', () => {
@@ -482,7 +493,7 @@ for (const value of ['true', '1', 'yes']) {
     assert.equal(questions(output), 0, output)
     assert.equal(lock(target).options, undefined)
     assertHasTypeFiles(target, false)
-    assert.ok(output.includes(typeLine('app', 'padrão, sem terminal')), output)
+    assert.ok(output.includes(typeLine('app', 'padrão, sem pergunta em automação')), output)
   })
 }
 
@@ -620,5 +631,5 @@ test('com o catálogo real uma aplicação sem terminal não guarda opção nenh
   const result = sync(h.repoRoot, target)
 
   assert.equal(lock(target).options, undefined)
-  assert.ok(result.output.includes(typeLine('app', 'padrão, sem terminal')), result.output)
+  assert.ok(result.output.includes(typeLine('app', 'padrão, sem pergunta em automação')), result.output)
 })

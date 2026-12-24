@@ -106,7 +106,7 @@ O tipo é decidido nesta ordem: a opção `--type` da rodada; o tipo já guardad
 
 - **Descoberta:** só o pacote publicado é descoberto, e só no npm: o `package.json` da raiz tem `name` e `version`, não tem `"private": true` e traz pelo menos um de `publishConfig`, `files`, `bin` ou `exports`. Pacote em subpasta, Composer, outros gerenciadores e repositório com vários pacotes (`workspaces` no `package.json` ou a chave `packages` no `pnpm-workspace.yaml`; o arquivo só com ajustes não conta) não são descobertos: informe o tipo com `--type`.
 - **Pergunta:** só quando há uma pessoa no terminal (entrada e saída em terminal). Enter aceita o padrão. Sem terminal, como em ganchos, ou com a variável `CI` definida (e diferente de vazio, `0` e `false`), o `ai-sync` não pergunta: usa `app` e mostra como escolher outro.
-- **Onde fica:** em `.claude/claude-kit.lock.json`, em `options.type`, e vale nas próximas sincronizações. O padrão usado sem terminal não é guardado, para a próxima sincronização em terminal ainda perguntar. Registro sem tipo quer dizer aplicação.
+- **Onde fica:** em `.claude/claude-kit.lock.json`, em `options.type`, e vale nas próximas sincronizações. O padrão usado sem pergunta, em automação, não é guardado, para a próxima sincronização em terminal ainda perguntar. Registro sem tipo quer dizer aplicação.
 - **Como mudar:** rode de novo com outro `--type`. Na mesma rodada entra o que vale para o tipo novo e sai o que valia só para o antigo; o que você editou é mantido, com aviso. Um tipo descoberto continua guardado mesmo que o repositório deixe de ser publicável.
 
 ### Gancho de testes (opcional)
