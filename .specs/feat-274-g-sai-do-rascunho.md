@@ -84,7 +84,7 @@ Fase 1 (sequencial): T1 → T2 → T3. Não há `[P]`: a T2 usa o script da T1, 
 - **Teste**: unitário, falha primeiro o da G aprovada com código. O caso do limite de 3 registra regra que já existe e pode nascer passando.
 - **Gate**: `node --test tests/issue-agent-release-spec-draft.test.js tests/issue-claude-agent-select.test.js` e `npm run lint`
 - **Modelo**: padrao
-- **Status**: pendente
+- **Status**: feita (c3e009d e acd7c86; gate de fase, relatado pelo dev: 1970 testes, 0 falhas, também sobre o resultado mesclado com a main; lint, checagem do catálogo e actionlint 1.7.12 sem erro)
 
 ### T2 Automação que chama o script
 - **O quê**: aciona o script a cada envio a um pull request da própria branch do repositório com a etiqueta "Spec".
@@ -98,7 +98,7 @@ Fase 1 (sequencial): T1 → T2 → T3. Não há `[P]`: a T2 usa o script da T1, 
 - **Teste**: unitário sobre o arquivo da automação, falha primeiro o do gatilho.
 - **Gate**: `node --test tests/issue-spec-draft-release-workflow.test.js tests/workflow-actions-version.test.js tests/ci-actionlint.test.js` e `npm run lint`
 - **Modelo**: padrao
-- **Status**: pendente
+- **Status**: feita (d53c020 e acd7c86; mesmo gate de fase da T1)
 
 ### T3 Aviso da G, documentação e nota de mudança
 - **O quê**: o aviso da G diz que a saída é automática, a linha das automações descreve o novo comportamento e a nota de mudança vazia é criada.
@@ -111,12 +111,13 @@ Fase 1 (sequencial): T1 → T2 → T3. Não há `[P]`: a T2 usa o script da T1, 
 - **Teste**: unitário, falha primeiro o que exige a saída automática no aviso da G.
 - **Gate**: `node --test tests/issue-claude-agent-open-pull-request.test.js` e `npm run lint`
 - **Modelo**: padrao
-- **Status**: pendente
+- **Status**: feita (56d7226; mesmo gate de fase da T1)
 
 ## Dúvidas
 
 Do product-owner: nenhuma.
 
-Do usuário, pela orchestrator (não bloqueia a T1, mas muda um teste dela):
+Do usuário, pela orchestrator, as duas pendentes de confirmação:
 
-- Se alguém tirar o pull request do rascunho à mão e deixar a etiqueta "Spec", o próximo envio com código deve só limpar a etiqueta, o aviso e o título? As regras não dizem. Sem essa limpeza, uma volta ao rascunho feita depois seria desfeita, porque a etiqueta ainda estaria lá.
+- Se alguém tirar o pull request do rascunho à mão e deixar a etiqueta "Spec", o próximo envio com código deve só limpar a etiqueta, o aviso e o título? As regras não dizem. Sem essa limpeza, uma volta ao rascunho feita depois seria desfeita, porque a etiqueta ainda estaria lá. **Implementado assim, pendente de confirmação**: a automação limpa a etiqueta, o aviso e o título, sem mexer no rascunho.
+- Sem a etiqueta "Spec" já no começo do desenvolvimento, a G ocupa uma vaga no limite de 3 até a mesclagem (RN-12). Isso é aceitável? **Pendente.**
