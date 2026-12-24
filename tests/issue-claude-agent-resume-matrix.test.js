@@ -47,6 +47,21 @@ const PULLS = {
   unknown: { count: null, sentence: /Não foi possível conferir o pull request da especificação/ }
 }
 
+const UNKNOWN_KIND = '::error::O resultado do agente não pode ser publicado: o tipo do resultado não é conhecido.'
+const RELEASE_REFUSED = `::error::A API do GitHub respondeu 500 ao tirar a etiqueta "${APPROVED}" do número 95.`
+
+function assertStepsEnded(steps, expectedErrors) {
+  assert.equal(steps.length, expectedErrors.length)
+  steps.forEach(({ status, output }, index) => {
+    const expected = expectedErrors[index]
+    if (expected) assert.deepEqual({ index, status, output: output.trim() }, { index, status: 1, output: expected })
+    else {
+      assert.equal(status, 0, `passo ${index}: ${output}`)
+      assert.doesNotMatch(output, /::(warning|error)::/, `passo ${index}`)
+    }
+  })
+}
+
 function selectionWouldPick(labels, pulls, gone) {
   const unblocked = [...labels.filter((label) => !BLOCK_LABELS.includes(label) && label !== APPROVED), APPROVED]
   const count = gone ? 0 : (pulls.count ?? 0)
@@ -66,6 +81,8 @@ describe('fim da retomada em cada combinação', { concurrency: os.availablePara
               const env = { SPEC_PULL_STATE: gone ? 'gone' : state, ...(failRelease ? { FAIL_LABEL_DELETE: '1' } : {}) }
               const labels = ['Size: M', APPROVED, ...(blocked && ending !== 'parada' ? [BLOCK] : [])]
               const done = await resumeEndingConcurrently({ result, refused, env, endEnv, labels })
+              const releaseFails = failRelease && (ending === 'automação' || !blocked)
+              assertStepsEnded(done.steps, [ending === 'ilegível' ? UNKNOWN_KIND : null, releaseFails ? RELEASE_REFUSED : null, null])
               const comments = done.comments.join('\n')
               const conditional = !gone && done.approval === 'failed' && ending !== 'automação' ? CONDITIONAL_RESUME[state] : undefined
               if (conditional) {
