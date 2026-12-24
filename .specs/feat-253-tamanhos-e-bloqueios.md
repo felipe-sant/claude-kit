@@ -68,7 +68,7 @@ Bloqueios:
 - RN-06: Qualquer bloqueio, inclusive "aguardando resposta", impede pegar a issue e abrir pull request. Fonte: issue #253 e decisão do team-lead.
 - RN-07: Apagar arquivo do próprio projeto também usa "Bloqueio: apagar arquivo", porque o Jerry não pode apagar. Fonte: proposta desta especificação; hoje isso leva a issue para M.
 - RN-08: Quando falta uma decisão importante do dono, o Jerry faz um comentário único com seis partes: o que entendeu, o que encontrou e por que parou, a decisão necessária, as opções com vantagens e riscos, a recomendação e como responder. Ele não abre pull request. Se só falta essa decisão, usa apenas "aguardando resposta". As etiquetas "Bloqueio: ..." são para os outros bloqueios e só a acompanham quando há também outro motivo. Fonte: issue #253 e decisão do team-lead (D-02).
-- RN-09: Quem libera a issue é o dono, ao retirar as etiquetas de bloqueio. A automação só as acrescenta, com uma exceção: desfaz a "aguardando resposta" que ela mesma pôs na execução quando a pergunta não pôde ser publicada. O Jerry retoma quando não restar nenhuma, e o comentário diz exatamente quais retirar. Se só faltava a decisão, tirar "aguardando resposta" basta. Fonte: issue #253 e decisão do team-lead (D-02).
+- RN-09: Quem libera a issue é o dono, ao retirar as etiquetas de bloqueio. A automação só as acrescenta, com uma exceção: quando o comentário não pôde ser publicado, desfaz o que ela mesma pôs na execução, como diz RN-25. O Jerry retoma quando não restar nenhuma, e o comentário diz exatamente quais retirar. Se só faltava a decisão, tirar "aguardando resposta" basta. Fonte: issue #253 e decisão do team-lead (D-02).
 - RN-10: Ao retomar, o Jerry recebe os próprios comentários de bloqueio, com ou sem pergunta, e as respostas do dono. Bloqueio já comentado e sem a etiqueta conta como liberado, e ele não para de novo pelo mesmo motivo. Um motivo diferente ainda o faz parar. Na nova classificação vale o mesmo: bloqueio liberado não volta e pergunta respondida não se repete. Fonte: proposta desta especificação, necessária para RN-08, e decisão do team-lead.
 - RN-11: Em dúvida pequena, o Jerry segue pelo caminho mais seguro e registra isso no pull request. Fonte: issue #253.
 
@@ -76,7 +76,7 @@ Trava de mudança de risco:
 
 - RN-12: A etapa de publicação confere o que mudou. Se houver mudança de risco, o pull request sai como rascunho, com aviso no título e no topo da descrição, e o comentário na issue também avisa. Fonte: issue #253 e decisão do team-lead.
 - RN-13: É mudança de risco: mexer em automações, no sincronizador, nos ganchos, nos modelos de configuração, nos scripts de versão ou nas dependências; apagar ou renomear qualquer arquivo; trazer nota de mudança "major", em qualquer forma de escrita; ou trazer nota fora do formato do projeto. Não é risco o arquivo gerado a partir das regras do projeto, quando o conteúdo é igual ao da fonte. Editá-lo à mão, apagá-lo ou renomeá-lo continua sendo. Fonte: decisão do team-lead (D-08).
-- RN-14: Mudança nos arquivos de automação que o GitHub não deixa a automação enviar (suposição a confirmar, D-04) não vira pull request. A issue recebe "Bloqueio: segurança ou automação" e um comentário com o motivo, e o trabalho fica guardado na execução por 7 dias. Fonte: proposta desta especificação, para não descartar o trabalho em silêncio, e decisão do team-lead sobre a etiqueta.
+- RN-14: Mudança nos arquivos de automação que o GitHub não deixa a automação enviar (suposição a confirmar, D-04) não vira pull request. A issue recebe "Bloqueio: segurança ou automação" e um comentário com o motivo, que diz que o time precisa fazer a mudança e que tirar o bloqueio não resolve (D-12), e o trabalho fica guardado na execução por 7 dias. Fonte: proposta desta especificação, para não descartar o trabalho em silêncio, e decisão do team-lead sobre a etiqueta.
 
 O que o Jerry pega:
 
@@ -96,8 +96,8 @@ Identidade:
 Correções da revisão (fonte de todas: decisão do team-lead):
 
 - RN-24: Cada bloqueio leva, no comentário, uma frase simples com o motivo.
-- RN-25: O comentário cabe no limite do GitHub e tem número limitado de opções. "aguardando resposta" posta pela automação só fica na issue se a pergunta saiu. Os textos do Jerry não notificam pessoas citadas neles.
-- RN-26: A classificação avisa quando deixa de fora uma issue pedida e aceita um só tamanho por issue.
+- RN-25: O comentário cabe no limite do GitHub e tem número limitado de opções. São até 5 opções (D-09). Se o comentário não sair, a classificação não deixa nenhuma etiqueta que pôs, nem a de tamanho, e a próxima rodada tenta de novo. Na parada do Jerry, a "aguardando resposta" posta na execução é desfeita, não sai pull request e a execução conta como tentativa que falhou (D-11). Os textos do Jerry não notificam pessoas citadas neles.
+- RN-26: A classificação avisa quando deixa de fora uma issue pedida e aceita um só tamanho por issue. A issue precisa ter exatamente uma etiqueta de tamanho: com nenhuma ou mais de uma, o Jerry não a pega nem publica o trabalho, e explica o motivo (D-10).
 - RN-27: As mensagens dizem o que de fato aconteceu, se há trabalho guardado, por quanto tempo e como recuperá-lo.
 - RN-28: Falha do revisor, ou comando negado durante a revisão, não é desistência: o trabalho segue e o pull request sai marcado. Fora da revisão, comando negado continua sendo motivo de parada.
 - RN-29: As partes da automação que usam a chave do aplicativo partem sempre da versão principal do projeto.
@@ -129,7 +129,7 @@ Trava de mudança de risco:
 - CA-14: QUANDO a mudança pronta inclui algo de RN-13 ENTÃO o sistema DEVE abrir o pull request como rascunho, com "mudança de risco" no título, os motivos no topo da descrição e o aviso no comentário da issue. Cobre RN-12, RN-13.
 - CA-15: QUANDO um arquivo sensível é renomeado para fora da área sensível, ou o contrário ENTÃO o sistema DEVE tratar como mudança de risco, mesmo que seja arquivo gerado. Cobre RN-13.
 - CA-16: QUANDO o pull request também está sem revisão confirmada ENTÃO o sistema DEVE mostrar os dois avisos. Cobre RN-12, RN-23.
-- CA-17: QUANDO a mudança inclui arquivo que o GitHub não deixa a automação enviar ENTÃO o sistema NÃO DEVE tentar o envio DEVE pôr "Bloqueio: segurança ou automação" e DEVE dizer na issue o motivo e onde o trabalho está guardado. Cobre RN-14.
+- CA-17: QUANDO a mudança inclui arquivo que o GitHub não deixa a automação enviar ENTÃO o sistema NÃO DEVE tentar o envio, DEVE pôr "Bloqueio: segurança ou automação" e DEVE dizer na issue o motivo, onde o trabalho está guardado, que o time precisa fazer a mudança e que tirar o bloqueio não resolve. Cobre RN-14.
 - CA-18: QUANDO não há mudança de risco ENTÃO o sistema DEVE abrir o pull request como hoje. Cobre RN-12.
 
 O que o Jerry pega:
@@ -149,16 +149,18 @@ Identidade e falhas:
 - CA-28: QUANDO um pull request sai depois de uma falha antiga ENTÃO o sistema DEVE marcar o aviso antigo como resolvido, seja da automação do GitHub ou do Jerry. Cobre RN-21.
 - CA-29: QUANDO falta alguma etiqueta no projeto ENTÃO o sistema DEVE parar antes de acionar o Claude, com uma mensagem que cita as que faltam, e NÃO DEVE criá-las. Cobre RN-22.
 - CA-30: QUANDO o resultado entregue pelo Jerry está ilegível ou incompleto ENTÃO o sistema NÃO DEVE abrir pull request nem mudar etiquetas com base nele, e DEVE avisar. Na classificação, as outras issues da rodada DEVEM seguir normalmente. Cobre RN-06, RN-22.
-- CA-31: QUANDO a etiqueta entra, mas o comentário não sai por nenhum autor ENTÃO o sistema DEVE retirar a "aguardando resposta" posta nesta execução, manter a que já existia e terminar com falha visível, sem repetir a publicação. Cobre RN-09, RN-20, RN-25.
+- CA-31: QUANDO o comentário da classificação não sai por nenhum autor ENTÃO o sistema NÃO DEVE deixar na issue nenhuma etiqueta posta nesta execução, nem a de tamanho, DEVE manter as que já existiam, DEVE terminar com falha visível e DEVE tentar de novo na próxima rodada. Cobre RN-09, RN-20, RN-25.
+- CA-31a: QUANDO o comentário de parada do Jerry não sai por nenhum autor ENTÃO o sistema DEVE retirar a "aguardando resposta" posta nesta execução, manter a que já existia, terminar com falha visível, sem pull request, e contar a execução como tentativa que falhou. Cobre RN-09, RN-15, RN-20, RN-25.
 
 Correções da revisão:
 
 - CA-32: QUANDO a mudança traz um arquivo gerado igual à fonte das regras ENTÃO o sistema NÃO DEVE tratá-lo como risco. QUANDO ele difere da fonte ENTÃO DEVE tratar. Cobre RN-13.
 - CA-33: QUANDO a nota está fora do formato do projeto, ou é "major" em qualquer forma de escrita ENTÃO o sistema DEVE tratar como mudança de risco. Cobre RN-13.
 - CA-34: QUANDO um comentário informa bloqueios ENTÃO cada um DEVE ter uma frase com o motivo, e o comentário DEVE dizer exatamente quais etiquetas retirar. Cobre RN-09, RN-24.
-- CA-35: QUANDO o resultado traz opções demais ou o comentário passaria do limite do GitHub ENTÃO o sistema DEVE recusar o resultado antes de pôr qualquer etiqueta e avisar. Cobre RN-25.
+- CA-35: QUANDO o resultado traz mais de 5 opções ou o comentário passaria do limite do GitHub ENTÃO o sistema DEVE recusar o resultado antes de pôr qualquer etiqueta e avisar. Cobre RN-25.
 - CA-36: QUANDO o texto do Jerry cita uma pessoa ENTÃO o comentário NÃO DEVE notificá-la. Cobre RN-25.
 - CA-37: QUANDO a classificação deixa de fora uma issue pedida ENTÃO o sistema DEVE avisar qual foi. Cobre RN-26.
+- CA-37a: QUANDO a issue tem nenhuma ou mais de uma etiqueta de tamanho ENTÃO o sistema NÃO DEVE pegá-la para trabalho nem publicar o trabalho dela, e DEVE explicar o motivo. Cobre RN-26.
 - CA-38: QUANDO uma issue é reclassificada ENTÃO o sistema NÃO DEVE repor bloqueio liberado nem repetir pergunta respondida. Cobre RN-10.
 - CA-39: QUANDO o resultado de parada é inválido, ou o dono trocou o tamanho durante o trabalho ENTÃO a mensagem DEVE dizer que o resultado não pôde ser lido, se há branch ou decisão legível e que o pacote fica guardado por 7 dias, e NÃO DEVE dizer que o Jerry "terminou sem fazer nada". Cobre RN-27.
 - CA-40: QUANDO o pull request é recusado, seja pelo rascunho, por falta de permissão ou no envio ENTÃO a mensagem DEVE dizer que o trabalho está no pacote, por quanto tempo e como recuperar. Cobre RN-27.
@@ -199,7 +201,7 @@ Contratos entre as partes:
 - **Decisão** (`decision`): `understood`, `found`, `question`, `options` (com `name`, `advantages` e `risks`), `recommendation` e `answer`. O script monta o texto, para as seis partes saírem sempre, e confere o tamanho total, de até 65.536 caracteres, antes de pôr etiquetas.
 - **Papel do comentário**: definido por marca ou identificador, nunca pelo autor.
 - **Autoria**: o token do aplicativo para issues é gerado em passo próprio, só com essa permissão e tolerante a falha, separado do token do pull request. Só há troca para o `GITHUB_TOKEN` quando não há token ou a API recusa com 401, 403 ou 404. Resposta incerta não troca, para não duplicar.
-- **Ordem de escrita**: reler a issue, pôr as etiquetas e só então comentar. Se a etapa cair no meio, a issue fica fora da fila em vez de receber outro comentário. Se o comentário for recusado pelos dois autores, a "aguardando resposta" posta na execução é desfeita e a execução falha.
+- **Ordem de escrita**: reler a issue, pôr as etiquetas e só então comentar. Se a etapa cair no meio, a issue fica fora da fila em vez de receber outro comentário. Se o comentário for recusado pelos dois autores, a execução falha: na classificação, saem todas as etiquetas postas nela, inclusive a de tamanho; na parada do Jerry, sai a "aguardando resposta".
 - **Chave do aplicativo**: só em trabalhos que não rodam o Claude e que partem da principal fixada (`ref: main`), inclusive `announce`.
 
 ## Plano de execução
@@ -207,6 +209,7 @@ Contratos entre as partes:
 Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase todas mexem nas mesmas automações. Cada tarefa só começa depois do commit da anterior.
 
 - Fase 1 (sequencial, concluída): T1 → T2 → T3 → T4 → T5 → T6
+- Evidência da Fase 1, relatada pelo dev e repetida pelo reviewer em fff6f9e: lint ok, `npm test` com 1239 testes sem falhas, `ai-sync --check` ok e actionlint limpo. O gate de cada tarefa não foi relatado. Não há typecheck.
 - Fase 2 (sequencial, correções da revisão): T7 → T8 → T9 → T10 → T11. T12 é só esta especificação e já está feita.
 - Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
 
@@ -232,7 +235,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário, com API simulada. Falha primeiro: "issue sem etiqueta de tamanho e com comentário de classificação antigo volta a ser classificada". Testes que mudam: "comentário de classificação do agente impede nova classificação" (RN-03), os que citam só P, M e G (RN-01, RN-15), as permissões exatas de `select` (RN-15) e o de `issue-automations.test.js` que lê a marca de classificação no script de seleção, que passa a lê-la no vocabulário (RN-21).
 - Gate: `node --test tests/issue-size-set-select.test.js tests/issue-claude-agent-select.test.js tests/issue-agent-select.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita (commit 6b06806)
+- Status: feita (commit 6b06806; falhou antes: "issue sem etiqueta de tamanho e com comentário de classificação antigo volta a ser classificada"; gate final da Fase 1 no plano de execução)
 
 ### T2: Comentar como Jerry, com troca de autor em caso de recusa
 
@@ -252,7 +255,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário com API simulada e texto da automação. Falha primeiro: "com o aplicativo recusado, o comentário sai uma única vez pelo token do workflow". Testes que mudam por RN-19: "o acompanhamento começa depois da foto de antes e antes da ação, pelo token do workflow", o do segredo fora do passo que gera o token, o das permissões exatas e o do último passo.
 - Gate: `node --test tests/issue-comment.test.js tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-workflow.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita (commit 314c938)
+- Status: feita (commit 314c938; falhou antes: módulo inexistente; gate final da Fase 1 no plano de execução)
 
 ### T3: Classificar com cinco tamanhos e bloqueios
 
@@ -272,7 +275,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: unitário com API simulada e texto da automação. Falha primeiro: "issue pequena que mexe em automação recebe tamanho P e a etiqueta de bloqueio". Testes que mudam: as guardas "na dúvida entre P e M, M", "workflows e automações são sempre M", "apagar arquivo é M", "mudança major pela regra de versão é M" e "você só define o tamanho" (RN-01, RN-05); "a ferramenta liberada é exatamente a do contrato" e as permissões (RN-19); a conferência final (RN-03, RN-05).
 - Gate: `node --test tests/issue-size-set-publish.test.js tests/issue-size-set-prompt.test.js tests/issue-size-set-workflow.test.js tests/issue-final-check-refs.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita (commit 1f57e1c)
+- Status: feita (commit 1f57e1c; falhou antes: módulo inexistente; gate final da Fase 1 no plano de execução)
 
 ### T4: Parar, perguntar e retomar durante o trabalho
 
@@ -292,7 +295,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: integração na publicação, com repositório local e API simulada, e unitário no texto. Falha primeiro: "bloqueio com decisão gera um comentário com as seis partes, a etiqueta e nenhum pull request". Testes que mudam: as guardas que citam trocar P por M, "major nunca é P" e comentar na issue (RN-05, RN-18, RN-19); "a edição de issue só pode pôr e tirar etiquetas", a contagem de comentários por autor e a conferência "exige Size P ou M" (RN-01, RN-19).
 - Gate: `node --test "tests/issue-*.test.js"`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
-- Status: feita (commit 08aba36)
+- Status: feita (commit 08aba36; falhou antes: módulo inexistente; gate final da Fase 1 no plano de execução)
 
 ### T5: Trava de mudança de risco
 
@@ -313,7 +316,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Gate: `node --test tests/issue-claude-agent-risk-check.test.js tests/issue-claude-agent-open-pull-request.test.js tests/issue-claude-agent-progress-comment.test.js tests/issue-claude-agent-workflow.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e actionlint. Sem typecheck no projeto.
 - Modelo: padrao
 - Ajuste: T7 muda a regra dos arquivos gerados e a leitura da nota (RN-13, D-08).
-- Status: feita (commit af51d8a)
+- Status: feita (commit af51d8a; falhou antes: "mudança no sincronizador abre o pull request como rascunho com aviso"; gate final da Fase 1 no plano de execução)
 
 ### T6: Atualizar o guia e criar a nota de mudança
 
@@ -331,7 +334,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Teste: nenhum, só texto.
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
-- Status: feita (commit fff6f9e)
+- Status: feita (commit fff6f9e; só texto, sem teste; gate final da Fase 1 no plano de execução)
 
 ### T7: Ajustar a regra de mudança de risco
 
@@ -355,23 +358,23 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 ### T8: Corrigir classificação, bloqueios e perguntas
 
 - O quê: aplicar D-01 e D-02 e as regras de comentário nos dois publicadores, o da classificação e o do resultado do trabalho.
-- Onde: `.github/issue-agent/size-set-prompt.md`, `.github/issue-agent/agent-prompt.md`, `.github/issue-agent/decision-message.js`, `.github/issue-agent/publish-classification.js`, `.github/issue-agent/publish-agent-result.js`, `.github/issue-agent/issue-context.js` (se preciso) e os testes `issue-size-set-prompt`, `issue-size-set-publish`, `issue-claude-agent-prompt`, `issue-claude-agent-publish-result` e `issue-agent-context`.
+- Onde: `.github/issue-agent/size-set-prompt.md`, `.github/issue-agent/agent-prompt.md`, `.github/issue-agent/decision-message.js`, `.github/issue-agent/publish-classification.js`, `.github/issue-agent/publish-agent-result.js`, `.github/issue-agent/issue-context.js` (se preciso), `.github/issue-agent/select-issues.js`, `.github/issue-agent/open-pull-request.js` (`checkSize`) e os testes `issue-claude-agent-select`, `issue-claude-agent-open-pull-request`, `issue-size-set-prompt`, `issue-size-set-publish`, `issue-claude-agent-prompt`, `issue-claude-agent-publish-result` e `issue-agent-context`.
 - Dev: Dev Ops
 - Depende de: T7
 - Reaproveita: `decisionProblems`, `neutralizeMarks`, `blockMark`, `findBlockMarks`, `removalText` e o envio de T2.
 - Passos:
   1. Pôr nas instruções a referência de tamanhos de RN-04 e o uso de "aguardando resposta" sozinha quando só falta a decisão.
   2. Trocar `blocks` pelo formato com `label` e `reason` e mostrar uma frase por bloqueio, com a lista exata de etiquetas a retirar.
-  3. Limitar o número de opções (D-09) e o tamanho total do comentário a 65.536 caracteres, conferindo antes de pôr etiquetas.
+  3. Limitar a 5 o número de opções (D-09), também nas instruções, e o tamanho total do comentário a 65.536 caracteres, conferindo antes de pôr etiquetas.
   4. Neutralizar menções a usuários em todos os textos vindos do Jerry.
-  5. Se o comentário falhar pelos dois autores, retirar a "aguardando resposta" posta nesta execução e terminar com falha visível.
-  6. Avisar cada issue pedida que não veio no resultado e exigir um só tamanho (D-10).
+  5. Se o comentário falhar pelos dois autores, terminar com falha visível. Na classificação, não deixar nenhuma etiqueta posta nesta execução, nem a de tamanho. Na parada do Jerry, retirar a "aguardando resposta" posta nesta execução, não abrir pull request e contar como tentativa que falhou (D-11, D-13).
+  6. Avisar cada issue pedida que não veio no resultado e exigir exatamente uma etiqueta de tamanho ao escolher e ao publicar o trabalho, com o motivo (D-10).
   7. Com "aguardando resposta" posta à mão, sem pergunta anterior do Jerry, não falar em pergunta repetida.
   8. Na reclassificação, comparar com os bloqueios já comentados e sem etiqueta: não repor nem perguntar de novo.
-- Atende: RN-04, RN-08 a RN-10, RN-24 a RN-26, CA-08, CA-09, CA-11, CA-31, CA-34 a CA-38
-- Pronto quando: cada passo tem teste nos dois publicadores, quando se aplica aos dois, incluindo "aguardando resposta" que já existia e não pode ser retirada na falha.
-- Teste: unitário com API simulada e texto das instruções. Falha primeiro: "comentário recusado pelos dois autores desfaz a etiqueta aguardando resposta posta nesta execução". Testes que mudam: os que usam `blocks` como lista de textos (RN-24) e os que fixam a referência antiga de tamanhos (RN-04).
-- Gate: `node --test tests/issue-size-set-prompt.test.js tests/issue-size-set-publish.test.js tests/issue-claude-agent-prompt.test.js tests/issue-claude-agent-publish-result.test.js tests/issue-agent-context.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
+- Atende: RN-04, RN-08 a RN-10, RN-24 a RN-26, CA-08, CA-09, CA-11, CA-31, CA-31a, CA-34 a CA-38, CA-37a
+- Pronto quando: cada passo tem teste nos dois publicadores, quando se aplica aos dois, incluindo "aguardando resposta" que já existia e não pode ser retirada na falha, issue sem tamanho e com dois tamanhos, e classificação que volta à fila depois da falha do comentário.
+- Teste: unitário com API simulada e texto das instruções. Falha primeiro: "classificação com comentário recusado pelos dois autores não deixa etiqueta de tamanho na issue". Testes que mudam: os que usam `blocks` como lista de textos (RN-24) e os que fixam a referência antiga de tamanhos (RN-04).
+- Gate: `node --test tests/issue-claude-agent-select.test.js tests/issue-claude-agent-open-pull-request.test.js tests/issue-size-set-prompt.test.js tests/issue-size-set-publish.test.js tests/issue-claude-agent-prompt.test.js tests/issue-claude-agent-publish-result.test.js tests/issue-agent-context.test.js`, `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. Sem typecheck no projeto.
 - Modelo: padrao
 - Status: pendente
 
@@ -405,7 +408,7 @@ A automação só fica coerente com as tarefas juntas. Como ela vale a partir da
 - Reaproveita: `FAILURE_MARK` e a marca de falha resolvida de `progress-comment.js`, `byOldest`, `touchesWorkflows` e `blockMark`.
 - Passos:
   1. Na escolha automática, ordenar primeiro as issues sem falha em aberto e depois as que têm a marca de falha de autor reconhecido, cada grupo da mais antiga para a mais nova. Não criar estado novo.
-  2. Na recusa por mudança em `.github/workflows/`, pôr "Bloqueio: segurança ou automação" e comentar o motivo, com a marca de bloqueio e a forma de recuperar o trabalho.
+  2. Na recusa por mudança em `.github/workflows/`, pôr "Bloqueio: segurança ou automação" e comentar o motivo, com a marca de bloqueio e a forma de recuperar o trabalho. O comentário diz que o time precisa fazer a mudança e que tirar o bloqueio não resolve, sem o texto "Para o Jerry retomar" (D-12).
 - Atende: RN-14, RN-15, CA-17, CA-19
 - Pronto quando: há teste para falha em aberto, falha resolvida, marca imitada por outra pessoa, fila só com falhas e recusa com etiqueta e comentário; o pedido manual não muda.
 - Teste: unitário com API simulada e integração na abertura. Falha primeiro: "issue que falhou na última tentativa fica atrás da não tentada mais nova".
@@ -509,7 +512,8 @@ Só o usuário responde:
 - D-06: Sem a permissão do aplicativo, os comentários saem todos pela automação do GitHub, inclusive os que hoje saem como Claude. Tudo bem?
 - D-07: Ao tirar a etiqueta de tamanho, a nova classificação pode esperar a próxima rodada, diária ou manual? As tarefas adotam que sim.
 - D-08 (decidida em parte, relatada pelo team-lead): Arquivo gerado igual à fonte das regras não é risco, e nota fora do formato do projeto é (T7). O resto da lista de RN-13 continua como proposta.
-- D-09: Quantas opções uma pergunta pode ter? A revisão pediu um limite, sem número. T8 adota no máximo 5.
-- D-10: "Exigir um só tamanho" foi entendido assim: cada issue do resultado traz um único tamanho e termina a publicação com uma única etiqueta de tamanho; se não, a execução avisa e falha. Está certo?
-- D-11: Se a pergunta da classificação não sair e "aguardando resposta" for desfeita, uma issue PP ou P fica com tamanho e sem bloqueio, e o Jerry pode pegá-la. T8 adota o que foi pedido, com a falha visível. Tudo bem, ou o tamanho também deve ser desfeito?
-- D-12: Depois da recusa por mexer nas automações do GitHub, retirar a etiqueta faz o Jerry tentar de novo e ser recusado de novo. T10 adota que o comentário avise isso e explique como recuperar o trabalho guardado. Serve?
+- D-09 (decidida pela orchestrator, para o usuário conferir): Uma pergunta tem até 5 opções.
+- D-10 (decidida pela orchestrator, para o usuário conferir): A issue precisa ter exatamente uma etiqueta de tamanho. Com nenhuma ou mais de uma, o Jerry não a pega nem publica, e explica.
+- D-11 (decidida pela orchestrator, para o usuário conferir): Na classificação, se o comentário falhar, nem o tamanho é aplicado, e a próxima rodada tenta de novo. Na parada do Jerry, "aguardando resposta" é desfeita, a falha fica à vista, não sai pull request e conta como tentativa que falhou.
+- D-12 (decidida pela orchestrator, para o usuário conferir): Na recusa por mexer nas automações do GitHub, o comentário diz que o time precisa fazer a mudança e que tirar o bloqueio não resolve.
+- D-13: A fila reconhece a tentativa que falhou por uma marca em comentário (T10). Se o GitHub recusar também a atualização do comentário de acompanhamento, a marca não é gravada e a issue não vai para trás da fila. As tarefas adotam gravar a marca nesse comentário sempre que possível e aceitar esse caso raro. Serve?
