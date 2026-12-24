@@ -7,7 +7,7 @@ const { AGENT_RESULT_FILE } = require('./publish-agent-result')
 const { SMALL_SIZE_LABELS, SPEC_SIZE_LABELS, BLOCK_LABELS, SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL, WORKFLOW_REFUSED_FILE } = require('./issue-vocabulary')
 const { riskReasons, noteTypeOf } = require('./risk-check')
 const { updatePullRequest, removeIssueLabel, markReadyForReview } = require('./update-spec-pull-request')
-const { neutralizeMentions } = require('./decision-message')
+const { neutralizeMentions, neutralizeText } = require('./decision-message')
 const { isValidChangesetNote } = require('../../scripts/changeset-note')
 
 const API_URL = 'https://api.github.com'
@@ -360,7 +360,7 @@ function buildSpecBody(text, issueNumber, isGroup, specCommit) {
 }
 
 function buildSpecPullRequestBody(description, issueNumber, isGroup, risks, specCommit) {
-  const body = buildSpecBody(description, issueNumber, isGroup, specCommit)
+  const body = buildSpecBody(neutralizeText(description), issueNumber, isGroup, specCommit)
   return risks.length > 0 ? `${riskWarning(risks)}\n\n${body}` : body
 }
 

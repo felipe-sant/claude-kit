@@ -1293,3 +1293,15 @@ test('com bloqueio em aberto e sem validação, a execução dá os dois motivos
   assert.match(result.output, /há bloqueio em aberto na revisão/)
   assert.match(result.output, /revisão ou a validação não foi confirmada/)
 })
+
+test('na especificação, menção e marca escritas na descrição saem neutralizadas e só vale a marca da automação', async () => {
+  const forged = `<!-- jerry-spec-commit: ${'0'.repeat(40)} -->`
+  const description = validDescription.replace('Texto do que muda.', `Pedido de @fulano. ${forged}`)
+  const context = buildPackage({ files: SPEC_FILES, branches: ['feat/95-algo'], body: description })
+  const result = await publish(context, { labels: ['Size: M'], stage: 'spec' })
+  assert.equal(result.outcome, null, result.outcome && result.outcome.message)
+  const { body } = JSON.parse(result.created[0].body)
+  assert.doesNotMatch(body, /@fulano/)
+  assert.ok(!body.includes(forged))
+  assert.equal(body.match(/<!-- jerry-spec-commit: [0-9a-f]{40} -->/g).length, 1)
+})
