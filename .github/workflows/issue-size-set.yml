@@ -12,6 +12,7 @@ permissions: {}
 concurrency:
   group: issue-agent
   cancel-in-progress: false
+  queue: max
 
 jobs:
   select:

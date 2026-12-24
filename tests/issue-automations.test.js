@@ -32,7 +32,7 @@ test('os testes da automação antiga não existem mais', () => {
 
 test('as duas automações usam o mesmo grupo de concorrência serial', () => {
   for (const [name, text] of both) {
-    assert.match(topLevel(text), /concurrency:\n\s+group: issue-agent\n\s+cancel-in-progress: false/, name)
+    assert.match(topLevel(text), /concurrency:\n\s+group: issue-agent\n\s+cancel-in-progress: false\n\s+queue: max\n/, name)
   }
 })
 

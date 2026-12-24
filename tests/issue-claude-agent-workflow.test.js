@@ -31,7 +31,7 @@ test('dispara na mão com o campo issue opcional em texto e na varredura das 02:
 })
 
 test('a concorrência é serial, no grupo issue-agent', () => {
-  assert.match(topLevel(text), /concurrency:\n\s+group: issue-agent\n\s+cancel-in-progress: false/)
+  assert.match(topLevel(text), /concurrency:\n\s+group: issue-agent\n\s+cancel-in-progress: false\n\s+queue: max\n/)
 })
 
 test('o topo não dá nenhuma permissão e as permissões dos trabalhos são exatas', () => {
