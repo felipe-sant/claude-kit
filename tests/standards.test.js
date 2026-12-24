@@ -684,3 +684,12 @@ test('a regra de containers lista os arquivos a que se aplica, tem até 60 linha
   assert.ok(text.split('\n').length <= 60)
   assert.doesNotMatch(text, /```/)
 })
+
+for (const skill of ['react-component', 'react-page']) {
+  test(`a skill ${skill} aponta para o padrão dos guias de tela, se instalado, sem repetir o plugin`, () => {
+    const text = fs.readFileSync(path.join(h.repoRoot, `stacks/react/skills/${skill}/SKILL.md`), 'utf8')
+
+    assert.match(text, /`web-guidance-standard`, se estiver instalada/)
+    assert.doesNotMatch(text, /modern-web-guidance|Modern Web Guidance|npx/i)
+  })
+}
