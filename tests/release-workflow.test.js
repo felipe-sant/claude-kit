@@ -36,8 +36,9 @@ function commandsOf(job) {
   return [...jobBlock(job).matchAll(/^ +(?:- )?run: (.+)$/gm)].map((match) => match[1])
 }
 
-test('a publicação roda a cada entrada na main', () => {
-  assert.match(workflow, /^on:\n {2}push:\n {4}branches: \[main\]\n/m)
+test('a publicação é disparada só pela entrada na main', () => {
+  const triggers = workflow.match(/^on:\n((?: .*\n)+)/m)[1]
+  assert.equal(triggers, '  push:\n    branches: [main]\n')
 })
 
 test('a concorrência é única e não cancela a execução em andamento', () => {
@@ -131,6 +132,31 @@ test('instala o npm 11.5.1 ou mais novo antes de publicar', () => {
 test('a publicação decide de novo antes de agir', () => {
   assert.match(stepBlock('publish', '- id: prepare'), /run: node scripts\/prepare-release\.js/)
   assert.doesNotMatch(jobBlock('publish'), /^ {6,}.*needs\.decide\.outputs/m)
+})
+
+test('o job que publica tem só os passos previstos', () => {
+  const firstLines = jobBlock('publish')
+    .split(/^ {6}- /m)
+    .slice(1)
+    .map((step) => step.split('\n')[0])
+  assert.deepEqual(firstLines, [
+    'uses: actions/checkout@v7',
+    'uses: actions/setup-node@v7',
+    'run: npm install -g npm@^11.5.1',
+    'id: prepare',
+    "if: steps.prepare.outputs.publish == 'true'",
+    "if: steps.prepare.outputs.release == 'true'",
+  ])
+  assert.deepEqual(commandsOf('publish'), [
+    'npm install -g npm@^11.5.1',
+    'node scripts/prepare-release.js',
+    'npm publish --access public',
+    'gh release create "$TAG" --target "$TARGET_SHA" --title "$TAG" --notes-file "$NOTES_FILE"',
+  ])
+})
+
+test('o job que publica desliga o cache automático do gerenciador de pacotes', () => {
+  assert.match(stepBlock('publish', '- uses: actions/setup-node@v7'), /^ {10}package-manager-cache: false$/m)
 })
 
 test('publica só quando a saída publish é verdadeira', () => {

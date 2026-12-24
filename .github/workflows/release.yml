@@ -70,6 +70,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - run: npm install -g npm@^11.5.1
       - id: prepare
         run: node scripts/prepare-release.js
