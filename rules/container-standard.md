@@ -5,6 +5,7 @@ paths:
   - "**/*compose*.y*ml"
   - "**/.github/workflows/*.y*ml"
   - "**/.github/dependabot.yml"
+  - "**/.github/dependabot.yaml"
   - "**/package.json"
 ---
 
@@ -17,7 +18,7 @@ Vale para backend que roda em container. Os comandos de npm são exemplos: o pri
 - Construída em várias etapas, com a base na versão fixada. A etapa final leva só o compilado e as dependências de produção e roda sem privilégios (`USER` não root).
 - Meça o tamanho da imagem e justifique, com antes e depois de cada mudança relevante.
 - Código gerado na instalação (cliente de ORM, por exemplo) falha numa instalação só de produção com `--ignore-scripts` ou sem as dependências de desenvolvimento: gere na etapa de construção e prove que carrega na imagem final.
-- `--omit=dev` ainda mantém dependências opcionais de pares marcadas como de desenvolvimento. Avalie `--omit=optional` e só adote com a prova de que a aplicação sobe e consulta o banco.
+- `--omit=dev` sozinho não tira as dependências marcadas como `devOptional` no lockfile (opcionais de pares que também são de desenvolvimento). Avalie `--omit=optional` e só adote com a prova de que a aplicação sobe e consulta o banco.
 
 ## Migração
 
@@ -34,7 +35,7 @@ Vale para backend que roda em container. Os comandos de npm são exemplos: o pri
 ## Saúde e desligamento
 
 - A verificação de saúde usa o próprio ambiente de execução, nunca instala `curl` só para isso. A rota de saúde não prova o banco se a aplicação sobe sem ele: registre isso.
-- A aplicação é o PID 1, sem shell nem gerenciador de pacotes no meio, para receber o sinal de desligamento. O prazo de parada do container combina com o prazo de desligamento gracioso da aplicação.
+- A aplicação é o PID 1, sem shell nem gerenciador de pacotes no meio, para receber o sinal de desligamento. O PID 1 ignora sinais sem tratador: a aplicação precisa tratar o SIGTERM ou rodar sob um init (como `--init`). O prazo de parada do container combina com o prazo de desligamento gracioso da aplicação.
 
 ## CI
 
