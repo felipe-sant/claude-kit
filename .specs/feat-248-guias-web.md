@@ -1,6 +1,6 @@
 # Guias de tela do Modern Web Guidance nos projetos web
 
-> Status: aprovada
+> Status: em-andamento
 > Tipo: funcionalidade
 > Tamanho: grande
 > Branch: feat/248-guias-web
@@ -273,7 +273,7 @@ Detalhes:
 
 - **PR #271 (#242, hoje só especificação):** mexe em `writeManifest`, `hashOf`, `syncFiles` e na seção "Atualizar" do README, e muda todas as entradas do registro deste repositório.
 - **#243 (branch ainda sem commits próprios nem especificação):** por inferência, deve mexer em `desiredFiles`, `syncFiles` e README.
-- **Ordem sugerida:** #271, #243 e depois esta, porque as duas corrigem a base que esta usa. Não é bloqueio: quem entrar depois mescla a `main`, resolve os conflitos e roda `npm run sync`.
+- **Ordem sugerida:** #271, #243 e depois esta, porque as duas corrigem a base que esta usa. A T1 espera a junção das duas na `main`, e a T7 fica por último. Depois da junção, esta branch mescla a `main`, resolve os conflitos e roda `npm run sync`.
 - **Nome do `.mwgrc`:** a #243 trata de nomes que só diferem em maiúsculas. O `.mwgrc` fica fora das pastas gerenciadas e só é criado quando não existe, então nenhum cuidado extra é previsto. Conferir de novo quando a #243 tiver especificação.
 - Esta tarefa não deve mudar nenhum arquivo gerado do `.claude/` deste repositório. Só o `.claude/CLAUDE.md`, que é escrito à mão, muda na T3.
 
@@ -292,7 +292,8 @@ Detalhes:
 
 Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executores.
 
-- Fase 1 (paralelo): T1 [P], T2 [P], T3 [P].
+- Espera: a T1 só começa depois que a #242 e a #243 entrarem na `main` e a `main` for mesclada nesta branch, porque ela mexe na gravação do registro (`writeManifest`). T5, T6 e T7 dependem dela e esperam junto. A T7 é a última, depois das duas. T2, T3 e T4 não esperam.
+- Fase 1 (paralelo): T1 [P] (depois da espera acima), T2 [P], T3 [P].
 - Fase 2 (paralelo): T4 [P], T5 [P].
 - Fase 3 (sequencial): T6.
 - Fase 4 (sequencial): T7.
@@ -311,7 +312,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - O quê: reconhecer as quatro opções, guardar as escolhas e tirar os itens do plugin da lista quando ele está desligado.
 - Onde: `bin/ai-sync.js` (leitura dos argumentos e `--help`, montagem de `config`, `writeManifest`); novo `tests/web-guidance-options.test.js`.
 - Dev: Dev Back 3.
-- Depende de: nada.
+- Depende de: junção da #242 e da #243 na `main`.
 - Reaproveita: o caminho de `format` e `testFilter`, `withoutOtherTypes` como exemplo de retirada, e `makeCore`, `makeTarget` e `run` dos testes.
 - Atende: RN-13, RN-14, RN-16; CA-16, CA-22, CA-23 e a parte da ajuda do CA-31.
 - Teste: integração pelo comando, com catálogo de teste. Falha primeiro: `--no-web-guidance` grava `options.webGuidance: false` e a regra não é instalada, na detecção e em perfil que a lista pelo nome. Cobrir também a regra editada que fica com aviso, as opções contrárias, a escolha mantida na rodada seguinte e o registro sem chave nova quando nada foi escolhido.
@@ -400,7 +401,7 @@ Um só desenvolvedor dono: Dev Back 3. Ele pode passar tarefas `[P]` a executore
 - O quê: registrar o modelo `web-guidance` no catálogo e nos perfis, e provar o resultado com o catálogo real.
 - Onde: `templates/settings.web-guidance.json`; `catalog.json` (`settings`); `profiles/default.json`; `profiles/frontend.json`; `tests/self-sync.test.js`; novo `tests/web-guidance.test.js`.
 - Dev: Dev Back 3.
-- Depende de: T2, T4 e T6, já commitadas.
+- Depende de: T2, T4 e T6, já commitadas, e a junção da #242 e da #243.
 - Reaproveita: o modelo escrito no Desenho.
 - Atende: RN-01 a RN-04, RN-07, RN-08; CA-01 a CA-04, CA-28, CA-34.
 - Teste: integração com o catálogo real. Falha primeiro: projeto novo com `react-dom` recebe os itens do CA-01. Cobrir `next`, só `react`, sem telas, os quatro perfis, projeto que já usava o kit, ciclo desligar e religar, ausência de `allow` e `ask`, e o repositório do kit sem nenhum item.
