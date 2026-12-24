@@ -1,6 +1,6 @@
 # Atualizar os agentes de backend, banco, infraestrutura, revisão, QA e especificação
 
-> Status: em-andamento
+> Status: implementada (aprovada pelo Reviewer 3, sem achado em aberto, conforme a orchestrator)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/223-atualiza-agentes
@@ -166,7 +166,7 @@ Vale para T1 a T6, T8 e T9:
 - Atende: RN-02, RN-19; CA-16
 - Pronto quando: o teste novo passa, os nomes citados existem no catálogo e o gate de fase passa.
 - Modelo: economico
-- Status: feita (commit 563f8e9, com a `main` mesclada antes em 5f38490; relatado pelo dev-doc: lint, 1008 testes, check do catálogo e sync passando; sem typecheck no projeto; vermelho: "os agentes citam as skills de backend, cada uma se estiver instalada", com "dev-database deve citar schema-migration", e o teste da auditoria no revisor; o revisor cita `backend-security-audit` só para pedido de auditoria, como diz a RN-19)
+- Status: feita (commit 563f8e9, com a `main` mesclada antes em 5f38490; relatado pelo dev-doc: lint, 1008 testes, check do catálogo e sync passando; sem typecheck no projeto; vermelho: "os agentes citam as skills de backend, cada uma se estiver instalada", com "dev-database deve citar schema-migration", e o teste da auditoria no revisor; o revisor cita `backend-security-audit` só para pedido de auditoria, como diz a RN-19; sugestões do revisor aplicadas nos commits e6cdce5 (o revisor relata os testes e descarta a worktree da revisão de logs) e c4c7140 (a combinação com o backend vale sobre os passos da skill de domínio); relatado pelo dev-doc: testes vistos falhar antes, lint, 1010 testes e check do catálogo passando)
 
 ## Dúvidas
 
