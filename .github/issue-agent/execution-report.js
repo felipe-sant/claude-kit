@@ -8,6 +8,7 @@ const OUTPUT_NAME = 'claude-execution-output.json'
 const DATA_NAME = 'report-data.json'
 const AGENT_TOOLS = ['Agent', 'Task']
 const REVIEWER_AGENT = 'reviewer'
+const QA_AGENT = 'qa'
 const BACKGROUND_STATUS = 'async_launched'
 const NO_REPORT_PATTERN = /^\s*(async agent launched|the subagent ended without delivering)/i
 const LIMIT_PATTERN = /usage limit|limit reached|rate limit|limite de uso|hit your .*limit|\d+-hour limit|weekly limit/i
@@ -55,8 +56,8 @@ function mainBlocks(messages, type) {
     .flatMap((message) => message.message.content.map((block) => ({ block, message })))
 }
 
-function isReviewCall(block) {
-  return block.type === 'tool_use' && AGENT_TOOLS.includes(block.name) && block.input?.subagent_type === REVIEWER_AGENT && block.input.run_in_background !== true
+function isAgentCall(block, agentType) {
+  return block.type === 'tool_use' && AGENT_TOOLS.includes(block.name) && block.input?.subagent_type === agentType && block.input.run_in_background !== true
 }
 
 function resultText(content) {
@@ -70,14 +71,26 @@ function hasFinished({ block, message }) {
   return !NO_REPORT_PATTERN.test(resultText(block.content))
 }
 
-function reviewerWasCalled(messages) {
+function agentWasCalled(messages, agentType) {
   if (!Array.isArray(messages)) return false
-  const calls = new Set(mainBlocks(messages, 'assistant').filter(({ block }) => isReviewCall(block)).map(({ block }) => block.id))
+  const calls = new Set(mainBlocks(messages, 'assistant').filter(({ block }) => isAgentCall(block, agentType)).map(({ block }) => block.id))
   return mainBlocks(messages, 'user').some((entry) => entry.block.type === 'tool_result' && calls.has(entry.block.tool_use_id) && hasFinished(entry))
 }
 
+function reviewerWasCalled(messages) {
+  return agentWasCalled(messages, REVIEWER_AGENT)
+}
+
+function qaWasCalled(messages) {
+  return agentWasCalled(messages, QA_AGENT)
+}
+
 function buildReportData(messages) {
-  return { denied: deniedCommands(messages), limitReached: limitWasReached(messages), reviewed: reviewerWasCalled(messages) }
+  return { denied: deniedCommands(messages), limitReached: limitWasReached(messages), reviewed: reviewerWasCalled(messages), validated: qaWasCalled(messages) }
+}
+
+function buildValidationSummary(validated) {
+  return `## Validação do qa\n\nQA chamado e respondeu: ${validated ? 'sim' : 'não'}.\n`
 }
 
 function buildSummary(commands) {
@@ -108,7 +121,7 @@ function main() {
   fs.writeFileSync(path.join(outputDir, OUTPUT_NAME), redacted === '' ? '[]' : redacted)
   const data = buildReportData(parseMessages(redacted))
   fs.writeFileSync(path.join(outputDir, DATA_NAME), JSON.stringify(data))
-  const summary = buildSummary(data.denied)
+  const summary = `${buildSummary(data.denied)}\n${buildValidationSummary(data.validated)}`
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary)
   console.log(summary)
 }

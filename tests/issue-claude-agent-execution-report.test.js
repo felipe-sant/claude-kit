@@ -123,10 +123,10 @@ test('grava só a versão filtrada e o resumo sem o segredo', () => {
 test('os dados do relatório trazem os comandos barrados e se o limite de uso foi atingido', () => {
   const { buildReportData } = require(scriptPath)
   const limit = [{ type: 'result', is_error: true, result: 'Claude AI usage limit reached|1700000000' }]
-  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true, reviewed: false })
+  assert.deepEqual(buildReportData(limit), { denied: [], limitReached: true, reviewed: false, validated: false })
   const denied = [{ type: 'result', is_error: false, result: 'ok', permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'ls' } }] }]
-  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false, reviewed: false })
-  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false, reviewed: false })
+  assert.deepEqual(buildReportData(denied), { denied: ['Bash: ls'], limitReached: false, reviewed: false, validated: false })
+  assert.deepEqual(buildReportData([]), { denied: [], limitReached: false, reviewed: false, validated: false })
 })
 
 test('a execução grava o arquivo de dados do relatório ao lado da saída filtrada', () => {
@@ -136,7 +136,7 @@ test('a execução grava o arquivo de dados do relatório ao lado da saída filt
   const { result, outputDir } = runScript(source)
   assert.equal(result.status, 0)
   const data = JSON.parse(fs.readFileSync(path.join(outputDir, 'saida', 'report-data.json'), 'utf8'))
-  assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false })
+  assert.deepEqual(data, { denied: ['Agent'], limitReached: false, reviewed: false, validated: false })
   fs.rmSync(outputDir, { recursive: true })
   fs.rmSync(dir, { recursive: true })
 })
@@ -211,4 +211,37 @@ test('reviewer que terminou sem entregar o relatório não conta como revisão',
 
 test('relatório do reviewer que apenas cita o aviso de segundo plano conta como revisão', () => {
   assert.equal(reviewed([reviewCall(), reviewReturn({ text: 'O código trata o aviso Async agent launched successfully.' })]), true)
+})
+
+const qaCall = (options = {}) => reviewCall({ ...options, type: 'qa' })
+
+test('o relatório diz se o qa foi chamado e respondeu, pelo mesmo critério do revisor', () => {
+  const { buildReportData } = require(scriptPath)
+  assert.equal(buildReportData([qaCall(), reviewReturn()]).validated, true)
+  assert.equal(buildReportData([reviewCall(), reviewReturn()]).validated, false)
+  assert.equal(buildReportData([qaCall(), reviewReturn({ isError: true })]).validated, false)
+  assert.equal(buildReportData([qaCall({ parent: 'pai' }), reviewReturn()]).validated, false)
+  assert.equal(buildReportData([qaCall({ background: true }), reviewReturn({ status: null })]).validated, false)
+})
+
+test('o resumo da execução diz se o qa foi chamado e respondeu', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const source = path.join(dir, 'entrada.json')
+  fs.writeFileSync(source, JSON.stringify([qaCall(), reviewReturn()]))
+  const { result, summaryFile, outputDir } = runScript(source)
+  assert.equal(result.status, 0)
+  assert.match(fs.readFileSync(summaryFile, 'utf8'), /QA chamado e respondeu: sim/)
+  fs.rmSync(outputDir, { recursive: true })
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('o resumo diz não quando o qa não foi chamado', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrada-'))
+  const source = path.join(dir, 'entrada.json')
+  fs.writeFileSync(source, JSON.stringify([]))
+  const { result, summaryFile, outputDir } = runScript(source)
+  assert.equal(result.status, 0)
+  assert.match(fs.readFileSync(summaryFile, 'utf8'), /QA chamado e respondeu: não/)
+  fs.rmSync(outputDir, { recursive: true })
+  fs.rmSync(dir, { recursive: true })
 })

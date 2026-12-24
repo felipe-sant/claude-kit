@@ -51,7 +51,7 @@ test('a seleção roda no modo agent e expõe pr_issue e reason, sem a ação do
   assert.doesNotMatch(block, /CLAUDE_CODE_OAUTH_TOKEN|claude-code-action/)
 })
 
-test('o agente só roda quando há issue P para tratar', () => {
+test('o agente só roda quando há issue para tratar', () => {
   const block = job('agent')
   assert.match(block, /needs: \[select, announce\]/)
   assert.match(block, /if: needs\.select\.outputs\.pr_issue != ''/)
@@ -143,6 +143,23 @@ test('o agente ganha só a chamada exata do script que grava o guia do Claude', 
   assert.doesNotMatch(allowed, /\.claude\/(?!CLAUDE\.md)/)
 })
 
+test('a montagem das instruções escolhe o arquivo da fase por lista fechada e para com erro fora dela', () => {
+  const step = job('agent').slice(job('agent').indexOf('id: prompt'), job('agent').indexOf('id: claude'))
+  assert.match(step, /case "\$STAGE" in\n\s+small\|spec\|build\) ;;\n\s+\*\) echo "::error::[^"\n]*"; exit 1 ;;\n\s+esac/)
+  assert.match(step, /cat "\.github\/issue-agent\/flow-\$STAGE\.md"/)
+  assert.doesNotMatch(step.slice(step.indexOf('run: |')), /\$\{\{/)
+})
+
+test('a fase, a branch e o pull request da especificação entram por variável de ambiente e vão para as instruções', () => {
+  const step = job('agent').slice(job('agent').indexOf('id: prompt'), job('agent').indexOf('id: claude'))
+  assert.match(step, /STAGE: \$\{\{ needs\.select\.outputs\.stage \}\}/)
+  assert.match(step, /SPEC_BRANCH: \$\{\{ needs\.select\.outputs\.spec_branch \}\}/)
+  assert.match(step, /SPEC_PULL: \$\{\{ needs\.select\.outputs\.spec_pull \}\}/)
+  assert.match(step, /- Fase: %s/)
+  assert.match(step, /- Branch da especificação: %s/)
+  assert.match(step, /- Pull request de especificação: %s/)
+})
+
 test('a montagem das instruções informa o arquivo do novo guia do Claude', () => {
   assert.match(job('agent'), /Arquivo do novo guia do Claude: %s/)
   assert.match(job('agent'), /\$CONTEXT_DIR\/claude-guide\.md/)
@@ -157,14 +174,14 @@ test('a edição de issue não é liberada ao agente: quem põe e tira etiqueta 
   assert.ok(!allowed.includes('Bash(gh issue edit * --remove-label *)'))
 })
 
-test('as proibições obrigatórias estão entre aspas simples, em dontAsk e com 100 turnos', () => {
+test('as proibições obrigatórias estão entre aspas simples, em dontAsk e com 300 turnos', () => {
   const block = job('agent')
   const disallowed = disallowedOf(block)
   for (const rule of REQUIRED_DISALLOWED) assert.ok(disallowed.includes(rule), `faltou proibir: ${rule}`)
   assert.match(block, /--disallowedTools '[^'\n]*Bash\(\*\$\*\)[^'\n]*'/)
   assert.match(block, /^\s+--permission-mode dontAsk$/m)
   assert.equal(block.match(/--permission-mode/g).length, 1)
-  assert.match(block, /--max-turns 100/)
+  assert.match(block, /--max-turns 300/)
 })
 
 test('a conferência final roda sempre, exige um dos cinco tamanhos e bloqueio sem pull request', () => {
