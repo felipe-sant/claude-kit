@@ -51,7 +51,7 @@ Em mudança de backend, leia também `backend-pitfalls.md`, na pasta desta skill
 
 ## Verificação dos achados
 
-Achado que bloqueia só é reportado como confirmado depois que outro agente, sem o contexto desta revisão, tenta provar que ele está errado, sem alterar nada. O achado só é descartado se esse agente mostrar no código, ou em uma execução, por que está errado. Na dúvida, ele fica.
+Achado que bloqueia só é reportado como confirmado depois que outro agente, sem o contexto desta revisão, tenta provar que ele está errado, sem alterar nada. Esse agente recebe os achados e o código, nunca o raciocínio do revisor. O achado só é descartado se ele apontar o trecho do código, ou rodar algo, que mostre que o problema não acontece. Na dúvida, o achado fica.
 
 - No time (`/team-setup`), quem chama esse agente é a orchestrator: o `reviewer` devolve os achados a ela.
 - Sem time, a sessão que roda esta skill chama um agente novo, passando só a mudança e os achados, sem as suas conclusões sobre eles.
