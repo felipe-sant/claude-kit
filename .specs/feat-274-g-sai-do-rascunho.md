@@ -113,11 +113,25 @@ Fase 1 (sequencial): T1 → T2 → T3. Não há `[P]`: a T2 usa o script da T1, 
 - **Modelo**: padrao
 - **Status**: feita (56d7226; mesmo gate de fase da T1)
 
+## Revisão e ajustes posteriores
+
+**Vereditos** (relatados pela orchestrator): o reviewer e o qa aprovaram o commit 0aa7a55, sem achado que bloqueia. Eles não viram os commits abaixo, feitos depois.
+
+- **84ac1b6** (T1): testes de nota de mudança renomeada para código, de descrição vazia e de token do aplicativo ausente. Cobrem comportamento que já existia, por isso a prova é por mutação: cada um caiu (1 falha em 27) sob a mutação correspondente, que foi olhar só o nome anterior do arquivo, remover o padrão da descrição vazia e remover a conferência do token.
+- **9578e2d** (T1): issue com mais de uma etiqueta de tamanho não é tratada como G. Vermelho: "pull request de issue com mais de uma etiqueta de tamanho: nada muda", `AssertionError` deep-equal (esperava nenhuma escrita; houve `PATCH`, `DELETE` e `POST /graphql`).
+- **c8264fe** (T3): o aviso da G diz também que código enviado antes da aprovação libera o pull request no envio seguinte. Vermelho: "o topo da especificação de uma G também explica como o time continua e o que tirar ao fim", a entrada não casou com `/enviado antes da aprovação, o pull request sai do rascunho no envio seguinte/`.
+- **cf0db34**: mescla da `origin/main` (com #267 e #190), sem conflito.
+
+**Gate completo sobre cf0db34**: `npm test` com 2070 testes, 0 falhas; lint, `node bin/ai-sync.js --check` e actionlint 1.7.12 sem erro.
+
 ## Dúvidas
 
 Do product-owner: nenhuma.
 
-Do usuário, pela orchestrator, as duas pendentes de confirmação:
+Do usuário, pela orchestrator, uma pendente de confirmação:
 
-- Se alguém tirar o pull request do rascunho à mão e deixar a etiqueta "Spec", o próximo envio com código deve só limpar a etiqueta, o aviso e o título? As regras não dizem. Sem essa limpeza, uma volta ao rascunho feita depois seria desfeita, porque a etiqueta ainda estaria lá. **Implementado assim, pendente de confirmação**: a automação limpa a etiqueta, o aviso e o título, sem mexer no rascunho.
 - Sem a etiqueta "Spec" já no começo do desenvolvimento, a G ocupa uma vaga no limite de 3 até a mesclagem (RN-12). Isso é aceitável? **Pendente.**
+
+Decidida pela orchestrator:
+
+- Se alguém tirar o pull request do rascunho à mão e deixar a etiqueta "Spec", o próximo envio com código limpa a etiqueta, o aviso e o título, sem mexer no rascunho. **Decidido como implementado.**
