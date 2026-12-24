@@ -58,7 +58,10 @@ Casos em que o pull request não é aberto:
   - a branch não traz a nota de mudança.
 - CA-09: QUANDO não há branch nova da issue ENTÃO o sistema DEVE terminar sem abrir pull request, com o mesmo aviso de hoje na issue. Cobre RN-05.
 - CA-10: QUANDO o pacote falta ou não pode ser lido, ou o envio da branch é recusado ENTÃO o sistema NÃO DEVE abrir pull request e DEVE mostrar o motivo na issue. Cobre RN-05.
+- CA-10a: QUANDO a branch é enviada, mas o GitHub recusa a criação do pull request ENTÃO o sistema DEVE mostrar o motivo na issue e apagar a branch enviada, como hoje. Cobre RN-05, RN-08.
 - CA-11: QUANDO a branch do pacote não segue o padrão de nome da issue, ou já existia antes da execução ENTÃO o sistema NÃO DEVE enviá-la. Cobre RN-05, RN-07.
+
+Nos casos acima, quando o próprio agente também comentou na issue, vale o comportamento de hoje: fica só o comentário dele (ver D-02).
 
 Acompanhamento e conferência:
 
@@ -112,7 +115,7 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Atende: RN-03, RN-07, CA-04, CA-08, CA-09
 - Pronto quando: com uma, nenhuma e duas branches da issue o pacote sai conforme o contrato; branch sem commit novo aparece na lista e não derruba o script (o git recusa pacote vazio); branch de outra issue, a principal e as que já existiam ficam fora; descrição ausente não é erro.
 - Teste: integração, com repositório git temporário. Falha primeiro: "com uma branch nova da issue o pacote traz a branch e a descrição".
-- Gate: `node --test tests/issue-claude-agent-package-work.test.js`, `npm run lint` e, antes do commit, `npm test`.
+- Gate: `node --test tests/issue-claude-agent-package-work.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
 - Status: pendente
 
@@ -130,9 +133,9 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
   - a branch é enviada com o `GITHUB_TOKEN` da etapa, e a criação do pull request continua com `PR_OPEN_TOKEN`; as credenciais entram só por variável de ambiente e não aparecem em mensagem;
   - toda recusa ou falha grava `failure_reason`, como hoje.
 - Atende: RN-04, RN-05, RN-07, RN-11, CA-01, CA-03 a CA-11
-- Pronto quando: em cada recusa de CA-07, CA-08 e CA-11 o repositório de destino do teste continua sem a branch; no caminho feliz a branch chega com os mesmos commits; pacote ausente ou ilegível e envio recusado dão motivo claro; funciona com a principal à frente do ponto de onde o agente partiu.
+- Pronto quando: em cada recusa de CA-07, CA-08 e CA-11 o repositório de destino do teste continua sem a branch; no caminho feliz a branch chega com os mesmos commits; pacote ausente ou ilegível e envio recusado dão motivo claro; funciona com a principal à frente do ponto de onde o agente partiu; os nomes das branches são conferidos com o que o pacote realmente traz, e não só com a lista; o pacote é importado para referências separadas, sem trocar os arquivos da cópia limpa, e entra só como conteúdo, sem executar nada dele.
 - Teste: integração, com repositório de destino local e API simulada. Falha primeiro: "sem descrição gravada, a branch não é enviada". Testes que mudam por RN-07: os do "fluxo principal" e os dois do "token do dono", que hoje supõem a branch já enviada.
-- Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint` e, antes do commit, `npm test`.
+- Gate: `node --test tests/issue-claude-agent-open-pull-request.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
 - Status: pendente
 
@@ -147,13 +150,15 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
   - `agent` mantém a foto de antes, o início do acompanhamento, o agente, o aviso de falha e o relatório; depois monta o pacote e o guarda como artefato próprio, separado de `saida-do-agente`, com retenção curta;
   - `agent` expõe como saídas os fatos de antes, gravados por passos anteriores ao agente (`main`, `labels`, `marks`, `agent-comments`, `agent-pulls`, `branches` e `progress-comment-id`), e o resultado do passo do agente;
   - `publish` depende de `select` e `agent`, roda sempre que há `pr_issue`, inclusive com falha ou cancelamento do agente, e parte de checkout de `main` com histórico completo e sem guardar credencial;
+  - `publish` recebe as mesmas variáveis do trabalho atual (`PR_ISSUE`, `CLASSIFICATION_MARK` e `PULL_REQUEST_LINE`);
+  - a lista `branches` tem várias linhas ou nenhuma, e a saída precisa preservar os dois casos;
   - `publish` recria a pasta de conferência a partir das saídas, recebidas por variável de ambiente, e baixa o pacote sem falhar quando ele não existe;
   - em `publish` ficam, nesta ordem: token do aplicativo, abertura, registro do comentário, conferência final, limpeza e fim do acompanhamento; os dois primeiros só rodam com sucesso do agente, os demais sempre.
 - Permissões: `publish` com `contents: write`, `issues: write` e `pull-requests: write`; `agent` com `contents: read`, `issues: write`, `pull-requests: read` e `id-token: write`. O token do aplicativo mantém as permissões atuais.
 - Atende: RN-01, RN-02, RN-03, RN-06, RN-08, RN-09, RN-10, CA-01, CA-02, CA-10, CA-12 a CA-15, CA-17
 - Pronto quando: os testes provam a dependência, a condição, as permissões exatas e a ordem dos passos; a chave do aplicativo só aparece em `publish`; cada fato de antes vem de passo anterior ao agente; resultado do agente vazio conta como falha; nenhum valor recebido é interpolado em comando; a conferência da principal segue igual à da automação de tamanho.
 - Teste: unitário sobre o texto da automação. Falha primeiro: "a etapa de publicação depende do agente e roda mesmo quando ele falha". Testes que mudam por RN-01, RN-08 e RN-09: permissões exatas; os que procuram na etapa do agente os passos movidos; a quantidade de definições da pasta do contexto; a chamada do script de abertura, se os argumentos mudarem; e a leitura da conferência final em `issue-final-check-refs.test.js`.
-- Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-final-check-refs.test.js tests/issue-automations.test.js`, `npm run lint` e, antes do commit, `npm test`.
+- Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-final-check-refs.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
 - Status: pendente
 
@@ -163,11 +168,11 @@ Os testes citados como alterados mudam porque a regra mudou, e não para passar.
 - Onde: `.github/workflows/issue-claude-agent.yml` (ferramentas liberadas), `.github/issue-agent/agent-prompt.md`, `tests/issue-claude-agent-workflow.test.js` e `tests/issue-claude-agent-prompt.test.js`.
 - Dev: Dev Ops
 - Depende de: T3
-- Reaproveita: a estrutura atual das instruções. A lista de proibições fica como está, porque é igual nas duas automações.
+- Reaproveita: a estrutura atual das instruções. A frase "nunca envie nada para a branch principal" continua, porque um teste a exige. A lista de proibições fica como está, porque é igual nas duas automações.
 - Atende: RN-07, RN-11, CA-16
 - Pronto quando: `git push` não está entre as ferramentas liberadas; as instruções mandam commitar, rodar as três checagens e gravar a descrição por último, só com tudo pronto; nenhum trecho manda enviar a branch, incluindo as seções "Se algo der errado", "Se a issue P for maior do que parecia" e "Limites".
 - Teste: unitário. Falha primeiro: "o agente não tem permissão de enviar branch". Testes que mudam por RN-07: a lista de subcomandos do git e o que exige a frase "Antes de enviar a branch, rode".
-- Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-claude-agent-prompt.test.js tests/issue-automations.test.js`, `npm run lint` e, antes do commit, `npm test`.
+- Gate: `node --test tests/issue-claude-agent-workflow.test.js tests/issue-claude-agent-prompt.test.js tests/issue-automations.test.js`, `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: padrao
 - Status: pendente
 
@@ -196,4 +201,5 @@ Do product-owner:
 Só o usuário responde:
 
 - D-01: Só a falta de descrição tem regra explícita de "nada é enviado". As outras recusas de CA-08 também devem acontecer antes do envio? As tarefas adotam que sim. Para quem acompanha a issue o resultado é o mesmo: sem pull request, com o motivo e sem branch sobrando.
-- D-02: Se o agente desistir, explicar o motivo em um comentário e deixar uma branch local sem descrição, a issue deve mostrar também o aviso de que o pull request não foi aberto? Hoje, como a branch não chega a ser enviada, fica só o comentário do agente. As tarefas seguem a RN-11 ao pé da letra, e os dois aparecem.
+- D-02: Se o agente desistir, explicar o motivo em um comentário e deixar uma branch local sem descrição, o que deve acontecer? Hoje a branch não chega a ser enviada, a execução pode terminar bem e fica só o comentário do agente. Com a RN-11, a etapa de publicação recusa a branch e a execução passa a terminar com falha. Na issue continua só o comentário do agente, porque o acompanhamento é apagado quando ele já comentou, e o motivo da recusa aparece só no registro da execução. As tarefas adotam esse resultado.
+- D-03: A documentação do agente de issues também está na issue #113. Quem a atualiza depois do merge? Não faz parte das tarefas.
