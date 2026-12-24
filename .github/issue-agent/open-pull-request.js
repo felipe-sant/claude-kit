@@ -178,13 +178,16 @@ function importBranch(packageDir, branch) {
 }
 
 function branchFiles(base, imported) {
-  return git('diff', '--name-status', '-M', `origin/${base}...${imported}`)
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [status, ...names] = line.split('\t')
-      return { status: DIFF_STATUSES[status[0]] || 'modified', filename: names[names.length - 1] }
-    })
+  const fields = git('diff', '--name-status', '-M', '-z', `origin/${base}...${imported}`).split('\0').filter(Boolean)
+  const files = []
+  let position = 0
+  while (position < fields.length) {
+    const status = fields[position][0]
+    const names = status === 'R' || status === 'C' ? 2 : 1
+    files.push({ status: DIFF_STATUSES[status] || 'modified', filename: fields[position + names] })
+    position += names + 1
+  }
+  return files
 }
 
 function pushEnvironment(token) {

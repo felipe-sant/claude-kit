@@ -221,13 +221,16 @@ after(h2.cleanup)
 
 const NOTE = { '.changeset/nota.md': '---\n---\n' }
 
-function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false } = {}) {
+function buildPackage({ files = NOTE, branches = ['fix/95-algo'], body = validDescription, advanceMain = false, rejectPush = false, seedFiles = {}, prepare } = {}) {
   const fs = require('node:fs')
   const setup = repo.makeRemote()
+  for (const [file, content] of Object.entries(seedFiles)) repo.commitFile(setup.seed, file, content, `semeia ${file}`)
+  repo.git(setup.seed, 'push', '-q', 'origin', 'main')
   const workspace = setup.clone('agente')
   for (const name of branches) {
     repo.git(workspace, 'switch', '-q', '-c', name, 'origin/main')
     for (const [file, content] of Object.entries(files)) repo.commitFile(workspace, file, content, `muda ${file}`)
+    if (prepare) prepare(workspace)
   }
   const contextDir = path.join(setup.root, 'contexto')
   const checkDir = path.join(setup.root, 'conferencia')
@@ -476,4 +479,32 @@ test('quando o GitHub recusa a criação do pull request, a publicação falha c
   const result = await publish(buildPackage(), { createStatus: 422 })
   assert.match(result.outcome.message, /422.*recusado/)
   assert.doesNotMatch(result.output, /pull_request_url/)
+})
+
+test('nota de mudança com acento no nome é reconhecida', async () => {
+  const context = buildPackage({ files: { '.changeset/correção.md': '---\n---\n' } })
+  assert.equal((await publish(context)).outcome, null)
+})
+
+test('renomeação e nota de mudança na mesma branch são lidas certo', async () => {
+  const context = buildPackage({
+    files: NOTE,
+    prepare: (workspace) => {
+      repo.git(workspace, 'mv', 'README.md', 'LEIAME.md')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
+    }
+  })
+  assert.equal((await publish(context)).outcome, null)
+})
+
+test('nota de mudança só renomeada não conta', async () => {
+  const context = buildPackage({
+    files: {},
+    seedFiles: { '.changeset/antiga.md': '---\n---\n' },
+    prepare: (workspace) => {
+      repo.git(workspace, 'mv', '.changeset/antiga.md', '.changeset/renomeada.md')
+      repo.git(workspace, 'commit', '-q', '-m', 'renomeia')
+    }
+  })
+  await assertRefused(context, /não traz a nota de mudança/)
 })
