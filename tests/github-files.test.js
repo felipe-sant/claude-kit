@@ -533,3 +533,105 @@ test('perfil que escolhe só um dos itens sobrepostos sincroniza normalmente', (
   assert.equal(result.status, 0, result.output)
   assert.equal(h.read(target, '.github/ISSUE_TEMPLATE/bug.md'), 'bug\n')
 })
+
+function symlinksAllowed() {
+  const dir = h.tempDir('probe')
+  try {
+    fs.symlinkSync(dir, path.join(dir, 'link'))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const links = { skip: symlinksAllowed() ? false : 'o sistema não permite criar link simbólico' }
+
+const link = (target, rel, to) => {
+  fs.mkdirSync(path.dirname(path.join(target, rel)), { recursive: true })
+  fs.symlinkSync(to, path.join(target, rel))
+}
+
+const MINE = 'meu texto\n'
+const AHEAD = /passa na frente/
+const SAME_FILE = /é o mesmo arquivo que/
+
+const sharedByKitPath = [
+  ['o caminho do kit é link para a raiz', 'CONTRIBUTING.md', (target) => link(target, CONTRIBUTING, '../CONTRIBUTING.md')],
+  ['o caminho do kit chega à raiz por uma cadeia de links', 'CONTRIBUTING.md', (target) => {
+    link(target, '.github/atalho.md', '../CONTRIBUTING.md')
+    link(target, CONTRIBUTING, 'atalho.md')
+  }],
+  ['a pasta do GitHub é link para docs', 'docs/CONTRIBUTING.md', (target) => link(target, '.github', 'docs')]
+]
+
+for (const [label, userFile, prepare] of sharedByKitPath) {
+  test(`com --force, não grava por cima do texto do projeto quando ${label}`, links, () => {
+    const core = guardedCore()
+    const target = h.makeTarget({ [userFile]: MINE })
+    prepare(target)
+    for (const args of [['--force'], []]) {
+      const result = h.run(core, target, ...args)
+      assert.equal(result.status, 0, result.output)
+      assert.doesNotMatch(result.output, AHEAD)
+      assert.equal(h.read(target, userFile), MINE)
+    }
+    assert.match(h.run(core, target, '--force').output, new RegExp(`${SAME_FILE.source} ${userFile.replace('.', '\\.')}`))
+  })
+}
+
+const sharedByProjectPath = [
+  ['a raiz é link para o arquivo do kit', 'CONTRIBUTING.md', (target) => link(target, 'CONTRIBUTING.md', CONTRIBUTING)],
+  ['a pasta de documentação é link para a pasta do GitHub', 'docs/CONTRIBUTING.md', (target) => link(target, 'docs', '.github')]
+]
+
+for (const [label, projectPath, prepare] of sharedByProjectPath) {
+  test(`não manda apagar nem grava por cima do único arquivo quando ${label}`, links, () => {
+    const core = guardedCore()
+    const target = h.makeTarget()
+    h.run(core, target)
+    prepare(target)
+    const same = h.run(core, target)
+    assert.doesNotMatch(same.output, AHEAD)
+    assert.doesNotMatch(same.output, SAME_FILE)
+    h.setContent(core, 'github/contributing.md', '# Novo\n')
+    for (const args of [[], ['--force']]) {
+      const result = h.run(core, target, ...args)
+      assert.doesNotMatch(result.output, AHEAD)
+      assert.match(result.output, SAME_FILE)
+      assert.equal(h.read(target, projectPath), '# Contribuir\n')
+    }
+  })
+
+  test(`não remove o único arquivo ao deixar de valer quando ${label}`, links, () => {
+    const core = guardedCore()
+    const target = h.makeTarget()
+    h.run(core, target)
+    prepare(target)
+    const result = h.run(core, target, '--profile', 'vazio')
+    assert.match(result.output, SAME_FILE)
+    assert.equal(h.read(target, CONTRIBUTING), '# Contribuir\n')
+    assert.equal(h.read(target, projectPath), '# Contribuir\n')
+    assert.ok(lockedFiles(target)[CONTRIBUTING])
+  })
+}
+
+test('não remove o texto do projeto ao deixar de valer quando a pasta do GitHub é link para docs', links, () => {
+  const core = guardedCore()
+  const target = h.makeTarget({ 'docs/CONTRIBUTING.md': '# Contribuir\n' })
+  link(target, '.github', 'docs')
+  h.run(core, target)
+  h.run(core, target, '--profile', 'vazio')
+
+  assert.equal(h.read(target, 'docs/CONTRIBUTING.md'), '# Contribuir\n')
+})
+
+test('com --force, um link circular no lugar do projeto não impede o arquivo do kit', links, () => {
+  const core = guardedCore()
+  const target = h.makeTarget()
+  link(target, 'CONTRIBUTING.md', 'CONTRIBUTING')
+  link(target, 'CONTRIBUTING', 'CONTRIBUTING.md')
+  const result = h.run(core, target, '--force')
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, CONTRIBUTING), '# Contribuir\n')
+})

@@ -877,14 +877,27 @@ function isProjectFile(rel) {
   return fs.existsSync(path.join(target, rel)) && !isDirectory(rel)
 }
 
-function findProjectFile(rel) {
-  for (const alternative of projectAlternatives.get(rel) || []) {
+function findProjectFiles(alternatives) {
+  return alternatives.flatMap((alternative) => {
     const dir = path.dirname(alternative)
-    if (leavesSyncedRoot(dir)) continue
-    const match = namesIn(dir).find((name) => sameIgnoringCase(name, path.basename(alternative)) && isProjectFile(path.join(dir, name)))
-    if (match) return path.join(dir, match)
+    if (leavesSyncedRoot(dir)) return []
+    return namesIn(dir)
+      .filter((name) => sameIgnoringCase(name, path.basename(alternative)) && isProjectFile(path.join(dir, name)))
+      .map((name) => path.join(dir, name))
+  })
+}
+
+function isSameFile(first, second) {
+  try {
+    const [left, right] = [first, second].map((rel) => fs.statSync(path.join(target, rel)))
+    return left.dev === right.dev && left.ino === right.ino
+  } catch {
+    return false
   }
-  return null
+}
+
+function alternativesOf(rel) {
+  return Object.values(catalog.github || {}).find((item) => item.target === rel)?.alternatives || []
 }
 
 function recordedFor(rel, desired) {
@@ -926,11 +939,19 @@ function syncFiles() {
       report.warnings.push(`${label}: é um link para um nome que só difere em maiúsculas; não gravei nada.`)
       continue
     }
-    const projectFile = findProjectFile(rel)
+    const projectFiles = findProjectFiles(projectAlternatives.get(rel) || [])
+    const sharedWith = projectFiles.find((file) => isSameFile(actual, file))
+    const projectFile = sharedWith ? null : projectFiles[0]
     const warnAhead = () => {
       if (projectFile) warnOnce(`${label}: passa na frente de ${projectFile} no GitHub; não apaguei nenhum dos dois. Para valer o do projeto, apague ${actual}; ele só volta com --force.`)
     }
     const install = (list) => {
+      if (sharedWith) {
+        if (recorded) manifest[rel] = recorded
+        report.kept.push(actual)
+        report.warnings.push(`${label}: é o mesmo arquivo que ${sharedWith}; não gravei por cima.`)
+        return
+      }
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
       manifest[rel] = entryOf(sourceHash, sourceNormalized, coreVersion)
@@ -1009,6 +1030,13 @@ function syncFiles() {
       continue
     }
     if (!fs.existsSync(dest)) continue
+    const sharedWith = findProjectFiles(alternativesOf(rel)).find((file) => isSameFile(actual, file))
+    if (sharedWith) {
+      manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: é o mesmo arquivo que ${sharedWith}; não removi.`)
+      continue
+    }
     const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
     if (untouched) {
       fs.rmSync(dest)
