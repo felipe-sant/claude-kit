@@ -83,6 +83,8 @@ const CONTRACT = {
     paths: ['package.json', 'tsconfig*.json', '**/*.ts', '**/*.d.ts'],
     headline: ['a regra de tipos exige tipos gerados do código', /gerados do próprio código/],
     points: {
+      'tipos do mesmo formato': /cada um aponta para os tipos do mesmo formato/,
+      'arquivo apontado existe no pacote': /Todo arquivo apontado, de código e de tipos, existe no pacote publicado/,
       'tipos no Composer': /No Composer, os tipos são os do próprio código/,
       'tipos gerados do código': /são gerados do próprio código, no build, e nunca escritos à mão/,
       'formato declarado': /O pacote declara o formato do código publicado/,
@@ -284,7 +286,7 @@ const REVIEW_TEXTS = { 'a skill de revisão': 'skills/code-review/SKILL.md', 'o 
 const DOCUMENTATION_SKILL = 'skills/documentation/SKILL.md'
 const REVIEW_THEMES = ['conteúdo publicado', 'dependências', 'proteção contra publicação acidental', 'versionamento', 'interface pública', 'tipos e formato de entrega', 'arquivos de terceiros', 'publicação']
 const BLOCKING = [
-  'mudança que quebra quem usa sem subir o número certo da versão ou sem aviso de obsoleto',
+  'mudança que quebra quem usa sem subir o número certo da versão (com ferramenta de notas, sem a nota do tipo certo) ou sem aviso de obsoleto',
   'ferramenta de desenvolvimento como dependência do consumidor',
   'arquivo de terceiro sem licença',
   'configuração interna ou segredo indo para o pacote',
