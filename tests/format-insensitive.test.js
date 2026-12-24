@@ -450,3 +450,64 @@ for (const [name, [text, from, to]] of Object.entries(signInAccentedWord)) {
     assertEditPreserved(content, swapped(content, from, to))
   })
 }
+
+test('registro só reformatado não é regravado quando nada muda', () => {
+  const core = coreOf(original)
+  const target = installed(core)
+  const lockPath = path.join(target, LOCK)
+  const reformatted = JSON.stringify(JSON.parse(fs.readFileSync(lockPath, 'utf8')), null, 4)
+  fs.writeFileSync(lockPath, reformatted)
+
+  const result = h.run(core, target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.read(target, LOCK), reformatted)
+})
+
+const markdownOnlySwaps = {
+  'marcador no começo da linha': ['  * 2', '  - 2'],
+  'ênfase com sublinhado': [' _x_ ', ' *x* ']
+}
+
+for (const [name, [from, to]] of Object.entries(markdownOnlySwaps)) {
+  test(`regra de markdown não vale para o script de gancho: ${name}`, () => {
+    const script = 'const a = 1\n  * 2\nconst b = a + _x_ + 1\n'
+    const core = hookCore()
+    h.write(path.join(core, 'hooks/gancho.cjs'), script)
+    const target = installed(core)
+    const edited = swapped(script, from, to)
+    h.write(path.join(target, HOOK_DEST), edited)
+
+    const result = h.run(core, target)
+
+    assert.match(result.output, /você editou/)
+    assert.equal(h.read(target, HOOK_DEST), edited)
+  })
+}
+
+const aligned = lines('| Nome | Valor |', '| :--- | ---: |', '| a | b |')
+
+for (const [name, from, to] of [['à esquerda', ':---', '---'], ['à direita', '---:', '---']]) {
+  test(`dois pontos ${name} na linha separadora da tabela contam como edição`, () => {
+    assertEditPreserved(aligned, swapped(aligned, from, to))
+  })
+}
+
+test('letra trocada de minúscula para maiúscula conta como edição', () => {
+  assertEditPreserved(original, swapped(original, 'item um', 'Item um'))
+})
+
+test('registro antigo, kit sem mudança e arquivo editado: preservado com aviso', () => {
+  const core = coreOf(original)
+  const target = installed(core)
+  oldLock(target, original)
+  const edited = swapped(original, 'item um', 'item uno')
+  reformat(target, edited)
+
+  const result = h.run(core, target)
+
+  assert.match(result.output, /você editou este arquivo/)
+  assert.equal(h.read(target, DEST), edited)
+  assert.match(h.run(core, target).output, /você editou este arquivo/)
+  assert.equal(h.read(target, DEST), edited)
+})
