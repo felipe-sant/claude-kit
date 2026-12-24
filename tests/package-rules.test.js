@@ -84,7 +84,7 @@ const CONTRACT = {
     headline: ['a regra de tipos exige tipos gerados do código', /gerados do próprio código/],
     points: {
       'exceção de tipos à mão só em JavaScript': /Exceção: pacote escrito só em JavaScript pode ter os arquivos de tipos escritos à mão, desde que um teste confira que eles batem com o código/,
-      'o que o teste dos tipos à mão confere': /cada ponto de entrada exporta o que os tipos declaram e que um exemplo de uso passa na checagem de tipos/,
+      'o que o teste dos tipos à mão confere': /cada ponto de entrada exporta exatamente os valores que os tipos declaram \(o que só existe como tipo, como uma interface, fica de fora\), e que um exemplo de uso passa na checagem de tipos e, ao ser executado, dá o resultado esperado/,
       'tipos do mesmo formato': /cada um aponta para os tipos do mesmo formato/,
       'arquivo apontado existe no pacote': /Todo arquivo apontado, de código e de tipos, existe no pacote publicado/,
       'tipos no Composer': /No Composer, os tipos são os do próprio código/,
