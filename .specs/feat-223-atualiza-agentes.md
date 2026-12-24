@@ -166,7 +166,7 @@ Vale para T1 a T6, T8 e T9:
 - Atende: RN-02, RN-19; CA-16
 - Pronto quando: o teste novo passa, os nomes citados existem no catálogo e o gate de fase passa.
 - Modelo: economico
-- Status: pendente
+- Status: feita (commit 563f8e9, com a `main` mesclada antes em 5f38490; relatado pelo dev-doc: lint, 1008 testes, check do catálogo e sync passando; sem typecheck no projeto; vermelho: "os agentes citam as skills de backend, cada uma se estiver instalada", com "dev-database deve citar schema-migration", e o teste da auditoria no revisor; divergência: o revisor cita `backend-security-audit` só para pedido de auditoria, porque a descrição da skill diz que ela não serve para revisar mudança)
 
 ## Dúvidas
 
