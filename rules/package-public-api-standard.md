@@ -22,6 +22,9 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 - Antes de remover algo, marque-o como obsoleto e avise quem usa, dizendo o que usar no lugar e a partir de que versão.
 - O aviso sai em pelo menos uma versão de novidade compatível antes da versão que remove, e a remoção só acontece em versão que quebra.
 
+**Escolha do projeto**
+- Um ou vários pontos de entrada, e quanto tempo além do mínimo o aviso fica.
+
 **O aviso**
 - Ele aparece no histórico de mudanças e onde o consumidor o veja ao usar: aviso em execução ou o recurso da linguagem que o editor mostra.
 - Prefira o que não é comentário. Marca que a ferramenta só lê dentro de comentário segue a exceção do `code-standard`.

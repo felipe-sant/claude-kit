@@ -246,6 +246,11 @@ for (const [name, { paths, points, headline }] of Object.entries(CONTRACT)) {
     test(headline[0], () => assert.match(bodyLines().join('\n'), headline[1]))
   }
 
+  test(`${name} separa o que é obrigatório do que é escolha do projeto`, () => {
+    assert.match(ruleText(name), /^\*\*Obrigatório/m)
+    assert.match(ruleText(name), /^\*\*Escolha do projeto\*\*$/m)
+  })
+
   for (const [point, pattern] of Object.entries(points)) {
     test(`${name} traz o ponto obrigatório: ${point}`, () => {
       assert.equal(bodyLines().filter((line) => pattern.test(line)).length, 1, `${pattern}`)

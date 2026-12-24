@@ -23,7 +23,7 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 - Mudança que quebra quem usa sobe o número MAIOR.
 - Novidade compatível sobe o número MENOR, e marcar algo como obsoleto também.
 - Correção compatível sobe o número de CORREÇÃO.
-- Antes da 1.0.0 o número MAIOR fica em zero: o que quebra sobe o MENOR, e o restante sobe a CORREÇÃO.
+- Antes da 1.0.0 o versionamento semântico não garante compatibilidade. Mesmo assim, deixe o MAIOR em zero, suba o MENOR no que quebra e a CORREÇÃO no restante: no npm, a faixa com `^` não traz sozinha um MENOR novo nessa fase.
 - Versão publicada não é trocada: para consertar, publique outra.
 
 **Obrigatório: histórico de mudanças**
@@ -32,6 +32,9 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 
 **No Composer**
 - A versão vem da etiqueta do git: não escreva `version` no `composer.json` e não mova uma etiqueta já publicada.
+
+**Escolha do projeto**
+- A ferramenta de notas, o arquivo do histórico e quando juntar mudanças em uma versão.
 
 **Como testar**
 - A automação recusa o pull request que muda o que é publicado sem nota de versão.

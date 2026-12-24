@@ -19,6 +19,9 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 - Nenhum segredo de publicação fica no código, no repositório ou no pacote, nem no `.npmrc`. Ele fica só no cofre de segredos da automação.
 - Pacote ainda marcado pelo `package-publish-guard-standard` não é publicado, e a automação não tira a marca.
 
+**Escolha do projeto**
+- O provedor da automação e se o disparo é a etiqueta de versão ou a entrada na branch principal.
+
 **No npm**
 - Quando a automação tiver suporte, prefira a publicação confiável (trusted publishing), que dispensa segredo de longa duração. Ela só se configura para pacote que já existe no registro: a primeira publicação usa um segredo no cofre.
 - Publique com prova de origem (provenance) quando o repositório e o pacote forem públicos e o provedor tiver suporte. Confira as condições na documentação do npm.

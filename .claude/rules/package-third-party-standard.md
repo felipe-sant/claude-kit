@@ -27,5 +27,8 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 - Cumpra o que a licença pede, como dar crédito ou manter o aviso do autor.
 - Na dúvida se é compatível, pergunte ao dono do pacote antes de incluir.
 
+**Escolha do projeto**
+- Manter a licença ao lado de cada arquivo ou em um arquivo de avisos que diga a qual arquivo cada uma pertence.
+
 **Como testar**
 - Na lista do que será publicado, cada arquivo de terceiro aparece junto com a licença dele. A conferência é a do `package-content-standard`.

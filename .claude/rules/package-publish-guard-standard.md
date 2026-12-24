@@ -20,5 +20,8 @@ Se o projeto já tem uma convenção para algo abaixo, siga a do projeto.
 - O ensaio `npm publish --dry-run` pode terminar sem erro mesmo com o pacote marcado: não o use como prova da proteção.
 - Em repositório com vários pacotes, cada pacote que não está pronto leva a própria marca.
 
+**Escolha do projeto**
+- Onde registrar o que falta para o pacote ficar pronto e tirar a marca.
+
 **Como testar**
 - Um teste confere que o pacote que ainda não está pronto tem a marca, e é retirado pelo mesmo pull request que a tira.
