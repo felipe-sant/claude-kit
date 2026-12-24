@@ -1,6 +1,6 @@
 # Padrão de containers e entrega contínua para backend
 
-> Status: em-andamento (aprovada pelo usuário em 2026-12-23)
+> Status: implementada (aprovada pelo usuário em 2026-12-23; código aprovado pelo reviewer, relatado pelo dev-devops)
 > Tipo: funcionalidade
 > Tamanho: media
 > Branch: feat/219-padrao-containers
@@ -90,7 +90,7 @@ Os PRs das outras regras de backend devem mexer no `catalog.json` e nas mesmas l
   - Os comandos de npm aparecem marcados como exemplo, sem equivalentes do Composer.
 - Teste: conteúdo, escrito primeiro e falhando porque o arquivo não existe. Lê a regra pelo caminho, pois ela ainda não está no catálogo.
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check` (o aviso de item fora do catálogo é esperado só aqui).
-- Status: pendente
+- Status: feita (b0925f4, com ajustes pedidos pelo reviewer em 3ba10d3: dependência opcional e de desenvolvimento ao mesmo tempo, PID 1 sem tratador de sinal e `dependabot.yaml`). Vermelho: os dois testes de conteúdo falharam com ENOENT antes da regra. Gate: passou, conferido na T4.
 
 ### T2: Registro no catálogo
 - O quê: registrar `container-standard` para as três stacks e atualizar as listas esperadas nos testes.
@@ -102,7 +102,7 @@ Os PRs das outras regras de backend devem mexer no `catalog.json` e nas mesmas l
 - Pronto quando: cada stack de backend recebe a regra, um projeto com duas delas a recebe uma vez e o `--check` não avisa nada.
 - Teste: integração. As listas esperadas e o caso de duas stacks de backend falham antes do registro.
 - Gate: `node --test tests/standards.test.js`, `npm run lint` e `node bin/ai-sync.js --check`.
-- Status: pendente
+- Status: feita (cd112b2). Vermelho: 6 testes, das listas de regras por stack e do caso NestJS com Laravel, falharam antes do registro. Gate: passou, conferido na T4.
 
 ### T3: Nota de mudança
 - O quê: criar a nota `minor`, em uma ou duas linhas de português simples.
@@ -114,7 +114,7 @@ Os PRs das outras regras de backend devem mexer no `catalog.json` e nas mesmas l
 - Pronto quando: a nota tem só a linha do pacote com `minor` e o corpo.
 - Teste: nenhum.
 - Gate: `npm run lint` e `npm test`.
-- Status: pendente
+- Status: feita (f320c1a). Gate: passou, conferido na T4.
 
 ### T4: Conferência final
 - O quê: rodar o gate de fase e relatar o resultado, sem commit.
@@ -126,7 +126,7 @@ Os PRs das outras regras de backend devem mexer no `catalog.json` e nas mesmas l
 - Pronto quando: passam `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm pack --dry-run` (com a regra no pacote); `npm run sync` não deixa mudança; e a sincronização em pasta temporária entrega a regra em cada stack de backend e não em um projeto só React.
 - Teste: nenhum novo.
 - Gate: os comandos acima.
-- Status: pendente
+- Status: feita (sem commit). Lint ok, 913 testes, `ai-sync --check` ok, pacote com a regra, `npm run sync` sem mudança e, em pasta temporária, a regra chega a NestJS, Laravel e AdonisJS e não a React.
 
 ## Dúvidas
 
