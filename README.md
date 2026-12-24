@@ -31,6 +31,7 @@ Sem `--force`, o `ai-sync` nunca sobrescreve nem apaga o que você editou ou cri
 | `--check` | Confere se o catálogo e os perfis estão consistentes. |
 | `--teams` / `--no-teams` | Liga ou desliga o recurso experimental de times de agentes. |
 | `--format` / `--no-format` | Liga ou desliga a regra de padrão de estilo de código (veja abaixo). |
+| `--test-filter` / `--no-test-filter` | Liga ou desliga o gancho que mostra só as falhas dos testes (veja abaixo). |
 
 Perfis (`--profile`, detalhes na [wiki](https://github.com/felipe-sant/claude-kit/wiki/Perfis)), todos com as nove regras gerais e as skills gerais:
 
@@ -83,6 +84,16 @@ A escolha fica guardada em `.claude/claude-kit.lock.json` e vale nas próximas s
 O `ai-sync` acrescenta ao `.claude/settings.json` do projeto um gancho, sem alterar os que o projeto já tem: depois de cada edição de arquivo, formata com o `prettier` (só se o projeto tem configuração dele) e confere com o `oxlint`, usando o que o projeto já tem instalado. Se a conferência achar problemas, o agente é avisado e a edição é mantida.
 
 O gancho não depende de arquivos do projeto. Para desligá-lo sem editar arquivo versionado, defina `CLAUDE_KIT_HOOKS_OFF=1` no terminal ou em `env` no `.claude/settings.local.json`. Em quem ainda tem o gancho de proteção antigo, a mesma variável desliga os dois.
+
+### Gancho de testes (opcional)
+
+`npx ai-sync --test-filter` instala um gancho que, quando o agente roda um comando de teste, entrega a ele só as falhas e o resumo, sem as linhas dos testes que passaram. Vem desligado. A escolha fica guardada e vale nas próximas sincronizações; `--no-test-filter` retira o gancho e o script.
+
+- Só atua em comando simples que reconhece: `npm`, `pnpm` e `yarn` com `test` ou `test:<nome>`, `vitest`, `jest`, `playwright test`, `node --test`, `node ace test`, `php artisan test`, `phpunit` e `pest`. Comando encadeado, redirecionado, com aspas ou variáveis, em modo de observação, em segundo plano ou desconhecido roda sem alteração.
+- O código de saída é o mesmo. Com falha, a única coisa retirada são as linhas dos testes que passaram; sem falha, aparece só o fim da saída, com o resumo.
+- A saída aparece quando o comando termina, e não aos poucos.
+- O gancho nunca aprova o comando. Como ele troca `npm test` por `node <projeto>/.claude/hooks/test-filter.cjs npm test`, o Claude Code avalia as suas regras de permissão sobre o comando trocado: uma liberação de `npm test` deixa de valer (pode haver pedido de confirmação ou, no modo automático, recusa) e um bloqueio de `npm test` também. Confira as suas regras antes de ligar, em especial se você libera `node` de forma ampla.
+- `CLAUDE_KIT_HOOKS_OFF=1` desliga este gancho também.
 
 Versões anteriores do kit também instalavam um gancho de proteção, que barrava commit e envio direto em branch protegida, envio forçado e remoção recursiva. Ele foi removido do kit, mas o `ai-sync` nunca apaga o que já está no `.claude/settings.json` do projeto, então quem o recebeu continua com ele até removê-lo à mão: abra o `.claude/settings.json`, apague de `hooks.PreToolUse` a entrada com `"matcher": "Bash"` cujo comando começa com `[ "$CLAUDE_KIT_HOOKS_OFF" = 1 ]` e, se a lista de `hooks.PreToolUse` ficar vazia, apague também a chave. Em `.claude/claude-kit.lock.json`, se quiser, apague de `settings.applied` a linha que começa com `hooks.PreToolUse`.
 

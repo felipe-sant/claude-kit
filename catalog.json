@@ -1,5 +1,8 @@
 {
   "stacks": {
+    "test-filter": {
+      "description": "Gancho que mostra só as falhas dos testes, ligado só pela opção --test-filter (nunca detectado)."
+    },
     "react": {
       "description": "Aplicações React.",
       "detect": {
@@ -341,6 +344,13 @@
       "description": "Cria endpoints de API com RTK Query, com etiquetas de cache e teste primeiro."
     }
   },
+  "hooks": {
+    "test-filter": {
+      "path": "hooks/test-filter.cjs",
+      "applies": ["test-filter"],
+      "description": "Script do gancho de testes: roda o comando e retira da saída os testes que passaram."
+    }
+  },
   "settings": {
     "base": {
       "path": "templates/settings.base.json",
@@ -351,6 +361,11 @@
       "path": "templates/settings.hooks.json",
       "applies": ["all"],
       "description": "Gancho de formatação: formata e confere o arquivo depois de cada edição."
+    },
+    "test-filter": {
+      "path": "templates/settings.test-filter.json",
+      "applies": ["test-filter"],
+      "description": "Gancho opcional de testes: nos comandos de teste simples, mostra só as falhas e o resumo."
     }
   },
   "github": {

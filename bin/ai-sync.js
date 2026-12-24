@@ -11,17 +11,20 @@ let check = false
 let force = false
 let teams = null
 let format = null
+let testFilter = null
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; --no-test-filter o desliga e retira.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
   else if (args[i] === '--no-teams') teams = false
   else if (args[i] === '--format') format = true
   else if (args[i] === '--no-format') format = false
+  else if (args[i] === '--test-filter') testFilter = true
+  else if (args[i] === '--no-test-filter') testFilter = false
   else if (args[i] === '--force') force = true
   else target = path.resolve(args[i])
 }
@@ -63,7 +66,7 @@ function githubTargetErrors(items) {
 
 function runCheck() {
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
-  const groups = ['agents', 'rules', 'skills', 'settings', 'github']
+  const groups = ['agents', 'rules', 'skills', 'settings', 'github', 'hooks']
   const knownStacks = Object.keys(catalog.stacks || {})
   const errors = []
   const warnings = []
@@ -112,7 +115,7 @@ if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
 }
 
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'))
-const fileGroups = ['agents', 'rules', 'skills', 'github']
+const fileGroups = ['agents', 'rules', 'skills', 'github', 'hooks']
 const groups = [...fileGroups, 'settings']
 const ignoredDirs = new Set(['node_modules', 'vendor', 'dist', 'build', 'coverage'])
 
@@ -161,6 +164,8 @@ function detectStacks() {
 }
 
 const FORMAT_STACK = 'format'
+const TEST_FILTER_STACK = 'test-filter'
+const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
 
 function autoConfig(stacks) {
   const result = {}
@@ -172,11 +177,11 @@ function autoConfig(stacks) {
   return result
 }
 
-function withFormatItems(base) {
+function withStackItems(base, stack) {
   const result = { ...base }
   for (const group of groups) {
     const names = Object.entries(catalog[group] || {})
-      .filter(([, item]) => item.applies.includes(FORMAT_STACK))
+      .filter(([, item]) => item.applies.includes(stack))
       .map(([name]) => name)
     result[group] = [...new Set([...(base[group] || []), ...names])]
   }
@@ -188,6 +193,9 @@ const legacyManifestPath = path.join(target, '.claude', 'claude-core.lock.json')
 const storedManifest = readJson(fs.existsSync(manifestPath) ? manifestPath : legacyManifestPath)
 const formatWasOn = storedManifest.options?.format === true
 const formatOn = format === null ? formatWasOn : format
+const testFilterWasOn = storedManifest.options?.testFilter === true
+const testFilterOn = testFilter === null ? testFilterWasOn : testFilter
+const optionStacks = [...(formatOn ? [FORMAT_STACK] : []), ...(testFilterOn ? [TEST_FILTER_STACK] : [])]
 
 let config
 let detected = []
@@ -199,10 +207,10 @@ if (profile) {
     process.exit(1)
   }
   config = JSON.parse(fs.readFileSync(profileFile, 'utf8'))
-  if (formatOn) config = withFormatItems(config)
+  config = optionStacks.reduce(withStackItems, config)
 } else {
   detected = detectStacks()
-  config = autoConfig(formatOn ? [...detected, FORMAT_STACK] : detected)
+  config = autoConfig([...detected, ...optionStacks])
 }
 
 const crypto = require('crypto')
@@ -229,7 +237,7 @@ const coreVersion = readJson(path.join(root, 'package.json')).version || '0.0.0'
 const previous = previousManifest.files || {}
 const manifest = {}
 const report = { created: [], updated: [], overwritten: [], removed: [], adopted: [], kept: [], warnings: [] }
-const settingsReport = { created: false, added: [], suggested: [], broken: false }
+const settingsReport = { created: false, added: [], removed: [], suggested: [], broken: false }
 const previousSettings = new Set(previousManifest.settings?.applied || [])
 const appliedSettings = new Set(previousSettings)
 const manifestWasRecreated = !fs.existsSync(manifestFile) && !fs.existsSync(legacyManifestFile)
@@ -286,7 +294,7 @@ function desiredFiles() {
   return desired
 }
 
-const MANAGED_PREFIXES = ['.claude/agents/', '.claude/rules/', '.claude/skills/', GITHUB_DIR]
+const MANAGED_PREFIXES = ['.claude/agents/', '.claude/rules/', '.claude/skills/', '.claude/hooks/', GITHUB_DIR]
 
 function isManagedPath(rel) {
   if (typeof rel !== 'string' || rel.includes('\\') || path.isAbsolute(rel) || path.win32.isAbsolute(rel) || rel.split('/').includes('..')) return false
@@ -543,9 +551,71 @@ function mergeHooks(existing, hooks) {
   if (createdByUs && Object.keys(existing.hooks).length === 0) delete existing.hooks
 }
 
+const isTestFilterEntry = (entry) => Array.isArray(entry?.hooks) && entry.hooks.some((hook) => String(hook?.command).includes(TEST_FILTER_SCRIPT))
+
+function testFilterHooks() {
+  return Object.values(catalog.settings || {})
+    .filter((item) => item.applies.includes(TEST_FILTER_STACK))
+    .flatMap((item) => Object.entries(readJson(path.join(root, item.path)).hooks || {}))
+    .flatMap(([event, entries]) => entries.map((entry) => ({ event, entry })))
+}
+
+function installTestFilterHook(existing, { event, entry }) {
+  if (!('hooks' in existing)) existing.hooks = {}
+  if (!isPlainObject(existing.hooks) || (event in existing.hooks && !Array.isArray(existing.hooks[event]))) {
+    suggestHook(event, entry)
+    return
+  }
+  const list = existing.hooks[event] || []
+  const id = hookId(entry)
+  if (list.some((item) => hookId(item) === id)) {
+    registerHook(event, entry)
+    return
+  }
+  const installed = list.findIndex(isTestFilterEntry)
+  if (installed >= 0) {
+    const installedKey = `hooks.${event}.${hookId(list[installed])}`
+    if (!previousSettings.has(installedKey)) {
+      suggestHook(event, entry)
+      return
+    }
+    appliedSettings.delete(installedKey)
+    list[installed] = JSON.parse(JSON.stringify(entry))
+  } else {
+    if (previousSettings.has(`hooks.${event}.${id}`) && testFilter !== true) return
+    list.push(JSON.parse(JSON.stringify(entry)))
+  }
+  existing.hooks[event] = list
+  registerHook(event, entry)
+  settingsReport.added.push(hookLabel(event, entry))
+}
+
+function removeTestFilterHook(existing, { event, entry }) {
+  appliedSettings.delete(`hooks.${event}.${hookId(entry)}`)
+  const list = existing.hooks?.[event]
+  if (!Array.isArray(list)) return
+  const isUntouched = (item) => isTestFilterEntry(item) && previousSettings.has(`hooks.${event}.${hookId(item)}`)
+  const kept = list.filter((item) => !isUntouched(item))
+  if (kept.some(isTestFilterEntry)) {
+    report.warnings.push(`.claude/settings.json: você editou o gancho do filtro de testes; não removi. Sem o script, ele não faz nada.`)
+  }
+  if (kept.length === list.length) return
+  list.filter(isUntouched).forEach((item) => appliedSettings.delete(`hooks.${event}.${hookId(item)}`))
+  settingsReport.removed.push(hookLabel(event, entry))
+  existing.hooks[event] = kept
+  if (kept.length === 0) delete existing.hooks[event]
+  if (Object.keys(existing.hooks).length === 0) delete existing.hooks
+}
+
+function syncTestFilterHooks(existing, hooks) {
+  const change = testFilterOn ? installTestFilterHook : removeTestFilterHook
+  hooks.forEach((hook) => change(existing, hook))
+}
+
 function applySettings() {
   const items = catalog.settings || {}
-  const templates = (config.settings || []).map((name) => {
+  const names = (config.settings || []).filter((name) => !items[name]?.applies.includes(TEST_FILTER_STACK))
+  const templates = names.map((name) => {
     const item = items[name]
     if (!item || !fs.existsSync(path.join(root, item.path))) {
       console.error(`settings/${name} não está registrado no catalog.json ou não existe`)
@@ -553,7 +623,8 @@ function applySettings() {
     }
     return readJson(path.join(root, item.path))
   })
-  if (templates.length === 0) return
+  const filterHooks = testFilterOn || testFilterWasOn ? testFilterHooks() : []
+  if (templates.length === 0 && filterHooks.length === 0) return
   if (leavesSyncedRoot(path.join('.claude', 'settings.json'))) {
     report.warnings.push(`.claude/settings.json: ${LINK_WARNING}; não mexi nele.`)
     return
@@ -579,7 +650,8 @@ function applySettings() {
   const { hooks: recommendedHooks, ...recommendedOthers } = recommended
   mergeMissing(existing, recommendedOthers, '')
   if (isPlainObject(recommendedHooks)) mergeHooks(existing, recommendedHooks)
-  if (settingsReport.added.length === 0) return
+  syncTestFilterHooks(existing, filterHooks)
+  if (settingsReport.added.length === 0 && settingsReport.removed.length === 0) return
 
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true })
   fs.writeFileSync(settingsFile, `${JSON.stringify(existing, null, 2)}\n`)
@@ -589,11 +661,11 @@ function applySettings() {
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
-  const options = formatOn ? { format: true } : undefined
+  const options = optionStacks.length > 0 ? { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}) } : undefined
   const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
   const migrating = fs.existsSync(legacyManifestFile)
-  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && !formatOn && current === '')
+  const unchanged = current === content || (Object.keys(sorted).length === 0 && appliedSettings.size === 0 && optionStacks.length === 0 && current === '')
   if (!unchanged || (migrating && !fs.existsSync(manifestFile))) {
     fs.mkdirSync(path.dirname(manifestFile), { recursive: true })
     fs.writeFileSync(manifestFile, content)
@@ -614,6 +686,8 @@ function printSettingsReport() {
   if (settingsReport.created) console.log('\nConfiguração base criada em .claude/settings.json:')
   else if (settingsReport.added.length > 0) console.log('\nConfiguração base acrescentada em .claude/settings.json (o que você já definia não foi alterado):')
   settingsReport.added.forEach((p) => console.log(`  ${p}`))
+  if (settingsReport.removed.length > 0) console.log('\nRetirado de .claude/settings.json:')
+  settingsReport.removed.forEach((p) => console.log(`  ${p}`))
   if (settingsReport.suggested.length > 0) {
     console.log('\nSugerido e não aplicado (você já definiu outro valor):')
     for (const { path: keyPath, current, recommended, hook } of settingsReport.suggested) {
@@ -640,7 +714,7 @@ function printReport() {
     console.log(`${title}:`)
     list.forEach((f) => console.log(`  ${f}`))
   }
-  const settingsChanged = settingsReport.created || settingsReport.added.length > 0
+  const settingsChanged = settingsReport.created || settingsReport.added.length > 0 || settingsReport.removed.length > 0
   if (Object.values(report).every((l) => l.length === 0) && !settingsChanged) console.log('Tudo em dia, nada mudou.')
   printSettingsReport()
   const agentsDir = path.join('.claude', 'agents') + path.sep
@@ -758,6 +832,9 @@ excludeLocalFiles()
 
 if (formatOn) console.log('\nPadrão de estilo de código ligado (para desligar, use --no-format).')
 else if (formatWasOn) console.log('\nPadrão de estilo de código desligado (--no-format).')
+const testFilterInstalled = testFilterOn && [readJson(settingsFile).hooks?.PreToolUse].flat().some(isTestFilterEntry)
+if (testFilterInstalled) console.log('\nFiltro de testes ligado (para desligar, use --no-test-filter).')
+else if (testFilterWasOn && !testFilterOn) console.log('\nFiltro de testes desligado (--no-test-filter).')
 if (profile) {
   console.log(`\nPerfil "${profile}" aplicado em ${target} (sem detecção de stack)`)
 } else {
