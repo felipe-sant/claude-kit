@@ -15,6 +15,7 @@ const CONTRACT = {
   'package-content-standard': {
     paths: ['package.json', '.npmignore', 'composer.json', '.gitattributes'],
     points: {
+      'código copiado de terceiro': /Código copiado de terceiro vai com a licença dele.*`package-third-party-standard`/,
       'lista de inclusão': /lista de inclusão, nunca de exclusão/,
       'configuração interna fora': /Nenhuma configuração interna de desenvolvimento vai no pacote/,
       'conferência antes de publicar': /Antes de publicar, confira a lista do que vai no pacote/,
@@ -58,9 +59,10 @@ const CONTRACT = {
     }
   },
   'package-public-api-standard': {
-    paths: ['package.json', '**/*.ts', '**/*.js', '**/*.mjs', '**/*.cjs', '**/*.php'],
+    paths: ['package.json', '**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs', '**/*.vue', '**/*.php'],
     headline: ['a regra de interface pública exige o aviso de obsoleto antes de remover', /Antes de remover algo, marque-o como obsoleto/],
     points: {
+      'conferir o versionamento ao mudar o exportado': /Ao mudar o que é exportado, abra e siga o `package-versioning-standard`/,
       'exportação declarada': /declara explicitamente o que exporta/,
       'o resto é interno': /O que não está declarado é interno/,
       'mudar sem quebrar': /Mude sem quebrar quando der/,
@@ -79,7 +81,7 @@ const CONTRACT = {
     }
   },
   'package-third-party-standard': {
-    paths: ['**/*.woff', '**/*.woff2', '**/*.ttf', '**/*.otf', '**/*.svg', '**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.gif', '**/*.webp', '**/LICENSE*', '**/NOTICE*'],
+    paths: ['**/*.woff', '**/*.woff2', '**/*.ttf', '**/*.otf', '**/*.svg', '**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.gif', '**/*.webp', '**/*.mp3', '**/*.wav', '**/*.ogg', '**/*.m4a', '**/*.flac', '**/LICENSE*', '**/NOTICE*'],
     headline: ['a regra de arquivos de terceiros proíbe arquivo sem licença conhecida', /Arquivo sem licença conhecida/],
     points: {
       'licença junto': /vai com a licença dele junto/,

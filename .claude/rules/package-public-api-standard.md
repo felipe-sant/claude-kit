@@ -2,9 +2,14 @@
 paths:
   - "package.json"
   - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.mts"
+  - "**/*.cts"
   - "**/*.js"
+  - "**/*.jsx"
   - "**/*.mjs"
   - "**/*.cjs"
+  - "**/*.vue"
   - "**/*.php"
 ---
 
@@ -17,7 +22,7 @@ Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do 
 **Obrigatório**
 - O pacote declara explicitamente o que exporta: no npm, no campo `exports` do `package.json` (comandos, em `bin`); no Composer, a documentação lista as classes e funções públicas.
 - O que não está declarado é interno e pode mudar sem aviso. Não peça ao consumidor que importe arquivo interno.
-- Mudar o que é exportado segue o `package-versioning-standard`.
+- Ao mudar o que é exportado, abra e siga o `package-versioning-standard`: ele não é carregado em mudança só de código.
 - Mude sem quebrar quando der: acrescente em vez de trocar, deixe parâmetro novo opcional e mantenha o nome antigo apontando para o novo.
 - Antes de remover algo, marque-o como obsoleto e avise quem usa, dizendo o que usar no lugar e a partir de que versão.
 - O aviso sai em pelo menos uma versão de novidade compatível antes da versão que remove, e a remoção só acontece em versão que quebra.

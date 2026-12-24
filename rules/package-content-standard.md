@@ -17,6 +17,7 @@ Os itens obrigatórios valem mesmo quando o projeto tem outra convenção: a do 
 - Nenhuma configuração interna de desenvolvimento vai no pacote: testes e seus dados, ajustes de lint, formatador e build, automações de CI, arquivos de agentes (como `.claude` e `CLAUDE.md`), arquivos de ambiente e chaves. Só entra quando é o próprio produto do pacote, listado de propósito.
 - Uma pasta listada leva tudo o que há dentro dela: liste o mais específico que der.
 - Antes de publicar, confira a lista do que vai no pacote, arquivo por arquivo. No npm, `npm pack --dry-run`. No Composer, gere o arquivo do pacote com `git archive` e liste o conteúdo.
+- Código copiado de terceiro vai com a licença dele, como manda o `package-third-party-standard`, que não é carregado só por mexer no código.
 
 **Cuidados no npm**
 - O `package.json`, o README, a licença, o arquivo de `main` e os de `bin` vão sempre, mesmo fora da lista.
