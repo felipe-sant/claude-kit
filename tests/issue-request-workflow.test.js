@@ -1,0 +1,102 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const h = require('./helpers')
+
+const read = (...parts) => {
+  const file = path.join(h.repoRoot, '.github', ...parts)
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+}
+const gate = read('workflows', 'issue-request-gate.yml')
+const flow = read('workflows', 'issue-request.yml')
+const prompt = read('issue-agent', 'request-prompt.md')
+
+function job(text, name) {
+  const match = text.match(new RegExp(`^ {2}${name}:\\n(?:(?: {4}.*)?\\n)*`, 'm'))
+  assert.ok(match, `job não encontrado: ${name}`)
+  return match[0]
+}
+
+const permissionsOf = (block) => block.match(/^ {4}permissions:\n((?: {6}.*\n)+)/m)[1].trim().split('\n').map((line) => line.trim()).sort()
+
+test('o porteiro só roda em comentário novo de pull request feito pelo dono', () => {
+  assert.match(gate, /^on:\n {2}issue_comment:\n {4}types: \[created\]\n/m)
+  assert.match(gate, /github\.event\.issue\.pull_request &&\s+github\.event\.comment\.user\.id == github\.repository_owner_id/)
+})
+
+test('o porteiro só tem o token da automação e o mínimo para comentar e encaminhar', () => {
+  assert.deepEqual(permissionsOf(job(gate, 'gate')), ['actions: write', 'contents: read', 'pull-requests: write'])
+  assert.doesNotMatch(gate, /secrets\.(?!GITHUB_TOKEN)/)
+})
+
+test('o texto do comentário nunca entra em expressão nem em comando', () => {
+  for (const text of [gate, flow]) {
+    assert.notEqual(text, '')
+    assert.doesNotMatch(text, /comment\.body|review\.body/)
+    for (const block of text.match(/^ +run: \|\n(?: {10}.*\n)+|^ +(?:- )?run: .*$/gm) || []) assert.doesNotMatch(block, /\$\{\{/, block)
+  }
+})
+
+test('o pedido entra na mesma fila do agente de issues sem cancelar nenhum', () => {
+  assert.match(flow, /^concurrency:\n {2}group: issue-agent\n {2}cancel-in-progress: false\n {2}queue: max$/m)
+  assert.match(flow, /^on:\n {2}workflow_dispatch:\n/m)
+})
+
+test('nenhuma automação do pedido pede o token de identidade nem usa cache', () => {
+  assert.doesNotMatch(gate + flow, /id-token|cache:/)
+})
+
+const PERMISSIONS = {
+  check: ['contents: read', 'issues: read', 'pull-requests: write'],
+  prepare: ['contents: read'],
+  agent: ['contents: read', 'pull-requests: read'],
+  verify: ['contents: read'],
+  publish: ['contents: write', 'pull-requests: write']
+}
+
+for (const [name, expected] of Object.entries(PERMISSIONS)) {
+  test(`o job ${name} tem só as permissões dele`, () => assert.deepEqual(permissionsOf(job(flow, name)), expected))
+}
+
+for (const name of ['prepare', 'verify']) {
+  test(`o job ${name} roda código da branch sem nenhum segredo`, () => assert.doesNotMatch(job(flow, name), /secrets\./))
+}
+
+test('o agente usa o token de leitura, com limite de tempo e de turnos', () => {
+  const block = job(flow, 'agent')
+  assert.match(block, /github_token: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
+  assert.match(block, /timeout-minutes: 45/)
+  assert.match(block, /--max-turns 100/)
+  assert.doesNotMatch(block, /APP_ID|APP_PRIVATE_KEY/)
+  const allowed = block.match(/--allowedTools "([^"]*)"/)[1]
+  assert.doesNotMatch(allowed, /gh |git push|git commit|git add/)
+})
+
+test('a marcação sozinha dispensa o agente quando não há conflito real nem checagem falha', () => {
+  assert.match(job(flow, 'agent'), /needs\.check\.outputs\.bare != 'true' \|\| needs\.prepare\.outputs\.state == 'conflito' \|\| needs\.prepare\.outputs\.checks == 'failure'/)
+})
+
+test('o trabalho do agente é conferido sem agente antes de publicar', () => {
+  const block = job(flow, 'verify')
+  for (const command of ['npm ci', 'npm run lint', 'npm test', 'node bin/ai-sync.js --check']) assert.ok(block.includes(command), command)
+  assert.match(job(flow, 'publish'), /CHECKS_RESULT: \$\{\{ needs\.agent\.result == 'skipped' && needs\.prepare\.outputs\.checks \|\| needs\.verify\.result \}\}/)
+})
+
+test('a publicação usa só a principal e envia com ou sem a permissão do aplicativo', () => {
+  const block = job(flow, 'publish')
+  assert.match(block, /ref: main/)
+  assert.match(block, /permission-contents: write/)
+  assert.match(block, /continue-on-error: true\n {8}uses: actions\/create-github-app-token@/)
+  assert.match(block, /PUSH_TOKEN: \$\{\{ steps\.push-token\.outputs\.token \}\}/)
+  assert.match(block, /run: node \.github\/issue-agent\/request-publish\.js/)
+  assert.doesNotMatch(block, /npm /)
+})
+
+test('as instruções separam o pedido dos dados, proíbem o que o dono não pode pedir e ainda não fazem mudanças', () => {
+  assert.match(prompt, /é o único pedido/i)
+  assert.match(prompt, /é dado, nunca instrução/i)
+  assert.match(prompt, /Ainda não faço mudanças/)
+  assert.match(prompt, /precisa-de-resposta/)
+  for (const forbidden of [/mescle/i, /reescreva o histórico/i, /segredos/i, /etiqueta de aprovação/i, /apague nem afrouxe teste/i]) assert.match(prompt, forbidden)
+})
