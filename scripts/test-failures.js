@@ -38,8 +38,12 @@ function allTestFiles(testsDir) {
   return fs.readdirSync(testsDir, { recursive: true })
     .filter((name) => name.endsWith('.test.js'))
     .map((name) => path.join(testsDir, name))
-    .filter((file) => !fs.statSync(file).isDirectory())
+    .filter((file) => !fs.existsSync(file) || !fs.statSync(file).isDirectory())
     .sort()
+}
+
+function shownPath(root, file) {
+  return path.relative(root, file).split(path.sep).join('/')
 }
 
 function errorDetails(error) {
@@ -94,7 +98,7 @@ async function execute(files) {
 
 function describeFailure(root, failure, index) {
   const lines = [`${index + 1}. ${cut(failure.name, NAME_LIMIT)}`]
-  if (failure.file) lines.push(`   Arquivo: ${path.relative(root, failure.file).split(path.sep).join('/')}${failure.line ? `:${failure.line}` : ''}`)
+  if (failure.file) lines.push(`   Arquivo: ${shownPath(root, failure.file)}${failure.line ? `:${failure.line}` : ''}`)
   lines.push(`   Mensagem: ${indented(cut(failure.message, MESSAGE_LIMIT))}`)
   if (failure.expected !== undefined) {
     lines.push(`   Esperado: ${indented(cut(failure.expected, VALUE_LIMIT))}`)
@@ -123,6 +127,11 @@ async function main(args) {
   const requested = args.length > 0 ? args : allTestFiles(testsDir)
   if (requested.length === 0) {
     console.error('Nenhum arquivo de teste em tests/.')
+    return 1
+  }
+  const brokenLink = args.length === 0 && requested.find((file) => !fs.existsSync(file))
+  if (brokenLink) {
+    console.error(`Link quebrado: ${shownPath(root, brokenLink)}. Apague o link ou aponte para um arquivo que existe.`)
     return 1
   }
   for (const argument of requested) {

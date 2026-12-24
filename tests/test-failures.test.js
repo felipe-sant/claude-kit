@@ -61,6 +61,40 @@ test('com um arquivo informado roda só ele, mesmo chamado de outra pasta', () =
   assert.match(elsewhere.stdout, /soma dois números/)
 })
 
+test('os testes rodam na raiz do repositório, mesmo com o comando chamado de outra pasta', () => {
+  const root = project({ 'tests/a.test.js': "const fs = require('node:fs')\nconst path = require('node:path')\nrequire('node:test').test('pasta', () => require('node:assert/strict').equal(process.cwd(), fs.realpathSync(path.join(__dirname, '..'))))\n" })
+  const { status, stdout } = runFailures(root, ['tests/a.test.js'], h.tempDir('outra'))
+  assert.equal(status, 0, stdout)
+})
+
+test('falha acusada pelo executor sem teste apontado não vira sucesso', () => {
+  const root = project({
+    'tests/a.test.js': passing('um'),
+    'executor.js': `require('node:test').run = async function * ({ files }) {
+  yield { type: 'test:summary', data: { file: files[0], counts: { tests: 1, skipped: 0 } } }
+  yield { type: 'test:summary', data: { success: false, counts: { tests: 1, skipped: 0 } } }
+}
+`
+  })
+  const result = spawnSync(process.execPath, ['--require', path.join(root, 'executor.js'), path.join(root, 'scripts', 'test-failures.js')], { cwd: root, encoding: 'utf8', timeout: 60000 })
+  assert.equal(result.status, 1, result.stdout)
+  assert.match(result.stdout, /O executor de testes acusou falha sem dizer qual teste/)
+})
+
+test('link quebrado em tests é falha com mensagem clara', (t) => {
+  const root = project({ 'tests/a.test.js': passing('um') })
+  try {
+    fs.symlinkSync(path.join(root, 'nao-existe.js'), path.join(root, 'tests', 'quebrado.test.js'))
+  } catch {
+    t.skip('o sistema não permite criar link simbólico')
+    return
+  }
+  const { status, output } = runFailures(root)
+  assert.equal(status, 1, output)
+  assert.match(output, /Link quebrado: tests\/quebrado\.test\.js/)
+  assert.doesNotMatch(output, /ENOENT|node:fs/)
+})
+
 const marker = `require('node:fs').writeFileSync(require('node:path').join(__dirname, 'rodou'), '')\n${passing('marca')}`
 
 function assertRefused(root, args) {
@@ -72,7 +106,10 @@ function assertRefused(root, args) {
 
 test('opção é recusada e nenhum teste roda', () => {
   const root = project({ 'tests/marca.test.js': marker, '-x.test.js': passing('x') })
-  for (const option of ['--test-reporter=dot', '-x.test.js', '--', '--require=./tests/marca.test.js']) assertRefused(root, [option])
+  for (const option of ['--test-reporter=dot', '-x.test.js', '--', '--require=./tests/marca.test.js', '-x/../tests/marca.test.js']) {
+    assertRefused(root, [option])
+    assert.match(runFailures(root, [option]).output, /opções não são aceitas/)
+  }
 })
 
 test('arquivo fora de tests, sem o sufixo de teste ou que não existe é recusado', () => {
