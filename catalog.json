@@ -241,6 +241,11 @@
       "applies": ["package"],
       "description": "Pacote publicado: arquivo de terceiro só entra com a licença junto e compatível com a do pacote."
     },
+    "package-release-standard": {
+      "path": "rules/package-release-standard.md",
+      "applies": ["package"],
+      "description": "Pacote publicado: quem publica, de onde, com qual verificação e sem segredo de publicação no repositório."
+    },
     "react-standard": {
       "path": "stacks/react/rules/react-standard.md",
       "applies": ["react"],

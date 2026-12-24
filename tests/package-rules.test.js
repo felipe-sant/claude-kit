@@ -82,6 +82,16 @@ const CONTRACT = {
       'compatível com a do pacote': /A licença precisa ser compatível com a do pacote/,
       'sem licença não entra': /Arquivo sem licença conhecida, ou com licença incompatível, não entra no pacote/
     }
+  },
+  'package-release-standard': {
+    paths: ['package.json', 'composer.json', '.npmrc', '.github/workflows/**'],
+    headline: ['a regra de publicação proíbe segredo de publicação no código e no pacote', /Nenhum segredo de publicação fica no código, no repositório ou no pacote/],
+    points: {
+      'quem publica': /Quem publica é a automação de publicação do repositório/,
+      'de onde sai': /sai da branch principal ou de uma etiqueta de versão/,
+      'verificação antes': /os testes, o lint e a conferência do conteúdo/,
+      'sem segredo': /Nenhum segredo de publicação fica no código, no repositório ou no pacote/
+    }
   }
 }
 
