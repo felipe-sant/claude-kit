@@ -29,7 +29,7 @@ Palavras usadas aqui:
 
 ## Regras
 
-As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir.
+As regras com a fonte "decisão do team-lead" ou "proposta desta especificação" não estão na issue e ficam para o usuário conferir. RN-21 a RN-30 e CA-29 a CA-43 vieram dos ajustes pedidos depois da revisão.
 
 Etapas por tamanho:
 
@@ -66,9 +66,22 @@ Retomada:
 O que o Jerry pega:
 
 - RN-17: O Jerry pega M e G só a partir desta etapa. XG continua fora. Fonte: decisão do team-lead e issue #253.
-- RN-18: Retomar uma M aprovada tem prioridade sobre começar outra issue e conta no limite de uma por dia. Entre várias, vale a mais antiga. Fonte: decisão do team-lead.
+- RN-18: Retomar uma M aprovada tem prioridade sobre começar outra issue e conta no limite de uma por dia. Entre várias, vale a ordem de RN-26. Fonte: decisão do team-lead.
 - RN-19: Sozinho, o Jerry só pega M ou G com classificação nova. As antigas ficam paradas até o dono retirar a etiqueta de tamanho e a issue ser classificada de novo. O pedido manual com o número é escolha do dono e passa, mas começa sempre pela especificação. Fonte: caminho seguro pedido pelo team-lead; a forma é proposta desta especificação.
 - RN-20: Se faltar alguma etiqueta, inclusive as duas novas, a automação para antes de começar e diz quais faltam. Ela nunca cria etiqueta. Fonte: regra da #253, estendida às novas.
+
+Ajustes depois da revisão:
+
+- RN-21: A retomada precisa trazer a mudança aprovada. Entrega só com a especificação e a nota de mudança é recusada. Fonte: ajuste pedido depois da revisão.
+- RN-22: O pull request de especificação guarda uma marca invisível do ponto publicado para aprovação. Na retomada, se a especificação mudou desde então, ou se não dá para conferir, o topo da descrição avisa. O aviso não impede a entrega. Fonte: ajuste pedido depois da revisão.
+- RN-23: Issue M ou G que já tem especificação na principal não ganha outra. Fonte: ajuste pedido depois da revisão.
+- RN-24: Revisor e qa só contam como feitos quando terminaram e entregaram o relatório, pelo mesmo critério. Fonte: ajuste pedido depois da revisão.
+- RN-25: Há uma só regra de nome de branch, na fase da especificação e na retomada, e ela aceita acento. Fonte: ajuste pedido depois da revisão.
+- RN-26: Em qualquer tamanho e na retomada, vem primeiro a mais antiga entre as que não falharam na última tentativa. As que falharam, inclusive por parada do Jerry, vão para o fim da fila. A M aprovada continua na frente das outras. Fonte: regra da #253, estendida a M, G e retomada.
+- RN-27: Cada bloqueio leva etiqueta e motivo. Quando só falta responder uma pergunta, basta o dono responder e tirar "aguardando resposta". Pergunta repetida é reconhecida, mesmo com linha em branco no meio. Pergunta nova para o trabalho de novo. Fonte: regra da #253, aplicada também às M e G.
+- RN-28: Na nova classificação, o bloqueio que o dono já liberou não volta, e isso é avisado na issue e no registro da execução. Fonte: regra da #253, aplicada também às M e G.
+- RN-29: Menção a pessoas na descrição não notifica ninguém, em nenhum pull request do Jerry, inclusive o de especificação. Fonte: regra da #253, estendida ao de especificação.
+- RN-30: Quando o Jerry para e deixa trabalho guardado, o comentário avisa o prazo de 7 dias. A frase que diz como ele retoma vale para PP, P, M e G, não para XG. Fonte: regra da #253, estendida às M e G.
 
 ### Issues antigas entre o merge e a reclassificação
 
@@ -78,6 +91,7 @@ O que o Jerry pega:
 | M ou G antiga, pedida pelo número | O Jerry escreve só a especificação e espera a aprovação. |
 | PP ou P antiga | Continua na fila, como hoje. |
 | Classificada pela #253 antes desta entrega | Conta como antiga: a M ou G fica parada. |
+| M ou G com especificação já na principal | O Jerry não escreve outra, nem com pedido manual. |
 | Etiqueta de tamanho retirada pelo dono | É classificada de novo, com bloqueios à parte. Só então a M ou G entra na fila. |
 
 ## Critérios de aceite
@@ -114,13 +128,31 @@ Retomada:
 
 O que o Jerry pega:
 
-- CA-22: QUANDO não há M aprovada ENTÃO o sistema DEVE pegar a issue mais antiga entre PP, P, M e G que estejam sem bloqueio, sem dependência aberta e, nas M e G, com classificação nova. Cobre RN-17, RN-19.
+- CA-22: QUANDO não há M aprovada ENTÃO o sistema DEVE pegar, na ordem de RN-26, uma issue entre PP, P, M e G que estejam sem bloqueio, sem dependência aberta e, nas M e G, com classificação nova. Cobre RN-17, RN-19.
 - CA-23: QUANDO já houve um trabalho no dia ENTÃO o sistema NÃO DEVE começar nem retomar nada sozinho. Cobre RN-18.
 - CA-24: QUANDO a M ou G é antiga ENTÃO o sistema NÃO DEVE pegá-la sozinho, mesmo sem bloqueio. Marca imitada por outra pessoa não vale. Cobre RN-19.
 - CA-25: QUANDO o Jerry corrige o tamanho para M ou G ENTÃO o sistema DEVE contar isso como classificação nova. Cobre RN-19.
 - CA-26: QUANDO falta "só especificação" ou "especificação aprovada" ENTÃO o sistema DEVE parar antes de acionar o Claude, com uma mensagem que cita a que falta. Cobre RN-20.
 - CA-27: QUANDO a especificação prevê mudança nos arquivos de automação que não podem ser enviados ENTÃO as instruções DEVEM mandar avisar isso na especificação e na descrição. Cobre RN-16.
 - CA-28: QUANDO a issue é PP ou P ENTÃO o sistema DEVE publicar como na #253, com vínculo, avisos e rascunho por risco. Cobre RN-01.
+
+Ajustes depois da revisão:
+
+- CA-29: QUANDO a retomada só traz a especificação e a nota de mudança ENTÃO o sistema NÃO DEVE enviar nada e DEVE dizer o motivo. Cobre RN-21.
+- CA-30: QUANDO a especificação mudou depois de publicada para aprovação ENTÃO o sistema DEVE avisar no topo da descrição, sem impedir a entrega. Se está igual, NÃO DEVE avisar. Cobre RN-22.
+- CA-31: QUANDO não dá para conferir se a especificação mudou ENTÃO o sistema DEVE dizer isso no topo da descrição. Cobre RN-22.
+- CA-32: QUANDO a M ou G já tem especificação na principal ENTÃO o sistema NÃO DEVE pegá-la para escrever outra e, no pedido manual, DEVE dizer o motivo. Especificação de outra issue não conta. Cobre RN-23.
+- CA-33: QUANDO o revisor ou o qa foi chamado, mas não terminou ou não entregou o relatório ENTÃO o sistema NÃO DEVE contá-lo como feito. Cobre RN-06, RN-24.
+- CA-34: QUANDO o nome da branch tem acento e segue o padrão da issue ENTÃO o sistema DEVE aceitá-lo na especificação e na retomada. Cobre RN-25.
+- CA-35: QUANDO o nome da branch é recusado na retomada ENTÃO o motivo DEVE aparecer no comentário da issue. Cobre RN-25.
+- CA-36: QUANDO a revisão da M retomada termina com bloqueio em aberto ENTÃO o sistema DEVE manter o rascunho, com aviso no topo da descrição e o motivo no comentário. Cobre RN-13.
+- CA-37: QUANDO uma M ou G falhou na última tentativa ENTÃO o sistema DEVE pegar antes as que não falharam. O mesmo vale entre as M aprovadas. Cobre RN-26.
+- CA-38: QUANDO surge uma pergunta diferente da já respondida, inclusive na retomada ENTÃO o sistema DEVE publicá-la e pôr "aguardando resposta" de novo. Cobre RN-27.
+- CA-39: QUANDO a pergunta já respondida se repete, mesmo com linha em branco no meio ENTÃO o sistema DEVE reconhecê-la como repetida. Pergunta que só começa igual conta como nova. Cobre RN-27.
+- CA-40: QUANDO a nova classificação de uma M ou G traz um bloqueio já liberado ENTÃO o sistema NÃO DEVE repô-lo e DEVE avisar na issue e no registro da execução. Cobre RN-28.
+- CA-41: QUANDO a descrição cita uma pessoa com @ ENTÃO o pull request NÃO DEVE notificá-la, inclusive o de especificação. Cobre RN-29.
+- CA-42: QUANDO o Jerry para e deixou trabalho guardado ENTÃO o comentário DEVE avisar o prazo de 7 dias. Sem trabalho guardado, NÃO DEVE falar em recuperar. Cobre RN-30.
+- CA-43: QUANDO um bloqueio é explicado em PP, P, M ou G ENTÃO o comentário DEVE dizer quais etiquetas tirar para o Jerry retomar. Em XG, NÃO DEVE prometer a retomada. Cobre RN-27, RN-30.
 
 ## Critérios de sucesso
 
@@ -169,18 +201,23 @@ Contratos entre as partes:
 - **Publicação em `spec`**: só dois arquivos novos, `.specs/<branch-com-hífens>.md`, com status `em-revisao`, e a nota vazia.
 - **Ordem em `build`**: reler a issue e o pull request, enviar sem forçar, atualizar título e descrição, retirar "só especificação" e tirar de rascunho quando RN-13 permitir. O que falhar depois do envio vira aviso na issue e não desfaz a entrega. Se a etiqueta não sair, a aprovação é retirada da issue, para a M entregue não ser retomada.
 - **Checagens**: a retomada é enviada com um token do aplicativo com a permissão Contents de escrita, gerado só na publicação. Sem essa permissão, o envio usa o `GITHUB_TOKEN`, e as execuções ficam aguardando aprovação até o dono escolher "Approve workflows to run" (fonte: o dev, pela documentação do GitHub, docs.github.com/en/actions/concepts/security/github_token; ninguém mais conferiu). A permissão é opcional, e a decisão é do usuário. `ci.yml` e `changeset-check.yml` não mudam, e não há `actions: write`. Fonte: decisão do team-lead (D-05).
-- **Bloqueio em aberto depois da revisão**: o sinal vem da correção da etapa anterior (#253). Pendente até ela ser trazida para esta branch por merge.
+- **Bloqueio em aberto depois da revisão**: o sinal veio da correção da etapa anterior (#253), trazida por merge (459c2ea). Com ele, a M retomada continua rascunho (07970b3).
 - **Status da especificação em `build`**: a etiqueta de aprovação é a aprovação do usuário. O sdd passa o status a `aprovada` no começo e a `implementada` depois de o revisor e o qa aprovarem.
+- **Marca do ponto publicado**: o corpo do pull request de especificação guarda, em marca oculta, o commit publicado. A retomada compara a especificação desse commit com a da branch aprovada.
+- **Nome da branch**: `specBranchProblem` é a única conferência na retomada, usada antes do Claude e na publicação, com a mesma regra da fase `spec`.
+- **Cópia da automação**: leva também o script de `scripts/` de que a automação depende.
+- **Limite conhecido**: na retomada, a recusa por mexer nas automações do GitHub não põe "Bloqueio: segurança ou automação" na issue. Ela só retira a aprovação e avisa. Mudar ou não isso é a dúvida D-07.
 
 ## Plano de execução
 
 Um único dev (Dev Ops), em sequência e sem tarefas paralelas, porque quase todas mexem nas mesmas automações. Cada tarefa só começa depois do commit da anterior.
 
 - Fase 1 (sequencial): T1 → T2 → T3 → T4 → T5
-- Gate de fase, uma vez ao fim e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
-- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto.
+- Fase 2 (sequencial, ajustes depois da revisão): T6
+- Gate de fase, uma vez ao fim de cada fase e antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12`. O projeto não tem typecheck, build nem formatador.
+- Evidência do conjunto, relatada pelo dev: em 37b890c, `npm run lint` ok, `npm test` com 1359 testes sem falhas e `node bin/ai-sync.js --check` ok; o actionlint passou limpo antes desse commit, sobre as mesmas mudanças. Em f8d4959, 1360 testes sem falhas. Sem typecheck no projeto. Para a Fase 2, o resultado do gate não foi relatado.
 
-A automação só fica coerente com as cinco tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
+A automação só fica coerente com as seis tarefas juntas e só vale a partir da principal. Nenhuma tarefa escreve comentário em código, cria ou retira etiqueta, dispara automação ou comenta em issue. Os testes que mudam, mudam porque a regra mudou.
 
 ## Tarefas
 
@@ -262,7 +299,7 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
 - Teste: integração, com repositório local e API simulada, e texto da automação. Falha primeiro: "a M aprovada envia o código à mesma branch e atualiza o mesmo pull request". Mudam os testes do token do aplicativo na publicação (CA-21) e as conferências que só contam branch nova (RN-12).
 - Gate: o mesmo da T1.
 - Modelo: padrao
-- Status: feita (commit 79d850f, correção 37b890c. Falta o sinal de bloqueio em aberto, que depende do merge da #253 corrigida). Falhou primeiro: "a M aprovada envia o código à mesma branch e atualiza o mesmo pull request". Gate da tarefa não relatado; vale a evidência do conjunto, no plano de execução.
+- Status: feita (commit 79d850f, correção 37b890c; o sinal de bloqueio em aberto, que faltava, foi feito em 07970b3). Falhou primeiro: "a M aprovada envia o código à mesma branch e atualiza o mesmo pull request". Gate da tarefa não relatado; vale a evidência do conjunto, no plano de execução.
 
 ### T5: Atualizar o guia e criar a nota de mudança
 
@@ -280,6 +317,31 @@ A automação só fica coerente com as cinco tarefas juntas e só vale a partir 
 - Gate: `npm run lint`, `npm test` e `node bin/ai-sync.js --check`. Sem typecheck no projeto.
 - Modelo: economico
 - Status: feita (commit f8d4959). Só texto, sem teste próprio. Gate da tarefa não relatado; vale a evidência do conjunto, no plano de execução.
+
+### T6: Ajustes pedidos depois da revisão
+
+- O quê: corrigir os pontos apontados na revisão e aplicar às M e G o que veio da #253 corrigida.
+- Onde: `.github/issue-agent/open-pull-request.js`, `select-issues.js`, `decision-message.js`, `.github/workflows/issue-claude-agent.yml` e os testes `issue-claude-agent-*` e `issue-size-set-publish`.
+- Dev: Dev Ops
+- Depende de: T5 e o merge da #253 corrigida (459c2ea)
+- Reaproveita: `findIssueBranch`, `isAllowedBranchName`, `neutralizeText`, o aviso de bloqueio em aberto e a ordem da fila da #253.
+- Entregas:
+  - Item 3, retomada sem a mudança aprovada é recusada: 5894105.
+  - Item 4, marca do ponto publicado e aviso de especificação alterada: a8e85e5.
+  - Item 6, sem segunda especificação para a mesma issue: c930a6e.
+  - Item 8, mesmo critério e mesmos casos para revisor e qa: merge 459c2ea e teste a20fbea.
+  - Item 9, uma só regra de nome de branch, com o motivo da recusa gravado: 914d635.
+  - Item 10, rascunho com bloqueio em aberto na revisão: 07970b3.
+  - Item 12, pergunta com linha em branco reconhecida como repetida: 929c221.
+  - Item 13, testes do registro dos bloqueios liberados e do aviso dos 7 dias a partir do pacote: 5b4bf87.
+  - Regras da #253 nas M, G e retomada: merge 459c2ea, menção neutralizada no pull request de especificação em 586a82b e testes em 5b4bf87.
+  - Correção achada na junção: a cópia da automação não levava um script de que ela passou a depender, e o empacotamento falharia em toda execução: 3bca951.
+- Atende: RN-06, RN-13, RN-21 a RN-30, CA-13, CA-29 a CA-43
+- Pronto quando: cada entrega tem teste e o gate passa.
+- Teste: unitário e integração, com repositório local e API simulada.
+- Gate: o mesmo da T1.
+- Modelo: padrao
+- Status: feita (commits acima, todos com teste). Resultado do gate e quantidade de testes não relatados.
 
 ## Passos do dono
 
@@ -299,7 +361,7 @@ Depois do merge:
 
 ## Dúvidas
 
-Só falta o usuário escolher a permissão opcional de D-05, que não impede o começo. As respostas abaixo são do team-lead, relatadas pelo dev, e ficam para o usuário conferir.
+Faltam duas decisões do usuário: a permissão opcional de D-05, que não impede o começo, e D-07. As outras respostas abaixo são do team-lead, relatadas pelo dev, e ficam para o usuário conferir.
 
 - D-01: Aceita. O dono pede ajuste editando a especificação ou comentando na issue antes de aprovar, e o Jerry não a refaz sozinho.
 - D-02: Aceita com ajuste. A M só sai de rascunho com revisão e validação confirmadas, sem mudança de risco nem bloqueio em aberto (RN-13).
@@ -307,3 +369,4 @@ Só falta o usuário escolher a permissão opcional de D-05, que não impede o c
 - D-04: Aceita. O pedido manual pode pegar M ou G antiga, começando pela especificação.
 - D-05: Mudou. Não há disparo manual das checagens: a retomada é enviada pelo aplicativo, se ele tiver a permissão opcional, ou pela automação do GitHub, com um clique do dono para aprovar as checagens (CA-21). Dar ou não a permissão é decisão do usuário, ainda em aberto; o recomendado é começar sem ela.
 - D-06: Aceita. Sem a confirmação do qa na M, o pull request sai marcado como "sem validação".
+- D-07: Em aberto, para o usuário. Na retomada, a recusa por mexer nas automações do GitHub deve também pôr "Bloqueio: segurança ou automação" na issue? Hoje ela só retira a aprovação e avisa.
