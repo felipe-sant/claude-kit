@@ -141,6 +141,13 @@ test('issue que falhou hoje fica para amanhã e a próxima começa', () => {
   assert.equal(select([failed, next], { dayStart: DAY_START }).prIssue, next.number)
 })
 
+test('issue que falhou exatamente na virada do dia não é retomada nem quando é a única', () => {
+  const failed = issue({ comments: [failureComment('2026-12-24T03:00:00Z')] })
+  const result = select([failed], { dayStart: DAY_START })
+  assert.equal(result.prIssue, '')
+  assert.equal(result.reason, TRIED_REASON)
+})
+
 test('issue que falhou antes de hoje volta a ser candidata', () => {
   const failed = issue({ comments: [failureComment('2026-12-24T02:59:59Z')] })
   assert.equal(select([failed], { dayStart: DAY_START }).prIssue, failed.number)

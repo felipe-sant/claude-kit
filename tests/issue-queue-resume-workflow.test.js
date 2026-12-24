@@ -73,3 +73,44 @@ test('a etiqueta de bloqueio nunca dispara quando é posta, só quando é tirada
   assert.doesNotMatch(block, /action == 'labeled' && contains/)
   assert.doesNotMatch(block, /action == 'unlabeled' && github\.event\.label\.name == '/)
 })
+
+function runs(jobName, event) {
+  const block = jobBlock(readQueueWorkflow(), jobName)
+  const expression = block.match(/^ {4}if: >-\n((?: {6}.*\n)+)/m)[1].replace(/github(\.\w+)+/g, (reference) => reference.replaceAll('.', '?.'))
+  const contains = (haystack, needle) => Boolean(haystack?.includes(needle))
+  return Boolean(new Function('github', 'contains', 'fromJSON', `return (${expression})`)({ repository: 'dono/repo', event }, contains, JSON.parse))
+}
+
+const closedPull = ({ sender = 'User', repo = 'dono/repo', body = `Texto.\n\n${PULL_REQUEST_LINE}` } = {}) => ({ action: 'closed', sender: { type: sender }, pull_request: { head: { repo: { full_name: repo } }, body } })
+const labelEvent = ({ action = 'labeled', label = vocabulary.SPEC_APPROVED_LABEL, sender = 'User', state = 'open' } = {}) => ({ action, sender: { type: sender }, label: { name: label }, issue: { state } })
+
+test('o pull request do agente fechado por pessoa confere a fila', () => {
+  assert.equal(runs(PULL_REQUEST_JOB, closedPull()), true)
+  assert.equal(runs(LABEL_JOB, closedPull()), false)
+})
+
+test('pull request de robô, de cópia de terceiros ou sem a frase não confere a fila', () => {
+  for (const overrides of [{ sender: 'Bot' }, { repo: 'outro/repo' }, { body: 'Correção.' }, { body: null }]) {
+    assert.equal(runs(PULL_REQUEST_JOB, closedPull(overrides)), false, JSON.stringify(overrides))
+  }
+})
+
+test('pôr a aprovação ou tirar qualquer bloqueio em issue aberta confere a fila', () => {
+  assert.equal(runs(LABEL_JOB, labelEvent()), true)
+  for (const label of vocabulary.BLOCK_LABELS) assert.equal(runs(LABEL_JOB, labelEvent({ action: 'unlabeled', label })), true, label)
+  assert.equal(runs(PULL_REQUEST_JOB, labelEvent()), false)
+})
+
+test('robô, issue fechada, outra etiqueta ou a ação trocada não conferem a fila', () => {
+  const cases = [
+    { sender: 'Bot' },
+    { state: 'closed' },
+    { label: 'bug' },
+    { label: 'aguardando resposta' },
+    { action: 'unlabeled' },
+    { action: 'unlabeled', label: 'Bloqueio: apagar arquivo', sender: 'Bot' },
+    { action: 'unlabeled', label: 'Bloqueio: apagar arquivo', state: 'closed' },
+    { action: 'unlabeled', label: 'bug' }
+  ]
+  for (const overrides of cases) assert.equal(runs(LABEL_JOB, labelEvent(overrides)), false, JSON.stringify(overrides))
+})
