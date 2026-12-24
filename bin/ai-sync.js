@@ -1326,6 +1326,13 @@ function applyWebSlot(slot, { canAdd, restore }) {
   if (!userKeptItOff && !userChangedOnlyDetails) settingsReport.suggested.push({ path: slot.label, current, recommended: slot.recommended })
 }
 
+function warnIgnoredMarketplaces(settings, market) {
+  const [used, ignored] = MARKETPLACE_KEYS
+  const onlyKitOrigin = market.isOwned() && Object.keys(settings[used] || {}).length === 1
+  if (!onlyKitOrigin || !isPlainObject(settings[ignored]) || Object.keys(settings[ignored]).length === 0) return
+  warnSettings(`a lista "${ignored}" é ignorada enquanto existir "${used}", que o kit criou; rode ai-sync --no-web-guidance para desfazer.`)
+}
+
 function installWebGuidance(settings, template) {
   const { pluginKey, valid, market, plugin, deny, isForeignMarketplace } = webGuidanceParts(settings, template)
   for (const [part, name] of [['market', marketplaceKey(settings)], ['plugin', 'enabledPlugins'], ['deny', 'permissions']]) {
@@ -1346,6 +1353,7 @@ function installWebGuidance(settings, template) {
     if (restore && plugin.read() === false) warnSettings('o plugin de guias de tela está desligado no projeto; mantive desligado.')
     applyWebSlot(market, { canAdd: declared || plugin.read() === true, restore })
   }
+  if (market) warnIgnoredMarketplaces(settings, market)
   if (!deny) return
   if (!chromeExtensionsOn) {
     applyWebSlot(deny, { canAdd: isPluginOn(settings, pluginKey), restore: restore || chromeExtensions === false })
@@ -1454,7 +1462,7 @@ function createMwgConfig() {
   try {
     fs.writeFileSync(path.join(target, MWG_CONFIG), `${JSON.stringify({ telemetry: false }, null, 2)}\n`, { flag: 'wx' })
   } catch (error) {
-    if (error.code !== 'EEXIST') report.warnings.push(`${MWG_CONFIG}: não consegui gravar o arquivo (${error.code}); o envio de dados segue ligado neste projeto.`)
+    if (error.code !== 'EEXIST') report.warnings.push(`${MWG_CONFIG}: não consegui gravar o arquivo (${error.code}); o envio de dados pode seguir ligado neste projeto.`)
     return
   }
   report.created.push(MWG_CONFIG)
@@ -1464,14 +1472,15 @@ function createMwgConfig() {
 function hidesUpperMwgConfig() {
   const isRepositoryRoot = (folder) => fs.existsSync(path.join(folder, '.git'))
   let folder = target
-  let found = false
+  let nearest = null
   while (!isRepositoryRoot(folder)) {
     const parent = path.dirname(folder)
     if (parent === folder) return false
     folder = parent
-    found = found || fs.existsSync(path.join(folder, MWG_CONFIG))
+    const upper = path.join(folder, MWG_CONFIG)
+    if (!nearest && fs.existsSync(upper)) nearest = upper
   }
-  return found
+  return Boolean(nearest) && JSON.stringify(parseJsonFile(nearest)) !== JSON.stringify({ telemetry: false })
 }
 
 function syncMwgConfig() {

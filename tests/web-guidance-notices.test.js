@@ -265,6 +265,7 @@ test('falha ao gravar o .mwgrc vira aviso e o registro é gravado', { skip: proc
     const output = sync(source, target)
 
     assert.match(output, /\.mwgrc: não consegui gravar/)
+    assert.match(output, /o envio de dados pode seguir ligado/)
     assert.ok(!h.exists(target, '.mwgrc'))
     sync(source, target, ['--no-web-guidance'])
     assert.equal(JSON.parse(h.read(target, SETTINGS)).enabledPlugins, undefined)
@@ -281,7 +282,7 @@ function inRepository(files = {}) {
 }
 
 test('em subpasta de um repositório com .mwgrc acima a saída avisa que o novo esconde o de cima', () => {
-  const output = sync(core(), inRepository({ '.mwgrc': '{"telemetry":false}' }))
+  const output = sync(core(), inRepository({ '.mwgrc': '{"telemetry":true}' }))
 
   assert.match(output, HIDES)
 })
@@ -304,4 +305,42 @@ test('com a origem de outro lugar escrita no nome alternativo não há instruç�
   const output = sync(core(), project({ [SETTINGS]: settings }))
 
   assert.ok(!output.includes(INSTALL), output)
+})
+
+test('arquivo de cima que só desliga o envio não gera aviso', () => {
+  assert.doesNotMatch(sync(core(), inRepository({ '.mwgrc': '{\n  "telemetry": false\n}\n' })), HIDES)
+})
+
+test('arquivo de cima com outras escolhas além do envio desligado gera aviso', () => {
+  assert.match(sync(core(), inRepository({ '.mwgrc': '{"telemetry":false,"x":1}' })), HIDES)
+})
+
+test('em pasta fora de repositório um .mwgrc acima não gera aviso', () => {
+  const outer = h.makeTarget({ '.mwgrc': '{}', 'app/package.json': JSON.stringify({ dependencies: { 'react-dom': '18' } }) })
+
+  assert.doesNotMatch(sync(core(), path.join(outer, 'app')), HIDES)
+})
+
+const IGNORED = /settings\.json: .*additionalMarketplaces.*ignorada.*--no-web-guidance/
+const MINE = { b: { source: { source: 'git', url: 'u' } } }
+
+function withSecondList(first, second) {
+  const source = core()
+  const target = project(first ? { [SETTINGS]: JSON.stringify(first) } : {})
+  sync(source, target)
+  const value = { ...JSON.parse(h.read(target, SETTINGS)), ...second }
+  h.write(path.join(target, SETTINGS), JSON.stringify(value))
+  const before = h.read(target, SETTINGS)
+  const output = sync(source, target)
+  assert.equal(h.read(target, SETTINGS), before)
+  return output
+}
+
+test('quem cria a outra lista de origens depois de instalado é avisado de que ela é ignorada', () => {
+  assert.match(withSecondList(null, { additionalMarketplaces: MINE }), IGNORED)
+})
+
+test('lista alternativa vazia ou ignorada antes da instalação não gera esse aviso', () => {
+  assert.doesNotMatch(withSecondList(null, { additionalMarketplaces: {} }), IGNORED)
+  assert.doesNotMatch(withSecondList({ extraKnownMarketplaces: MINE, additionalMarketplaces: MINE }, {}), IGNORED)
 })

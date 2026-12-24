@@ -508,3 +508,12 @@ test('desligar retira a entrada do kit da grafia ignorada quando a pessoa cria a
 
   assert.deepEqual(settings(target), { [ALIAS]: THEIRS, [CANONICAL]: { c: THEIRS.b } })
 })
+
+test('nome alternativo em formato inesperado não é sobrescrito e gera aviso', () => {
+  const source = core()
+  const target = project({ [ALIAS]: ['x'] })
+  const output = sync(source, target)
+
+  assert.deepEqual(settings(target), { [ALIAS]: ['x'] })
+  assert.match(output, /"additionalMarketplaces" está em um formato inesperado/)
+})
