@@ -422,8 +422,8 @@ const FRONTMATTER_EDGE = '---'
 const TAB_STOP = 4
 const CODE_INDENT = 4
 const MAX_FENCE_INDENT = 3
-const CODE_MARK = '\u0000'
-const CODE_PLACEHOLDER = /\u0000(\d+)\u0000/g
+const CODE_MARK = '\uE000'
+const CODE_PLACEHOLDER = /\uE000(\d+)\uE000/g
 
 function normalizeTableLine(line) {
   const cells = line.trim().split('|').map((cell) => cell.trim())
@@ -530,6 +530,7 @@ function classifyMarkdown(source) {
 }
 
 function maskCodeSpans(block) {
+  if (block.includes(CODE_MARK)) return null
   const spans = []
   let masked = ''
   let position = 0
