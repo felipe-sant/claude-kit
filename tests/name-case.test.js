@@ -443,3 +443,77 @@ for (const args of [[], ['--force']]) {
     assert.deepEqual(recorded(target)[rel], before)
   })
 }
+
+const linkAndTwo = { skip: symlinks && caseSensitive ? false : 'o sistema não permite link simbólico ou não diferencia maiúsculas' }
+
+test('com --force, não grava através do nome exato que é link para a variante', linkAndTwo, () => {
+  const core = makeKit()
+  const target = h.makeTarget({ [UPPER]: MINE })
+  fs.symlinkSync('PULL_REQUEST_TEMPLATE.md', path.join(target, TEMPLATE))
+  const result = sync(core, target, '--force')
+  mentions(result.output, TEMPLATE, 'link para um nome que só difere em maiúsculas')
+  assert.deepEqual(sections(result.output, 'Sobrescritos (--force)'), [])
+  assert.equal(h.read(target, UPPER), MINE)
+  assert.equal(fs.lstatSync(path.join(target, TEMPLATE)).isSymbolicLink(), true)
+  assert.equal(recorded(target)[TEMPLATE], undefined)
+})
+
+for (const files of [{ '.claude/Agents/qa.md': MINE }, { '.claude/Agents/meu.md': MINE }]) {
+  const [existing] = Object.keys(files)
+
+  test(`com --force, não grava dentro da pasta variante ligada à pasta do kit: ${path.basename(existing)}`, linkAndTwo, () => {
+    const core = makeKit()
+    const target = h.makeTarget(files)
+    fs.symlinkSync('Agents', path.join(target, '.claude/agents'))
+    const result = sync(core, target, '--force')
+    mentions(result.output, '.claude/agents/qa.md', 'link para um nome que só difere em maiúsculas')
+    assert.deepEqual(namesIn(target, '.claude/Agents'), [path.basename(existing)])
+    assert.equal(h.read(target, existing), MINE)
+    assert.equal(recorded(target)['.claude/agents/qa.md'], undefined)
+  })
+}
+
+for (const [label, prepare] of [['quebrado', () => {}], ['para fora', (outside) => h.write(path.join(outside, 'pasta/meu.md'), MINE)]]) {
+  for (const args of [[], ['--force']]) {
+    test(`avisa o link quando a pasta variante é um link ${label}${args.length ? ' com --force' : ''}`, links, () => {
+      const core = makeKit()
+      const outside = h.tempDir('fora')
+      prepare(outside)
+      const target = h.makeTarget({ '.claude/meu.md': MINE })
+      fs.symlinkSync(path.join(outside, 'pasta'), path.join(target, '.claude/Agents'))
+      const result = sync(core, target, ...args)
+      const [warning] = linesWith(result.output, '.claude/Agents')
+      mentions(warning, '.claude/Agents', 'link simbólico')
+      assert.doesNotMatch(warning, /Renomeie|Mova ou apague/)
+      assert.equal(linesWith(result.output, '.claude/Agents').length, 1, result.output)
+      assert.equal(fs.lstatSync(path.join(target, '.claude/Agents')).isSymbolicLink(), true)
+      assert.equal(namesIn(target, '.claude').includes('agents'), false)
+      if (fs.existsSync(path.join(outside, 'pasta'))) assert.deepEqual(namesIn(outside, 'pasta'), ['meu.md'])
+    })
+  }
+}
+
+test('não remove a variante que é link para fora quando o item sai do catálogo', links, () => {
+  const core = makeKit()
+  const target = h.makeTarget()
+  sync(core, target)
+  const before = recorded(target)[TEMPLATE]
+  const outside = h.tempDir('fora')
+  h.write(path.join(outside, 'alvo.md'), KIT)
+  fs.rmSync(path.join(target, TEMPLATE))
+  fs.symlinkSync(path.join(outside, 'alvo.md'), path.join(target, UPPER))
+  h.removeItem(core, 'github', 'modelo')
+  const result = sync(core, target)
+  mentions(result.output, UPPER, TEMPLATE, 'link simbólico')
+  assert.equal(fs.lstatSync(path.join(target, UPPER)).isSymbolicLink(), true)
+  assert.equal(h.read(outside, 'alvo.md'), KIT)
+  assert.deepEqual(recorded(target)[TEMPLATE], before)
+})
+
+test('com --force, continua gravando pelo nome exato que é link para dentro sem ser variante', links, () => {
+  const core = makeKit()
+  const target = h.makeTarget({ 'docs/meu.md': MINE, '.github/meu.md': MINE })
+  fs.symlinkSync(path.join(target, 'docs/meu.md'), path.join(target, TEMPLATE))
+  sync(core, target, '--force')
+  assert.equal(h.read(target, 'docs/meu.md'), KIT)
+})

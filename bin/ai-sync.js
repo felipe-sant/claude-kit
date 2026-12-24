@@ -578,6 +578,20 @@ function isFolderInPlaceOfFile(rel) {
   return isDirectory(rel) && !leavesSyncedRoot(rel)
 }
 
+function realPathOf(rel) {
+  try {
+    return fs.realpathSync(path.join(target, rel))
+  } catch {
+    return rel === '.' ? syncedRoot : path.join(realPathOf(path.dirname(rel)), path.basename(rel))
+  }
+}
+
+function linksToTwin(rel) {
+  const real = realPathOf(rel)
+  const expected = path.join(syncedRoot, rel)
+  return real !== expected && sameIgnoringCase(real, expected)
+}
+
 function resolveOnDisk(rel) {
   const segments = rel.split('/').flatMap((segment) => segment.split(path.sep))
   const keptAsIs = segments[0] === '.claude' ? 1 : 0
@@ -621,6 +635,10 @@ function warnAboutTwins(rel, { twins = [], twinFolders = [] }) {
 
 function reportBlocked(rel, { blocked, found, expected }) {
   if (blocked === 'folder') {
+    if (found.some(leavesSyncedRoot)) {
+      warnOnce(`${found.join(' e ')} (no claude-kit: ${expected}): ${LINK_WARNING}; não mexi nele.`)
+      return
+    }
     if (!found.every(isDirectory)) {
       warnOnce(`${found.join(' e ')}: é um arquivo onde o claude-kit tem a pasta ${expected}; não mexi nele e não criei a pasta. Mova ou apague o arquivo para recebê-la.`)
       return
@@ -668,6 +686,12 @@ function syncFiles() {
       if (recorded) manifest[rel] = recorded
       report.kept.push(actual)
       report.warnings.push(`${label}: ${LINK_WARNING}; não mexi nele.`)
+      continue
+    }
+    if (force && linksToTwin(actual)) {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: é um link para um nome que só difere em maiúsculas; não gravei nada.`)
       continue
     }
     const install = (list) => {
