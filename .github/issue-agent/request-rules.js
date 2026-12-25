@@ -1,9 +1,8 @@
-const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { conflictsOf, isGenerated, mainConfig } = require('./request-prepare')
 const { GRANTS_OR_RUNS, SYMLINK_MODE } = require('./request-instructions')
 const { readRules, UNREAD } = require('./request-spec')
-const { isRunTest } = require('./request-checks')
+const { isRunTest, isCheckConfig, isManifest, entriesOf } = require('./request-checks')
 
 const WORKFLOW_FOLDER = '.github/workflows/'
 const SPEC_FILE = /^\.specs\/.+\.md$/
@@ -103,15 +102,18 @@ function manifestOf(text) {
   }
 }
 
-function changesManifestScripts(sent, bases) {
+function changesManifestEntries(sent, bases) {
   if (sent === null || bases.includes(null)) return true
-  const scripts = [sent, ...bases].map((manifest) => manifest.scripts || {})
-  const names = new Set(scripts.flatMap(Object.keys))
-  return [...names].some((name) => !scripts.slice(1).some((base) => base[name] === scripts[0][name]))
+  const [after, ...before] = [sent, ...bases].map(entriesOf)
+  const names = new Set([after, ...before].flatMap((entries) => [...entries.keys()]))
+  return [...names].some((name) => !before.some((base) => base.get(name) === after.get(name)))
 }
 
 function changesChecks({ tip }, changes, basesOf) {
-  return changes.some(({ before, file }) => [before, file].some((name) => path.posix.basename(name) === 'package.json') && changesManifestScripts(manifestOf(textAt(tip, file)), basesOf(before).map((revision) => manifestOf(textAt(revision, before)))))
+  return changes.some(({ before, file }) => [before, file].some((name) => {
+    if (isCheckConfig(name)) return true
+    return isManifest(name) && changesManifestEntries(manifestOf(textAt(tip, file)), basesOf(before).map((revision) => manifestOf(textAt(revision, before))))
+  }))
 }
 
 function loosensTests({ tip }, changes, basesOf) {

@@ -794,3 +794,26 @@ test('opção que não desliga nada e teste movido para pasta que roda são envi
   const { outcome } = await publishWork({ onBranch: { [A_TEST]: long }, onTop: { [A_TEST]: null, 'tests/sub/a.test.js': long.replace("'a', ", "'a', { skip: false }, ") } })
   assert.equal(outcome, 'atualizada')
 })
+
+for (const file of ['.npmrc', '.oxlintrc.json', 'package-lock.json', '.gitignore', 'lint/content.js', '.changeset/config.json']) {
+  test(`mudança em ${file}, que altera o que as checagens executam, não é enviada`, async () => {
+    await assertRefused({ onBranch: { [file]: 'um\n' }, onTop: { [file]: 'script-shell=true\n' } }, 'checagens-alteradas')
+  })
+}
+
+for (const [name, field] of [['dependências', 'devDependencies'], ['sobreposições', 'overrides'], ['tipo de módulo', 'type']]) {
+  test(`mudança nas ${name} do package.json não é enviada`, async () => {
+    const manifestWith = (value) => `${JSON.stringify({ [field]: value })}\n`
+    await assertRefused({ onBranch: { 'package.json': manifestWith(field === 'type' ? 'commonjs' : { a: '1' }) }, onTop: { 'package.json': manifestWith(field === 'type' ? 'module' : { a: '2' }) } }, 'checagens-alteradas')
+  })
+}
+
+test('a configuração das checagens em conflito fica livre só quando vem inteira de um dos lados', async () => {
+  const sides = { file: '.npmrc', base: 'a=1\n', branch: 'a=2\n', mainSide: 'a=3\n' }
+  assert.equal((await publishResolution({ ...sides, resolution: 'a=2\nscript-shell=true\n' })).outcome, 'checagens-alteradas')
+  assert.equal((await publishResolution({ ...sides, resolution: 'a=3\n' })).outcome, 'atualizada')
+})
+
+test('a configuração das checagens que vem da principal pela junção entra como está nela', async () => {
+  assert.equal((await publishWork({ onMain: { '.npmrc': 'a=1\n' } })).outcome, 'atualizada')
+})
