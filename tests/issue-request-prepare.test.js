@@ -322,3 +322,23 @@ test('um atalho no lugar do arquivo em conflito não vale como juntado', () => {
   fs.symlinkSync('b.txt', path.join(repo.dir, 'a.txt'))
   assert.equal(finishAgent({ ...repo, aside, out: declare({ 'a.txt': 'juntei' }) }).state, 'conflito')
 })
+
+test('com a branch em dia, o arquivo novo e a correção do agente entram no commit', () => {
+  const session = staged({ onBranch: { 'c.txt': 'com erro\n' } })
+  h.write(path.join(session.repo.dir, 'c.txt'), 'corrigido\n')
+  h.write(path.join(session.repo.dir, 'novo.txt'), 'novo\n')
+  assert.equal(finishAgent({ ...session.repo, aside: session.aside, out: declare({}) }).state, 'atualizada')
+  assert.equal(git(session.repo.dir, 'show', 'HEAD:c.txt'), 'corrigido')
+  assert.equal(git(session.repo.dir, 'show', 'HEAD:novo.txt'), 'novo')
+  assert.deepEqual(parents(session.repo.dir), [session.repo.head])
+})
+
+for (const [name, onMain] of [['em dia', {}], ['atrasada', { 'd.txt': 'principal\n' }]]) {
+  test(`o guia apagado na branch ${name} chega ao agente pela principal e continua apagado`, () => {
+    const session = staged({ onBranch: { [GUIDE]: null }, onMain })
+    assert.equal(read(session.repo.dir, GUIDE), 'guia\n')
+    finishAgent({ ...session.repo, aside: session.aside, out: declare({}) })
+    assert.equal(git(session.repo.dir, 'ls-files', GUIDE), '')
+    assert.equal(git(session.repo.dir, 'status', '--porcelain'), '')
+  })
+}

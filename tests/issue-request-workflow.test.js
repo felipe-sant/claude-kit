@@ -154,3 +154,12 @@ test('a publicação também responde quando a conferência do pedido falha', ()
 test('o dono conferido é o dono do repositório informado pelo GitHub', () => {
   assert.match(job(flow, 'check'), /OWNER_ID: \$\{\{ github\.repository_owner_id \}\}/)
 })
+
+test('a publicação recebe o resultado do agente', () => {
+  assert.match(job(flow, 'publish'), /AGENT_RESULT: \$\{\{ needs\.agent\.result \}\}/)
+})
+
+test('o agente é proibido de enviar, gravar commit e usar o gh', () => {
+  const denied = job(flow, 'agent').match(/--disallowedTools '([^']*)'/)[1].split(',')
+  for (const tool of ['Bash(git push:*)', 'Bash(git commit:*)', 'Bash(gh:*)']) assert.ok(denied.includes(tool), tool)
+})

@@ -364,3 +364,26 @@ test('envio sem confirmação não é contado como não enviado', async () => {
   assert.doesNotMatch(comments[0], /sem enviar|sem resolver|Não enviei/)
   assert.match(comments[0], /envio sem confirmação/i)
 })
+
+for (const file of ['.github/dependabot.yml', '.env.exemplo']) {
+  test(`pull request de especificação não recebe o arquivo ${file}`, async () => {
+    const repo = scenario({ onTop: { [file]: 'x\n' } })
+    api({ labels: ['Spec'] })
+    assert.equal(await run(repo), 'spec-com-codigo')
+    assert.equal(remoteHead(repo), repo.head)
+  })
+}
+
+for (const [pushToken, used] of [['aplicativo', 'aplicativo'], ['', 'fluxo']]) {
+  test(`o envio usa de fato o token ${used}`, async () => {
+    const repo = scenario()
+    api()
+    const seen = path.join(h.tempDir('envio'), 'cabecalho')
+    const file = path.join(repo.publisher, '.git', 'hooks', 'pre-push')
+    h.write(file, `#!/bin/sh\nprintf '%s' "$GIT_CONFIG_VALUE_0" > '${seen}'\n`)
+    fs.chmodSync(file, 0o755)
+    await run(repo, { pushToken })
+    const credential = fs.readFileSync(seen, 'utf8').replace('AUTHORIZATION: basic ', '')
+    assert.equal(Buffer.from(credential, 'base64').toString(), `x-access-token:${used}`)
+  })
+}
