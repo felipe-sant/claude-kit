@@ -538,3 +538,61 @@ test('nomes demais também são cortados e contados', () => {
   assert.equal(pull.arquivosDeFora > 0, true)
   assert.equal(pull.arquivos.length + pull.arquivosDeFora, 700)
 })
+
+const { snapshotOf } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js'))
+
+function prepared(changes, result = {}) {
+  const repo = repository(changes)
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  const baseline = snapshotOf({ ...repo, aside })
+  const out = h.tempDir('saida')
+  h.write(path.join(out, 'result.json'), JSON.stringify({ update: false, points: [{ kind: 'respondeu', text: 'Sim.' }], conflicts: [], ...result }))
+  return { repo, aside, finish: (extra = {}) => finishAgent({ ...repo, aside, out, baseline, ...extra }) }
+}
+
+const BEHIND = { onBranch: { 'c.txt': 'novo\n', [GUIDE]: 'instrução da branch\n' }, onMain: { 'd.txt': 'outro\n' } }
+const NOTHING_TO_SEND = { state: 'sem-envio', files: [], regenerated: false }
+
+for (const [name, changes] of [['atrasada', BEHIND], ['em dia', { onBranch: { 'c.txt': 'novo\n' } }]]) {
+  test(`pergunta com a pasta intacta e a branch ${name} não deixa trabalho para conferir nem enviar`, () => {
+    const { repo, finish } = prepared(changes)
+    assert.deepEqual(finish(), NOTHING_TO_SEND)
+    assert.equal(git(repo.dir, 'rev-parse', 'HEAD'), repo.head)
+  })
+}
+
+const TOUCHED = [
+  ['editou um arquivo', ({ repo }) => h.write(path.join(repo.dir, 'c.txt'), 'mexido\n')],
+  ['trocou o conteúdo sem mudar o tamanho', ({ repo }) => h.write(path.join(repo.dir, 'c.txt'), 'NOVO\n')],
+  ['criou um arquivo', ({ repo }) => h.write(path.join(repo.dir, 'extra.txt'), 'x\n')],
+  ['apagou um arquivo que veio da principal', ({ repo }) => fs.rmSync(path.join(repo.dir, 'd.txt'))],
+  ['mexeu em arquivo de instruções', ({ repo }) => h.write(path.join(repo.dir, GUIDE), 'mexido\n')],
+  ['escreveu uma proposta de instrução', ({ aside }) => h.write(path.join(aside, 'mudancas', `${GUIDE}.proposta`), 'proposta\n')],
+  ['mudou a permissão de execução', ({ repo }) => fs.chmodSync(path.join(repo.dir, 'c.txt'), 0o755)]
+]
+
+for (const [name, touch] of TOUCHED) {
+  test(`diz que só respondeu, mas ${name}: vale o caminho completo`, () => {
+    const started = prepared(BEHIND)
+    touch(started)
+    assert.notEqual(started.finish().state, 'sem-envio')
+  })
+}
+
+for (const [name, result, extra] of [['o agente pede envio', { update: true }, {}], ['o resultado não é válido', { points: [] }, {}], ['não há retrato da pasta entregue', {}, { baseline: '' }]]) {
+  test(`com a pasta intacta, quando ${name}, vale o caminho completo`, () => assert.equal(prepared(BEHIND, result).finish(extra).state, 'atualizada'))
+}
+
+test('pergunta com conflito continua pelo caminho que lista o conflito', () => {
+  assert.deepEqual(prepared(TEXT_CONFLICT).finish(), { state: 'conflito', files: ['a.txt'], regenerated: false })
+})
+
+test('o comando que prepara a pasta entrega o retrato dela como saída', () => {
+  const repo = repository(BEHIND)
+  const output = path.join(h.tempDir('cli'), 'saida')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js')
+  const result = spawnSync(process.execPath, [script, 'stage'], { cwd: repo.dir, encoding: 'utf8', env: { PATH: process.env.PATH, BRANCH: repo.branch, HEAD_SHA: repo.head, MAIN_SHA: repo.main, ASIDE_DIR: h.tempDir('config'), GITHUB_OUTPUT: output } })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(fs.readFileSync(output, 'utf8'), /^baseline=[0-9a-f]{64}$/m)
+})

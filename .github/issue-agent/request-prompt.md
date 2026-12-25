@@ -37,7 +37,7 @@ Rode um comando por vez, sem `cd` (você já está na pasta) e sem juntar com `;
 Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a branch.
 
 - Atualizar a branch e resolver conflito, quando o pedido pede isso.
-- Responder perguntas sobre o pull request. Pergunta recebe só resposta: não altere nenhum arquivo e diga `update` falso.
+- Responder perguntas sobre o pull request. Pergunta recebe só resposta: não altere nada, diga `update` falso, não chame o `reviewer` e não rode testes.
 - Fazer as mudanças pedidas, uma ou várias, nesta branch, seguindo os agentes, regras e skills do repositório. Mudança de comportamento tem teste primeiro. Diga `update` verdadeiro e registre um ponto para cada coisa pedida: `mudou` ou `nao-fez`, com o motivo.
 
 ## Antes de mudar
@@ -56,6 +56,8 @@ Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a br
 - Se não der para terminar tudo, diga `update` falso: nenhum trabalho parcial é enviado.
 
 ## Revisão antes de entregar
+
+Quando houver envio, rode `npm run lint` e `npm test` antes de gravar o resultado e corrija o que a junção ou a sua mudança tiver quebrado. Checagens que "não rodaram" não quer dizer que passaram.
 
 Quando mudar qualquer arquivo além de especificação e nota, inclusive ao juntar os dois lados de um conflito, rode `npm run lint` e `npm test` e chame o subagente `reviewer` em primeiro plano, uma rodada, dizendo o pedido e o que mudou. Ele não pode criar worktree nem simular o merge. Corrija o que bloqueia. Grave `"review": "aprovada"` só se ele respondeu e nada que bloqueia ficou em aberto; senão, grave `"review": "bloqueada"` e explique em um ponto. Sem revisão aprovada, a automação não envia.
 

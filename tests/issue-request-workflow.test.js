@@ -279,3 +279,23 @@ test('o porteiro do comentário geral roda só o que está na principal, em fila
   assert.match(job(gate, 'gate'), /ref: main\n {10}persist-credentials: false/)
   assert.match(gate, /^concurrency:\n {2}group: issue-request-gate-\$\{\{ github\.event\.comment\.id \}\}\n {2}cancel-in-progress: false\n {2}queue: max$/m)
 })
+
+test('a conferência é pulada quando não há o que enviar', () => {
+  assert.match(job(flow, 'verify'), /^ {4}if: always\(\) && needs\.agent\.result == 'success' && needs\.agent\.outputs\.state != 'sem-envio'$/m)
+})
+
+test('o retrato da pasta vai do preparo ao fechamento como saída de passo, fora do alcance do agente', () => {
+  const block = job(flow, 'agent')
+  assert.match(block, /- id: stage\n {8}name: Branch do pull request/)
+  assert.match(block, /BASELINE: \$\{\{ steps\.stage\.outputs\.baseline \}\}/)
+})
+
+test('antes do agente, as checagens depois da junção só rodam na atualização simples', () => {
+  assert.match(job(flow, 'prepare'), /if: steps\.merge\.outputs\.state == 'atualizada' && needs\.check\.outputs\.bare == 'true'/)
+  assert.match(job(flow, 'agent'), /CHECKS: \$\{\{ needs\.prepare\.outputs\.checks != 'skipped' && needs\.prepare\.outputs\.checks \|\| '' \}\}/)
+})
+
+test('as instruções dizem que pergunta dispensa revisor e testes, e que envio pede testes antes', () => {
+  assert.match(prompt, /não altere nada[^\n]*não chame o `reviewer`[^\n]*não rode testes/i)
+  assert.match(prompt, /houver envio[^\n]*`npm run lint` e `npm test`[^\n]*junção/i)
+})
