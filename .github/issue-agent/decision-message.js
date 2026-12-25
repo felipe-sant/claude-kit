@@ -96,7 +96,7 @@ function findBlockMarks(body) {
 
 function removalText(blocks, size, assigned = false) {
   const labels = blocks.join(', ')
-  if (assigned) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}. Como a issue tem responsável, o Jerry não trabalha nela.`
+  if (assigned) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}. Enquanto a issue tiver responsável, o Jerry não trabalha nela.`
   if (![...SMALL_SIZE_LABELS, ...SPEC_SIZE_LABELS].includes(size)) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}.`
   const goal = size === SPEC_ONLY_SIZE ? ' e entregar a especificação' : ''
   return `Para o Jerry retomar${goal}, retire estas etiquetas da issue: ${labels}. Ele só retoma quando nenhuma delas estiver na issue.`

@@ -334,7 +334,7 @@ test('em issue com responsável, o comentário de bloqueio não promete que o Je
     const { calls } = await run([item({ size, blocks: blocksOf(BLOCK_DELETE) })], [5], { 5: [] }, { assigneesByIssue: { 5: [{ login: 'x' }] } })
     const body = commentCallsOf(calls, 5)[0].body.body
     assert.doesNotMatch(body, /Para o Jerry retomar|Ele só retoma/, size)
-    assert.match(body, /Para liberar a issue, retire estas etiquetas da issue: Bloqueio: apagar arquivo\. Como a issue tem responsável, o Jerry não trabalha nela\./, size)
+    assert.match(body, /Para liberar a issue, retire estas etiquetas da issue: Bloqueio: apagar arquivo\. Enquanto a issue tiver responsável, o Jerry não trabalha nela\./, size)
   }
 })
 
