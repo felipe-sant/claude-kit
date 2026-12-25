@@ -934,3 +934,11 @@ test('mudança só no registro de instalação não avisa que a automação mudo
   assert.equal(outcome, 'atualizada')
   assert.doesNotMatch(comment, /Atenção/)
 })
+
+test('em conflito, trocar um caso por outro não é enviado e a resposta diz qual faltou', async () => {
+  const sides = { file: A_TEST, base: cases('a'), branch: cases('a', 'b'), mainSide: cases('a', 'c'), resolution: cases('a', 'b', 'outro') }
+  const { outcome, comment } = await publishResolution(sides)
+  assert.equal(outcome, 'teste-afrouxado')
+  assert.match(comment, /Casos de teste que faltaram ao juntar o conflito\*\*\n- c \(tests\/a\.test\.js\)/)
+  assert.doesNotMatch(comment, /- b \(/)
+})

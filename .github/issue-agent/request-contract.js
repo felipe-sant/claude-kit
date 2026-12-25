@@ -94,7 +94,13 @@ const specIds = (ids) => (Array.isArray(ids) ? ids.filter((id) => SPEC_ID.test(i
 
 const listOf = (title, lines) => (lines.length > 0 ? `**${title}**\n${lines.map((line) => `- ${line}`).join('\n')}` : '')
 
-function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [] }) {
+function caseLines(cases) {
+  const lines = cases.slice(0, DROPPED_LIMIT).map(({ name, file }) => `${sanitize(name, NAME_LIMIT)} (${sanitize(file)})`)
+  if (cases.length > DROPPED_LIMIT) lines.push(`e mais ${cases.length - DROPPED_LIMIT}.`)
+  return lines
+}
+
+function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [] }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
   const unproven = sent && changedFiles?.length === 0 && (result?.conflicts || []).length === 0
@@ -104,8 +110,7 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     return unproven ? UNPROVEN_CHANGE : RESULT_KINDS[kind]
   }
   const files = sent ? (changedFiles || []).map((file) => sanitize(file)) : []
-  const dropped = sent ? droppedTests.map(({ name, file }) => `${sanitize(name, NAME_LIMIT)} (${sanitize(file)})`) : []
-  if (dropped.length > DROPPED_LIMIT) dropped.splice(DROPPED_LIMIT, Infinity, `e mais ${dropped.length - DROPPED_LIMIT}.`)
+  const dropped = sent ? caseLines(droppedTests) : []
   const points = (result?.points || []).map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
   const conflicts = (result?.conflicts || []).map((conflict) => `${sanitize(conflict.file)}: ${sanitize(conflict.resolution)}`)
   const parts = [
@@ -115,6 +120,7 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     listOf(sent ? 'Conflitos e como resolvi' : 'Conflitos encontrados', conflicts),
     listOf('Arquivos que mudaram (conferido)', files),
     listOf('Casos de teste que saíram ou mudaram de nome (conferido por texto)', dropped),
+    listOf('Casos de teste que faltaram ao juntar o conflito', caseLines(lostTests)),
     changedSpec.length > 0 ? `Mudei na especificação aprovada: ${changedSpec.join(', ')}. A aprovação continua valendo.` : '',
     askToConfirm.length > 0 ? `Regras e critérios em questão: ${askToConfirm.join(', ')}.` : '',
     sent && regenerated ? REGENERATED : '',

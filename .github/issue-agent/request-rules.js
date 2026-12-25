@@ -92,10 +92,7 @@ const droppedTests = (work, changes, basesOf) => changes.filter(({ before }) => 
 function losesTests(work, changes, basesOf) {
   let balance = 0
   for (const { before, file } of changes) {
-    if (basesOf(before).length > 1) {
-      if (isRunTest(before) && missingNames(work, before, before, basesOf(before)).length > 0) return true
-      continue
-    }
+    if (basesOf(before).length > 1) continue
     if (isRunTest(before)) balance -= countOf(liveText(textAt(basesOf(before)[0], before)), TEST_DECLARATION)
     if (isRunTest(file)) balance += countOf(liveText(textAt(work.tip, file)), TEST_DECLARATION)
   }
@@ -168,6 +165,8 @@ function touchesOwnerConfig(work, changes, config) {
   }))
 }
 
+const lostInJunction = (work, changes, basesOf) => droppedTests(work, changes.filter(({ before }) => basesOf(before).length > 1), basesOf)
+
 function inspectWork(work) {
   const { head, main, tip } = work
   const pure = conflictsOf(process.cwd(), head, main)
@@ -177,9 +176,11 @@ function inspectWork(work) {
   const written = changes.filter(({ file }) => !conflicted.has(file) || !isOneSideOf(work, file))
   const own = written.filter(({ file }) => !isGenerated(file))
   const config = mainConfig(process.cwd(), main)
+  const lostTests = lostInJunction(work, own, basesOf)
   return {
     workflow: workflowProblem(work, changes, conflicted),
-    loosened: loosensTests(work, own, basesOf) || losesTests(work, own, basesOf),
+    loosened: loosensTests(work, own, basesOf) || losesTests(work, own, basesOf) || lostTests.length > 0,
+    lostTests,
     checksChanged: changesChecks(work, own, basesOf),
     spec: specChanges(work, written, basesOf),
     files: own.map(({ file }) => file),
