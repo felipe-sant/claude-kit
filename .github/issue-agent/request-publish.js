@@ -92,6 +92,17 @@ async function send(context) {
 
 const RENAMED_REFUSAL = 'sem resolver: foi renomeado de um lado e mudado do outro, e escolher o lado pedido apagaria o conteúdo. Peça para juntar os dois ou resolva à mão.'
 
+const isText = (value) => typeof value === 'string'
+
+const isOptionalList = (value, accepts) => value === undefined || (Array.isArray(value) && value.every(accepts))
+
+const isResolution = (entry) => Boolean(entry) && isText(entry.file) && Object.hasOwn(CHECKED_ACTIONS, entry.action)
+
+function usableState(state) {
+  const usable = Array.isArray(state?.files) && state.files.every(isText) && isOptionalList(state.renamed, isText) && isOptionalList(state.resolved, isResolution)
+  return usable ? state : null
+}
+
 function unsentLine(file, work) {
   return { file, resolution: work.renamed?.includes(file) ? RENAMED_REFUSAL : 'sem resolver.' }
 }
@@ -112,7 +123,12 @@ async function sendOrFail(context) {
   }
 }
 
-async function publish(context) {
+async function publish(received) {
+  const context = {
+    ...received,
+    prepared: usableState(received.prepared),
+    agent: received.agent && { ...received.agent, state: usableState(received.agent.state) }
+  }
   const { number, key, prepared, agent, pushToken } = context
   const decision = decide(context)
   const outcome = decision === 'enviar' ? await sendOrFail(context) : decision

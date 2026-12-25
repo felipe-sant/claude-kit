@@ -342,3 +342,15 @@ test('a recusa por renomeação é explicada', async () => {
   await run(repo, { agent: { ok: true, result: answered(), state: { state: 'conflito', files: ['a.txt'], renamed: ['a.txt'] } } })
   assert.match(comments[0], /a\.txt: sem resolver: foi renomeado de um lado/)
 })
+
+const BROKEN_STATES = [{ files: 'x' }, { files: [], resolved: [null] }, { files: ['a.txt'], resolved: 'x' }, { files: ['a.txt'], renamed: 3 }, { files: [null] }, 'x', 7]
+
+for (const state of BROKEN_STATES) {
+  test(`resultado da junção estragado ainda é respondido: ${JSON.stringify(state)}`, async () => {
+    const repo = scenario()
+    const comments = api()
+    assert.equal(await run(repo, { agent: { ok: false, result: null, state } }), 'falhou')
+    assert.equal(await run(repo, { prepared: state }), 'falhou')
+    assert.equal(comments.length, 2)
+  })
+}
