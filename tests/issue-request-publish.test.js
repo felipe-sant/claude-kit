@@ -985,9 +985,9 @@ test('revisão nova com um comentário sem resposta não é enviada nem dada com
 test('sem resultado do agente nada é cobrado como esquecido', async () => {
   const repo = scenario()
   const comments = api()
-  await run(repo, { pending: { ...freshPending }, agent: { ok: false, reviewed: false, result: null, state: null } })
+  await run(repo, { pending: inherited, agent: { ok: false, reviewed: false, result: null, state: null } })
   assert.doesNotMatch(comments.at(-1), /Não tratei/)
-  assert.match(comments.at(-1), /não ficou guardado[^\n]*marcando o Jerry/)
+  assert.match(comments.at(-1), /Ainda por fazer/)
 })
 
 for (const [outcome, extra] of [['checagem-falhou', { checks: 'failure' }], ['falhou', { prepared: null }]]) {
