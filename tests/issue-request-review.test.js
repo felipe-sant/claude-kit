@@ -217,3 +217,28 @@ for (const env of [{ PULL_NUMBER: '3' }, { PULL_NUMBER: '3', COMMENT_ID: '7', RE
     })
   }
 }
+
+test('marcação sozinha na revisão com texto em uma linha não é só atualizar', async () => {
+  api({ reviews: [review({ body: MENTION })], comments: [line(61, { body: 'troque o nome' })] })
+  assert.equal((await runCheck()).bare, false)
+})
+
+test('a publicação de uma revisão responde com a chave dela e os links de origem', () => {
+  const dir = h.tempDir('publicacao')
+  const sent = path.join(dir, 'comentarios')
+  const stub = path.join(dir, 'stub.js')
+  h.write(stub, `global.fetch = async (url, options = {}) => {
+  if (options.method === 'POST') require('node:fs').appendFileSync(${JSON.stringify(sent)}, JSON.parse(options.body).body)
+  return { ok: true, status: 200, json: async () => ({ id: 1 }) }
+}
+`)
+  h.write(path.join(dir, 'state.json'), JSON.stringify({ state: 'em-dia', files: [] }))
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-publish.js')
+  const env = { PATH: process.env.PATH, GITHUB_REPOSITORY: REPOSITORY, GITHUB_TOKEN: 't', PULL_NUMBER: '3', REVIEW_ID: '50', ORIGINS: '61', PREPARE_DIR: dir, AGENT_RESULT: 'skipped', HEAD_SHA: 'a', MAIN_SHA: 'b', BRANCH: 'x' }
+  const result = spawnSync(process.execPath, ['-r', stub, script], { encoding: 'utf8', env })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  const body = fs.readFileSync(sent, 'utf8')
+  assert.match(body, /pull\/3#pullrequestreview-50\)/)
+  assert.match(body, /pull\/3#discussion_r61\)/)
+  assert.match(body, /<!-- jerry-pedido:review:50 -->$/)
+})
