@@ -8,7 +8,6 @@ const DELIVERED = 'success'
 
 async function recentRuns(token, repositoryUrl, workflow) {
   const { workflow_runs: runs } = await request(token, `${repositoryUrl}/actions/workflows/${workflow}/runs?per_page=${RECENT_RUNS}`)
-  if (!Array.isArray(runs)) throw new Error(`A API do GitHub não listou as execuções de ${workflow}.`)
   return runs.map((run) => ({ ...run, workflow }))
 }
 
