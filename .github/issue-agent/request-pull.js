@@ -69,4 +69,21 @@ function pullRequestChanges({ dir, head, main, base, isGenerated }) {
   return serialized(pull)
 }
 
-module.exports = { pullRequestChanges, ITEM_LIMIT, TOTAL_LIMIT }
+const SEVERAL_ORIGINS = 'Há mais de uma origem comum entre a branch e a principal: a divisão por lado pode trazer mais do que cada um mudou.'
+
+function conflictSides({ dir, head, main }, files) {
+  const origins = mergeBases(dir, main, head)
+  const sides = { ...(origins.length > 1 ? { aviso: SEVERAL_ORIGINS } : {}), diferencasDeFora: 0, arquivos: files.map((arquivo) => ({ arquivo })) }
+  for (const entry of sides.arquivos) {
+    for (const [side, tip] of [['branch', head], ['principal', main]]) {
+      const diff = git(dir, [origins[0], tip, '--', entry.arquivo])
+      entry[side] = diff.length > ITEM_LIMIT ? `${diff.slice(0, ITEM_LIMIT)}${CUT_MARK}` : diff
+      if (serialized(sides).length <= TOTAL_LIMIT) continue
+      delete entry[side]
+      sides.diferencasDeFora += 1
+    }
+  }
+  return serialized(sides)
+}
+
+module.exports = { pullRequestChanges, conflictSides, ITEM_LIMIT, TOTAL_LIMIT }

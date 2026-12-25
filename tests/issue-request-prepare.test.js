@@ -756,3 +756,53 @@ const SHAPES = [
 for (const [name, steps, expected] of SHAPES) {
   test(`pull request empilhado em que ${name}`, () => assert.deepEqual(history(steps), expected))
 }
+
+const README_BASE = 'O arquivo de contribuição serve a quem usa o Claude.\n'
+const FROM_BRANCH = 'O arquivo de contribuição serve a quem usa o Claude. O --force não sobrescreve através de um atalho o que você escreveu.\n'
+const FROM_MAIN = 'O arquivo de contribuição serve a quem abre issue ou pull request direto no GitHub, sem usar o Claude.\n'
+const added = (diff) => diff.split('\n').filter((line) => /^\+(?!\+\+)/.test(line)).join('\n')
+
+function sidesOf(changes) {
+  const repo = repository(changes)
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, aside })
+  return fs.existsSync(path.join(aside, 'lados.json')) ? JSON.parse(read(aside, 'lados.json')) : null
+}
+
+test('em cada arquivo em conflito, o agente recebe o que cada lado mudou desde a origem comum, sem trocar os lados', () => {
+  const sides = sidesOf({ base: { 'README.md': README_BASE }, onBranch: { 'README.md': FROM_BRANCH }, onMain: { 'README.md': FROM_MAIN, 'outro.txt': 'x\n' } })
+  assert.deepEqual(sides.arquivos.map((entry) => entry.arquivo), ['README.md'])
+  const [readme] = sides.arquivos
+  assert.match(added(readme.branch), /--force/)
+  assert.doesNotMatch(added(readme.branch), /direto no GitHub/)
+  assert.match(added(readme.principal), /direto no GitHub/)
+  assert.doesNotMatch(added(readme.principal), /--force/)
+  assert.equal(sides.aviso, undefined)
+})
+
+test('sem conflito não há arquivo de lados', () => {
+  assert.equal(sidesOf({ onBranch: { 'c.txt': 'x\n' }, onMain: { 'd.txt': 'y\n' } }), null)
+})
+
+test('arquivo apagado de um lado aparece como apagado naquele lado', () => {
+  const [entry] = sidesOf({ onBranch: { 'a.txt': null }, onMain: { 'a.txt': 'deles\n' } }).arquivos
+  assert.match(entry.branch, /^deleted file/m)
+  assert.match(added(entry.principal), /deles/)
+})
+
+test('os lados respeitam o teto e contam o que ficou de fora', () => {
+  const { ITEM_LIMIT, TOTAL_LIMIT } = PR_LIMITS()
+  const names = Array.from({ length: 8 }, (_, index) => `f${index}.txt`)
+  const contents = (word) => Object.fromEntries(names.map((name) => [name, `${word.repeat(ITEM_LIMIT)}\n`]))
+  const sides = sidesOf({ base: contents('a'), onBranch: contents('b'), onMain: contents('c') })
+  assert.equal(JSON.stringify(sides, null, 2).length <= TOTAL_LIMIT, true)
+  assert.equal(sides.arquivos.length, 8)
+  assert.equal(sides.diferencasDeFora > 0, true)
+  assert.equal(sides.arquivos.every((entry) => !entry.branch || entry.branch.length <= ITEM_LIMIT + ' [cortado]'.length), true)
+})
+
+test('as instruções dizem de onde vem cada lado do conflito', () => {
+  const text = fs.readFileSync(path.join(h.repoRoot, '.github', 'issue-agent', 'request-prompt.md'), 'utf8')
+  assert.match(text, /lados\.json[^\n]*`branch`[^\n]*`principal`/)
+  assert.match(text, /só atribua um trecho a um lado[^\n]*lados\.json/i)
+})
