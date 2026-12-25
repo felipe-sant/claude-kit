@@ -819,7 +819,7 @@ test('a configuração das checagens que vem da principal pela junção entra co
 })
 
 test('workflow renomeado não é enviado', async () => {
-  await assertRefused({ onBranch: { [WORKFLOW]: 'um\ndois\n' }, onTop: { [WORKFLOW]: null, '.github/workflows/outro.yml': 'um\ndois\n' } }, 'workflow')
+  await assertRefused({ onBranch: { [WORKFLOW]: 'um\ndois\n' }, onTop: { [WORKFLOW]: null, 'docs/outro.yml': 'um\ndois\n' } }, 'workflow')
 })
 
 test('atalho no lugar de um arquivo de instruções não é enviado', async () => {
