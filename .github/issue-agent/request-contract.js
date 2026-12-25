@@ -51,6 +51,7 @@ const REFUSALS = {
   copia: 'Este pull request vem de uma cópia do repositório, e eu só atendo os deste repositório.',
   fechado: 'Este pull request está fechado: não mudei nada.',
   protegida: 'Esta branch é a principal ou a do pull request de versão, que eu nunca altero.',
+  'conversa-ilegivel': 'Não consegui ler a conversa deste pull request, e não trabalho com ela pela metade. Não enviei nada. Marque o Jerry de novo.',
   'conversa-de-outro': 'Nesta conversa há comentário de outra pessoa, que não leio como pedido, e de você só veio a marcação. Escreva o que quer que eu faça e marque o Jerry.',
   'conversa-respondida': 'O que você escreveu antes nesta conversa eu já respondi, e agora só veio a marcação. Escreva o que quer que eu faça e marque o Jerry.'
 }

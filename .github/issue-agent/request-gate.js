@@ -5,6 +5,7 @@ const { createIssueComment } = require('./issue-comment')
 const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN } = require('./request-contract')
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
+const { readConversation } = require('./request-conversation')
 
 const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
@@ -183,17 +184,25 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const replies = (await fetchAllPages(token, `${base}/issues/${number}/comments`)).filter(isFromJerry)
   if (replies.some((reply) => reply.body.includes(keyMarker(key)))) return ignored
   const pull = await request(token, `${base}/pulls/${number}`)
-  const reason = refusalFor(pull, repository) || unclear
-  if (reason) {
+  const refuse = async (reason) => {
     await createIssueComment(number, refusalReply(key, reason, { repository, number, review: reviewId, comments: received.origins }))
     return ignored
+  }
+  const reason = refusalFor(pull, repository) || unclear
+  if (reason) return refuse(reason)
+  let conversation
+  try {
+    conversation = await readConversation({ base, apiUrl: API_URL, repository, number, pull, ownerId, token, commentId, reviewId, isJerry: (user) => isFromJerry({ user }) })
+  } catch (error) {
+    console.log(error.message)
+    return refuse('conversa-ilegivel')
   }
   const main = await request(token, `${base}/git/ref/heads/main`)
   const last = replies.filter((reply) => reply.body.includes(REPLY_MARK)).at(-1)
   const previous = last?.body || ''
   const pending = confirmableBy(last, askedAt)
   const confirmable = pending && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? pending : ''
-  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, previous, ...(confirmable ? { confirmable } : {}) }
+  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
 }
 
 function confirmableBy(question, askedAt) {
@@ -213,6 +222,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'request.txt'), result.request)
     fs.writeFileSync(path.join(directory, 'previous.txt'), result.previous)
     if (result.context) fs.writeFileSync(path.join(directory, 'context.json'), JSON.stringify(result.context, null, 2))
+    fs.writeFileSync(path.join(directory, 'conversation.json'), JSON.stringify(result.conversation, null, 2))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
   const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '' } : { go: false }

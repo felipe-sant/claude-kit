@@ -36,7 +36,7 @@ function api({ reviews = [review()], comments = [line(61)], replies = [], edits 
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
-    if (where === '/graphql') return answer({ data: { node: sent.variables.id in edits ? edits[sent.variables.id] : { lastEditedAt: null } } })
+    if (where === '/graphql') return answer(h.conversationGraphql(sent, edits) || { data: { node: sent.variables.id in edits ? edits[sent.variables.id] : { lastEditedAt: null } } })
     if (where.endsWith('/pulls/3/reviews')) return answer(reviews)
     if (where.endsWith('/pulls/3/comments')) return answer(comments)
     if (where.endsWith('/pulls/3')) return answer(open)
