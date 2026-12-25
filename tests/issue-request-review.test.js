@@ -242,3 +242,72 @@ test('a publicação de uma revisão responde com a chave dela e os links de ori
   assert.match(body, /pull\/3#discussion_r61\)/)
   assert.match(body, /<!-- jerry-pedido:review:50 -->$/)
 })
+
+function failing(calls, matches) {
+  const original = global.fetch
+  global.fetch = async (url, options = {}) => (matches(String(url), options.method || 'GET') ? { ok: false, status: 500, json: async () => ({}), text: async () => 'erro', headers: { get: () => null } } : original(url, options))
+  return calls
+}
+
+const readsLines = (url) => url.includes('/pulls/3/comments')
+const readsReplies = (url, method) => method === 'GET' && url.includes('/issues/3/comments')
+
+for (const [name, received, matches] of [['comentário de linha, sem conseguir ler os avisos', lineEvent(), readsReplies], ['revisão marcada no texto, sem conseguir ler os avisos', reviewEvent({ body: MENTION }), readsReplies], ['comentário de linha, sem conseguir encaminhar', lineEvent(), (url) => url.endsWith('/dispatches')]]) {
+  test(`falha em ${name} avisa o dono que o pedido não foi encaminhado`, async () => {
+    const calls = failing(api(), matches)
+    await assert.rejects(runGate(received))
+    assert.equal(posted(calls).length, 1)
+    assert.match(posted(calls)[0].sent.body, /Não consegui encaminhar/)
+    assert.match(posted(calls)[0].sent.body, /<!-- jerry-falhou:review:50 -->/)
+  })
+}
+
+for (const mark of ['jerry-falhou', 'jerry-recebido']) {
+  test(`falha não avisa de novo quando a revisão já tem a marca ${mark}`, async () => {
+    const calls = failing(api({ replies: [{ user: BOT, body: `<!-- ${mark}:review:50 -->` }] }), (url) => url.endsWith('/dispatches'))
+    if (mark === 'jerry-recebido') await runGate(lineEvent())
+    else await assert.rejects(runGate(lineEvent()))
+    assert.deepEqual(posted(calls), [])
+  })
+}
+
+test('o aviso de falha não impede outro evento da mesma revisão de encaminhar', async () => {
+  const calls = api({ replies: [{ user: BOT, body: '<!-- jerry-falhou:review:50 -->' }] })
+  await runGate(lineEvent())
+  assert.equal(dispatched(calls).length, 1)
+})
+
+test('falha sem saber se há marcação não comenta nada', async () => {
+  const calls = failing(api(), readsLines)
+  await assert.rejects(runGate(reviewEvent({ body: 'veja' })))
+  assert.deepEqual(posted(calls), [])
+})
+
+test('revisão com texto nulo é lida só pelas linhas', async () => {
+  api({ reviews: [review({ body: null })] })
+  const result = await runCheck()
+  assert.equal(result.request, `Comentário 1:\n${MENTION} muda aqui`)
+  const calls = api()
+  await runGate(reviewEvent({ body: null }))
+  assert.equal(dispatched(calls).length, 1)
+})
+
+test('linha desatualizada leva a linha original no contexto', async () => {
+  api({ comments: [line(61, { line: null, original_line: 4 })] })
+  assert.equal((await runCheck()).context[0].linha, 4)
+})
+
+test('evento desconhecido é ignorado', async () => {
+  const calls = api()
+  await runGate({ ...lineEvent(), event: 'push' })
+  assert.deepEqual(calls, [])
+})
+
+test('revisão sem texto com uma linha só de marcação é pedido de atualizar', async () => {
+  api({ comments: [line(61, { body: MENTION })] })
+  assert.equal((await runCheck()).bare, true)
+})
+
+test('número de revisão inválido não vira link', () => {
+  for (const id of ['x', '0', '5)](http://mau']) assert.doesNotMatch(buildReply({ key: 'review:50', outcome: 'respondida', origin: { repository: REPOSITORY, number: 3, review: id, comments: '61' } }), /Origem|mau/)
+})

@@ -75,6 +75,8 @@ const keyMarker = (key) => `<!-- jerry-pedido:${key} -->`
 
 const receivedMarker = (key) => `<!-- jerry-recebido:${key} -->`
 
+const failedMarker = (key) => `<!-- jerry-falhou:${key} -->`
+
 const isNumber = (value) => /^[1-9][0-9]*$/.test(String(value || ''))
 
 function originLine(origin) {
@@ -154,4 +156,4 @@ const ACKNOWLEDGEMENT = 'Recebi o pedido. Começo assim que a fila do Jerry libe
 const LINE_WITHOUT_REVIEW = 'Não consigo atender este comentário de linha, porque o GitHub não o liga a uma revisão. Peça em um comentário geral.'
 const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Marque o Jerry de novo em um novo comentário.'
 
-module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED }
+module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED }

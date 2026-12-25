@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request, fetchAllPages } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
-const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED } = require('./request-contract')
+const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED } = require('./request-contract')
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
 
@@ -24,7 +24,13 @@ async function gate({ payload, event = 'issue_comment', repository, token }) {
   if (event === REVIEW_EVENT || event === LINE_EVENT) return gateReview({ payload, event, repository, token })
   const { issue, comment } = payload
   if (event !== 'issue_comment' || !issue?.pull_request || !isOwner(comment.user, payload.repository.owner.id) || !mentionsJerry(comment.body)) return
-  await forward(token, repository, issue.number, { comment: String(comment.id) }, ACKNOWLEDGEMENT)
+  try {
+    await dispatch(token, repository, issue.number, { comment: String(comment.id) })
+  } catch (error) {
+    await createIssueComment(issue.number, NOT_FORWARDED)
+    throw error
+  }
+  await createIssueComment(issue.number, ACKNOWLEDGEMENT)
 }
 
 async function gateReview({ payload, event, repository, token }) {
@@ -36,24 +42,31 @@ async function gateReview({ payload, event, repository, token }) {
   if (event === LINE_EVENT && !mentionsJerry(comment.body)) return
   const reviewId = event === REVIEW_EVENT ? review.id : comment.pull_request_review_id
   if (!reviewId) return createIssueComment(pull.number, LINE_WITHOUT_REVIEW)
-  if (event === REVIEW_EVENT && !mentionsJerry(review.body)) {
-    const lines = await reviewLines(token, base, pull.number, reviewId, ownerId)
-    if (!lines.some((line) => mentionsJerry(line.body))) return
-  }
-  const mark = receivedMarker(`review:${reviewId}`)
-  const replies = (await fetchAllPages(token, `${base}/issues/${pull.number}/comments`)).filter(isFromJerry)
-  if (replies.some((reply) => reply.body.includes(mark))) return
-  await forward(token, repository, pull.number, { review: String(reviewId) }, `${ACKNOWLEDGEMENT}\n\n${mark}`)
-}
-
-async function forward(token, repository, number, target, acknowledgement) {
+  let mentioned = event === LINE_EVENT || mentionsJerry(review.body)
+  const key = `review:${reviewId}`
   try {
-    await dispatch(token, repository, number, target)
+    if (!mentioned) {
+      const lines = await reviewLines(token, base, pull.number, reviewId, ownerId)
+      mentioned = lines.some((line) => mentionsJerry(line.body))
+      if (!mentioned) return
+    }
+    if (await hasMark(token, base, pull.number, receivedMarker(key))) return
+    await dispatch(token, repository, pull.number, { review: String(reviewId) })
   } catch (error) {
-    await createIssueComment(number, NOT_FORWARDED)
+    if (mentioned) await warnOnce(token, base, pull.number, key)
     throw error
   }
-  await createIssueComment(number, acknowledgement)
+  await createIssueComment(pull.number, `${ACKNOWLEDGEMENT}\n\n${receivedMarker(key)}`)
+}
+
+async function hasMark(token, base, number, ...marks) {
+  const replies = (await fetchAllPages(token, `${base}/issues/${number}/comments`)).filter(isFromJerry)
+  return replies.some((reply) => marks.some((mark) => reply.body.includes(mark)))
+}
+
+async function warnOnce(token, base, number, key) {
+  const warned = await hasMark(token, base, number, receivedMarker(key), failedMarker(key)).catch(() => false)
+  if (!warned) await createIssueComment(number, `${NOT_FORWARDED}\n\n${failedMarker(key)}`)
 }
 
 async function reviewLines(token, base, number, reviewId, ownerId) {
