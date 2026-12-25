@@ -44,6 +44,7 @@ Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "propo
 - **RN-26** (fase 2): mudança pedida leva a versão principal junto.
 - **RN-27** (exceção posterior à aprovação, D19): a pedido do dono, o Jerry pode mudar arquivos de orientação, as regras e o que eles importam, mas segue as orientações da principal naquela execução. Configuração que dá permissão ou executa comando fica com o dono, e os fluxos do GitHub seguem proibidos. Também ficam com o dono os ganchos de git do projeto (decisão da orchestrator, posterior à aprovação): eles rodam na máquina dele já ao commitar na branch, antes do merge. O que vem da principal pela junção continua entrando igual à principal.
 - **RN-28** (fase 2): em arquivo em conflito, só fica livre das conferências o que veio inteiro de um dos lados. O que foi escrito na junção passa por todas, inclusive a revisão e a lista de arquivos. Arquivo de orientação que o Jerry pode mudar (RN-27) pode ser juntado à mão e é conferido.
+- **RN-29** (usuário, depois do merge das três fases): o Jerry responde pela própria conta no comentário geral e na conferência do pedido. Se não der para usar a conta dele, a resposta sai pela automação do GitHub. O porteiro de revisão e de comentário de linha continua respondendo pela automação, porque usa o arquivo da branch.
 
 ## Critérios de aceite
 
@@ -110,6 +111,8 @@ Fase 3: linha do código e revisão.
 - **CA-36** (RN-01): QUANDO o aviso de início chega adulterado ou aponta para comentário de outra pessoa ou de outro pull request ENTÃO o sistema NÃO DEVE atender. Revisão em pull request vindo de cópia é ignorada em silêncio (D17).
 - **CA-54** (RN-01, fase 3): QUANDO alguma parte da revisão foi editada por outra pessoa ENTÃO o sistema DEVE recusar a revisão inteira.
 - **CA-55** (RN-23, fase 3): QUANDO um comentário da revisão foi escrito antes da pergunta do Jerry ENTÃO ele NÃO DEVE valer como confirmação.
+- **CA-56** (RN-29): QUANDO o dono chama o Jerry no comentário geral ENTÃO o aviso, a recusa e as demais respostas DEVEM sair pela conta do Jerry; se ela não estiver disponível, DEVEM sair pela automação, sem perder a resposta.
+- **CA-57** (RN-29): QUANDO o dono chama o Jerry em uma revisão ou em um comentário de linha ENTÃO as respostas do porteiro DEVEM sair pela automação.
 
 ## Critérios de sucesso
 
@@ -143,9 +146,9 @@ Fase 3: linha do código e revisão.
 
 ## Desenho
 
-1. **Porteiros:** `issue_comment` (`created`, fase 1), `pull_request_review` (`submitted`) e `pull_request_review_comment` (`created`), ambos na fase 3. Só `GITHUB_TOKEN`, com `actions: write` e o mínimo para comentar; sem checkout da branch e sem agente. Os dois últimos usam `refs/pull/N/merge`, então são tratados como controlados pela branch: só passam números (pull request e comentário ou revisão). Os dois eventos de revisão viram o número da revisão, com um só aviso e uma só resposta. Só passam os do dono e sem cópia.
+1. **Porteiros:** `issue_comment` (`created`, fase 1) em um fluxo; `pull_request_review` (`submitted`) e `pull_request_review_comment` (`created`), ambos na fase 3, em outro. Os dois leem e encaminham com `GITHUB_TOKEN`, com `actions: write` e o mínimo para comentar; sem checkout da branch e sem agente. Os dois últimos usam `refs/pull/N/merge`, então são tratados como controlados pela branch: só passam números (pull request e comentário ou revisão). Os dois eventos de revisão viram o número da revisão, com um só aviso e uma só resposta. Só passam os do dono e sem cópia. Só o do comentário geral, que roda na main, e a conferência da execução comentam com o token do aplicativo, restrito a pull request; sem ele, usam o `GITHUB_TOKEN`. O fluxo de revisão não recebe a chave do aplicativo.
 2. **Execução** (`workflow_dispatch`, na main; grupo `issue-agent`, `queue: max`): relê tudo pela API e confere sozinha autor (`id` igual a `repository_owner_id`, tipo `User`), última edição feita pelo dono, marcação, que o id pertence ao pull request, mesmo repositório, aberto e branch permitida. Registra os commits da ponta e da main. Menção em bloco de código, inclusive com til ou quatro crases, não conta.
-3. **Chave do pedido:** id do comentário ou da revisão, em marca oculta na resposta; só vale marca em comentário cujo autor é o próprio Jerry ou o GitHub Actions, pelo id. Chave já respondida encerra sem trabalho.
+3. **Chave do pedido:** id do comentário ou da revisão, em marca oculta na resposta; só vale marca em comentário cujo autor é o próprio Jerry ou o GitHub Actions, pelo id. Chave já respondida encerra sem trabalho. As marcas valem das duas contas, e comentário do próprio Jerry não aciona nada.
 4. **Preparo, sem agente e sem segredos** (`contents: read`): junta a main registrada. Conflito nos gerados (lista de `.githooks/check-sync.js`; `.claude/CLAUDE.md` não é gerado): `git checkout origin/main` neles e `npm run sync`. O levantamento ensaiou com o #271, sem push. Menção sem texto e sem conflito real dispensa o agente. Limite de 30 minutos, igual na conferência.
 5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções fixas vindas da main. Também vêm dela `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/` e `.mcp.json`, em qualquer pasta, e o que eles importam; edição do agente neles fora da cópia da junção é descartada. Exceção (RN-27): a mudança pedida é escrita em uma cópia à parte, e a automação aplica só os arquivos declarados, a partir da versão da branch. Recusa caminho fora da lista (orientação, regras e o que importam), com `..`, link simbólico ou gerado. Ajustes, ganchos (inclusive `.githooks`) e `.mcp.json` ficam com o dono. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
 6. **Conferência, sem agente e sem segredos** (proposta desta especificação): lint, testes e `ai-sync --check` sobre o pacote final, para não depender do relato do agente. Junção sem o trabalho entregue reprova.
@@ -203,6 +206,8 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 **Andamento da fase 3**, relatado pelo dev-ops: T11 e T12 feitas na branch `feat/284-jerry-revisao`.
 
 **Revisão da fase 3**, relatada pelo dev-ops: o reviewer aprovou a fase 3 em afe4634. Depois disso (4ec6bb9 e 52d1109) entraram o aviso único de pedido não encaminhado (CA-38) e mais testes. O reviewer aprovou essa parte em 8202337, que também corrige o teste da falha passageira. Acerto posterior a essa aprovação, em dba95f6: o aviso de quando não dá para confirmar o encaminhamento (CA-38). Falta a T8.
+
+**Ajuste depois do merge das três fases**, pedido pelo dono e relatado pelo dev-ops: respostas pela conta do Jerry (RN-29, CA-56 e CA-57), na branch `feat/284-respostas-pela-conta-do-jerry`, em 8bb4e3b e e32b9d5. Gate e revisão ainda não relatados.
 
 ## Dúvidas
 
