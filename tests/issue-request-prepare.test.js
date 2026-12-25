@@ -342,3 +342,12 @@ for (const [name, onMain] of [['em dia', {}], ['atrasada', { 'd.txt': 'principal
     assert.equal(git(session.repo.dir, 'status', '--porcelain'), '')
   })
 }
+
+const TABBED = 'com\ttabulação.txt'
+
+test('arquivo com tabulação no nome em conflito é listado inteiro e resolvido', () => {
+  const { repo, files, result } = finishUntouched({ base: { [TABBED]: 'um\n' }, onBranch: { [TABBED]: 'meu\n' }, onMain: { [TABBED]: 'deles\n' } }, { [TABBED]: 'branch' })
+  assert.deepEqual(files, [TABBED])
+  assert.equal(result.state, 'atualizada')
+  assert.equal(git(repo.dir, 'show', `HEAD:${TABBED}`), 'meu')
+})

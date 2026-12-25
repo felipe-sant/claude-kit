@@ -21,6 +21,11 @@ function run(dir, args, { allowFailure = false } = {}) {
 
 const lines = (dir, args) => run(dir, args).stdout.split('\0').filter(Boolean)
 
+const splitEntry = (entry) => {
+  const tab = entry.indexOf('\t')
+  return [entry.slice(0, tab), entry.slice(tab + 1)]
+}
+
 const conflicted = (dir) => lines(dir, ['diff', '--name-only', '-z', '--diff-filter=U'])
 
 const isGenerated = (file) => isUnder(file, GENERATED_PATHS)
@@ -108,7 +113,7 @@ function clearBlockedParents(dir, file) {
 
 function mainConfig(dir, main) {
   const entries = new Map(lines(dir, ['ls-tree', '-r', '-z', main]).map((line) => {
-    const [meta, file] = line.split('\t')
+    const [meta, file] = splitEntry(line)
     const [mode, type, object] = meta.split(' ')
     return [file, { mode, type, object }]
   }))
@@ -153,7 +158,7 @@ function restoreConfig({ dir, main, aside }, conflictFiles) {
   const held = conflictFiles.filter((file) => config.isProtected(file) && !isGenerated(file) && isCopied(aside, file))
   removeProtected(dir, config.isProtected)
   const parents = new Set(config.files.flatMap(ancestorsOf))
-  const committed = lines(dir, ['ls-files', '-z', '-s']).map((line) => line.split('\t')).filter(([meta]) => meta.endsWith(' 0')).map(([, file]) => file)
+  const committed = lines(dir, ['ls-files', '-z', '-s']).map(splitEntry).filter(([meta]) => meta.endsWith(' 0')).map(([, file]) => file)
   for (const file of committed.filter((name) => !held.includes(name) && (config.isProtected(name) || parents.has(name)))) {
     clearBlockedParents(dir, file)
     fs.rmSync(path.join(dir, file), { recursive: true, force: true })
@@ -170,7 +175,7 @@ function conflictsOf(dir, head, main) {
   const [tree, ...entries] = run(dir, ['merge-tree', '--write-tree', '-z', head, main], { allowFailure: true }).stdout.split('\0')
   const stages = new Map()
   for (const entry of entries.slice(0, entries.indexOf(''))) {
-    const [meta, file] = entry.split('\t')
+    const [meta, file] = splitEntry(entry)
     stages.set(file, [...(stages.get(file) || []), meta.split(' ')[2]])
   }
   return { tree, stages, files: [...stages.keys()] }
