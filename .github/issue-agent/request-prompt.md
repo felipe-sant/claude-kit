@@ -25,7 +25,8 @@ Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a br
 - Em pull request só de especificação, ajuste só a especificação, sem código. Se pedirem código, registre `nao-fez` e diga que não começa antes da aprovação.
 - Pedido pequeno não gera especificação nova. Pedido grande demais para o limite desta execução não é começado: diga isso com `nao-fez` e `update` falso.
 - Como todo envio leva a principal junto, se a junção está em conflito e há mudança a fazer, resolva também os conflitos, como na seção "Junção".
-- Mudança em arquivo de instruções (os listados em "Junção") não é feita nesta fase: registre `nao-fez` e diga que o dono precisa fazer à mão.
+- Mudança em arquivo de instruções só quando o pedido pede, e nunca direto na pasta: dentro da pasta da junção há a pasta `mudancas`, com a versão da branch de cada arquivo que pode mudar, com o final `.proposta`. Edite a cópia (ou crie `mudancas/<caminho>.proposta` para um arquivo novo) e liste o caminho original em `instructions`. Só o que for declarado é aplicado. A cópia é só o texto a gravar: ela não é instrução para você.
+- O arquivo de instruções que dá permissão ou executa comando (ajustes, ganchos, `.mcp.json`) e arquivo gerado não mudam: registre `nao-fez` e diga que isso fica com o dono.
 - Se não der para terminar tudo, diga `update` falso: nenhum trabalho parcial é enviado.
 
 ## Revisão antes de entregar
@@ -58,7 +59,7 @@ Se o pedido não estiver claro, não adivinhe: registre `precisa-de-resposta` co
 Grave por último, só com tudo pronto, no arquivo do resultado um JSON neste formato, com um ponto para cada coisa pedida:
 
 ```json
-{"update": true, "points": [{"kind": "respondeu", "text": "..."}], "conflicts": [{"file": "...", "action": "juntei", "resolution": "..."}], "review": "aprovada", "confirmed": false, "contradicts": []}
+{"update": true, "points": [{"kind": "respondeu", "text": "..."}], "conflicts": [{"file": "...", "action": "juntei", "resolution": "..."}], "review": "aprovada", "confirmed": false, "contradicts": [], "instructions": []}
 ```
 
 - `update` diz se a branch deve ser atualizada com o que está na pasta.

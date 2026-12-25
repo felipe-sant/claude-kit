@@ -3,13 +3,15 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { GENERATED_PATHS } = require('../../.githooks/check-sync')
 const { BUNDLE_FILE } = require('./open-pull-request')
-const { isUnder, isConfigName, protectedRoots, SYMLINK_MODE } = require('./request-instructions')
+const { isUnder, isConfigName, protectedRoots, isEditableInstruction, SYMLINK_MODE } = require('./request-instructions')
 
 const EXECUTABLE_MODE = '100755'
 const AUTHOR = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', '-c', 'core.hooksPath=/dev/null']
 const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
+const PROPOSALS_FOLDER = 'mudancas'
+const PROPOSAL_SUFFIX = '.proposta'
 const SIDE_ACTIONS = ['branch', 'principal', 'apagar']
 const SIDE_STAGES = { branch: '2', principal: '3' }
 
@@ -120,7 +122,8 @@ function mainConfig(dir, main) {
   const roots = protectedRoots(entries, (file) => blob(dir, entries.get(file).object))
   const isProtected = (file) => isConfigName(file) || isUnder(file, roots)
   const files = [...entries.keys()].filter((file) => isProtected(file) && entries.get(file).type === 'blob')
-  return { entries, files, isProtected }
+  const isEditable = (file) => !isGenerated(file) && isEditableInstruction(file, roots)
+  return { entries, files, isProtected, isEditable }
 }
 
 function removeProtected(dir, isProtected) {
@@ -145,10 +148,56 @@ function stageForAgent(options) {
   const config = mainConfig(dir, main)
   const held = files.filter((file) => config.isProtected(file) && !isGenerated(file) && fs.existsSync(path.join(dir, file)))
   for (const file of held) writeFile(path.join(aside, file), fs.readFileSync(path.join(dir, file)))
+  offerProposals(options, config, files)
   useMainConfig(dir, config)
   for (const file of files.filter((name) => isGenerated(name) && existsIn(dir, main, name))) writeFile(path.join(dir, file), blob(dir, `${main}:${file}`))
   writeFile(path.join(aside, STATE_FILE), JSON.stringify({ files, held }))
   return { files, aside: held }
+}
+
+const isPlainPath = (file) => typeof file === 'string' && !path.posix.isAbsolute(file) && path.posix.normalize(file) === file && !file.split('/').includes('..')
+
+const statusAt = (dir, file) => fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })
+
+const isReachedDirectly = (dir, file) => ancestorsOf(file).every((parent) => statusAt(dir, parent)?.isDirectory() !== false)
+
+const isWritable = (dir, file) => isReachedDirectly(dir, file) && statusAt(dir, file)?.isFile() !== false
+
+const proposalOf = (file) => `${PROPOSALS_FOLDER}/${file}${PROPOSAL_SUFFIX}`
+
+const isProposed = (aside, file) => isReachedDirectly(aside, proposalOf(file)) && statusAt(aside, proposalOf(file))?.isFile() === true
+
+function offerProposals({ dir, aside }, config, conflictFiles) {
+  const present = lines(dir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+  for (const file of new Set(present.filter((name) => config.isEditable(name) && !conflictFiles.includes(name)))) {
+    if (isWritable(dir, file) && statusAt(dir, file)) writeFile(path.join(aside, proposalOf(file)), fs.readFileSync(path.join(dir, file)))
+  }
+}
+
+function proposalsIn(aside, folder = PROPOSALS_FOLDER) {
+  if (!statusAt(aside, folder)?.isDirectory()) return []
+  return fs.readdirSync(path.join(aside, folder), { withFileTypes: true }).flatMap((entry) => {
+    const inside = `${folder}/${entry.name}`
+    if (entry.isDirectory()) return proposalsIn(aside, inside)
+    return entry.isFile() && inside.endsWith(PROPOSAL_SUFFIX) ? [inside.slice(PROPOSALS_FOLDER.length + 1, -PROPOSAL_SUFFIX.length)] : []
+  })
+}
+
+const differsFromBranch = (dir, aside, file) => !contentAt(dir, file)?.equals(fs.readFileSync(path.join(aside, proposalOf(file))))
+
+function applyProposals({ dir, aside }, config, conflictFiles, declared) {
+  const applied = []
+  const rejected = []
+  for (const file of declared.filter((name) => !conflictFiles.includes(name) || isGenerated(name))) {
+    const accepted = isPlainPath(file) && config.isEditable(file) && isWritable(dir, file) && isProposed(aside, file)
+    if (!accepted) rejected.push(file)
+    else if (differsFromBranch(dir, aside, file)) {
+      writeFile(path.join(dir, file), fs.readFileSync(path.join(aside, proposalOf(file))))
+      applied.push(file)
+    }
+  }
+  const undeclared = proposalsIn(aside).filter((file) => !declared.includes(file) && differsFromBranch(dir, aside, file))
+  return { applied, rejected, undeclared }
 }
 
 function contentAt(dir, file) {
@@ -195,6 +244,15 @@ function conflictsOf(dir, head, main) {
   return { tree, stages, files: [...stages.keys()] }
 }
 
+function declaredInstructions(out) {
+  try {
+    const { instructions } = JSON.parse(fs.readFileSync(path.join(out, RESULT_FILE), 'utf8'))
+    return Array.isArray(instructions) ? [...new Set(instructions.filter((file) => typeof file === 'string'))] : []
+  } catch {
+    return []
+  }
+}
+
 function declaredActions(out) {
   try {
     const { conflicts } = JSON.parse(fs.readFileSync(path.join(out, RESULT_FILE), 'utf8'))
@@ -236,16 +294,20 @@ function finishAgent(options) {
   const { dir, head, main, out } = options
   const conflicts = conflictsOf(dir, head, main)
   const { files } = conflicts
-  const discarded = discardedEdits(dir, mainConfig(dir, main))
-  const noted = discarded.length > 0 ? { discarded } : {}
-  const { isProtected } = restoreConfig(options, files)
+  const edited = discardedEdits(dir, mainConfig(dir, main))
+  const config = restoreConfig(options, files)
+  const { isProtected } = config
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
   const declared = declaredActions(out || '')
   const sources = files.filter((file) => !isGenerated(file))
   const outcomes = sources.map((file) => resolveConflict(options, conflicts, file, declared.get(file)))
   const unresolved = sources.filter((file, index) => !outcomes[index] || outcomes[index].renamed)
   const renamed = sources.filter((file, index) => outcomes[index]?.renamed)
-  if (unresolved.length > 0 || (files.length > 0 && !merging)) {
+  const failed = unresolved.length > 0 || (files.length > 0 && !merging)
+  const proposals = failed ? { applied: [], rejected: [], undeclared: [] } : applyProposals(options, config, files, declaredInstructions(out || ''))
+  const discarded = [...new Set([...edited, ...proposals.undeclared])]
+  const noted = { ...(discarded.length > 0 ? { discarded } : {}), ...(proposals.rejected.length > 0 ? { rejected: proposals.rejected } : {}) }
+  if (failed) {
     abortMerge(dir)
     return { state: 'conflito', files: unresolved, ...(renamed.length > 0 ? { renamed } : {}), regenerated: false, ...noted }
   }
@@ -253,6 +315,7 @@ function finishAgent(options) {
   run(dir, ['add', '-u'])
   const created = lines(dir, ['ls-files', '-z', '--others', '--exclude-standard']).filter((file) => !isProtected(file))
   if (created.length > 0) run(dir, ['add', '--', ...created])
+  if (proposals.applied.length > 0) run(dir, ['--literal-pathspecs', 'add', '-f', '--', ...proposals.applied])
   const regenerated = regenerate(options, files.filter(isGenerated))
   if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false, ...noted }
   if (merging) commitMerge(dir)
@@ -292,4 +355,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { mergeMain, stageForAgent, finishAgent, bundleWork, conflictsOf, isGenerated }
+module.exports = { mergeMain, stageForAgent, finishAgent, bundleWork, conflictsOf, isGenerated, mainConfig }

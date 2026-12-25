@@ -29,6 +29,7 @@ const OUTCOMES = {
   'workflow-desfeito': `O trabalho desfaria uma mudança de automação que veio da principal. ${NOTHING_SENT}`,
   'teste-afrouxado': `O trabalho apagaria ou desligaria um teste, o que eu não faço. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
   'checagens-alteradas': `O trabalho mudaria os comandos que conferem o próprio trabalho. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
+  'configuracao-do-dono': `O trabalho mudaria configuração que dá permissão ou executa comando, ou um arquivo de instruções que eu não mudo. Isso fica com você. ${NOTHING_SENT}`,
   'status-alterado': `O trabalho mudaria o status de uma especificação, e comentário não aprova nem retira aprovação. ${NOTHING_SENT}`,
   'spec-aprovada': `O trabalho mudaria regra ou critério de uma especificação aprovada sem a sua confirmação. ${NOTHING_SENT} Para confirmar, responda marcando o Jerry.`,
   'sem-revisao': `Não consegui confirmar a revisão do trabalho. ${NOTHING_SENT}`,
@@ -82,14 +83,14 @@ function parseResult(raw) {
   if (!points.every((point) => point && Object.hasOwn(RESULT_KINDS, point.kind) && isText(point.text))) return null
   if (!conflicts.every((conflict) => conflict && isText(conflict.file) && isText(conflict.resolution))) return null
   const { review, confirmed, contradicts } = result
-  return { update, points, conflicts, ...(review === undefined ? {} : { review }), ...(confirmed === undefined ? {} : { confirmed }), ...(contradicts === undefined ? {} : { contradicts }) }
+  return { update, points, conflicts, ...(review === undefined ? {} : { review }), ...(confirmed === undefined ? {} : { confirmed }), ...(contradicts === undefined ? {} : { contradicts }), ...(result.instructions === undefined ? {} : { instructions: result.instructions }) }
 }
 
 const specIds = (ids) => (Array.isArray(ids) ? ids.filter((id) => SPEC_ID.test(id)) : [])
 
 const listOf = (title, lines) => (lines.length > 0 ? `**${title}**\n${lines.map((line) => `- ${line}`).join('\n')}` : '')
 
-function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [] }) {
+function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [] }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
   const unproven = sent && changedFiles?.length === 0 && (result?.conflicts || []).length === 0
@@ -112,7 +113,8 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     sent && regenerated ? REGENERATED : '',
     sent ? (pushedWithApp ? APP_CHECKS : APPROVAL_CHECKS) : '',
     detail ? sanitize(detail) : '',
-    discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Nesta fase eu não mudo esses arquivos.` : '',
+    discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Só vale o que é escrito na cópia à parte e declarado.` : '',
+    rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
     askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '',
     keyMarker(key)
   ]

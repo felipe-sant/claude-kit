@@ -97,6 +97,7 @@ const OUTCOME_TEXTS = [
   ['workflow-desfeito', /desfaria uma mudança de automação/],
   ['teste-afrouxado', /apagaria ou desligaria um teste/],
   ['checagens-alteradas', /comandos que conferem/],
+  ['configuracao-do-dono', /fica com você/],
   ['status-alterado', /status de uma especificação/],
   ['spec-aprovada', /sem a sua confirmação/],
   ['sem-revisao', /confirmar a revisão/],

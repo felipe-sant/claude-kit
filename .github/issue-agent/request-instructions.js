@@ -49,4 +49,12 @@ function protectedRoots(entries, contentOf) {
   return [...roots]
 }
 
-module.exports = { isUnder, isConfigName, protectedRoots, SYMLINK_MODE }
+const GRANTS_OR_RUNS = /(^|\/)\.claude\/(settings[^/]*\.json$|hooks\/)|(^|\/)\.mcp\.json$/
+
+function isEditableInstruction(file, roots) {
+  if (!file.endsWith('.md') || GRANTS_OR_RUNS.test(file)) return false
+  if (INSTRUCTION_FILES.includes(path.posix.basename(file)) || `/${file}`.includes(`/${CONFIG_FOLDER}/rules/`)) return true
+  return !file.split('/').includes(CONFIG_FOLDER) && isUnder(file, roots)
+}
+
+module.exports = { isUnder, isConfigName, protectedRoots, isEditableInstruction, SYMLINK_MODE, GRANTS_OR_RUNS }

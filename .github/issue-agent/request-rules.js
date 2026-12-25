@@ -1,12 +1,14 @@
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { conflictsOf, isGenerated } = require('./request-prepare')
+const { conflictsOf, isGenerated, mainConfig } = require('./request-prepare')
+const { GRANTS_OR_RUNS, SYMLINK_MODE } = require('./request-instructions')
 
 const WORKFLOW_FOLDER = '.github/workflows/'
 const SPEC_FILE = /^\.specs\/.+\.md$/
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/
 const SWITCHED_OFF = /\b(test|it|describe|suite)\s*\.\s*(skip|only|todo)\b|\b(skip|only|todo)\s*:\s*true\b/g
-const OWN_AUTOMATION = /^(\.github\/issue-agent\/|\.githooks\/|scripts\/|\.claude\/(?!claude-kit\.lock\.json$)|\.mcp\.json$)|(^|\/)CLAUDE(\.local)?\.md$/
+const OWN_AUTOMATION = /^(\.github\/issue-agent\/|\.githooks\/|scripts\/)/
+const INSTALL_RECORD = '.claude/claude-kit.lock.json'
 const RECORD_ONLY = /^(\.specs|\.changeset)\//
 const SPEC_STATUS = /^> Status: *(\S+)/m
 const SPEC_RULE = /^- \*\*((?:RN|CA)-\d+)\*\*.*$/gm
@@ -108,12 +110,24 @@ function specChanges({ tip, approvedSpec }, changes, baseOf) {
   return { statusChanged: report.statusChanged, ids: [...report.ids] }
 }
 
+const isLink = (revision, file) => git('ls-tree', revision, '--', `:(literal)${file}`).stdout.startsWith(`${SYMLINK_MODE} `)
+
+function touchesOwnerConfig({ tip }, changes, config, conflicted) {
+  return changes.some(({ before, file }) => [before, file].some((name) => {
+    if (conflicted.has(name)) return false
+    if (GRANTS_OR_RUNS.test(name)) return true
+    if (isGenerated(name) || !config.isProtected(name)) return false
+    return !config.isEditable(name) || isLink(tip, name)
+  }))
+}
+
 function inspectWork(work) {
   const { head, main, tip } = work
   const pure = conflictsOf(process.cwd(), head, main)
   const conflicted = new Set(pure.files)
   const changes = changesBetween(pure.tree, tip)
   const baseOf = (file) => (conflicted.has(file) ? head : pure.tree)
+  const config = mainConfig(process.cwd(), main)
   const own = changes.filter(({ file }) => !isGenerated(file) && !conflicted.has(file))
   return {
     workflow: workflowProblem(work, changes, conflicted),
@@ -122,11 +136,13 @@ function inspectWork(work) {
     spec: specChanges(work, changes, baseOf),
     files: own.map(({ file }) => file),
     codeChanged: own.some(({ file }) => !RECORD_ONLY.test(file)),
-    ownAutomation: changes.some(({ file }) => OWN_AUTOMATION.test(file))
+    ownerOnly: touchesOwnerConfig(work, changes, config, conflicted),
+    ownAutomation: changes.some(({ file }) => file !== INSTALL_RECORD && (OWN_AUTOMATION.test(file) || config.isProtected(file)))
   }
 }
 
-function refusalOf({ spec, loosened, checksChanged, codeChanged }, { agent, confirmable }) {
+function refusalOf({ spec, loosened, checksChanged, codeChanged, ownerOnly }, { agent, confirmable }) {
+  if (ownerOnly) return 'configuracao-do-dono'
   if (loosened) return 'teste-afrouxado'
   if (checksChanged) return 'checagens-alteradas'
   if (spec.statusChanged) return 'status-alterado'

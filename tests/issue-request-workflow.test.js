@@ -209,3 +209,9 @@ test('o registro da execução só diz se houve revisão quando o fluxo do pedid
   assert.doesNotMatch(run({}), /reviewed=/)
   assert.match(job(flow, 'agent'), /REPORT_REVIEWED: '1'/)
 })
+
+test('as instruções mandam escrever a mudança de instruções na cópia à parte e declarar', () => {
+  assert.match(prompt, /`mudancas`/)
+  assert.match(prompt, /`\.proposta`/)
+  assert.match(prompt, /"instructions": \[\]/)
+})

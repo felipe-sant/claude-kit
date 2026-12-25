@@ -108,7 +108,7 @@ const isOptionalList = (value, accepts) => value === undefined || (Array.isArray
 const isResolution = (entry) => Boolean(entry) && isText(entry.file) && Object.hasOwn(CHECKED_ACTIONS, entry.action)
 
 function usableState(state) {
-  const usable = Array.isArray(state?.files) && state.files.every(isText) && isOptionalList(state.renamed, isText) && isOptionalList(state.discarded, isText) && isOptionalList(state.resolved, isResolution)
+  const usable = Array.isArray(state?.files) && state.files.every(isText) && isOptionalList(state.renamed, isText) && isOptionalList(state.discarded, isText) && isOptionalList(state.rejected, isText) && isOptionalList(state.resolved, isResolution)
   return usable ? state : null
 }
 
@@ -165,7 +165,8 @@ async function publish(received) {
     changedSpec: outcome === 'atualizada' ? report.spec?.ids : [],
     askToConfirm: askedIds(outcome, report, agent),
     detail: agent && !agent.ok ? STOPPED : '',
-    discarded: work?.discarded
+    discarded: work?.discarded,
+    rejected: work?.rejected
   }))
   return outcome
 }

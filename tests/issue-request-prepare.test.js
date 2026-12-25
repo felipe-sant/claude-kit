@@ -381,3 +381,94 @@ test('a lista de conflitos falha quando o git não consegue simular a junção',
   const repo = repository()
   assert.throws(() => conflictsOf(repo.dir, 'f'.repeat(40), repo.main), /merge-tree/)
 })
+
+const copyOf = (session, file) => path.join(session.aside, 'mudancas', `${file}.proposta`)
+
+function declareInstructions(files) {
+  const out = h.tempDir('saida')
+  h.write(path.join(out, 'result.json'), JSON.stringify({ update: true, points: [{ kind: 'mudou', text: 'Feito.' }], conflicts: [], instructions: files }))
+  return out
+}
+
+const finishWith = (session, files) => finishAgent({ ...session.repo, aside: session.aside, out: declareInstructions(files) })
+const atHead = (session, file) => git(session.repo.dir, 'show', `HEAD:${file}`)
+
+test('a mudança pedida nas instruções sai da cópia declarada, e o agente continua lendo a principal', () => {
+  const session = staged({ onBranch: { [GUIDE]: 'guia da branch\n' } })
+  assert.equal(read(session.aside, `mudancas/${GUIDE}.proposta`), 'guia da branch\n')
+  h.write(copyOf(session, GUIDE), 'guia da branch\nnova linha\n')
+  assert.equal(read(session.repo.dir, GUIDE), 'guia\n')
+  const result = finishWith(session, [GUIDE])
+  assert.equal(result.state, 'atualizada')
+  assert.equal(atHead(session, GUIDE), 'guia da branch\nnova linha')
+  assert.equal(result.discarded, undefined)
+  assert.equal(result.rejected, undefined)
+})
+
+test('cópia mudada sem declaração é descartada e listada', () => {
+  const session = staged({ onBranch: { [GUIDE]: 'guia da branch\n' } })
+  h.write(copyOf(session, GUIDE), 'outra\n')
+  const result = finishWith(session, [])
+  assert.deepEqual(result.discarded, [GUIDE])
+  assert.equal(atHead(session, GUIDE), 'guia da branch')
+})
+
+test('arquivo de instruções novo e arquivo que o guia importa mudam pela cópia', () => {
+  const session = staged({ base: { [GUIDE]: 'guia\n@../rules/commit.md\n', 'rules/commit.md': 'regra\n' } })
+  h.write(copyOf(session, 'rules/commit.md'), 'regra nova\n')
+  h.write(copyOf(session, 'sub/CLAUDE.md'), 'da pasta\n')
+  assert.equal(finishWith(session, ['rules/commit.md', 'sub/CLAUDE.md']).state, 'atualizada')
+  assert.equal(atHead(session, 'rules/commit.md'), 'regra nova')
+  assert.equal(atHead(session, 'sub/CLAUDE.md'), 'da pasta')
+})
+
+const NOT_EDITABLE = ['../fora.md', '/tmp/fora.md', 'sub/../CLAUDE.md', '.claude/settings.json', '.mcp.json', 'sub/.mcp.json', 'sub/.claude/settings.local.json', 'sub/.claude/hooks/x.md', 'sub/.claude/agents/x.md', '.claude/rules/gerada.md', 'a.txt']
+
+for (const file of NOT_EDITABLE) {
+  test(`declarar ${file} não muda nada e é informado`, () => {
+    const session = staged({ onBranch: { 'c.txt': 'x\n' } })
+    h.write(path.join(session.aside, 'mudancas', `${file}.proposta`), 'plantado\n')
+    const result = finishWith(session, [file])
+    assert.deepEqual(result.rejected, [file])
+    assert.equal(result.state, 'em-dia')
+    assert.equal(git(session.repo.dir, 'status', '--porcelain'), '')
+  })
+}
+
+test('cópia que é um atalho não é aplicada', () => {
+  const session = staged({ onBranch: { 'c.txt': 'x\n' } })
+  fs.mkdirSync(path.dirname(copyOf(session, GUIDE)), { recursive: true })
+  fs.rmSync(copyOf(session, GUIDE), { force: true })
+  fs.symlinkSync('/etc/hostname', copyOf(session, GUIDE))
+  assert.deepEqual(finishWith(session, [GUIDE]).rejected, [GUIDE])
+  assert.equal(atHead(session, GUIDE), 'guia')
+})
+
+test('arquivo que na branch é um atalho não é escrito através dele', () => {
+  const outside = path.join(h.tempDir('fora'), 'alvo')
+  h.write(outside, 'intocado\n')
+  const repo = repository()
+  git(repo.dir, 'switch', '-q', 'feat/1-x')
+  fs.symlinkSync(outside, path.join(repo.dir, 'CLAUDE.local.md'))
+  git(repo.dir, 'add', '-A')
+  git(repo.dir, 'commit', '-q', '-m', 'atalho')
+  const head = git(repo.dir, 'rev-parse', 'HEAD')
+  const aside = h.tempDir('config')
+  const session = { repo: { ...repo, head }, aside }
+  stageForAgent({ ...session.repo, aside })
+  h.write(copyOf(session, 'CLAUDE.local.md'), 'novo\n')
+  assert.deepEqual(finishWith(session, ['CLAUDE.local.md']).rejected, ['CLAUDE.local.md'])
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'intocado\n')
+})
+
+test('arquivo de instruções resolvido como conflito e também declarado não é dito como não mudado', () => {
+  const repo = repository({ onBranch: { [GUIDE]: 'meu guia\n' }, onMain: { [GUIDE]: 'guia novo\n' } })
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  h.write(path.join(aside, GUIDE), 'guia dos dois\n')
+  const out = declareInstructions([GUIDE])
+  h.write(path.join(out, 'result.json'), JSON.stringify({ instructions: [GUIDE], conflicts: [{ file: GUIDE, action: 'juntei' }] }))
+  const result = finishAgent({ ...repo, aside, out })
+  assert.equal(result.state, 'atualizada')
+  assert.equal(result.rejected, undefined)
+})

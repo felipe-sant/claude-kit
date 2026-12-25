@@ -611,3 +611,30 @@ for (const [name, after] of [['apagado', { 'tests/dados.json': null }], ['tirado
     await assertRefused({ onBranch: { 'tests/dados.json': '{"a": 1}\n' }, onTop: after }, 'teste-afrouxado')
   })
 }
+
+for (const file of ['.claude/settings.json', '.claude/hooks/x.mjs', '.mcp.json', 'sub/.claude/settings.json', 'sub/.claude/agents/x.md']) {
+  test(`configuração que dá permissão ou executa comando não é enviada: ${file}`, async () => {
+    const comment = await assertRefused({ onTop: { [file]: 'x\n' } }, 'configuracao-do-dono')
+    assert.match(comment, /fica com você/)
+  })
+}
+
+for (const file of ['AGENTS.md', 'sub/CLAUDE.local.md', 'rules/commit.md']) {
+  test(`o aviso sai do que mudou no commit: ${file}`, async () => {
+    const onMain = { '.claude/CLAUDE.md': '@../rules/commit.md\n', 'rules/commit.md': 'regra\n' }
+    const { outcome, comment } = await publishWork({ onMain, onTop: { [file]: 'novo\n' } })
+    assert.equal(outcome, 'atualizada')
+    assert.match(comment, /^\*\*Atenção:\*\*/)
+  })
+}
+
+test('arquivo comum não traz o aviso', async () => {
+  assert.doesNotMatch((await publishWork({ onTop: { 'src/a.js': 'x\n' } })).comment, /Atenção/)
+})
+
+test('a resposta diz o que foi pedido nas instruções e não mudou', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { agent: { ok: true, reviewed: false, result: answered({ update: false }), state: { state: 'em-dia', files: [], rejected: ['.mcp.json'] } } })
+  assert.match(comments[0], /Não mudo \.mcp\.json.*fica com você/)
+})
