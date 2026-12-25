@@ -8,7 +8,10 @@ on:
         required: true
       comment:
         description: Número do comentário do pedido
-        required: true
+        required: false
+      review:
+        description: Número da revisão do pedido
+        required: false
 
 permissions: {}
 
@@ -32,6 +35,7 @@ jobs:
       main: ${{ steps.check.outputs.main }}
       bare: ${{ steps.check.outputs.bare }}
       confirmable: ${{ steps.check.outputs.confirmable }}
+      origins: ${{ steps.check.outputs.origins }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,6 +50,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULL_NUMBER: ${{ inputs.pull }}
           COMMENT_ID: ${{ inputs.comment }}
+          REVIEW_ID: ${{ inputs.review }}
           OWNER_ID: ${{ github.repository_owner_id }}
           REQUEST_DIR: ${{ runner.temp }}/pedido
         run: node .github/issue-agent/request-gate.js check
@@ -168,7 +173,7 @@ jobs:
           {
             echo "text<<PROMPT_END"
             cat "$PROMPT"
-            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}"
+            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Arquivo de contexto dos comentários de linha (só existe em revisão): %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/context.json" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}"
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
       - id: claude
@@ -309,6 +314,8 @@ jobs:
           PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
           PULL_NUMBER: ${{ inputs.pull }}
           COMMENT_ID: ${{ inputs.comment }}
+          REVIEW_ID: ${{ inputs.review }}
+          ORIGINS: ${{ needs.check.outputs.origins }}
           BRANCH: ${{ needs.check.outputs.branch }}
           HEAD_SHA: ${{ needs.check.outputs.head }}
           MAIN_SHA: ${{ needs.check.outputs.main }}
