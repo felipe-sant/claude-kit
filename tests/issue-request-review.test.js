@@ -243,9 +243,9 @@ test('a publicação de uma revisão responde com a chave dela e os links de ori
   assert.match(body, /<!-- jerry-pedido:review:50 -->$/)
 })
 
-function failing(calls, matches) {
+function failing(calls, matches, status = 500) {
   const original = global.fetch
-  global.fetch = async (url, options = {}) => (matches(String(url), options.method || 'GET') ? { ok: false, status: 500, json: async () => ({}), text: async () => 'erro', headers: { get: () => null } } : original(url, options))
+  global.fetch = async (url, options = {}) => (matches(String(url), options.method || 'GET') ? { ok: false, status, json: async () => ({}), text: async () => 'erro', headers: { get: () => null } } : original(url, options))
   return calls
 }
 
@@ -314,7 +314,7 @@ test('número de revisão inválido não vira link', () => {
 
 test('falha passageira depois de outro evento já ter encaminhado não avisa', async () => {
   let reads = 0
-  const calls = failing(api({ replies: [{ user: BOT, body: '<!-- jerry-recebido:review:50 -->' }] }), (url, method) => readsReplies(url, method) && (reads += 1) === 1)
+  const calls = failing(api({ replies: [{ user: BOT, body: '<!-- jerry-recebido:review:50 -->' }] }), (url, method) => readsReplies(url, method) && (reads += 1) === 1, 404)
   await assert.rejects(runGate(lineEvent()))
   assert.deepEqual(posted(calls), [])
 })
