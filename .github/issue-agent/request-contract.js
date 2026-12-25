@@ -117,14 +117,13 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     detail ? sanitize(detail) : '',
     discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Só vale o que é escrito na cópia à parte e declarado.` : '',
     rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
-    askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '',
-    keyMarker(key)
   ]
-  return sanitizeLength(parts.filter(Boolean).join('\n\n'))
+  const markers = [askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', keyMarker(key)]
+  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), ...markers].filter(Boolean).join('\n\n')
 }
 
 function sanitizeLength(body) {
-  return body.length > REPLY_LIMIT * 2 ? `${body.slice(0, REPLY_LIMIT * 2)}…\n\n${body.slice(body.lastIndexOf('<!--'))}` : body
+  return body.length > REPLY_LIMIT * 2 ? `${body.slice(0, REPLY_LIMIT * 2)}…` : body
 }
 
 const refusalReply = (key, reason) => `${REFUSALS[reason]}\n\n${keyMarker(key)}`

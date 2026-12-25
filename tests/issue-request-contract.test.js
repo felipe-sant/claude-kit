@@ -142,3 +142,10 @@ test('as recusas de antes do trabalho dizem o motivo', () => {
   assert.match(contract.refusalReply('comment:7', 'protegida'), /nunca altero/)
   assert.match(contract.refusalReply('comment:7', 'copia'), /<!-- jerry-pedido:comment:7 -->/)
 })
+
+test('uma resposta longa mantém a marca da confirmação e a da chave', () => {
+  const points = Array.from({ length: 10 }, () => ({ kind: 'respondeu', text: 'x'.repeat(5900) }))
+  const body = reply('spec-aprovada', { askToConfirm: ['RN-01a'], result: { points, conflicts: [] } })
+  assert.ok(body.length < 13000)
+  assert.match(body, /<!-- jerry-confirma:RN-01a -->\n\n<!-- jerry-pedido:comment:7 -->$/)
+})
