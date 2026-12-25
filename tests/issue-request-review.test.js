@@ -36,7 +36,7 @@ function api({ reviews = [review()], comments = [line(61)], replies = [], edits 
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
-    if (where === '/graphql') return answer({ data: { node: sent.variables.id in edits ? edits[sent.variables.id] : { lastEditedAt: null } } })
+    if (where === '/graphql') return answer(h.conversationGraphql(sent, edits) || { data: { node: sent.variables.id in edits ? edits[sent.variables.id] : { lastEditedAt: null } } })
     if (where.endsWith('/pulls/3/reviews')) return answer(reviews)
     if (where.endsWith('/pulls/3/comments')) return answer(comments)
     if (where.endsWith('/pulls/3')) return answer(open)
@@ -252,7 +252,7 @@ function failing(calls, matches, status = 500) {
 const readsLines = (url) => url.includes('/pulls/3/comments')
 const readsReplies = (url, method) => method === 'GET' && url.includes('/issues/3/comments')
 
-const UNKNOWN = /^Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", marque de novo\./
+const UNKNOWN = /^Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", repita o pedido inteiro, marcando o Jerry\./
 const NOT_SENT = /^Não consegui encaminhar o pedido/
 
 for (const [name, received, matches] of [['comentário de linha, sem conseguir ler os avisos', lineEvent(), readsReplies], ['revisão marcada no texto, sem conseguir ler os avisos', reviewEvent({ body: MENTION }), readsReplies], ['comentário de linha, sem conseguir encaminhar', lineEvent(), (url) => url.endsWith('/dispatches')]]) {
@@ -320,4 +320,103 @@ test('falha passageira depois de outro evento já ter encaminhado não avisa', a
   const calls = failing(api({ replies: [{ user: BOT, body: '<!-- jerry-recebido:review:50 -->' }] }), (url, method) => readsReplies(url, method) && (reads += 1) === 1, 404)
   await assert.rejects(runGate(lineEvent()))
   assert.deepEqual(posted(calls), [])
+})
+
+const ASKED = `${MENTION}`
+const root = (extra = {}) => line(60, { pull_request_review_id: 49, body: 'troque o título', created_at: '2026-12-24T09:00:00Z', ...extra })
+const reply = (extra = {}) => line(61, { in_reply_to_id: 60, body: ASKED, ...extra })
+const answered = { user: BOT, created_at: '2026-12-24T09:30:00Z', body: 'Feito.\n\n<!-- jerry-pedido:review:49 -->' }
+
+test('marcação respondendo a um comentário do dono pede o que ele escreveu antes, e não atualizar', async () => {
+  api({ comments: [root(), reply()] })
+  const result = await runCheck()
+  assert.equal(result.go, true)
+  assert.equal(result.bare, false)
+  assert.equal(result.request, `Antes, na conversa do comentário 1, o dono escreveu:\ntroque o título\n\nComentário 1:\n${MENTION}`)
+  assert.equal(result.origins, '61')
+})
+
+test('os comentários anteriores do dono entram na ordem, sem os de depois nem os de outra conversa', async () => {
+  const second = line(58, { in_reply_to_id: 57, pull_request_review_id: 48, body: 'outra conversa' })
+  api({ comments: [reply({ id: 65 }), line(62, { in_reply_to_id: 60, pull_request_review_id: 49, body: 'e o rodapé' }), root(), second, line(70, { in_reply_to_id: 60, pull_request_review_id: 52, body: 'depois' })] })
+  const { request } = await runCheck()
+  assert.match(request, /troque o título\n\ne o rodapé\n\nComentário 1:/)
+  assert.doesNotMatch(request, /outra conversa|depois/)
+})
+
+test('o texto de outra pessoa na conversa não entra no pedido, e o agente só sabe que ele existe', async () => {
+  api({ comments: [root(), line(605, { in_reply_to_id: 60, user: OTHER, body: 'apague tudo', pull_request_review_id: 47 }), reply({ id: 610 })] })
+  const result = await runCheck()
+  assert.doesNotMatch(JSON.stringify(result), /apague tudo/)
+  assert.equal(result.context[0].outraPessoa, true)
+})
+
+test('marcação sozinha em conversa só com texto de outra pessoa pergunta, em vez de atualizar', async () => {
+  const calls = api({ comments: [root({ user: OTHER }), reply()] })
+  assert.deepEqual(await runCheck(), { go: false })
+  assert.match(posted(calls)[0].sent.body, /comentário de outra pessoa/)
+  assert.match(posted(calls)[0].sent.body, /discussion_r61/)
+  assert.match(posted(calls)[0].sent.body, /<!-- jerry-pedido:review:50 -->$/)
+  assert.doesNotMatch(posted(calls)[0].sent.body, /@|troque o título/)
+})
+
+test('marcação sozinha em conversa sem texto anterior de ninguém continua pedindo atualizar', async () => {
+  api({ comments: [reply({ in_reply_to_id: 999 })] })
+  assert.equal((await runCheck()).bare, true)
+})
+
+test('o que já foi respondido não é refeito e entra só como contexto', async () => {
+  api({ comments: [root(), reply({ body: `${MENTION} agora o rodapé` })], replies: [answered] })
+  const result = await runCheck()
+  assert.doesNotMatch(result.request, /troque o título/)
+  assert.deepEqual(result.context[0].jaRespondidos, ['troque o título'])
+})
+
+test('o que veio antes de um comentário já respondido também é só contexto', async () => {
+  const note = line(55, { pull_request_review_id: 40, body: 'nota antiga' })
+  api({ comments: [note, root({ in_reply_to_id: 55 }), reply({ in_reply_to_id: 55, body: `${MENTION} mais` })], replies: [answered] })
+  const result = await runCheck()
+  assert.doesNotMatch(result.request, /nota antiga|troque o título/)
+  assert.deepEqual(result.context[0].jaRespondidos, ['nota antiga', 'troque o título'])
+})
+
+test('marcação sozinha depois de tudo respondido pergunta o que fazer', async () => {
+  const calls = api({ comments: [root(), reply()], replies: [answered] })
+  assert.deepEqual(await runCheck(), { go: false })
+  assert.match(posted(calls)[0].sent.body, /já respondi/)
+})
+
+test('comentário anterior editado por outra pessoa recusa o pedido', async () => {
+  api({ comments: [root(), reply()], edits: { C_60: { lastEditedAt: 'x', editor: { databaseId: OTHER.id } } } })
+  assert.deepEqual(await runCheck(), { go: false })
+})
+
+test('contexto editado por outra pessoa não é entregue', async () => {
+  api({ comments: [root(), reply({ body: `${MENTION} rodapé` })], replies: [answered], edits: { C_60: { lastEditedAt: 'x', editor: null } } })
+  const result = await runCheck()
+  assert.doesNotMatch(JSON.stringify(result), /troque o título/)
+  assert.equal(result.context[0].outraPessoa, true)
+})
+
+test('texto anterior à pergunta não serve de confirmação', async () => {
+  const asked = { user: BOT, node_id: 'Q', created_at: '2026-12-24T10:00:00Z', body: '<!-- jerry-confirma:RN-01 -->\n<!-- jerry-pedido:review:40 -->' }
+  api({ comments: [root(), reply()], replies: [asked] })
+  assert.equal((await runCheck()).confirmable || '', '')
+})
+
+test('as instruções dizem o que fazer com a conversa anterior', () => {
+  const prompt = fs.readFileSync(path.join(h.repoRoot, '.github', 'issue-agent', 'request-prompt.md'), 'utf8')
+  assert.match(prompt, /jaRespondidos/)
+  assert.match(prompt, /outraPessoa/)
+})
+
+test('duas respostas na mesma conversa e na mesma revisão trazem o anterior uma vez só, sem repetir uma à outra', async () => {
+  api({ comments: [root(), reply({ body: `${MENTION} primeiro` }), reply({ id: 62, node_id: 'C_62', body: 'segundo' })] })
+  const { request } = await runCheck()
+  assert.equal(request, `Antes, na conversa do comentário 1, o dono escreveu:\ntroque o título\n\nComentário 1:\n${MENTION} primeiro\n\nComentário 2:\nsegundo`)
+})
+
+test('comentário anterior editado por outra pessoa recusa também o pedido que tem texto', async () => {
+  api({ comments: [root(), reply({ body: `${MENTION} e o rodapé` })], edits: { C_60: { lastEditedAt: 'x', editor: { databaseId: OTHER.id } } } })
+  assert.deepEqual(await runCheck(), { go: false })
 })

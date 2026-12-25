@@ -38,19 +38,22 @@ const OUTCOMES = {
   'spec-ilegivel': `O trabalho mudaria, em uma especificação aprovada, um trecho das regras que não sei ligar a um código, e por isso não há como confirmar. ${NOTHING_SENT} Faça essa parte à mão.`,
   'sem-revisao': `Não consegui confirmar a revisão do trabalho. ${NOTHING_SENT}`,
   'revisao-bloqueio': `A revisão do trabalho ficou com problema em aberto ou sem veredito. ${NOTHING_SENT}`,
-  moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro: peça de novo.`,
+  moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro. Repita o pedido inteiro, marcando o Jerry.`,
   'envio-recusado': `O GitHub recusou o envio, em geral por falta de permissão, por exemplo quando a junção traz mudanças nas automações. ${NOTHING_SENT} Atualize a branch à mão.`,
   'spec-com-codigo': `Este pull request é só de especificação e o trabalho traria código. ${NOTHING_SENT}`,
   workflow: `O trabalho mudaria as automações do GitHub, que eu não altero. ${NOTHING_SENT}`,
   falhou: `Não consegui concluir o pedido. ${NOTHING_SENT}`,
   apagada: 'A branch deste pull request não existe mais. Não enviei nada.',
-  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada. Marque o Jerry de novo.',
+  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada. Repita o pedido inteiro, marcando o Jerry.',
   'envio-incerto': 'O envio falhou e não consegui conferir se chegou ao GitHub. Confira o último commit da branch antes de pedir de novo.'
 }
 const REFUSALS = {
   copia: 'Este pull request vem de uma cópia do repositório, e eu só atendo os deste repositório.',
   fechado: 'Este pull request está fechado: não mudei nada.',
-  protegida: 'Esta branch é a principal ou a do pull request de versão, que eu nunca altero.'
+  protegida: 'Esta branch é a principal ou a do pull request de versão, que eu nunca altero.',
+  'conversa-ilegivel': 'Não consegui ler a conversa deste pull request, e não trabalho com ela pela metade. Não enviei nada. Repita o pedido inteiro, marcando o Jerry.',
+  'conversa-de-outro': 'Nesta conversa há comentário de outra pessoa, que não leio como pedido, e de você só veio a marcação. Escreva o que quer que eu faça e marque o Jerry.',
+  'conversa-respondida': 'O que você escreveu antes nesta conversa eu já respondi, e agora só veio a marcação. Escreva o que quer que eu faça e marque o Jerry. Se a minha resposta foi uma falha ou uma pergunta, repita o pedido inteiro.'
 }
 
 const spokenText = (body) => String(body || '').replace(HIDDEN_PATTERN, ' ').replace(CODE_PATTERN, ' ').replace(QUOTE_PATTERN, ' ')
@@ -154,7 +157,7 @@ const refusalReply = (key, reason, origin) => [REFUSALS[reason], originLine(orig
 
 const ACKNOWLEDGEMENT = 'Recebi o pedido. Começo assim que a fila do Jerry liberar e respondo aqui.'
 const LINE_WITHOUT_REVIEW = 'Não consigo atender este comentário de linha, porque o GitHub não o liga a uma revisão. Peça em um comentário geral.'
-const FORWARD_UNKNOWN = 'Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", marque de novo.'
-const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Marque o Jerry de novo em um novo comentário.'
+const FORWARD_UNKNOWN = 'Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", repita o pedido inteiro, marcando o Jerry.'
+const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Repita o pedido inteiro, marcando o Jerry, em um novo comentário.'
 
 module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN }

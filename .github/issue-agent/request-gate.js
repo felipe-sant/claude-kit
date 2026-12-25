@@ -5,6 +5,7 @@ const { createIssueComment } = require('./issue-comment')
 const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN } = require('./request-contract')
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
+const { readConversation, serialized } = require('./request-conversation')
 
 const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
@@ -69,9 +70,35 @@ async function warnOnce(token, base, number, key) {
   if (!warned) await createIssueComment(number, `${warned === null ? FORWARD_UNKNOWN : NOT_FORWARDED}\n\n${failedMarker(key)}`)
 }
 
-async function reviewLines(token, base, number, reviewId, ownerId) {
-  const comments = await fetchAllPages(token, `${base}/pulls/${number}/comments`)
-  return comments.filter((line) => line.pull_request_review_id === reviewId && isOwner(line.user, ownerId)).sort((first, second) => first.id - second.id)
+const pullComments = async (token, base, number) => (await fetchAllPages(token, `${base}/pulls/${number}/comments`)).sort((first, second) => first.id - second.id)
+
+const ownLines = (comments, reviewId, ownerId) => comments.filter((line) => line.pull_request_review_id === reviewId && isOwner(line.user, ownerId))
+
+const reviewLines = async (token, base, number, reviewId, ownerId) => ownLines(await pullComments(token, base, number), reviewId, ownerId)
+
+function earlierIn(comments, line) {
+  if (!line.in_reply_to_id) return []
+  const inThread = (other) => other.id === line.in_reply_to_id || other.in_reply_to_id === line.in_reply_to_id
+  return comments.filter((other) => inThread(other) && other.id < line.id && other.pull_request_review_id !== line.pull_request_review_id)
+}
+
+async function answeredReviews(token, base, number) {
+  const replies = (await fetchAllPages(token, `${base}/issues/${number}/comments`)).filter(isFromJerry)
+  return (reviewId) => replies.some((reply) => reply.body.includes(keyMarker(`review:${reviewId}`)))
+}
+
+async function threadOf({ token, ownerId, isAnswered }, comments, line) {
+  const earlier = earlierIn(comments, line)
+  const lastAnswered = Math.max(0, ...earlier.filter((other) => isAnswered(other.pull_request_review_id)).map((other) => other.id))
+  const thread = { pending: [], answered: [], others: false }
+  for (const other of earlier) {
+    const isContext = other.id <= lastAnswered
+    if (!isOwner(other.user, ownerId)) thread.others = true
+    else if (await editedByOwnerOrNobody(token, other.node_id, ownerId)) (isContext ? thread.answered : thread.pending).push(other)
+    else if (isContext) thread.others = true
+    else return null
+  }
+  return thread
 }
 
 async function dispatch(token, repository, number, target) {
@@ -102,20 +129,49 @@ async function readComment({ base, number, commentId, ownerId, token }) {
 
 const isBareRequest = (bodies) => bodies.filter((body) => body.trim() !== '').every(isBareMention)
 
-const requestText = (body, lines) => [body.trim(), ...lines.map((line, index) => `Comentário ${index + 1}:\n${line.body}`)].filter(Boolean).join('\n\n')
+function requestText(body, lines, threads) {
+  const said = new Set()
+  const sections = lines.flatMap((line, index) => {
+    const before = threads[index].pending.filter((other) => !said.has(other.id))
+    before.forEach((other) => said.add(other.id))
+    const earlier = before.length > 0 ? [`Antes, na conversa do comentário ${index + 1}, o dono escreveu:`, before.map((other) => other.body).join('\n\n')].join('\n') : ''
+    return [earlier, `Comentário ${index + 1}:\n${line.body}`]
+  })
+  return [body.trim(), ...sections].filter(Boolean).join('\n\n')
+}
 
-const contextOf = (lines) => lines.map((line, index) => ({ comentario: index + 1, arquivo: line.path, linha: line.line ?? line.original_line ?? null, trecho: line.diff_hunk }))
+const contextOf = (lines, threads) => lines.map((line, index) => ({
+  comentario: index + 1,
+  arquivo: line.path,
+  linha: line.line ?? line.original_line ?? null,
+  trecho: line.diff_hunk,
+  ...(threads[index].answered.length > 0 ? { jaRespondidos: threads[index].answered.map((other) => other.body) } : {}),
+  ...(threads[index].others ? { outraPessoa: true } : {})
+}))
+
+function missingRequest(threads) {
+  if (threads.some((thread) => thread.others)) return 'conversa-de-outro'
+  return threads.some((thread) => thread.answered.length > 0) ? 'conversa-respondida' : ''
+}
 
 async function readReview({ base, number, reviewId, ownerId, token }) {
   const review = (await fetchAllPages(token, `${base}/pulls/${number}/reviews`)).find((candidate) => candidate.id === reviewId)
   if (!review?.submitted_at || !review.pull_request_url.endsWith(`/pulls/${number}`) || !isOwner(review.user, ownerId)) return null
-  const lines = await reviewLines(token, base, number, reviewId, ownerId)
+  const comments = await pullComments(token, base, number)
+  const lines = ownLines(comments, reviewId, ownerId)
   const body = review.body || ''
-  const bodies = [body, ...lines.map((line) => line.body)]
-  if (!bodies.some(mentionsJerry)) return null
+  const current = [body, ...lines.map((line) => line.body)]
+  if (!current.some(mentionsJerry)) return null
   for (const part of [review, ...lines]) if (!(await editedByOwnerOrNobody(token, part.node_id, ownerId))) return null
-  const askedAt = [review.submitted_at, ...lines.map((line) => line.created_at)].sort()[0]
-  return { key: `review:${reviewId}`, request: requestText(body, lines), bare: isBareRequest(bodies), askedAt, context: contextOf(lines), origins: lines.map((line) => line.id).join(',') }
+  const isAnswered = lines.some((line) => line.in_reply_to_id) ? await answeredReviews(token, base, number) : () => false
+  const threads = []
+  for (const line of lines) threads.push(await threadOf({ token, ownerId, isAnswered }, comments, line))
+  if (threads.includes(null)) return null
+  const pending = threads.flatMap((thread) => thread.pending)
+  const bare = isBareRequest([...current, ...pending.map((line) => line.body)])
+  const askedAt = [review.submitted_at, ...[...lines, ...pending].map((line) => line.created_at)].sort()[0]
+  const unclear = bare ? missingRequest(threads) : ''
+  return { key: `review:${reviewId}`, request: requestText(body, lines, threads), bare, askedAt, context: contextOf(lines, threads), origins: lines.map((line) => line.id).join(','), ...(unclear ? { unclear } : {}) }
 }
 
 async function check({ repository, number, commentId, reviewId, ownerId, token }) {
@@ -124,21 +180,29 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const source = { base, number, commentId, reviewId, ownerId, token }
   const asked = reviewId ? await readReview(source) : await readComment(source)
   if (!asked) return ignored
-  const { key, askedAt, ...received } = asked
+  const { key, askedAt, unclear, ...received } = asked
   const replies = (await fetchAllPages(token, `${base}/issues/${number}/comments`)).filter(isFromJerry)
   if (replies.some((reply) => reply.body.includes(keyMarker(key)))) return ignored
   const pull = await request(token, `${base}/pulls/${number}`)
-  const reason = refusalFor(pull, repository)
-  if (reason) {
+  const refuse = async (reason) => {
     await createIssueComment(number, refusalReply(key, reason, { repository, number, review: reviewId, comments: received.origins }))
     return ignored
+  }
+  const reason = refusalFor(pull, repository) || unclear
+  if (reason) return refuse(reason)
+  let conversation
+  try {
+    conversation = await readConversation({ base, apiUrl: API_URL, repository, number, pull, ownerId, token, commentId, reviewId, isJerry: (user) => isFromJerry({ user }) })
+  } catch (error) {
+    console.log(error.message)
+    return refuse('conversa-ilegivel')
   }
   const main = await request(token, `${base}/git/ref/heads/main`)
   const last = replies.filter((reply) => reply.body.includes(REPLY_MARK)).at(-1)
   const previous = last?.body || ''
   const pending = confirmableBy(last, askedAt)
   const confirmable = pending && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? pending : ''
-  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, previous, ...(confirmable ? { confirmable } : {}) }
+  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
 }
 
 function confirmableBy(question, askedAt) {
@@ -158,6 +222,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'request.txt'), result.request)
     fs.writeFileSync(path.join(directory, 'previous.txt'), result.previous)
     if (result.context) fs.writeFileSync(path.join(directory, 'context.json'), JSON.stringify(result.context, null, 2))
+    fs.writeFileSync(path.join(directory, 'conversation.json'), serialized(result.conversation))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
   const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '' } : { go: false }

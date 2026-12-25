@@ -182,7 +182,7 @@ jobs:
           {
             echo "text<<PROMPT_END"
             cat "$PROMPT"
-            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Arquivo de contexto dos comentários de linha (só existe em revisão): %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/context.json" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}"
+            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Arquivo de contexto dos comentários de linha (só existe em revisão): %s\n- Arquivo da conversa do pull request: %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/context.json" "$REQUEST_DIR/conversation.json" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}"
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
       - id: claude

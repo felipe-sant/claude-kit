@@ -26,8 +26,9 @@ function api({ comment = {}, pull = {}, replies = [], editor = null, edited = nu
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
-    if (where === '/graphql') return answer({ data: { node: edits[sent.variables.id] || { editor, lastEditedAt: edited } } })
+    if (where === '/graphql') return answer(h.conversationGraphql(sent, edits) || { data: { node: edits[sent.variables.id] || { editor, lastEditedAt: edited } } })
     if (where.endsWith('/issues/comments/7')) return answer(current)
+    if (where.endsWith('/pulls/3/reviews') || where.endsWith('/pulls/3/comments')) return answer([])
     if (where.endsWith('/pulls/3')) return answer(open)
     if (method === 'GET' && where.endsWith('/issues/3/comments')) return answer(replies)
     if (where.endsWith('/git/ref/heads/main')) return answer({ object: { sha: 'b'.repeat(40) } })
@@ -73,7 +74,7 @@ for (const [name, overrides] of IGNORED_EVENTS) {
 test('o pedido válido traz a branch, os commits e o texto do dono lido de novo', async () => {
   api({ comment: { body: '@jerry-the-helper por quê?' } })
   const result = await runCheck()
-  assert.deepEqual(result, { go: true, key: 'comment:7', branch: 'feat/1-algo', head: 'a'.repeat(40), main: 'b'.repeat(40), request: '@jerry-the-helper por quê?', bare: false, previous: '' })
+  assert.deepEqual(result, { go: true, key: 'comment:7', branch: 'feat/1-algo', head: 'a'.repeat(40), main: 'b'.repeat(40), request: '@jerry-the-helper por quê?', bare: false, previous: '', conversation: { semAcesso: 0, semPapelConferido: 0, editados: 0, cortados: 0, itens: [] } })
 })
 
 test('a marcação sozinha é marcada como tal', async () => {
@@ -165,11 +166,13 @@ function runCli(env) {
   const dir = h.tempDir('cli')
   const stub = path.join(dir, 'stub.js')
   const repo = `https://api.github.com/repos/${REPOSITORY}`
-  h.write(stub, `global.fetch = async (url) => {
+  h.write(stub, `global.fetch = async (url, options = {}) => {
   const where = String(url)
   const payload = where.includes('/issues/comments/7') ? { id: 7, node_id: 'x', body: '@jerry-the-helper atualiza', user: { id: 10, type: 'User' }, issue_url: '${repo}/issues/3' }
+    : String(options.body).includes('reviewThreads') ? { data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false }, nodes: [] } } } } }
+    : String(options.body).includes('nodes(ids') ? { data: { nodes: [] } }
     : where.includes('/graphql') ? { data: { node: { lastEditedAt: null } } }
-      : where.includes('/issues/3/comments') ? []
+      : where.includes('/issues/3/comments') || where.includes('/pulls/3/reviews') || where.includes('/pulls/3/comments') ? []
         : where.includes('/pulls/3') ? { state: 'open', head: { ref: 'feat/1-x', sha: 'a', repo: { full_name: '${REPOSITORY}' } } }
           : { object: { sha: 'b' }, id: 1 }
   return { ok: true, status: 200, json: async () => payload }
@@ -241,7 +244,7 @@ for (const [name, editor] of [['outra pessoa', { databaseId: 11 }], ['quem não 
 test('quando não dá para saber quem editou a pergunta, a conferência falha sem comentar e sobra uma só resposta', async () => {
   const calls = api({ replies: [question({ node_id: 'IC_Q' })], comment: AFTER, edits: { IC_Q: null } })
   const original = global.fetch
-  global.fetch = async (url, options) => (String(options?.body).includes('IC_Q') ? { ok: true, status: 200, json: async () => ({ data: { node: null } }) } : original(url, options))
+  global.fetch = async (url, options) => (String(options?.body).includes('"id":"IC_Q"') ? { ok: true, status: 200, json: async () => ({ data: { node: null } }) } : original(url, options))
   await assert.rejects(runCheck(), /quem editou/)
   assert.deepEqual(posted(calls), [])
 })

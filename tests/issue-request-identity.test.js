@@ -31,7 +31,7 @@ function api({ replies = [], denied = [] } = {}) {
     calls.push({ method, where, token, sent: options.body ? JSON.parse(options.body) : undefined })
     const answer = (payload, status = 200) => ({ ok: status === 200, status, json: async () => payload })
     if (method === 'POST' && where.endsWith('/comments') && denied.includes(token)) return answer({}, 403)
-    if (where === '/graphql') return answer({ data: { node: { lastEditedAt: null } } })
+    if (where === '/graphql') return answer(h.conversationGraphql(JSON.parse(options.body)) || { data: { node: { lastEditedAt: null } } })
     if (where.endsWith('/pulls/3/reviews')) return answer([review])
     if (where.endsWith('/pulls/3/comments')) return answer([])
     if (where.endsWith('/issues/comments/7')) return answer({ id: 7, node_id: 'C', body: '@jerry-the-helper atualiza', user: OWNER, created_at: '2026-12-24T11:00:00Z', issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/3` })
