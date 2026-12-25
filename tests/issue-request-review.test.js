@@ -252,12 +252,15 @@ function failing(calls, matches, status = 500) {
 const readsLines = (url) => url.includes('/pulls/3/comments')
 const readsReplies = (url, method) => method === 'GET' && url.includes('/issues/3/comments')
 
+const UNKNOWN = /^Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", marque de novo\./
+const NOT_SENT = /^Não consegui encaminhar o pedido/
+
 for (const [name, received, matches] of [['comentário de linha, sem conseguir ler os avisos', lineEvent(), readsReplies], ['revisão marcada no texto, sem conseguir ler os avisos', reviewEvent({ body: MENTION }), readsReplies], ['comentário de linha, sem conseguir encaminhar', lineEvent(), (url) => url.endsWith('/dispatches')]]) {
   test(`falha em ${name} avisa o dono que o pedido não foi encaminhado`, async () => {
     const calls = failing(api(), matches)
     await assert.rejects(runGate(received))
     assert.equal(posted(calls).length, 1)
-    assert.match(posted(calls)[0].sent.body, /Não consegui encaminhar/)
+    assert.match(posted(calls)[0].sent.body, matches === readsReplies ? UNKNOWN : NOT_SENT)
     assert.match(posted(calls)[0].sent.body, /<!-- jerry-falhou:review:50 -->/)
   })
 }

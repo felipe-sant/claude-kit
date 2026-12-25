@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request, fetchAllPages } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
-const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED } = require('./request-contract')
+const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN } = require('./request-contract')
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
 
@@ -65,8 +65,8 @@ async function hasMark(token, base, number, ...marks) {
 }
 
 async function warnOnce(token, base, number, key) {
-  const warned = await hasMark(token, base, number, receivedMarker(key), failedMarker(key)).catch(() => false)
-  if (!warned) await createIssueComment(number, `${NOT_FORWARDED}\n\n${failedMarker(key)}`)
+  const warned = await hasMark(token, base, number, receivedMarker(key), failedMarker(key)).catch(() => null)
+  if (!warned) await createIssueComment(number, `${warned === null ? FORWARD_UNKNOWN : NOT_FORWARDED}\n\n${failedMarker(key)}`)
 }
 
 async function reviewLines(token, base, number, reviewId, ownerId) {
