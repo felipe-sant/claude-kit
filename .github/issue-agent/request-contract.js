@@ -73,6 +73,17 @@ function sanitize(text, limit = REPLY_LIMIT) {
 
 const keyMarker = (key) => `<!-- jerry-pedido:${key} -->`
 
+const receivedMarker = (key) => `<!-- jerry-recebido:${key} -->`
+
+const isNumber = (value) => /^[1-9][0-9]*$/.test(String(value || ''))
+
+function originLine(origin) {
+  if (!isNumber(origin?.review)) return ''
+  const pull = `https://github.com/${origin.repository}/pull/${origin.number}`
+  const comments = String(origin.comments || '').split(',').filter(isNumber).map((id, index) => `[comentário ${index + 1}](${pull}#discussion_r${id})`)
+  return `Origem: [revisão](${pull}#pullrequestreview-${origin.review})${comments.length > 0 ? `; ${comments.join(', ')}` : ''}.`
+}
+
 const isText = (value) => typeof value === 'string' && value.trim() !== ''
 
 function parseResult(raw) {
@@ -100,7 +111,7 @@ function caseLines(cases) {
   return lines
 }
 
-function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [] }) {
+function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [], origin }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
   const unproven = sent && changedFiles?.length === 0 && (result?.conflicts || []).length === 0
@@ -130,16 +141,17 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
   ]
   const markers = [askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', keyMarker(key)]
-  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), ...markers].filter(Boolean).join('\n\n')
+  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), originLine(origin), ...markers].filter(Boolean).join('\n\n')
 }
 
 function sanitizeLength(body) {
   return body.length > REPLY_LIMIT * 2 ? `${body.slice(0, REPLY_LIMIT * 2)}…` : body
 }
 
-const refusalReply = (key, reason) => `${REFUSALS[reason]}\n\n${keyMarker(key)}`
+const refusalReply = (key, reason, origin) => [REFUSALS[reason], originLine(origin), keyMarker(key)].filter(Boolean).join('\n\n')
 
 const ACKNOWLEDGEMENT = 'Recebi o pedido. Começo assim que a fila do Jerry liberar e respondo aqui.'
+const LINE_WITHOUT_REVIEW = 'Não consigo atender este comentário de linha, porque o GitHub não o liga a uma revisão. Peça em um comentário geral.'
 const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Marque o Jerry de novo em um novo comentário.'
 
-module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, ACKNOWLEDGEMENT, NOT_FORWARDED }
+module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED }

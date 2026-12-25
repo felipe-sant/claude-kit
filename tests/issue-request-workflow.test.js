@@ -89,8 +89,8 @@ test('o pedido não mexe em etiquetas e fica fora da contagem de tentativas do a
   assert.match(read('issue-agent', 'select-issues.js'), /AGENT_WORKFLOW_FILE = 'issue-claude-agent\.yml'/)
 })
 
-test('a publicação só aceita números para o pull request e o comentário', () => {
-  assert.match(read('issue-agent', 'request-publish.js'), /\[PULL_NUMBER, COMMENT_ID\]\.every/)
+test('a publicação só aceita números para o pull request e o comentário ou a revisão', () => {
+  assert.match(read('issue-agent', 'request-publish.js'), /\[PULL_NUMBER, \.\.\.targets\]\.every\(isNumber\)/)
 })
 
 test('a marcação sozinha dispensa o agente quando não há conflito real nem checagem falha', () => {

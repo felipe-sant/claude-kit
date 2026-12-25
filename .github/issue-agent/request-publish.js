@@ -4,7 +4,7 @@ const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
 const { pushBranch, specFileOf, NOTE_FILE_PATTERN, BUNDLE_FILE } = require('./open-pull-request')
-const { parseResult, buildReply, specIds } = require('./request-contract')
+const { parseResult, buildReply, specIds, isNumber } = require('./request-contract')
 const { inspectWork, refusalOf } = require('./request-rules')
 const { SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL } = require('./issue-vocabulary')
 
@@ -168,7 +168,8 @@ async function publish(received) {
     askToConfirm: askedIds(outcome, report, agent),
     detail: agent && !agent.ok ? STOPPED : '',
     discarded: work?.discarded,
-    rejected: work?.rejected
+    rejected: work?.rejected,
+    origin: context.origin
   }))
   return outcome
 }
@@ -193,13 +194,15 @@ function readAgent(directory, agentResult, reviewed) {
 }
 
 async function run() {
-  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE } = process.env
-  if (![PULL_NUMBER, COMMENT_ID].every((value) => /^[1-9][0-9]*$/.test(value || ''))) throw new Error('Informe o pull request e o comentário, só com dígitos.')
+  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, REVIEW_ID, ORIGINS, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE } = process.env
+  const targets = [COMMENT_ID, REVIEW_ID].filter(Boolean)
+  if (targets.length !== 1 || ![PULL_NUMBER, ...targets].every(isNumber)) throw new Error('Informe o pull request e um comentário ou uma revisão, só com dígitos.')
   const agent = readAgent(AGENT_DIR, AGENT_RESULT, REVIEWED)
   const outcome = await publish({
     repository: GITHUB_REPOSITORY,
     number: Number(PULL_NUMBER),
-    key: `comment:${COMMENT_ID}`,
+    key: REVIEW_ID ? `review:${REVIEW_ID}` : `comment:${COMMENT_ID}`,
+    origin: { repository: GITHUB_REPOSITORY, number: Number(PULL_NUMBER), review: REVIEW_ID, comments: ORIGINS },
     branch: BRANCH,
     head: HEAD_SHA,
     main: MAIN_SHA,
