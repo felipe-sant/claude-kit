@@ -842,14 +842,12 @@ function linksToTwin(rel) {
   return visited.some((step) => own.some((kit) => step.dir === kit.dir && step.name !== kit.name && sameIgnoringCase(step.name, kit.name)))
 }
 
-const KIT_FOLDERS = ['.claude', '.github']
-
-function destinationOutsideKit(rel) {
+function linkedDestination(rel) {
   const { real } = traceLinks(rel)
-  const isInKitFolder = KIT_FOLDERS.some((folder) => real.startsWith(`${path.join(syncedRoot, folder)}${path.sep}`))
-  if (real === path.join(syncedRoot, rel) || isInKitFolder) return null
-  return path.relative(syncedRoot, real)
+  return real === path.join(syncedRoot, rel) ? null : real
 }
+
+const NOT_DELIVERED = 'que não é um arquivo que o claude-kit entrega'
 
 function resolveOnDisk(rel) {
   const segments = rel.split('/').flatMap((segment) => segment.split(path.sep))
@@ -953,6 +951,7 @@ function syncFiles() {
   const desired = desiredFiles()
   const inCatalog = catalogDestinations()
   const desiredIgnoringCase = new Set([...desired.keys()].map((rel) => rel.toLowerCase()))
+  const delivered = [...desired.keys()].map((rel) => ({ rel, real: traceLinks(rel).real }))
 
   for (const [rel, from] of desired) {
     const sourceHash = hashOf(from)
@@ -984,14 +983,24 @@ function syncFiles() {
     const projectFiles = findProjectFiles(projectAlternatives.get(rel) || [])
     const sharedWith = projectFiles.find((file) => isSameFile(actual, file))
     const projectFile = sharedWith ? null : projectFiles[0]
+    const linkedTo = linkedDestination(actual)
+    const linkedName = linkedTo && path.relative(syncedRoot, linkedTo)
+    const ownedByAnother = Boolean(linkedTo) && delivered.some((other) => other.rel !== rel && other.real === linkedTo)
+    const refuse = (reason) => {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: ${reason}`)
+    }
     const warnAhead = () => {
       if (projectFile) warnOnce(`${label}: passa na frente de ${projectFile} no GitHub; não apaguei nenhum dos dois. Para valer o do projeto, apague ${actual}; ele só volta com --force.`)
     }
     const install = (list) => {
       if (sharedWith) {
-        if (recorded) manifest[rel] = recorded
-        report.kept.push(actual)
-        report.warnings.push(`${label}: é o mesmo arquivo que ${sharedWith}; não gravei por cima.`)
+        refuse(`é o mesmo arquivo que ${sharedWith}; não gravei por cima.`)
+        return
+      }
+      if (ownedByAnother) {
+        refuse(`é um link que leva para ${linkedName}, que o claude-kit entrega como outro arquivo; não gravei por ele.`)
         return
       }
       fs.mkdirSync(path.dirname(dest), { recursive: true })
@@ -1030,11 +1039,12 @@ function syncFiles() {
     }
 
     if (force) {
-      const elsewhere = sharedWith ? null : destinationOutsideKit(actual)
-      if (elsewhere) {
-        if (recorded) manifest[rel] = recorded
-        report.kept.push(actual)
-        report.warnings.push(`${label}: o caminho passa por um link que leva para ${elsewhere}, fora das pastas do claude-kit; não gravei por cima. Para receber a versão do kit, troque o link por um arquivo ou pasta comum e rode de novo.`)
+      if (linkedTo && !sharedWith && !ownedByAnother) {
+        refuse(
+          fs.lstatSync(dest).isSymbolicLink()
+            ? `é um link que leva para ${linkedName}, ${NOT_DELIVERED}; não gravei por cima. Para receber a versão do kit, apague o link (o seu arquivo continua em ${linkedName}) e rode de novo.`
+            : `o caminho passa por uma pasta ligada e leva para ${linkedName}, ${NOT_DELIVERED}; não gravei por cima. Para receber a versão do kit, copie antes o que quiser manter, troque o link por uma pasta comum e rode de novo.`
+        )
         continue
       }
       install(report.overwritten)
@@ -1087,12 +1097,21 @@ function syncFiles() {
       continue
     }
     const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
-    const elsewhere = untouched && fs.lstatSync(dest).isSymbolicLink() ? destinationOutsideKit(actual) : null
-    if (elsewhere) {
-      manifest[rel] = recorded
-      report.kept.push(actual)
-      report.warnings.push(`${label}: é um link que leva para ${elsewhere}, fora das pastas do claude-kit; não removi. Apague o link se não precisar mais dele.`)
-      continue
+    const linkedTo = untouched ? linkedDestination(actual) : null
+    if (linkedTo) {
+      const isLinkItself = fs.lstatSync(dest).isSymbolicLink()
+      const isDelivered = delivered.some((other) => other.real === linkedTo)
+      if (isLinkItself !== isDelivered) {
+        const linkedName = path.relative(syncedRoot, linkedTo)
+        manifest[rel] = recorded
+        report.kept.push(actual)
+        report.warnings.push(
+          isLinkItself
+            ? `${label}: é um link que leva para ${linkedName}, ${NOT_DELIVERED}; não removi. Apague o link se não precisar mais dele.`
+            : `${label}: leva para ${linkedName}, que o claude-kit entrega como outro arquivo; não removi.`
+        )
+        continue
+      }
     }
     if (untouched) {
       fs.rmSync(dest)
