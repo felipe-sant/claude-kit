@@ -36,6 +36,7 @@ jobs:
       head: ${{ steps.check.outputs.head }}
       main: ${{ steps.check.outputs.main }}
       bare: ${{ steps.check.outputs.bare }}
+      sumidos: ${{ steps.check.outputs.sumidos }}
       confirmable: ${{ steps.check.outputs.confirmable }}
       origins: ${{ steps.check.outputs.origins }}
       base: ${{ steps.check.outputs.base }}
@@ -352,5 +353,6 @@ jobs:
           QUESTION: ${{ needs.check.outputs.pergunta }}
           NOTES: ${{ needs.check.outputs.notas }}
           BARE: ${{ needs.check.outputs.bare }}
+          GONE: ${{ needs.check.outputs.sumidos }}
           CHECKS_RESULT: ${{ needs.agent.result == 'skipped' && needs.prepare.outputs.checks || needs.verify.result }}
         run: node .github/issue-agent/request-publish.js

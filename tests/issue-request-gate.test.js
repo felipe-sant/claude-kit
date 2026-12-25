@@ -76,7 +76,7 @@ for (const [name, overrides] of IGNORED_EVENTS) {
 test('o pedido válido traz a branch, os commits e o texto do dono lido de novo', async () => {
   api({ comment: { body: '@jerry-the-helper por quê?' } })
   const result = await runCheck()
-  assert.deepEqual(result, { go: true, key: 'comment:7', branch: 'feat/1-algo', head: 'a'.repeat(40), main: 'b'.repeat(40), request: '@jerry-the-helper por quê?', bare: false, pendingWork: { pendentes: 'comment:7/1/1/1', herdado: false, cobrar: false, perdidos: 0, pergunta: '', notas: '' }, previous: '', conversation: { semAcesso: 0, semPapelConferido: 0, editados: 0, cortados: 0, itens: [] } })
+  assert.deepEqual(result, { go: true, key: 'comment:7', branch: 'feat/1-algo', head: 'a'.repeat(40), main: 'b'.repeat(40), request: '@jerry-the-helper por quê?', bare: false, pendingWork: { pendentes: 'comment:7/1/1/1', herdado: false, cobrar: false, perdidos: 0, pergunta: '', notas: '', sumidos: '' }, previous: '', conversation: { semAcesso: 0, semPapelConferido: 0, editados: 0, cortados: 0, itens: [] } })
 })
 
 test('a marcação sozinha é marcada como tal', async () => {

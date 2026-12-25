@@ -41,16 +41,19 @@ const OUTCOMES = {
   'spec-ilegivel': `O trabalho mudaria, em uma especificação aprovada, um trecho das regras que não sei ligar a um código, e por isso não há como confirmar. ${NOTHING_SENT} Faça essa parte à mão.`,
   'sem-revisao': `Não consegui confirmar a revisão do trabalho. ${NOTHING_SENT}`,
   'revisao-bloqueio': `A revisão do trabalho ficou com problema em aberto ou sem veredito. ${NOTHING_SENT}`,
-  moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro. Repita o pedido inteiro, marcando o Jerry.`,
+  moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro.`,
   'envio-recusado': `O GitHub recusou o envio, em geral por falta de permissão, por exemplo quando a junção traz mudanças nas automações. ${NOTHING_SENT} Atualize a branch à mão.`,
   'spec-com-codigo': `Este pull request é só de especificação e o trabalho traria código. ${NOTHING_SENT}`,
   'pendente-esquecido': `A resposta deixou ponto pendente sem tratar. ${NOTHING_SENT} Para seguir, responda marcando o Jerry.`,
   workflow: `O trabalho mudaria as automações do GitHub, que eu não altero. ${NOTHING_SENT}`,
   falhou: `Não consegui concluir o pedido. ${NOTHING_SENT}`,
   apagada: 'A branch deste pull request não existe mais. Não enviei nada.',
-  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada. Repita o pedido inteiro, marcando o Jerry.',
+  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada.',
   'envio-incerto': 'O envio falhou e não consegui conferir se chegou ao GitHub. Confira o último commit da branch antes de pedir de novo.'
 }
+const NOT_STORED = 'Este pedido não ficou guardado: repita o pedido inteiro, marcando o Jerry.'
+const KEPT_OUTCOMES = ['em-dia', 'atualizada', 'respondida', 'pergunta', 'apagada']
+const STORED_MARK = /jerry-pendentes:[a-z]+:/
 const REFUSALS = {
   copia: 'Este pull request vem de uma cópia do repositório, e eu só atendo os deste repositório.',
   fechado: 'Este pull request está fechado: não mudei nada.',
@@ -162,13 +165,13 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     sent && regenerated ? REGENERATED : '',
     sent ? (pushedWithApp ? APP_CHECKS : APPROVAL_CHECKS) : '',
     detail ? sanitize(detail) : '',
-    pending?.section || '',
     discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Só vale o que é escrito na cópia à parte e declarado.` : '',
     rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
   ]
   const answered = answerResult(outcome, result?.points || [], askToConfirm, unproven)
   const markers = [resultMarker(answered === 'atendido' && pending?.isOpen ? 'parcial' : answered), askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', pending?.marker || '', keyMarker(key)]
-  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), originLine(origin), ...markers].filter(Boolean).join('\n\n')
+  const isLost = !KEPT_OUTCOMES.includes(outcome) && askToConfirm.length === 0 && !STORED_MARK.test(pending?.marker || '')
+  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), pending?.section, isLost ? NOT_STORED : '', originLine(origin), ...markers].filter(Boolean).join('\n\n')
 }
 
 function sanitizeLength(body) {

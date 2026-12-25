@@ -806,3 +806,28 @@ test('as instruções dizem de onde vem cada lado do conflito', () => {
   assert.match(text, /lados\.json[^\n]*`branch`[^\n]*`principal`/)
   assert.match(text, /só atribua um trecho a um lado[^\n]*lados\.json/i)
 })
+
+test('com mais de uma origem comum o arquivo de lados avisa', () => {
+  const repo = h.tempDir('cruzado')
+  git(repo, 'init', '-q', '-b', 'main')
+  git(repo, 'config', 'user.name', 'teste')
+  git(repo, 'config', 'user.email', 'teste@exemplo.com')
+  const save = (file, text) => {
+    h.write(path.join(repo, file), text)
+    git(repo, 'add', file)
+    git(repo, 'commit', '-q', '-m', file)
+    return git(repo, 'rev-parse', 'HEAD')
+  }
+  save('a.txt', 'um\n')
+  git(repo, 'switch', '-q', '-c', 'outra')
+  const left = save('b.txt', 'b\n')
+  git(repo, 'switch', '-q', 'main')
+  const right = save('c.txt', 'c\n')
+  git(repo, 'merge', '-q', '--no-edit', left)
+  const main = save('d.txt', 'principal\n')
+  git(repo, 'switch', '-q', 'outra')
+  git(repo, 'merge', '-q', '--no-edit', right)
+  const head = save('d.txt', 'branch\n')
+  const { conflictSides } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-pull.js'))
+  assert.match(JSON.parse(conflictSides({ dir: repo, head, main }, ['d.txt'])).aviso, /mais de uma origem/)
+})

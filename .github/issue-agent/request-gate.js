@@ -155,7 +155,7 @@ function sectionsOf(lines, threads) {
     const before = threads[index].pending.filter((other) => !said.has(other.id))
     before.forEach((other) => said.add(other.id))
     const earlier = before.length > 0 ? [`Antes, na conversa do comentário ${index + 1}, o dono escreveu:`, before.map((other) => other.body).join('\n\n')].join('\n') : ''
-    return { earlier, body: line.body }
+    return { id: line.id, earlier, body: line.body }
   })
 }
 
@@ -202,8 +202,7 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const source = { base, number, commentId, reviewId, ownerId, token }
   const asked = reviewId ? await readReview(source) : await readComment(source)
   if (!asked) return ignored
-  const { key, askedAt, unclear, sections, ...received } = asked
-  delete received.opening
+  const { key, askedAt, unclear, sections, opening, ...received } = asked
   const replies = (await fetchAllPages(token, `${base}/issues/${number}/comments`)).filter(isFromJerry)
   if (replies.some((reply) => reply.body.includes(keyMarker(key)))) return ignored
   const pull = await request(token, `${base}/pulls/${number}`)
@@ -230,11 +229,11 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
     return kind === 'review' ? readReview({ ...source, reviewId: Number(id) }) : readComment({ ...source, commentId: Number(id) }).catch(() => null)
   }
   const isTrusted = (reply) => editedByOwnerOrNobody(token, reply.node_id, ownerId)
-  const chain = await resume({ replies, isTrusted, read, asked: { key, request: received.request, sections }, bare: received.bare })
+  const chain = await resume({ replies, isTrusted, read, asked: { key, request: received.request, sections, opening }, bare: received.bare })
   const isResumed = chain.inherited && !received.bare
-  const pendingWork = { pendentes: `${chain.keys.join(',')}/${chain.open.join(',')}/${chain.last}/${chain.base}`, herdado: chain.inherited, cobrar: isResumed, perdidos: chain.lost, pergunta: String(chain.question || ''), notas: chain.notes }
+  const pendingWork = { pendentes: `${chain.keys.join(',')}/${chain.open.join(',')}/${chain.last}/${chain.base}`, herdado: chain.inherited, cobrar: !received.bare && (chain.inherited || Boolean(sections)), perdidos: chain.lost, pergunta: String(chain.question || ''), notas: chain.notes, sumidos: chain.gone.join(',') }
   const previous = isResumed ? chain.previous : last?.body || ''
-  return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, ...(isResumed ? { request: chain.request, pendingItems: chain.items } : {}), pendingWork, conversation, previous, ...(confirmable ? { confirmable } : {}) }
+  return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, ...(isResumed ? { request: chain.request, pendingItems: chain.items, doneItems: chain.done } : {}), pendingWork, conversation, previous, ...(confirmable ? { confirmable } : {}) }
 }
 
 async function tipOf(token, base, branch) {
@@ -264,7 +263,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'request.txt'), result.request)
     fs.writeFileSync(path.join(directory, 'previous.txt'), result.previous)
     if (result.context) fs.writeFileSync(path.join(directory, 'context.json'), JSON.stringify(result.context, null, 2))
-    if (result.pendingItems) fs.writeFileSync(path.join(directory, 'pending.json'), JSON.stringify({ itens: result.pendingItems }, null, 2))
+    if (result.pendingItems) fs.writeFileSync(path.join(directory, 'pending.json'), JSON.stringify({ itens: result.pendingItems, feitos: result.doneItems }, null, 2))
     fs.writeFileSync(path.join(directory, 'conversation.json'), serialized(result.conversation))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }

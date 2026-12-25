@@ -29,7 +29,8 @@ const SECOND_ANSWER = '@jerry-the-helper só a aquele arquivo, só traduza para 
 const lines = LINES.map((body, index) => ({ id: 61 + index, node_id: `C_${61 + index}`, user: OWNER, body, path: 'segunda-prova.md', line: index + 1, diff_hunk: '@@\n+x', pull_request_review_id: 40, created_at: at(20) }))
 const review = { id: 40, node_id: 'R_40', user: OWNER, body: '@jerry-the-helper arruma ai', submitted_at: at(21), state: 'COMMENTED', pull_request_url: PULL_API }
 const comment = (id, user, body, minute) => ({ id, node_id: `I_${id}`, user, body, created_at: at(minute), issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/3` })
-const asked = (id, keys, open, minute, text = 'Preciso da sua resposta.', last = 4) => comment(id, JERRY, `${text}\n\n<!-- jerry-pendentes:${keys}/${open}/${last}/4 -->\n\n<!-- jerry-pedido:${keys.split(',').at(-1)} -->`, minute)
+const REGISTRY = Buffer.from(JSON.stringify({ p: Object.fromEntries([1, 2, 3, 4].map((number) => [number, { c: 60 + number, k: 'review:40' }])) })).toString('base64')
+const asked = (id, keys, open, minute, text = 'Preciso da sua resposta.', last = 4) => comment(id, JERRY, `${text}\n\n<!-- jerry-pendentes:${keys}/${open}/${last}/4 -->\n<!-- jerry-pontos:${REGISTRY} -->\n\n<!-- jerry-pedido:${keys.split(',').at(-1)} -->`, minute)
 
 const FIRST_REPLY = asked(1, 'review:40', '1,2,3,4', 24, 'Comentário 3: não consigo ver a imagem.')
 const SECOND_REPLY = asked(3, 'review:40,comment:2', '1,2,3,4', 47, 'Comentário 4: qual parte?')
@@ -154,7 +155,8 @@ const settled = (outcome, points, extra = {}) => settle({ ...CHAINED, ...extra, 
 
 test('os pontos da prova real: traduzir e deixar os outros como não fiz mantém os outros pendentes', () => {
   const result = settled('atualizada', [point('mudou', 'P3'), point('nao-fez', 'P1', 'P2')])
-  assert.deepEqual([result.open, result.forgotten, result.marker], [[1, 2], [], '<!-- jerry-pendentes:review:40,comment:7/1,2/3/3 -->'])
+  assert.deepEqual([result.open, result.forgotten], [[1, 2], []])
+  assert.match(result.marker, /<!-- jerry-pendentes:review:40,comment:7\/1,2\/3\/3 -->/)
 })
 
 test('ponto que a resposta nem cita é acusado e continua pendente', () => {
@@ -251,7 +253,7 @@ test('ponto novo no meio da cadeia que fica por fazer ganha número e segue pend
   const result = settled('atualizada', [point('mudou', 'P1', 'P2', 'P3'), NEW_POINT])
   assert.deepEqual(result.open, [4])
   assert.match(result.marker, /jerry-pendentes:review:40,comment:7\/4\/4\/3 /)
-  assert.deepEqual(notesOf(result.marker), { 4: 'criar o arquivo de ajuda' })
+  assert.deepEqual(notesOf(result.marker).p, { 4: { t: 'criar o arquivo de ajuda' } })
 })
 
 test('um número usado na cadeia não volta a ser usado', () => {
@@ -262,7 +264,7 @@ test('um comentário geral com vários pedidos guarda o que ficou por fazer', ()
   const points = [{ kind: 'mudou', text: 'o título' }, NEW_POINT]
   const result = settled('atualizada', points, { keys: 'comment:7', open: '1', last: 1, base: 1, inherited: false, accuse: false })
   assert.deepEqual(result.open, [2])
-  assert.deepEqual(notesOf(result.marker), { 2: 'criar o arquivo de ajuda' })
+  assert.deepEqual(notesOf(result.marker).p, { 2: { t: 'criar o arquivo de ajuda' } })
 })
 
 test('o ponto novo pendente volta no pedido seguinte com o texto do pedido original', async () => {
@@ -316,7 +318,7 @@ test('só referências no formato P e número valem no resultado', () => {
 test('a publicação recebe a pendência inteira pelas variáveis do fluxo', () => {
   const { pendingFrom } = require(path.join(agentDir, 'request-publish.js'))
   assert.equal(pendingFrom({}), undefined)
-  assert.deepEqual(pendingFrom({ PENDING: 'review:40/1,2/4/3', INHERITED: 'true', ACCUSE: 'false', LOST: '2', QUESTION: '9', NOTES: 'e30=', BARE: 'true' }), { keys: 'review:40', open: '1,2', last: 4, base: 3, question: '9', notes: 'e30=', bare: true, inherited: true, accuse: false, lost: 2 })
+  assert.deepEqual(pendingFrom({ PENDING: 'review:40/1,2/4/3', INHERITED: 'true', ACCUSE: 'false', LOST: '2', QUESTION: '9', NOTES: 'e30=', BARE: 'true' }), { keys: 'review:40', open: '1,2', last: 4, base: 3, question: '9', notes: 'e30=', bare: true, inherited: true, accuse: false, lost: 2, gone: [] })
 })
 
 test('as instruções não repetem o que é proibido nem confundem uma revisão nova com os pontos antigos', () => {
