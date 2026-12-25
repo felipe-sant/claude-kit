@@ -90,6 +90,12 @@ async function send(context) {
   return 'atualizada'
 }
 
+const RENAMED_REFUSAL = 'sem resolver: foi renomeado de um lado e mudado do outro, e escolher o lado pedido apagaria o conteúdo. Peça para juntar os dois ou resolva à mão.'
+
+function unsentLine(file, work) {
+  return { file, resolution: work.renamed?.includes(file) ? RENAMED_REFUSAL : 'sem resolver.' }
+}
+
 function conflictLine(file, work, claimed) {
   const explanation = claimed.find((conflict) => conflict.file === file)?.resolution
   const action = work.resolved?.find((entry) => entry.file === file)?.action
@@ -112,7 +118,7 @@ async function publish(context) {
   const outcome = decision === 'enviar' ? await sendOrFail(context) : decision
   const work = agent?.state || prepared
   const claimed = agent?.result?.conflicts || []
-  const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : { file, resolution: 'sem resolver.' }))
+  const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : unsentLine(file, work)))
   const result = { points: agent?.result?.points || [], conflicts }
   await createIssueComment(number, buildReply({ key, outcome, result, pushedWithApp: Boolean(pushToken), regenerated: Boolean(work?.regenerated) }))
   return outcome

@@ -11,6 +11,7 @@ const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
 const SIDE_ACTIONS = ['branch', 'principal', 'apagar']
+const SIDE_STAGES = { branch: '2', principal: '3' }
 
 function run(dir, args, { allowFailure = false } = {}) {
   const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 1024 * 1024 * 64 })
@@ -167,8 +168,12 @@ function restoreConfig({ dir, main, aside }, conflictFiles) {
 
 function conflictsOf(dir, head, main) {
   const [tree, ...entries] = run(dir, ['merge-tree', '--write-tree', '-z', head, main], { allowFailure: true }).stdout.split('\0')
-  const unmerged = entries.slice(0, entries.indexOf('')).map((entry) => entry.slice(entry.indexOf('\t') + 1))
-  return { tree, files: [...new Set(unmerged)] }
+  const stages = new Map()
+  for (const entry of entries.slice(0, entries.indexOf(''))) {
+    const [meta, file] = entry.split('\t')
+    stages.set(file, [...(stages.get(file) || []), meta.split(' ')[2]])
+  }
+  return { tree, stages, files: [...stages.keys()] }
 }
 
 function declaredActions(out) {
@@ -197,26 +202,31 @@ function isJoined(dir, tree, file) {
   return run(dir, ['hash-object', '--', file]).stdout.trim() !== leftByGit
 }
 
-function resolveConflict({ dir, head, main }, tree, file, action) {
+const isRenamedAway = (dir, revision, stages, action) => stages.includes(SIDE_STAGES[action]) && !existsIn(dir, revision.name, revision.file)
+
+function resolveConflict({ dir, head, main }, { tree, stages }, file, action) {
   if (action === 'juntei') return isJoined(dir, tree, file) ? { file, action } : null
   if (!SIDE_ACTIONS.includes(action)) return null
   const revision = { branch: head, principal: main }[action]
+  if (isRenamedAway(dir, { name: revision, file }, stages.get(file), action)) return { file, renamed: true }
   const kept = takeSide(dir, revision, file)
   return { file, action: kept ? action : 'apagar' }
 }
 
 function finishAgent(options) {
   const { dir, head, main, out } = options
-  const { tree, files } = conflictsOf(dir, head, main)
+  const conflicts = conflictsOf(dir, head, main)
+  const { files } = conflicts
   const { isProtected } = restoreConfig(options, files)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
   const declared = declaredActions(out || '')
   const sources = files.filter((file) => !isGenerated(file))
-  const resolved = sources.map((file) => resolveConflict(options, tree, file, declared.get(file)))
-  const unresolved = sources.filter((file, index) => !resolved[index])
+  const outcomes = sources.map((file) => resolveConflict(options, conflicts, file, declared.get(file)))
+  const unresolved = sources.filter((file, index) => !outcomes[index] || outcomes[index].renamed)
+  const renamed = sources.filter((file, index) => outcomes[index]?.renamed)
   if (unresolved.length > 0 || (files.length > 0 && !merging)) {
     abortMerge(dir)
-    return { state: 'conflito', files: unresolved, regenerated: false }
+    return { state: 'conflito', files: unresolved, ...(renamed.length > 0 ? { renamed } : {}), regenerated: false }
   }
   if (files.length > 0) run(dir, ['--literal-pathspecs', 'add', '-A', '--', ...files])
   run(dir, ['add', '-u'])
@@ -226,7 +236,7 @@ function finishAgent(options) {
   if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false }
   if (merging) commitMerge(dir)
   else run(dir, [...AUTHOR, 'commit', '-q', '--no-verify', '-m', 'Fix :bug: Corrige as checagens depois da junção'])
-  return { state: 'atualizada', files, resolved, regenerated }
+  return { state: 'atualizada', files, resolved: outcomes, regenerated }
 }
 
 function bundleWork({ dir, branch, head, main }, outDir) {

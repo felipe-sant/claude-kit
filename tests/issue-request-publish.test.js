@@ -335,3 +335,10 @@ for (const file of [SPEC, '.changeset/nota.md']) {
     assert.equal(remoteHead(repo), repo.head)
   })
 }
+
+test('a recusa por renomeação é explicada', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { agent: { ok: true, result: answered(), state: { state: 'conflito', files: ['a.txt'], renamed: ['a.txt'] } } })
+  assert.match(comments[0], /a\.txt: sem resolver: foi renomeado de um lado/)
+})

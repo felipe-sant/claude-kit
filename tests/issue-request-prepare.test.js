@@ -297,3 +297,19 @@ test('lista de cópias adulterada não escreve fora da pasta', () => {
   fs.rmSync(target, { force: true })
   assert.equal(written, false)
 })
+
+const LONG = 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n'
+const edited = (text) => LONG.replace('l4', text)
+const RENAMED = {
+  principal: { base: { 'velho.txt': LONG }, onBranch: { 'velho.txt': null, 'novo.txt': edited('da branch') }, onMain: { 'velho.txt': edited('da principal') } },
+  branch: { base: { 'velho.txt': LONG }, onBranch: { 'velho.txt': edited('da branch') }, onMain: { 'velho.txt': null, 'novo.txt': edited('da principal') } }
+}
+
+for (const [action, changes] of Object.entries(RENAMED)) {
+  test(`escolher o lado ${action} é recusado quando ele tem o conteúdo com o nome antigo`, () => {
+    const { repo, files, result } = finishUntouched(changes, { 'novo.txt': action })
+    assert.deepEqual(files, ['novo.txt'])
+    assert.deepEqual(result, { state: 'conflito', files: ['novo.txt'], renamed: ['novo.txt'], regenerated: false })
+    assert.equal(git(repo.dir, 'rev-parse', 'HEAD'), repo.head)
+  })
+}

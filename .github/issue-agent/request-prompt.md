@@ -24,7 +24,7 @@ Os arquivos de instruções (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, as pas
 
 - Resolva os conflitos só quando o pedido pede para atualizar. Junte o que os dois lados querem e não deixe marca de conflito.
 - Cada arquivo de `files` que não é gerado precisa de uma entrada em `conflicts`, com o mesmo caminho em `file` e um `action`, senão nada é enviado. `juntei`: você editou o arquivo, juntando os dois lados. `branch` ou `principal`: fica o arquivo como está naquele lado (se lá ele não existe, é apagado). `apagar`: o arquivo sai.
-- Conflito nem sempre tem marca no texto (apagado de um lado, binário, renomeado dos dois lados). Você não precisa apagar nem copiar nada: declare o `action` e a automação aplica. No renomeado, declare cada nome que estiver em `files`.
+- Conflito nem sempre tem marca no texto (apagado de um lado, binário, renomeado dos dois lados). Você não precisa apagar nem copiar nada: declare o `action` e a automação aplica. No renomeado, declare cada nome que estiver em `files`. Quando um lado renomeou e o outro mudou o mesmo arquivo, escolher o lado que não tem o nome novo é recusado: junte os dois com `juntei`.
 - Quando os dois lados mudaram a mesma regra e não dá para saber qual vale, não escolha: deixe como está e registre um ponto `precisa-de-resposta` mostrando as duas versões.
 - Arquivos gerados são refeitos a partir das fontes pela automação: não os junte à mão e não rode o `npm run sync`.
 - Se as checagens falharam por causa da junção, corrija. Rode `npm run lint` e `npm test`.
