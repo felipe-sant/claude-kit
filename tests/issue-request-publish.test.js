@@ -942,3 +942,10 @@ test('em conflito, trocar um caso por outro não é enviado e a resposta diz qua
   assert.match(comment, /Casos de teste que faltaram ao juntar o conflito\*\*\n- c \(tests\/a\.test\.js\)/)
   assert.doesNotMatch(comment, /- b \(/)
 })
+
+test('arquivo de teste só renomeado é enviado sem listar casos', async () => {
+  const content = cases('um', 'dois', 'três')
+  const { outcome, comment } = await publishWork({ onBranch: { [A_TEST]: content }, onTop: { [A_TEST]: null, 'tests/b.test.js': content } })
+  assert.equal(outcome, 'atualizada')
+  assert.doesNotMatch(comment, new RegExp(LEFT))
+})

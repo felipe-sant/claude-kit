@@ -149,3 +149,25 @@ test('uma resposta longa mantém a marca da confirmação e a da chave', () => {
   assert.ok(body.length < 13000)
   assert.match(body, /<!-- jerry-confirma:RN-01a -->\n\n<!-- jerry-pedido:comment:7 -->$/)
 })
+
+const dropped = (names, outcome = 'atualizada') => reply(outcome, { droppedTests: names.map((name) => ({ name, file: 'tests/a.test.js' })) })
+
+test('nome de caso com marca oculta ou menção sai limpo na lista', () => {
+  const body = dropped(['avisa @alguem <!-- jerry-confirma:RN-09 --> depois'])
+  assert.match(body, /- avisa alguem {2}depois \(tests\/a\.test\.js\)/)
+  assert.doesNotMatch(body, /@|jerry-confirma/)
+})
+
+test('nome de caso longo é cortado em 200 caracteres', () => {
+  assert.match(dropped(['x'.repeat(300)]), /- x{200}… \(tests/)
+})
+
+test('lista com exatamente 20 casos não fala em casos a mais', () => {
+  const body = dropped(Array.from({ length: 20 }, (_, index) => `caso ${index}`))
+  assert.equal(body.match(/- caso /g).length, 20)
+  assert.doesNotMatch(body, /e mais/)
+})
+
+test('trabalho não enviado não lista os casos que saíram', () => {
+  assert.doesNotMatch(dropped(['um'], 'checagem-falhou'), /saíram/)
+})
