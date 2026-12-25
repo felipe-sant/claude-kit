@@ -206,7 +206,7 @@ function resolveConflict({ dir, head, main }, tree, file, action) {
 }
 
 function finishAgent(options) {
-  const { dir, head, main, aside, out } = options
+  const { dir, head, main, out } = options
   const { tree, files } = conflictsOf(dir, head, main)
   const { isProtected } = restoreConfig(options, files)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
