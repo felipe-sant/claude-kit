@@ -31,6 +31,7 @@ function api({ replies = [], denied = [] } = {}) {
     calls.push({ method, where, token, sent: options.body ? JSON.parse(options.body) : undefined })
     const answer = (payload, status = 200) => ({ ok: status === 200, status, json: async () => payload })
     if (method === 'POST' && where.endsWith('/comments') && denied.includes(token)) return answer({}, 403)
+    if (h.isRunList(where)) return answer(h.busyQueue())
     if (where === '/graphql') return answer(h.conversationGraphql(JSON.parse(options.body)) || { data: { node: { lastEditedAt: null } } })
     if (where.endsWith('/pulls/3/reviews')) return answer([review])
     if (where.endsWith('/pulls/3/comments')) return answer([])

@@ -138,4 +138,6 @@ function conversationGraphql(sent, edits = {}) {
 }
 
 module.exports = {
+  isRunList: (where) => /\/actions\/workflows\/[^/]+\/runs/.test(where),
+  busyQueue: () => ({ workflow_runs: [{ status: 'in_progress', conclusion: null, display_title: 'outro pedido' }] }),
   conversationGraphql, repoRoot, tempDir, cleanup, write, makeCore, setContent, removeItem, makeTarget, run, read, exists, snapshot }

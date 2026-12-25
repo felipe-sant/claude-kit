@@ -36,6 +36,7 @@ function api({ reviews = [review()], comments = [line(61)], replies = [], edits 
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
+    if (h.isRunList(where)) return answer(h.busyQueue())
     if (where === '/graphql') return answer(h.conversationGraphql(sent, edits) || { data: { node: sent.variables.id in edits ? edits[sent.variables.id] : { lastEditedAt: null } } })
     if (where.endsWith('/pulls/3/reviews')) return answer(reviews)
     if (where.endsWith('/pulls/3/comments')) return answer(comments)
@@ -61,7 +62,7 @@ for (const [name, received] of [['comentário de linha', lineEvent()], ['revisã
     await runGate(received)
     assert.deepEqual(dispatched(calls), [{ pull: '3', review: '50' }])
     assert.equal(posted(calls).length, 1)
-    assert.match(posted(calls)[0].sent.body, /<!-- jerry-recebido:review:50 -->/)
+    assert.match(posted(calls)[0].sent.body, /fila[\s\S]*<!-- jerry-recebido:review:50 -->/)
   })
 }
 

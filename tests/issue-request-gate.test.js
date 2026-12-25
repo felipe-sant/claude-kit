@@ -26,6 +26,7 @@ function api({ comment = {}, pull = {}, replies = [], editor = null, edited = nu
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
+    if (h.isRunList(where)) return answer(h.busyQueue())
     if (where === '/graphql') return answer(h.conversationGraphql(sent, edits) || { data: { node: edits[sent.variables.id] || { editor, lastEditedAt: edited } } })
     if (where.endsWith('/issues/comments/7')) return answer(current)
     if (where.endsWith('/pulls/3/reviews') || where.endsWith('/pulls/3/comments')) return answer([])
@@ -53,6 +54,7 @@ test('o comentário do dono que marca o Jerry é recebido e só os números segu
   const calls = api()
   await runGate(event({ body: '@jerry-the-helper $(rm -rf /) `x`' }))
   assert.equal(posted(calls).length, 1)
+  assert.match(posted(calls)[0].sent.body, /fila/)
   assert.deepEqual(dispatched(calls)[0].sent, { ref: 'main', inputs: { pull: '3', comment: '7' } })
 })
 
