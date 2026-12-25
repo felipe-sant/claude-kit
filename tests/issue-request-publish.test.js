@@ -817,3 +817,23 @@ test('a configuração das checagens em conflito fica livre só quando vem intei
 test('a configuração das checagens que vem da principal pela junção entra como está nela', async () => {
   assert.equal((await publishWork({ onMain: { '.npmrc': 'a=1\n' } })).outcome, 'atualizada')
 })
+
+test('workflow renomeado não é enviado', async () => {
+  await assertRefused({ onBranch: { [WORKFLOW]: 'um\ndois\n' }, onTop: { [WORKFLOW]: null, '.github/workflows/outro.yml': 'um\ndois\n' } }, 'workflow')
+})
+
+test('atalho no lugar de um arquivo de instruções não é enviado', async () => {
+  const repo = scenario({ onMain: { '.claude/CLAUDE.md': 'orientação\n' } })
+  const worker = clone(repo.remote)
+  git(worker, 'switch', '-q', BRANCH)
+  git(worker, 'merge', '-q', '--no-ff', '--no-edit', 'origin/main')
+  const file = path.join(worker, '.claude', 'CLAUDE.md')
+  fs.rmSync(file)
+  fs.symlinkSync('/etc/hostname', file)
+  git(worker, 'add', '-A')
+  git(worker, 'commit', '-q', '-m', 'atalho')
+  git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${repo.head}`, `^${repo.main}`)
+  api()
+  assert.equal(await run(repo, { agent: changer({}) }), 'configuracao-do-dono')
+  assert.equal(remoteHead(repo), repo.head)
+})
