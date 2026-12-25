@@ -949,3 +949,15 @@ test('arquivo de teste só renomeado é enviado sem listar casos', async () => {
   assert.equal(outcome, 'atualizada')
   assert.doesNotMatch(comment, new RegExp(LEFT))
 })
+
+const inherited = { keys: 'review:40,comment:7', open: '1,2', inherited: true, accuse: true, lost: 0 }
+const finished = (points) => ({ ok: true, reviewed: true, result: answered({ points }), state: { state: 'atualizada', files: [] } })
+
+test('quando a resposta esquece um ponto pendente, nada é enviado e os pontos continuam', async () => {
+  const repo = scenario({ onTop: { 'a.txt': 'agente\n' } })
+  const comments = api()
+  assert.equal(await run(repo, { pending: inherited, agent: finished([{ kind: 'mudou', text: 'um', refs: ['P1'] }]) }), 'pendente-esquecido')
+  assert.equal(remoteHead(repo), repo.head)
+  assert.match(comments.at(-1), /Não tratei nesta resposta: comentário 2/)
+  assert.match(comments.at(-1), /<!-- jerry-pendentes:review:40,comment:7\/1,2 -->/)
+})

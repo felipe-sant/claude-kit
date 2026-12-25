@@ -5,6 +5,7 @@ const { request } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
 const { pushBranch, specFileOf, NOTE_FILE_PATTERN, BUNDLE_FILE } = require('./open-pull-request')
 const { parseResult, buildReply, specIds, isNumber } = require('./request-contract')
+const { settle, pendingSection } = require('./request-pending')
 const { inspectWork, refusalOf } = require('./request-rules')
 const { SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL } = require('./issue-vocabulary')
 
@@ -138,6 +139,12 @@ function askedIds(outcome, report, agent) {
   return outcome === 'pergunta' ? specIds(agent.result.contradicts) : []
 }
 
+function pendingFrom({ PENDING, INHERITED, ACCUSE, LOST }) {
+  if (!PENDING) return undefined
+  const [keys, open] = PENDING.split('/')
+  return { keys, open, inherited: INHERITED === 'true', accuse: ACCUSE === 'true', lost: Number(LOST) || 0 }
+}
+
 async function publish(received) {
   const context = {
     ...received,
@@ -146,13 +153,21 @@ async function publish(received) {
     agent: received.agent && { ...received.agent, state: usableState(received.agent.state) }
   }
   const { number, key, prepared, agent, pushToken } = context
-  const decision = decide(context)
+  const agreed = decide(context)
+  const points = agent?.result?.points || []
+  const asksAnswer = agreed === 'pergunta' || points.some((point) => point.kind === 'precisa-de-resposta')
+  const pending = context.pending && { ...context.pending, accuse: context.pending.accuse && Boolean(agent?.result) }
+  const isForgetting = agreed === 'enviar' && pending && settle({ ...pending, outcome: agreed, points }).forgotten.length > 0
+  const decision = isForgetting ? 'pendente-esquecido' : agreed
   const report = {}
   const outcome = decision === 'enviar' ? await sendOrFail(context, report) : decision
   const work = agent?.state || prepared
   const claimed = agent?.result?.conflicts || []
   const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : unsentLine(file, work, outcome)))
   const result = { points: agent?.result?.points || [], conflicts }
+  const askToConfirm = askedIds(outcome, report, agent)
+  const settled = pending && settle({ ...pending, outcome, points, question: asksAnswer || askToConfirm.length > 0 })
+  const section = settled?.marker ? pendingSection({ repository: context.repository, number, keys: pending.keys, open: settled.open, forgotten: settled.forgotten, lost: pending.lost }) : ''
   await createIssueComment(number, buildReply({
     key,
     outcome,
@@ -165,7 +180,8 @@ async function publish(received) {
     lostTests: outcome === 'teste-afrouxado' ? report.lostTests : [],
     ownAutomation: report.ownAutomation,
     changedSpec: outcome === 'atualizada' ? report.spec?.ids : [],
-    askToConfirm: askedIds(outcome, report, agent),
+    askToConfirm,
+    pending: settled && { section, marker: settled.marker, isOpen: settled.open.length > 0 },
     detail: agent && !agent.ok ? STOPPED : '',
     discarded: work?.discarded,
     rejected: work?.rejected,
@@ -194,7 +210,7 @@ function readAgent(directory, agentResult, reviewed) {
 }
 
 async function run() {
-  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, REVIEW_ID, ORIGINS, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE } = process.env
+  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, REVIEW_ID, ORIGINS, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE, PENDING, INHERITED, ACCUSE, LOST } = process.env
   const targets = [COMMENT_ID, REVIEW_ID].filter(Boolean)
   if (targets.length !== 1 || ![PULL_NUMBER, ...targets].every(isNumber)) throw new Error('Informe o pull request e um comentário ou uma revisão, só com dígitos.')
   const agent = readAgent(AGENT_DIR, AGENT_RESULT, REVIEWED)
@@ -210,6 +226,7 @@ async function run() {
     agent,
     checks: CHECKS_RESULT,
     confirmable: CONFIRMABLE,
+    pending: pendingFrom({ PENDING, INHERITED, ACCUSE, LOST }),
     bundle: path.join(agent ? AGENT_DIR : PREPARE_DIR, BUNDLE_FILE),
     token: GITHUB_TOKEN,
     pushToken: PUSH_TOKEN || ''

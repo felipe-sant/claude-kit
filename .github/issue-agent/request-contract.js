@@ -12,7 +12,8 @@ const RESULT_KINDS = {
   respondeu: 'Respondi',
   'precisa-de-resposta': 'Preciso de uma resposta',
   recusou: 'Recusei',
-  'nao-fez': 'Não fiz'
+  'nao-fez': 'Não fiz',
+  retirado: 'Tirei, a seu pedido'
 }
 const UNSENT_CHANGE = 'Tentei mudar, sem enviar'
 const UNCONFIRMED_CHANGE = 'Mudei, sem confirmar o envio'
@@ -41,6 +42,7 @@ const OUTCOMES = {
   moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro. Repita o pedido inteiro, marcando o Jerry.`,
   'envio-recusado': `O GitHub recusou o envio, em geral por falta de permissão, por exemplo quando a junção traz mudanças nas automações. ${NOTHING_SENT} Atualize a branch à mão.`,
   'spec-com-codigo': `Este pull request é só de especificação e o trabalho traria código. ${NOTHING_SENT}`,
+  'pendente-esquecido': `A resposta deixou ponto pendente sem tratar. ${NOTHING_SENT} Para seguir, responda marcando o Jerry.`,
   workflow: `O trabalho mudaria as automações do GitHub, que eu não altero. ${NOTHING_SENT}`,
   falhou: `Não consegui concluir o pedido. ${NOTHING_SENT}`,
   apagada: 'A branch deste pull request não existe mais. Não enviei nada.',
@@ -130,7 +132,7 @@ function answerResult(outcome, points, askToConfirm, unproven) {
 
 const resultMarker = (result) => `<!-- jerry-resultado:${result} -->`
 
-function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [], origin }) {
+function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], pending, askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [], origin }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
   const unproven = sent && changedFiles?.length === 0 && (result?.conflicts || []).length === 0
@@ -156,10 +158,12 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     sent && regenerated ? REGENERATED : '',
     sent ? (pushedWithApp ? APP_CHECKS : APPROVAL_CHECKS) : '',
     detail ? sanitize(detail) : '',
+    pending?.section || '',
     discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Só vale o que é escrito na cópia à parte e declarado.` : '',
     rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
   ]
-  const markers = [resultMarker(answerResult(outcome, result?.points || [], askToConfirm, unproven)), askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', keyMarker(key)]
+  const answered = answerResult(outcome, result?.points || [], askToConfirm, unproven)
+  const markers = [resultMarker(answered === 'atendido' && pending?.isOpen ? 'parcial' : answered), askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', pending?.marker || '', keyMarker(key)]
   return [sanitizeLength(parts.filter(Boolean).join('\n\n')), originLine(origin), ...markers].filter(Boolean).join('\n\n')
 }
 

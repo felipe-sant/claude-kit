@@ -39,6 +39,10 @@ jobs:
       confirmable: ${{ steps.check.outputs.confirmable }}
       origins: ${{ steps.check.outputs.origins }}
       base: ${{ steps.check.outputs.base }}
+      pendentes: ${{ steps.check.outputs.pendentes }}
+      herdado: ${{ steps.check.outputs.herdado }}
+      cobrar: ${{ steps.check.outputs.cobrar }}
+      perdidos: ${{ steps.check.outputs.perdidos }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -187,7 +191,7 @@ jobs:
           {
             echo "text<<PROMPT_END"
             cat "$PROMPT"
-            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Arquivo de contexto dos comentários de linha (só existe em revisão): %s\n- Arquivo da conversa do pull request: %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/context.json" "$REQUEST_DIR/conversation.json" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}"
+            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Arquivo de contexto dos comentários de linha (só existe em revisão): %s\n- Arquivo da conversa do pull request: %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n- Arquivo dos pontos pendentes (só existe quando há): %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/context.json" "$REQUEST_DIR/conversation.json" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}" "$REQUEST_DIR/pending.json"
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
       - id: claude
@@ -339,5 +343,9 @@ jobs:
           AGENT_RESULT: ${{ needs.agent.result }}
           REVIEWED: ${{ needs.agent.outputs.reviewed }}
           CONFIRMABLE: ${{ needs.check.outputs.confirmable }}
+          PENDING: ${{ needs.check.outputs.pendentes }}
+          INHERITED: ${{ needs.check.outputs.herdado }}
+          ACCUSE: ${{ needs.check.outputs.cobrar }}
+          LOST: ${{ needs.check.outputs.perdidos }}
           CHECKS_RESULT: ${{ needs.agent.result == 'skipped' && needs.prepare.outputs.checks || needs.verify.result }}
         run: node .github/issue-agent/request-publish.js
