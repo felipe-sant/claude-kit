@@ -422,7 +422,7 @@ test('arquivo de instruções novo e arquivo que o guia importa mudam pela cópi
   assert.equal(atHead(session, 'sub/CLAUDE.md'), 'da pasta')
 })
 
-const NOT_EDITABLE = ['../fora.md', '/tmp/fora.md', 'sub/../CLAUDE.md', '.claude/settings.json', '.mcp.json', 'sub/.mcp.json', 'sub/.claude/settings.local.json', 'sub/.claude/hooks/x.md', 'sub/.claude/agents/x.md', '.claude/rules/gerada.md', 'a.txt']
+const NOT_EDITABLE = ['../fora.md', '/tmp/fora.md', 'sub/../CLAUDE.md', '.claude/settings.json', '.mcp.json', 'sub/.mcp.json', 'sub/.claude/settings.local.json', 'sub/.claude/hooks/x.md', 'sub/.claude/hooks/CLAUDE.md', 'sub/.claude/agents/x.md', '.claude/rules/gerada.md', 'a.txt']
 
 for (const file of NOT_EDITABLE) {
   test(`declarar ${file} não muda nada e é informado`, () => {
