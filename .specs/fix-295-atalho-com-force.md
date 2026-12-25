@@ -40,6 +40,7 @@ Hipótese: antes da gravação forçada, falta conferir se o destino real do ata
 - RN-01: Com a opção de forçar, o kit nunca troca, através de um atalho, o texto que está fora das pastas do kit. Fonte: orchestrator e issue #295.
 - RN-02: Nesse caso, o kit avisa, diz para onde o atalho leva e como resolver, e segue com os outros itens. Fonte: orchestrator.
 - RN-03: O kit nunca troca o atalho por um arquivo comum. Fonte: orchestrator.
+- RN-04: Esta tarefa inverte parte da RN-08 da #243: atalho para dentro do projeto, mas fora das pastas do kit, não é mais sobrescrito com a opção de forçar. O restante da RN-08 continua. Fonte: relato do Dev Back, consequência da RN-01. (Incluída depois da implementação.)
 
 Decisões do Dev Back que o usuário ainda não viu:
 
@@ -60,7 +61,7 @@ Decisões do Dev Back que o usuário ainda não viu:
 - CA-08: QUANDO um item deixa de ser entregue e é um arquivo comum intacto dentro de uma pasta que é atalho ENTÃO o sistema DEVE removê-lo e manter o atalho da pasta, como hoje. Cobre D4.
 - CA-09: QUANDO a sincronização forçada recusada roda de novo sem mudança no projeto ENTÃO nada DEVE mudar e o aviso DEVE aparecer de novo. Cobre RN-01, RN-02.
 - CA-10: QUANDO o caso é o da #243 (nome que só difere em maiúsculas) ou o da #286 (mesmo arquivo na raiz ou na documentação) ENTÃO o sistema DEVE mostrar o aviso que já existe para ele, sem somar o novo.
-- CA-11: QUANDO não há atalho no caminho, ou a sincronização grava sem a opção de forçar, ENTÃO tudo DEVE continuar como antes, e os testes atuais DEVEM passar sem alteração.
+- CA-11: QUANDO não há atalho no caminho, ou a sincronização grava sem a opção de forçar, ENTÃO tudo DEVE continuar como antes, e os testes atuais DEVEM passar sem alteração, salvo os 4 testes da #243 que esperavam a gravação forçada através do atalho, reescritos de propósito pela RN-04. (Mudou depois da implementação.)
 - CA-12: QUANDO alguém lê a documentação ENTÃO ela DEVE explicar o novo comportamento, e a frase que deixava o caso para outra issue NÃO DEVE mais existir.
 
 ## Fora do escopo
@@ -82,12 +83,12 @@ Decisões do Dev Back que o usuário ainda não viu:
 - Dev: Dev Back
 - Depende de: nada
 - Reaproveita: `leavesSyncedRoot`, `isInsideSyncedRoot`, `readLinkAt`, `linksToTwin`, `isSameFile` e os testes de atalho que já existem em `tests/symlinks.test.js` e `tests/github-files.test.js`.
-- Atende: RN-01 a RN-03, D1 a D4, CA-01 a CA-12.
-- Pronto quando: cada critério de comportamento (CA-01 a CA-10) tem teste que lê de volta o arquivo, o atalho e o registro; os testes atuais passam sem alteração; a documentação e a nota estão atualizadas; o gate passa. Sem comentários no código.
+- Atende: RN-01 a RN-04, D1 a D4, CA-01 a CA-12.
+- Pronto quando: cada critério de comportamento (CA-01 a CA-10) tem teste que lê de volta o arquivo, o atalho e o registro; os testes atuais passam sem alteração, salvo os 4 da #243 citados no CA-11; a documentação e a nota estão atualizadas; o gate passa. Sem comentários no código.
 - Teste: integração. Devem falhar primeiro os testes do CA-01 (o texto do projeto é trocado) e do CA-07 (o atalho é removido).
 - Gate: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm run sync` sem mudança.
 - Modelo: padrao
-- Status: em-andamento
+- Status: feita (commit 060c1c5, revisão pendente; relato do Dev Back: 7 testes de `tests/link-outside-kit.test.js` falharam antes da correção, por exemplo "com --force, não troca o texto de fora das pastas do kit quando o arquivo é um link para outro arquivo do projeto"; 4 testes de `tests/name-case.test.js` reescritos de propósito pela RN-04; gate: 2582 de 2582 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram)
 
 ## Dúvidas
 
