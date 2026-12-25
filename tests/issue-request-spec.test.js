@@ -85,3 +85,8 @@ test('código citado no meio do texto ou no começo de uma frase não conta como
   const cited = ['Ver a RN-08 da #243.', '- Esta tarefa inverte a RN-08.', 'RN-01 a RN-05 vêm da issue.', '- RN-04 e CA-03: citadas juntas.']
   assert.deepEqual(definitionsIn(cited.join('\n')), [])
 })
+
+test('um título dentro de uma cerca de código não encerra as regras', () => {
+  const rules = (word) => `## Regras\n\n- RN-01: x.\n\n\`\`\`\n## Tarefas\n\`\`\`\n\n- RN-02: vale ${word}.\n`
+  assert.deepEqual(changedIds(rules('dois'), rules('três')), ['RN-02'])
+})
