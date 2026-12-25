@@ -304,3 +304,19 @@ test('a base do pull request vai da conferência ao preparo da pasta do agente',
   assert.match(job(flow, 'check'), /base: \$\{\{ steps\.check\.outputs\.base \}\}/)
   assert.match(job(flow, 'agent'), /BASE_SHA: \$\{\{ needs\.check\.outputs\.base \}\}/)
 })
+
+const REACTION_STEP = /^ {6}- name: Token de reação\n(?: {8}.*\n)+/m
+
+test('o porteiro do comentário geral tem um token à parte, só para reagir, que pode falhar', () => {
+  const step = job(gate, 'gate').match(REACTION_STEP)?.[0] || ''
+  assert.match(step, /id: reaction-token\n {8}continue-on-error: true\n {8}uses: actions\/create-github-app-token@[0-9a-f]{40}\n/)
+  assert.deepEqual(step.match(/permission-[a-z-]+: \w+/g), ['permission-issues: write'])
+  assert.match(job(gate, 'gate'), /ISSUE_REACTION_TOKEN: \$\{\{ steps\.reaction-token\.outputs\.token \}\}/)
+  assert.equal(gate.match(/steps\.reaction-token/g).length, 1)
+})
+
+test('a permissão de issues do aplicativo não aparece em outro lugar dos fluxos do pedido', () => {
+  assert.equal(gate.match(/permission-issues/g)?.length, 1)
+  for (const text of [reviewGate, flow]) assert.doesNotMatch(text, /permission-issues|ISSUE_REACTION_TOKEN|reaction-token/)
+  assert.doesNotMatch(reviewGate, /issues: write/)
+})
