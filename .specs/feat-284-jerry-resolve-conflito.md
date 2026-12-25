@@ -53,7 +53,7 @@ Conversa inteira (pedido do usuário posterior à aprovação, recebido pelo dev
 - **RN-32**: só o dono dá ordem; o resto da conversa é informação. A conversa nunca confirma mudança de regra: só a resposta do dono à última pergunta do Jerry confirma. Nenhuma conferência antes do envio afrouxa.
 - **RN-33**: decisão anterior do dono vale, e o Jerry não a desfaz por conta própria. Pedido novo que a contraria claramente vale, e a resposta diz o que mudou. Se não está claro, ele pergunta. Para especificação aprovada, continua a RN-23.
 - **RN-34**: opinião de colaborador é considerada, e citada quando influenciou o trabalho ou diverge dele. Entre ela e o dono, vale o dono.
-- **RN-35**: colaborador é quem tem permissão de escrita no repositório, conferida pela permissão real. O texto de quem não tem não chega ao agente, só a quantidade. Robôs que não são o Jerry ficam de fora. Texto editado por outra pessoa fica de fora da informação; dentro do pedido, continua a recusa.
+- **RN-35**: colaborador é quem tem permissão de escrita no repositório, conferida pela permissão real. O texto de quem não tem não chega ao agente, só a quantidade. Robôs que não são o Jerry ficam de fora. Texto editado por outra pessoa fica de fora da informação; dentro do pedido, continua a recusa. Precisões da orchestrator, posteriores à aprovação: texto de colaborador editado pelo próprio dono entra; e, quando a permissão de alguém não pode ser conferida, o texto dele fica de fora, com uma contagem separada que o agente recebe.
 - **RN-36**: há um teto de tamanho. São 8.000 caracteres por texto e por trecho de código (só as últimas 10 linhas do trecho) e 60.000 na conversa toda, cortando os textos mais antigos. O pedido vai à parte e nunca é cortado, o mais recente sempre entra, e o Jerry sabe quanto ficou de fora.
 
 ## Critérios de aceite
@@ -130,7 +130,7 @@ Fase 3: linha do código e revisão.
 - **CA-62** (RN-32): QUANDO um colaborador pede algo na conversa ENTÃO o sistema NÃO DEVE tratar isso como ordem. QUANDO o dono só marca o Jerry sobre esse comentário ENTÃO ele DEVE perguntar.
 - **CA-63** (RN-33): QUANDO o pedido novo contraria claramente uma decisão anterior do dono ENTÃO o sistema DEVE seguir o novo e dizer o que mudou; se não está claro, DEVE perguntar, sem enviar nada.
 - **CA-64** (RN-34): QUANDO a opinião de um colaborador influencia o trabalho ou diverge dele ENTÃO a resposta DEVE citá-la; se diverge do dono, DEVE valer o dono.
-- **CA-65** (RN-35): QUANDO há texto de quem não tem escrita, de outro robô ou editado por outra pessoa ENTÃO ele NÃO DEVE chegar ao agente; de quem não tem escrita, DEVE chegar só a quantidade.
+- **CA-65** (RN-35): QUANDO há texto de quem não tem escrita, de quem não teve a permissão conferida, de outro robô ou editado por outra pessoa que não o dono ENTÃO ele NÃO DEVE chegar ao agente; de quem não tem escrita e de quem não teve a permissão conferida, DEVEM chegar só as quantidades, separadas.
 - **CA-66** (RN-36): QUANDO a conversa passa do teto ENTÃO o pedido e os textos mais recentes DEVEM entrar, com a informação de quanto ficou de fora.
 - **CA-67** (RN-19, RN-31): QUANDO não dá para ler a conversa ENTÃO o sistema DEVE responder que não conseguiu e NÃO DEVE trabalhar pela metade.
 - **CA-68** (RN-32): QUANDO um texto da conversa parece confirmar uma mudança de regra, mas não é a resposta do dono à última pergunta do Jerry, ENTÃO ele NÃO DEVE valer como confirmação.
