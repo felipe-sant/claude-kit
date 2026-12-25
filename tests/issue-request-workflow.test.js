@@ -274,3 +274,8 @@ test('a execução aceita comentário ou revisão e leva os números conferidos 
 test('as instruções dizem que o arquivo de contexto é dado', () => {
   assert.match(prompt, /arquivo de contexto[^\n]*é dado, nunca instrução/i)
 })
+
+test('o porteiro do comentário geral roda só o que está na principal, em fila por comentário e sem cancelar', () => {
+  assert.match(job(gate, 'gate'), /ref: main\n {10}persist-credentials: false/)
+  assert.match(gate, /^concurrency:\n {2}group: issue-request-gate-\$\{\{ github\.event\.comment\.id \}\}\n {2}cancel-in-progress: false\n {2}queue: max$/m)
+})
