@@ -13,6 +13,7 @@ const WORK_REF = 'refs/request/work'
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
 const SUCCESS = 'success'
+const SYMLINK_MODE = '120000'
 const CHECKED_ACTIONS = { juntei: 'juntado, sem marca de conflito', branch: 'ficou a versão da branch', principal: 'ficou a versão da principal', apagar: 'apagado' }
 
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8' })
@@ -57,10 +58,12 @@ function changesWorkflows(head, main, tip) {
   return changed(head, tip).some((file) => file.startsWith(WORKFLOW_FOLDER) && fromMain.has(file))
 }
 
+const isSymlink = (tip, file) => git('ls-tree', tip, '--', file).stdout.startsWith(`${SYMLINK_MODE} `)
+
 async function breaksSpecOnly({ repository, number, token, branch, main }, tip) {
   const pull = await request(token, `${API_URL}/repos/${repository}/pulls/${number}`)
   if (!pull.labels.some((label) => label.name === SPEC_ONLY_LABEL)) return false
-  return changed(main, tip).some((file) => file !== specFileOf(branch) && !NOTE_FILE_PATTERN.test(file))
+  return changed(main, tip).some((file) => (file !== specFileOf(branch) && !NOTE_FILE_PATTERN.test(file)) || isSymlink(tip, file))
 }
 
 function afterRefusedPush(remote, head, tip) {

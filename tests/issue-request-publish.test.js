@@ -317,3 +317,21 @@ test('a publicação recusa número que não é só dígito', () => {
   assert.equal(result.status, 1)
   assert.match(result.stdout, /só com dígitos/)
 })
+
+for (const file of [SPEC, '.changeset/nota.md']) {
+  test(`pull request de especificação não recebe atalho em ${file}`, async () => {
+    const repo = scenario({ onBranch: { 'x.txt': 'x\n' } })
+    const worker = clone(repo.remote)
+    git(worker, 'switch', '-q', BRANCH)
+    git(worker, 'merge', '-q', '--no-ff', '--no-edit', 'origin/main')
+    git(worker, 'rm', '-q', 'x.txt')
+    fs.mkdirSync(path.dirname(path.join(worker, file)), { recursive: true })
+    fs.symlinkSync('/etc/hostname', path.join(worker, file))
+    git(worker, 'add', '-A')
+    git(worker, 'commit', '-q', '-m', 'atalho')
+    git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${repo.head}`, `^${repo.main}`)
+    api({ labels: ['Spec'] })
+    assert.equal(await run(repo), 'spec-com-codigo')
+    assert.equal(remoteHead(repo), repo.head)
+  })
+}
