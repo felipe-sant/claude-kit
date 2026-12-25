@@ -251,9 +251,17 @@ test('quando não dá para saber quem editou a pergunta, a conferência falha se
   assert.deepEqual(posted(calls), [])
 })
 
-for (const [name, base, expected] of [['outra branch', { ref: 'feat/0-base', sha: 'c'.repeat(40) }, 'c'.repeat(40)], ['a principal', { ref: 'main', sha: 'c'.repeat(40) }, '']]) {
-  test(`pull request com base em ${name} entrega a base "${expected.slice(0, 3)}" na saída da conferência`, async () => {
-    api({ pull: { base } })
+const BASE_CASES = [
+  ['a ponta atual de outra branch, e não o registrado no pull request', 'feat/0-base', 'd'.repeat(40), 'd'.repeat(40)],
+  ['a marca de indisponível quando a branch base não existe mais', 'feat/0-base', null, 'indisponivel'],
+  ['nada quando a base é a principal', 'main', null, '']
+]
+
+for (const [name, ref, tip, expected] of BASE_CASES) {
+  test(`a conferência entrega como base ${name}`, async () => {
+    api({ pull: { base: { ref, sha: 'c'.repeat(40) } } })
+    const original = global.fetch
+    global.fetch = async (url, options) => (String(url).endsWith('/git/ref/heads/feat/0-base') ? { ok: Boolean(tip), status: tip ? 200 : 404, json: async () => ({ object: { sha: tip } }) } : original(url, options))
     const dir = h.tempDir('base')
     const output = path.join(dir, 'saida')
     writeCheck(dir, output, await runCheck())

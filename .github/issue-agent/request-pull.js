@@ -50,13 +50,18 @@ function addDiff(pull, entry, diff) {
 
 const succeeds = (dir, args) => spawnSync('git', args, { cwd: dir }).status === 0
 
-function coversMain(dir, { base, head, main }) {
-  const shared = spawnSync('git', ['merge-base', main, head], { cwd: dir, encoding: 'utf8' }).stdout.trim()
-  return succeeds(dir, ['merge-base', '--is-ancestor', shared, base])
+function mergeBases(dir, first, second) {
+  const result = spawnSync('git', ['merge-base', '--all', first, second], { cwd: dir, encoding: 'utf8' })
+  return result.status === 0 ? result.stdout.split('\n').filter(Boolean) : []
+}
+
+function isComparable(dir, { base, head, main }) {
+  const hasOneOrigin = mergeBases(dir, base, head).length === 1
+  return hasOneOrigin && mergeBases(dir, main, head).every((shared) => succeeds(dir, ['merge-base', '--is-ancestor', shared, base]))
 }
 
 function pullRequestChanges({ dir, head, main, base, isGenerated }) {
-  const isBaseUsable = Boolean(base) && coversMain(dir, { base, head, main })
+  const isBaseUsable = Boolean(base) && isComparable(dir, { base, head, main })
   const range = `${isBaseUsable ? base : main}...${head}`
   const entries = changedFiles(dir, range).map((entry) => (isGenerated(entry.arquivo) ? { ...entry, gerado: true } : entry))
   const pull = withinNames(entries, base && !isBaseUsable ? { aviso: BASE_UNUSABLE } : {})

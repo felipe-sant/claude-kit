@@ -659,3 +659,100 @@ test('o comando que prepara a pasta calcula a lista contra a base recebida', () 
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(named(JSON.parse(read(aside, PR_FILE))), [['meu.txt', 'criado']])
 })
+
+const day = (number) => `2026-01-${String(number).padStart(2, '0')}T12:00:00Z`
+
+function dated(dir, date, ...args) {
+  const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: day(date), GIT_COMMITTER_DATE: day(date) } })
+  assert.equal(result.status, 0, result.stderr)
+}
+
+function history(steps) {
+  const dir = h.tempDir('historico')
+  git(dir, 'init', '-q', '-b', 'main')
+  git(dir, 'config', 'user.name', 'teste')
+  git(dir, 'config', 'user.email', 'teste@exemplo.com')
+  const on = (branch) => git(dir, 'switch', '-q', branch)
+  const add = (branch, file, date) => {
+    on(branch)
+    h.write(path.join(dir, file), `${file}\n`)
+    git(dir, 'add', '-A')
+    dated(dir, date, 'commit', '-q', '-m', file)
+  }
+  const merge = (branch, other, date) => {
+    on(branch)
+    dated(dir, date, 'merge', '-q', '--no-ff', '--no-edit', other)
+  }
+  h.write(path.join(dir, LOCK), 'x\n')
+  h.write(path.join(dir, GUIDE), 'guia\n')
+  git(dir, 'add', '-A')
+  dated(dir, 1, 'commit', '-q', '-m', 'base')
+  git(dir, 'branch', 'pai')
+  steps({ dir, add, merge, fork: () => git(dir, 'branch', 'filho', 'pai') })
+  const revision = (name) => git(dir, 'rev-parse', name)
+  const repo = { dir, branch: 'filho', head: revision('filho'), main: revision('main'), base: revision('pai'), sync }
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, aside })
+  const pull = JSON.parse(read(aside, PR_FILE))
+  return { files: pull.arquivos.map((entry) => entry.arquivo), warned: Boolean(pull.aviso) }
+}
+
+const stack = ({ add, fork }, dates = [2, 3]) => {
+  add('pai', 'do-pai', dates[0])
+  fork()
+  add('filho', 'meu', dates[1])
+}
+
+for (const [name, parentDate, mainDate] of [['o commit do pai é mais novo', 6, 3], ['o commit da principal é mais novo', 3, 6]]) {
+  test(`com o pai e o filho tendo juntado a principal, quando ${name}, vai a lista contra a principal com aviso`, () => {
+    const result = history((tools) => {
+      stack(tools, [parentDate, parentDate + 1])
+      tools.add('main', 'da-principal', mainDate)
+      tools.merge('pai', 'main', 8)
+      tools.merge('filho', 'main', 9)
+    })
+    assert.deepEqual(result, { files: ['do-pai', 'meu'], warned: true })
+  })
+}
+
+const SHAPES = [
+  ['o pai juntou a principal e o filho não', (tools) => {
+    stack(tools)
+    tools.add('main', 'da-principal', 4)
+    tools.merge('pai', 'main', 5)
+  }, { files: ['meu'], warned: false }],
+  ['o filho juntou o pai depois', (tools) => {
+    stack(tools)
+    tools.add('pai', 'mais-do-pai', 4)
+    tools.merge('filho', 'pai', 5)
+  }, { files: ['meu'], warned: false }],
+  ['o pai juntou a principal e depois o filho juntou o pai', (tools) => {
+    stack(tools)
+    tools.add('main', 'da-principal', 4)
+    tools.merge('pai', 'main', 5)
+    tools.merge('filho', 'pai', 6)
+  }, { files: ['meu'], warned: false }],
+  ['o pai já foi mesclado na principal', (tools) => {
+    stack(tools)
+    tools.merge('main', 'pai', 4)
+    tools.add('main', 'da-principal', 5)
+  }, { files: ['meu'], warned: false }],
+  ['o pai já foi mesclado na principal e o filho juntou a principal', (tools) => {
+    stack(tools)
+    tools.merge('main', 'pai', 4)
+    tools.add('main', 'da-principal', 5)
+    tools.merge('filho', 'main', 6)
+  }, { files: ['meu'], warned: true }],
+  ['o filho não tem origem comum com o pai', (tools) => {
+    stack(tools)
+    git(tools.dir, 'switch', '-q', '--orphan', 'solto')
+    h.write(path.join(tools.dir, 'de-outro-historico'), 'x\n')
+    git(tools.dir, 'add', '-A')
+    dated(tools.dir, 4, 'commit', '-q', '-m', 'solto')
+    git(tools.dir, 'branch', '-f', 'pai', 'solto')
+  }, { files: ['do-pai', 'meu'], warned: true }]
+]
+
+for (const [name, steps, expected] of SHAPES) {
+  test(`pull request empilhado em que ${name}`, () => assert.deepEqual(history(steps), expected))
+}

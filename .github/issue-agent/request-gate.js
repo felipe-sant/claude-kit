@@ -12,6 +12,7 @@ const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
 const BOT_TYPE = 'Bot'
 const JERRY_AUTHOR_IDS = [41898282, 361794406]
+const UNKNOWN_BASE = 'indisponivel'
 const PROTECTED_BRANCHES = ['main', 'changeset-release/main']
 const REPLY_MARK = '<!-- jerry-pedido:'
 const CONFIRM_MARK = new RegExp(`<!-- jerry-confirma:(${SPEC_ID_SOURCE}(?:,${SPEC_ID_SOURCE})*) -->`)
@@ -214,8 +215,18 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const previous = last?.body || ''
   const pending = confirmableBy(last, askedAt)
   const confirmable = pending && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? pending : ''
-  const stackedOn = pull.base && pull.base.ref !== 'main' ? { base: pull.base.sha } : {}
+  const stackedOn = pull.base && pull.base.ref !== 'main' ? { base: await tipOf(token, base, pull.base.ref) } : {}
   return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
+}
+
+async function tipOf(token, base, branch) {
+  try {
+    const ref = await request(token, `${base}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`)
+    return ref.object.sha
+  } catch (error) {
+    console.log(error.message)
+    return UNKNOWN_BASE
+  }
 }
 
 function confirmableBy(question, askedAt) {
