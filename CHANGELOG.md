@@ -1,5 +1,46 @@
 # @felipe-sant/claude-kit
 
+## 2.1.0
+
+### Minor Changes
+
+- [#262](https://github.com/felipe-sant/claude-kit/pull/262) [`74bf8ea`](https://github.com/felipe-sant/claude-kit/commit/74bf8ea9043b07b1c647592337234c35b3b1a006) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - Nova skill que guia a criação de uma página React completa, do teste ao registro da rota, com uma lista de conferência das peças.
+
+- [#266](https://github.com/felipe-sant/claude-kit/pull/266) [`45d83d9`](https://github.com/felipe-sant/claude-kit/commit/45d83d95860d51047864cefe544d00bc503b33f8) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - O `ai-sync` passa a saber o tipo do repositório (aplicação, pacote publicado ou serviço), pela opção `--type`, por descoberta ou por pergunta no terminal.
+
+- [#277](https://github.com/felipe-sant/claude-kit/pull/277) [`310702e`](https://github.com/felipe-sant/claude-kit/commit/310702e74a9a1717d2629b6098477e9c3d30e463) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - Repositórios do tipo pacote publicado passam a receber oito regras próprias, conferidas também pela revisão de código e pela skill de documentação.
+
+- [#299](https://github.com/felipe-sant/claude-kit/pull/299) [`14f0d3f`](https://github.com/felipe-sant/claude-kit/commit/14f0d3faa8db701c623898b3a5354546e8de50a7) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Projetos web (com React ou Next) passam a declarar o plugin Modern Web Guidance, do Google Chrome, com a skill de extensões bloqueada e o envio de dados desligado. Quatro opções novas (`--web-guidance`, `--no-web-guidance`, `--chrome-extensions` e `--no-chrome-extensions`) ligam e desligam cada parte; cada pessoa ainda precisa instalar o plugin uma vez.
+
+### Patch Changes
+
+- [#283](https://github.com/felipe-sant/claude-kit/pull/283) [`c42887f`](https://github.com/felipe-sant/claude-kit/commit/c42887f636a234a8a82b58932f9e8a46ac852068) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Pacote publicado só em JavaScript passa a poder ter os arquivos de tipos escritos à mão, desde que um teste confira que eles batem com o código.
+
+- [#249](https://github.com/felipe-sant/claude-kit/pull/249) [`98c52db`](https://github.com/felipe-sant/claude-kit/commit/98c52db12c5d4eda6d6dce5726c28291d4fb9f70) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - O padrão React agora exige o recurso de navegação da biblioteca de rotas nos links internos, deixando o link comum só para endereços externos, arquivos e âncoras.
+
+- [#250](https://github.com/felipe-sant/claude-kit/pull/250) [`b14eadb`](https://github.com/felipe-sant/claude-kit/commit/b14eadb2dcbe75d39d30f97aa3c6adbd1ca5e113) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - A skill de abrir pull request agora define o responsável (quem abre) e aplica as etiquetas existentes que combinam com a mudança, sem criar etiqueta nova.
+
+- [#272](https://github.com/felipe-sant/claude-kit/pull/272) [`9f4e358`](https://github.com/felipe-sant/claude-kit/commit/9f4e3582596315c514e7d1ef9cb859f2fe5d89f0) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - A regra de código agora diz que comentário que o compilador ou o linter interpreta é proibido, salvo quando a ferramenta não tem outro jeito, no menor escopo e com o motivo registrado.
+
+- [#276](https://github.com/felipe-sant/claude-kit/pull/276) [`6bf3f57`](https://github.com/felipe-sant/claude-kit/commit/6bf3f576e72a9ff0f1a4f63b49dc230f51722294) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - Em time de agentes, o dev pede o relatório do agente de especificação e do executor por mensagem ao próprio nome e encerra a vez para recebê-lo. O executor passa a poder mandar mensagem, só para entregar o relatório a quem o chamou. A orchestrator passa a dizer a cada integrante o nome dele no time.
+
+- [#271](https://github.com/felipe-sant/claude-kit/pull/271) [`67061d2`](https://github.com/felipe-sant/claude-kit/commit/67061d24f195714ecb3cef00483c0aa67ad1dfd2) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - A sincronização passa a ignorar diferenças só de formatação nos arquivos do kit. Quem formata o projeto automaticamente a cada commit continua recebendo as atualizações, e o que você editou de verdade continua preservado.
+
+- [#289](https://github.com/felipe-sant/claude-kit/pull/289) [`fb5898e`](https://github.com/felipe-sant/claude-kit/commit/fb5898e3ffdca1a191b74659144758130577af77) Thanks [@felipe-sant](https://github.com/felipe-sant)! - O kit deixa de tratar como formatação um sinal trocado dentro de código ou dentro de palavra com acento, e não sobrescreve mais o que o usuário mudou nesses lugares.
+
+- [#291](https://github.com/felipe-sant/claude-kit/pull/291) [`3e60455`](https://github.com/felipe-sant/claude-kit/commit/3e60455f8f95b172840583b34eebdf89652074b6) Thanks [@felipe-sant](https://github.com/felipe-sant)! - A sincronização deixa de criar um segundo arquivo quando o seu só difere em maiúsculas e minúsculas: ela avisa o conflito e, com a opção de forçar, mantém o nome que você deu.
+  Uma pasta no lugar de um arquivo do kit, ou um arquivo no lugar de uma pasta, agora gera um aviso em vez de interromper a sincronização.
+
+- [#247](https://github.com/felipe-sant/claude-kit/pull/247) [`8b1f9ff`](https://github.com/felipe-sant/claude-kit/commit/8b1f9ff909b38f49641c6255b28775295e99468d) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - Corrige o exemplo de importação de tipo da regra de organização do frontend, que agora usa exportação padrão e aspas duplas.
+
+- [#270](https://github.com/felipe-sant/claude-kit/pull/270) [`b4c0fe2`](https://github.com/felipe-sant/claude-kit/commit/b4c0fe28fbc0726084a62afb20b4f48a2e35e812) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - Os modelos de issue e o padrão de issues aceitam os dois nomes das etiquetas de bug e de funcionalidade, para funcionar em repositórios com o nome antigo ou o novo.
+
+- [#282](https://github.com/felipe-sant/claude-kit/pull/282) [`3663215`](https://github.com/felipe-sant/claude-kit/commit/366321581cdaeb8ace2448651fd8f72528648aa3) Thanks [@jerry-the-helper](https://github.com/apps/jerry-the-helper)! - O aviso de um arquivo editado que deixou de valer para o projeto (por tipo, tecnologia, perfil ou opção) agora diz isso e que ele pode ser apagado. O aviso "saiu do claude-kit" fica só para o que foi retirado do catálogo.
+
+- [#299](https://github.com/felipe-sant/claude-kit/pull/299) [`5901f16`](https://github.com/felipe-sant/claude-kit/commit/5901f169c1e1d384970a745e2378d147e0cb8525) Thanks [@felipe-sant](https://github.com/felipe-sant)! - O arquivo de contribuição e o modelo de pull request do kit não são mais criados quando o projeto já tem os seus na raiz ou na pasta de documentação. O `ai-sync` avisa e só cria com `--force`.
+
+- [#299](https://github.com/felipe-sant/claude-kit/pull/299) [`060c1c5`](https://github.com/felipe-sant/claude-kit/commit/060c1c5612007477dbbfca79d7b55041bb7f28bc) Thanks [@felipe-sant](https://github.com/felipe-sant)! - Com a opção de forçar, a sincronização deixa de trocar, através de um atalho, o texto de um arquivo seu, que o kit não entrega: ela avisa para onde o atalho leva e como resolver.
+
 ## 2.0.0
 
 ### Como se adaptar ao vir da 1.5
