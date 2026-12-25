@@ -139,10 +139,10 @@ function askedIds(outcome, report, agent) {
   return outcome === 'pergunta' ? specIds(agent.result.contradicts) : []
 }
 
-function pendingFrom({ PENDING, INHERITED, ACCUSE, LOST }) {
+function pendingFrom({ PENDING, INHERITED, ACCUSE, LOST, QUESTION, NOTES, BARE }) {
   if (!PENDING) return undefined
-  const [keys, open] = PENDING.split('/')
-  return { keys, open, inherited: INHERITED === 'true', accuse: ACCUSE === 'true', lost: Number(LOST) || 0 }
+  const [keys, open, last, base] = PENDING.split('/')
+  return { keys, open, last: Number(last), base: Number(base), question: QUESTION, notes: NOTES || '', bare: BARE === 'true', inherited: INHERITED === 'true', accuse: ACCUSE === 'true', lost: Number(LOST) || 0 }
 }
 
 async function publish(received) {
@@ -167,7 +167,7 @@ async function publish(received) {
   const result = { points: agent?.result?.points || [], conflicts }
   const askToConfirm = askedIds(outcome, report, agent)
   const settled = pending && settle({ ...pending, outcome, points, question: asksAnswer || askToConfirm.length > 0 })
-  const section = settled?.marker ? pendingSection({ repository: context.repository, number, keys: pending.keys, open: settled.open, forgotten: settled.forgotten, lost: pending.lost }) : ''
+  const section = settled?.marker ? pendingSection({ repository: context.repository, number, keys: pending.keys, base: pending.base, ...settled, points, lost: pending.lost, question: pending.question, bare: pending.bare }) : ''
   await createIssueComment(number, buildReply({
     key,
     outcome,
@@ -210,7 +210,7 @@ function readAgent(directory, agentResult, reviewed) {
 }
 
 async function run() {
-  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, REVIEW_ID, ORIGINS, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE, PENDING, INHERITED, ACCUSE, LOST } = process.env
+  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, REVIEW_ID, ORIGINS, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE, PENDING, INHERITED, ACCUSE, LOST, QUESTION, NOTES, BARE } = process.env
   const targets = [COMMENT_ID, REVIEW_ID].filter(Boolean)
   if (targets.length !== 1 || ![PULL_NUMBER, ...targets].every(isNumber)) throw new Error('Informe o pull request e um comentário ou uma revisão, só com dígitos.')
   const agent = readAgent(AGENT_DIR, AGENT_RESULT, REVIEWED)
@@ -226,7 +226,7 @@ async function run() {
     agent,
     checks: CHECKS_RESULT,
     confirmable: CONFIRMABLE,
-    pending: pendingFrom({ PENDING, INHERITED, ACCUSE, LOST }),
+    pending: pendingFrom({ PENDING, INHERITED, ACCUSE, LOST, QUESTION, NOTES, BARE }),
     bundle: path.join(agent ? AGENT_DIR : PREPARE_DIR, BUNDLE_FILE),
     token: GITHUB_TOKEN,
     pushToken: PUSH_TOKEN || ''

@@ -43,6 +43,8 @@ jobs:
       herdado: ${{ steps.check.outputs.herdado }}
       cobrar: ${{ steps.check.outputs.cobrar }}
       perdidos: ${{ steps.check.outputs.perdidos }}
+      pergunta: ${{ steps.check.outputs.pergunta }}
+      notas: ${{ steps.check.outputs.notas }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -347,5 +349,8 @@ jobs:
           INHERITED: ${{ needs.check.outputs.herdado }}
           ACCUSE: ${{ needs.check.outputs.cobrar }}
           LOST: ${{ needs.check.outputs.perdidos }}
+          QUESTION: ${{ needs.check.outputs.pergunta }}
+          NOTES: ${{ needs.check.outputs.notas }}
+          BARE: ${{ needs.check.outputs.bare }}
           CHECKS_RESULT: ${{ needs.agent.result == 'skipped' && needs.prepare.outputs.checks || needs.verify.result }}
         run: node .github/issue-agent/request-publish.js

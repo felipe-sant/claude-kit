@@ -230,9 +230,9 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
     return kind === 'review' ? readReview({ ...source, reviewId: Number(id) }) : readComment({ ...source, commentId: Number(id) }).catch(() => null)
   }
   const isTrusted = (reply) => editedByOwnerOrNobody(token, reply.node_id, ownerId)
-  const chain = await resume({ replies, isTrusted, read, asked: { key, request: received.request, sections } })
+  const chain = await resume({ replies, isTrusted, read, asked: { key, request: received.request, sections }, bare: received.bare })
   const isResumed = chain.inherited && !received.bare
-  const pendingWork = { pendentes: `${chain.keys.join(',')}/${chain.open.join(',')}`, herdado: chain.inherited, cobrar: isResumed, perdidos: chain.lost }
+  const pendingWork = { pendentes: `${chain.keys.join(',')}/${chain.open.join(',')}/${chain.last}/${chain.base}`, herdado: chain.inherited, cobrar: isResumed, perdidos: chain.lost, pergunta: String(chain.question || ''), notas: chain.notes }
   const previous = isResumed ? chain.previous : last?.body || ''
   return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, ...(isResumed ? { request: chain.request, pendingItems: chain.items } : {}), pendingWork, conversation, previous, ...(confirmable ? { confirmable } : {}) }
 }

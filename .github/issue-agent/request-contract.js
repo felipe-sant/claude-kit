@@ -13,7 +13,8 @@ const RESULT_KINDS = {
   'precisa-de-resposta': 'Preciso de uma resposta',
   recusou: 'Recusei',
   'nao-fez': 'Não fiz',
-  retirado: 'Tirei, a seu pedido'
+  retirado: 'Tirei, a seu pedido',
+  impossivel: 'Não consigo fazer'
 }
 const UNSENT_CHANGE = 'Tentei mudar, sem enviar'
 const UNCONFIRMED_CHANGE = 'Mudei, sem confirmar o envio'
@@ -119,7 +120,7 @@ function caseLines(cases) {
 }
 
 const DONE_OUTCOMES = ['em-dia', 'atualizada', 'respondida']
-const UNDONE_KINDS = ['recusou', 'nao-fez']
+const UNDONE_KINDS = ['recusou', 'nao-fez', 'impossivel']
 
 function answerResult(outcome, points, askToConfirm, unproven) {
   if (askToConfirm.length > 0 || outcome === 'pergunta' || points.some((point) => point.kind === 'precisa-de-resposta')) return 'pergunta'
