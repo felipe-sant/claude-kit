@@ -37,8 +37,9 @@ test('issue de colaborador sem tamanho vai para classificar', () => {
   assert.deepEqual(select([first, second]).classify, [first.number, second.number])
 })
 
-test('issue com responsável é ignorada', () => {
-  assert.deepEqual(select([issue({ assignees: ['felipe'] })]).classify, [])
+test('issue com responsável vai para classificar', () => {
+  const assigned = issue({ assignees: ['x'] })
+  assert.deepEqual(select([assigned]).classify, [assigned.number])
 })
 
 test('issue com pull request ligado é ignorada', () => {
@@ -86,7 +87,7 @@ test('o evento de uma issue nova também classifica as mais antigas que ficaram 
 
 test('o evento de uma issue não elegível não impede classificar as outras', () => {
   const other = issue()
-  const target = issue({ assignees: ['x'] })
+  const target = issue({ linkedPullRequests: 1 })
   assert.deepEqual(select([other, target]).classify, [other.number])
 })
 

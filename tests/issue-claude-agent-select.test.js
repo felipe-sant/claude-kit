@@ -648,6 +648,21 @@ test('no limite de três, a aprovação em outro pull request não tira da esper
   assert.match(result.reason, /Há 3 pull requests esperando você/)
 })
 
+test('a M aprovada com responsável não é retomada, nem sozinha nem pelo pedido manual', () => {
+  const assigned = issue({ labels: ['Size: M'], assignees: ['x'] })
+  const pulls = [approvedPull(assigned.number)]
+  assert.equal(select([assigned], { pulls }).prIssue, '')
+  const manual = select([assigned], { pulls, requested: String(assigned.number) })
+  assert.equal(manual.prIssue, '')
+  assert.equal(manual.reason, `A issue ${assigned.number} tem responsável.`)
+})
+
+test('a G ou M sem especificação e com responsável não entra na fila de especificação', () => {
+  for (const size of ['Size: M', 'Size: G']) {
+    assert.equal(select([issue({ labels: [size], assignees: ['x'], comments: [newClassificationComment] })]).prIssue, '', size)
+  }
+})
+
 test('M aprovada no pedido manual sem pull request diz o motivo', () => {
   const approved = issue({ labels: ['Size: M'] })
   const result = select([approved], { requested: String(approved.number), pulls: [approvedPull(approved.number, { labels: ['Spec Aprovada'] })] })
