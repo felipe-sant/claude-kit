@@ -759,3 +759,38 @@ test('regra de especificação em conflito fica livre só quando vem inteira de 
   assert.equal((await publishResolution({ ...sides, resolution: plainSpec('quatro') })).outcome, 'spec-aprovada')
   assert.equal((await publishResolution({ ...sides, resolution: plainSpec('três') })).outcome, 'atualizada')
 })
+
+const A_TEST = 'tests/a.test.js'
+const ORIGINAL = "test('a', () => {\n  assert.ok(true)\n})\n"
+
+const SWITCHED = [
+  ['pulado com motivo', "test('a', { skip: 'depois' }, () => {\n  assert.ok(true)\n})\n"],
+  ['pulado por dentro', "test('a', (t) => {\n  t.skip()\n  assert.ok(true)\n})\n"],
+  ['deixado para depois por dentro', "test('a', (t) => {\n  t.todo('x')\n})\n"],
+  ['marcado como único por opção', "test('a', { only: true }, () => {})\n"],
+  ['pulado por opção curta', "test('a', { skip }, () => {})\n"],
+  ['comentado em linha', "// test('a', () => {\n//   assert.ok(true)\n// })\n"],
+  ['comentado em bloco', "/*\ntest('a', () => {\n  assert.ok(true)\n})\n*/\n"]
+]
+
+for (const [name, content] of SWITCHED) {
+  test(`caso de teste ${name} não é enviado`, async () => {
+    await assertRefused({ onBranch: { [A_TEST]: ORIGINAL }, onTop: { [A_TEST]: content } }, 'teste-afrouxado')
+  })
+}
+
+for (const renamed of ['tests/a.js', 'tests/a.test.mjs', 'test/a.test.js', 'tests/a.test.js.bak']) {
+  test(`teste renomeado para ${renamed}, que o npm test não roda, não é enviado`, async () => {
+    await assertRefused({ onBranch: { [A_TEST]: ORIGINAL }, onTop: { [A_TEST]: null, [renamed]: ORIGINAL } }, 'teste-afrouxado')
+  })
+}
+
+test('teste novo que já nasce desligado não é enviado', async () => {
+  await assertRefused({ onTop: { 'tests/novo.test.js': "test('n', { skip: true }, () => {})\n" } }, 'teste-afrouxado')
+})
+
+test('opção que não desliga nada e teste movido para pasta que roda são enviados', async () => {
+  const long = `${ORIGINAL}const linhas = [\n  'um',\n  'dois',\n  'três',\n  'quatro'\n]\n`
+  const { outcome } = await publishWork({ onBranch: { [A_TEST]: long }, onTop: { [A_TEST]: null, 'tests/sub/a.test.js': long.replace("'a', ", "'a', { skip: false }, ") } })
+  assert.equal(outcome, 'atualizada')
+})

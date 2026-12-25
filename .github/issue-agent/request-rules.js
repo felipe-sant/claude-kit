@@ -3,11 +3,13 @@ const { spawnSync } = require('node:child_process')
 const { conflictsOf, isGenerated, mainConfig } = require('./request-prepare')
 const { GRANTS_OR_RUNS, SYMLINK_MODE } = require('./request-instructions')
 const { readRules, UNREAD } = require('./request-spec')
+const { isRunTest } = require('./request-checks')
 
 const WORKFLOW_FOLDER = '.github/workflows/'
 const SPEC_FILE = /^\.specs\/.+\.md$/
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/
-const SWITCHED_OFF = /\b(test|it|describe|suite)\s*\.\s*(skip|only|todo)\b|\b(skip|only|todo)\s*:\s*true\b/g
+const SWITCHED_OFF = /\.\s*(skip|only|todo|runOnly)\s*\(|\b(skip|only|todo)\b\s*:(?!\s*(false|undefined|null)\b)|[{,]\s*(skip|only|todo)\s*[,}]/
+const COMMENT_LINE = /^\s*\/\//
 const OWN_AUTOMATION = /^(\.github\/issue-agent\/|scripts\/)/
 const GIT_HOOKS_FOLDER = '.githooks/'
 const INSTALL_RECORD = '.claude/claude-kit.lock.json'
@@ -56,9 +58,21 @@ function workflowProblem({ head, main, tip }, changes, conflicted) {
 
 const countOf = (text, pattern) => (text || '').match(pattern)?.length || 0
 
-const switchedOff = (text) => countOf(text, SWITCHED_OFF)
+function liveLines(text) {
+  let open = false
+  return (text || '').split('\n').filter((line) => {
+    const starts = line.trimStart().startsWith('/*')
+    const hidden = open || starts || COMMENT_LINE.test(line)
+    if (open || starts) open = !line.includes('*/')
+    return !hidden
+  })
+}
 
-const namesIn = (text) => new Set([...(text || '').matchAll(TEST_NAME)].map((match) => match[2]))
+const liveText = (text) => liveLines(text).join('\n')
+
+const switchedOff = (text) => liveLines(text).filter((line) => SWITCHED_OFF.test(line)).map((line) => line.trim())
+
+const namesIn = (text) => new Set([...liveText(text).matchAll(TEST_NAME)].map((match) => match[2]))
 
 function losesNamedTests({ head, main, tip }, file) {
   const root = output('merge-base', head, main).trim()
@@ -72,11 +86,11 @@ function losesTests(work, changes, basesOf) {
   let balance = 0
   for (const { before, file } of changes) {
     if (basesOf(before).length > 1) {
-      if (TEST_FILE.test(before) && losesNamedTests(work, before)) return true
+      if (isRunTest(before) && losesNamedTests(work, before)) return true
       continue
     }
-    if (TEST_FILE.test(before)) balance -= countOf(textAt(basesOf(before)[0], before), TEST_DECLARATION)
-    if (TEST_FILE.test(file)) balance += countOf(textAt(work.tip, file), TEST_DECLARATION)
+    if (isRunTest(before)) balance -= countOf(liveText(textAt(basesOf(before)[0], before)), TEST_DECLARATION)
+    if (isRunTest(file)) balance += countOf(liveText(textAt(work.tip, file)), TEST_DECLARATION)
   }
   return balance < 0
 }
@@ -104,8 +118,8 @@ function loosensTests({ tip }, changes, basesOf) {
   return changes.some(({ status, before, file }) => {
     if (!TEST_FILE.test(before) && !TEST_FILE.test(file)) return false
     if (TEST_FILE.test(before) && (status === 'D' || !TEST_FILE.test(file))) return true
-    const allowed = status === 'A' ? 0 : Math.max(...basesOf(before).map((revision) => switchedOff(textAt(revision, before))))
-    return switchedOff(textAt(tip, file)) > allowed
+    const known = new Set(status === 'A' ? [] : basesOf(before).flatMap((revision) => switchedOff(textAt(revision, before))))
+    return switchedOff(textAt(tip, file)).some((line) => !known.has(line))
   })
 }
 
