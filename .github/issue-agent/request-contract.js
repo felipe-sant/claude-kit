@@ -116,6 +116,20 @@ function caseLines(cases) {
   return lines
 }
 
+const DONE_OUTCOMES = ['em-dia', 'atualizada', 'respondida']
+const UNDONE_KINDS = ['recusou', 'nao-fez']
+
+function answerResult(outcome, points, askToConfirm, unproven) {
+  if (askToConfirm.length > 0 || outcome === 'pergunta' || points.some((point) => point.kind === 'precisa-de-resposta')) return 'pergunta'
+  if (!DONE_OUTCOMES.includes(outcome) || unproven) return 'falha'
+  const isUnsent = (point) => outcome !== 'atualizada' && point.kind === 'mudou'
+  const hasUnsent = points.some(isUnsent)
+  if (hasUnsent && !points.some((point) => point.kind === 'respondeu')) return 'falha'
+  return hasUnsent || points.some((point) => UNDONE_KINDS.includes(point.kind)) ? 'parcial' : 'atendido'
+}
+
+const resultMarker = (result) => `<!-- jerry-resultado:${result} -->`
+
 function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [], origin }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
@@ -145,7 +159,7 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Só vale o que é escrito na cópia à parte e declarado.` : '',
     rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
   ]
-  const markers = [askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', keyMarker(key)]
+  const markers = [resultMarker(answerResult(outcome, result?.points || [], askToConfirm, unproven)), askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', keyMarker(key)]
   return [sanitizeLength(parts.filter(Boolean).join('\n\n')), originLine(origin), ...markers].filter(Boolean).join('\n\n')
 }
 
@@ -153,11 +167,12 @@ function sanitizeLength(body) {
   return body.length > REPLY_LIMIT * 2 ? `${body.slice(0, REPLY_LIMIT * 2)}…` : body
 }
 
-const refusalReply = (key, reason, origin) => [REFUSALS[reason], originLine(origin), keyMarker(key)].filter(Boolean).join('\n\n')
+const refusalReply = (key, reason, origin) => [REFUSALS[reason], originLine(origin), resultMarker('falha'), keyMarker(key)].filter(Boolean).join('\n\n')
 
 const ACKNOWLEDGEMENT = 'Recebi o pedido. Começo assim que a fila do Jerry liberar e respondo aqui.'
+const RECEIVED = 'Recebi o pedido. Respondo aqui.'
 const LINE_WITHOUT_REVIEW = 'Não consigo atender este comentário de linha, porque o GitHub não o liga a uma revisão. Peça em um comentário geral.'
-const FORWARD_UNKNOWN = 'Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", repita o pedido inteiro, marcando o Jerry.'
+const FORWARD_UNKNOWN = 'Não consegui confirmar se o pedido foi encaminhado; se a resposta não vier, repita o pedido inteiro, marcando o Jerry.'
 const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Repita o pedido inteiro, marcando o Jerry, em um novo comentário.'
 
-module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN }
+module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, RECEIVED, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN }

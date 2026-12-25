@@ -472,3 +472,287 @@ test('arquivo de instruções resolvido como conflito e também declarado não �
   assert.equal(result.state, 'atualizada')
   assert.equal(result.rejected, undefined)
 })
+
+const PR_FILE = 'pull-request.json'
+const PR_LIMITS = () => require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-pull.js'))
+
+function stagedPull(changes) {
+  const repo = repository(changes)
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, aside })
+  const text = read(aside, PR_FILE)
+  return { repo, text, pull: JSON.parse(text) }
+}
+
+const named = (pull) => pull.arquivos.map((entry) => [entry.arquivo, entry.mudanca])
+
+test('com a branch atrás e a junção preparada, a lista do pull request não traz o que veio da principal', () => {
+  const { repo, pull, text } = stagedPull({ onBranch: { 'prova.txt': 'prova\n', 'nota.md': '---\n---\n' }, onMain: { 'conversa.js': 'da principal\n', 'a.txt': 'deles\n' } })
+  assert.match(git(repo.dir, 'diff', '--cached', '--name-only'), /conversa\.js/)
+  assert.deepEqual(named(pull), [['nota.md', 'criado'], ['prova.txt', 'criado']])
+  assert.match(pull.arquivos[1].diferenca, /^\+prova$/m)
+  assert.doesNotMatch(text, /da principal|deles|conversa\.js/)
+})
+
+test('a lista diz o tipo de cada mudança', () => {
+  const { pull } = stagedPull({ base: { 'velho.txt': 'x\ny\nz\n' }, onBranch: { 'a.txt': 'dois\n', 'b.txt': null, 'velho.txt': null, 'novo.txt': 'x\ny\nz\n' } })
+  assert.deepEqual(named(pull), [['a.txt', 'alterado'], ['b.txt', 'apagado'], ['novo.txt', 'renomeado']])
+  assert.equal(pull.arquivos[2].antes, 'velho.txt')
+})
+
+test('com conflito, a diferença continua sendo só a do pull request', () => {
+  const { pull } = stagedPull(TEXT_CONFLICT)
+  assert.deepEqual(named(pull), [['a.txt', 'alterado']])
+  assert.doesNotMatch(pull.arquivos[0].diferenca, /deles|<<<<<<</)
+})
+
+test('arquivo gerado entra na lista sem a diferença', () => {
+  const { pull } = stagedPull({ onBranch: { [LOCK]: 'a.txt=dois b.txt=um\n' } })
+  assert.deepEqual(pull.arquivos, [{ arquivo: LOCK, mudanca: 'alterado', gerado: true }])
+})
+
+test('diferença grande é cortada e contada', () => {
+  const { ITEM_LIMIT } = PR_LIMITS()
+  const { pull } = stagedPull({ onBranch: { 'grande.txt': `${'x'.repeat(ITEM_LIMIT * 2)}\n` } })
+  assert.equal(pull.arquivos[0].diferenca.length, ITEM_LIMIT + ' [cortado]'.length)
+  assert.equal(pull.diferencasCortadas, 1)
+  assert.equal(pull.diferencasDeFora, 0)
+})
+
+test('o arquivo respeita o teto: os nomes ficam e as diferenças que não cabem são contadas', () => {
+  const { TOTAL_LIMIT } = PR_LIMITS()
+  const files = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`f${String(index).padStart(2, '0')}.txt`, `${'x'.repeat(7000)}\n`]))
+  const { pull, text } = stagedPull({ onBranch: files })
+  assert.equal(text.length <= TOTAL_LIMIT, true)
+  assert.equal(pull.arquivos.length, 12)
+  assert.equal(pull.diferencasDeFora > 0, true)
+  assert.equal(pull.arquivos.filter((entry) => entry.diferenca).length + pull.diferencasDeFora, 12)
+  assert.equal(pull.arquivosDeFora, 0)
+})
+
+test('nomes demais também são cortados e contados', () => {
+  const { TOTAL_LIMIT } = PR_LIMITS()
+  const files = Object.fromEntries(Array.from({ length: 700 }, (_, index) => [`${'n'.repeat(60)}${String(index).padStart(3, '0')}`, 'x\n']))
+  const { pull, text } = stagedPull({ onBranch: files })
+  assert.equal(text.length <= TOTAL_LIMIT, true)
+  assert.equal(pull.arquivosDeFora > 0, true)
+  assert.equal(pull.arquivos.length + pull.arquivosDeFora, 700)
+})
+
+const { snapshotOf } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js'))
+
+function prepared(changes, result = {}) {
+  const repo = repository(changes)
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  const baseline = snapshotOf({ ...repo, aside })
+  const out = h.tempDir('saida')
+  h.write(path.join(out, 'result.json'), JSON.stringify({ update: false, points: [{ kind: 'respondeu', text: 'Sim.' }], conflicts: [], ...result }))
+  return { repo, aside, finish: (extra = {}) => finishAgent({ ...repo, aside, out, baseline, ...extra }) }
+}
+
+const BEHIND = { onBranch: { 'c.txt': 'novo\n', [GUIDE]: 'instrução da branch\n' }, onMain: { 'd.txt': 'outro\n' } }
+const NOTHING_TO_SEND = { state: 'sem-envio', files: [], regenerated: false }
+
+for (const [name, changes] of [['atrasada', BEHIND], ['em dia', { onBranch: { 'c.txt': 'novo\n' } }]]) {
+  test(`pergunta com a pasta intacta e a branch ${name} não deixa trabalho para conferir nem enviar`, () => {
+    const { repo, finish } = prepared(changes)
+    assert.deepEqual(finish(), NOTHING_TO_SEND)
+    assert.equal(git(repo.dir, 'rev-parse', 'HEAD'), repo.head)
+  })
+}
+
+const TOUCHED = [
+  ['editou um arquivo', ({ repo }) => h.write(path.join(repo.dir, 'c.txt'), 'mexido\n')],
+  ['trocou o conteúdo sem mudar o tamanho', ({ repo }) => h.write(path.join(repo.dir, 'c.txt'), 'NOVO\n')],
+  ['criou um arquivo', ({ repo }) => h.write(path.join(repo.dir, 'extra.txt'), 'x\n')],
+  ['apagou um arquivo que veio da principal', ({ repo }) => fs.rmSync(path.join(repo.dir, 'd.txt'))],
+  ['mexeu em arquivo de instruções', ({ repo }) => h.write(path.join(repo.dir, GUIDE), 'mexido\n')],
+  ['escreveu uma proposta de instrução', ({ aside }) => h.write(path.join(aside, 'mudancas', `${GUIDE}.proposta`), 'proposta\n')],
+  ['mudou a permissão de execução', ({ repo }) => fs.chmodSync(path.join(repo.dir, 'c.txt'), 0o755)]
+]
+
+for (const [name, touch] of TOUCHED) {
+  test(`diz que só respondeu, mas ${name}: vale o caminho completo`, () => {
+    const started = prepared(BEHIND)
+    touch(started)
+    assert.notEqual(started.finish().state, 'sem-envio')
+  })
+}
+
+for (const [name, result, extra] of [['o agente pede envio', { update: true }, {}], ['o resultado não é válido', { points: [] }, {}], ['não há retrato da pasta entregue', {}, { baseline: '' }]]) {
+  test(`com a pasta intacta, quando ${name}, vale o caminho completo`, () => assert.equal(prepared(BEHIND, result).finish(extra).state, 'atualizada'))
+}
+
+test('pergunta com conflito continua pelo caminho que lista o conflito', () => {
+  assert.deepEqual(prepared(TEXT_CONFLICT).finish(), { state: 'conflito', files: ['a.txt'], regenerated: false })
+})
+
+test('o comando que prepara a pasta entrega o retrato dela como saída', () => {
+  const repo = repository(BEHIND)
+  const output = path.join(h.tempDir('cli'), 'saida')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js')
+  const result = spawnSync(process.execPath, [script, 'stage'], { cwd: repo.dir, encoding: 'utf8', env: { PATH: process.env.PATH, BRANCH: repo.branch, HEAD_SHA: repo.head, MAIN_SHA: repo.main, ASIDE_DIR: h.tempDir('config'), GITHUB_OUTPUT: output } })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(fs.readFileSync(output, 'utf8'), /^baseline=[0-9a-f]{64}$/m)
+})
+
+test('a contagem de cortadas não inclui a diferença cortada que acabou ficando de fora', () => {
+  const { ITEM_LIMIT } = PR_LIMITS()
+  const files = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`g${String(index).padStart(2, '0')}.txt`, `${'x'.repeat(ITEM_LIMIT + 100)}\n`]))
+  const { pull } = stagedPull({ onBranch: files })
+  assert.equal(pull.diferencasDeFora > 0, true)
+  assert.equal(pull.diferencasCortadas, pull.arquivos.filter((entry) => entry.diferenca).length)
+})
+
+test('nome de arquivo com sinais de busca não puxa a diferença de outro', () => {
+  const { pull } = stagedPull({ onBranch: { 'f[1].txt': 'do colchete\n', 'f1.txt': 'do numero\n' } })
+  const bracket = pull.arquivos.find((entry) => entry.arquivo === 'f[1].txt')
+  assert.match(bracket.diferenca, /do colchete/)
+  assert.doesNotMatch(bracket.diferenca, /do numero/)
+})
+
+function stacked(extra = {}) {
+  const repo = repository({ onBranch: { 'baixo.txt': 'do pull request de baixo\n' }, onMain: { 'd.txt': 'principal\n' } })
+  git(repo.dir, 'switch', '-q', '-c', 'feat/2-y', repo.head)
+  const head = commit(repo.dir, { 'cima.txt': 'deste\n' }, 'de cima')
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, branch: 'feat/2-y', head, base: repo.head, aside, ...extra })
+  return JSON.parse(read(aside, PR_FILE))
+}
+
+test('em pull request empilhado, a lista é calculada contra a base dele', () => {
+  const pull = stacked()
+  assert.deepEqual(named(pull), [['cima.txt', 'criado']])
+  assert.equal(pull.aviso, undefined)
+})
+
+test('quando a base não está disponível, a lista é contra a principal e o arquivo avisa', () => {
+  const pull = stacked({ base: '0'.repeat(40) })
+  assert.deepEqual(named(pull), [['baixo.txt', 'criado'], ['cima.txt', 'criado']])
+  assert.match(pull.aviso, /base deste pull request/)
+})
+
+function stackedWithMain() {
+  const repo = repository({ onBranch: { 'baixo.txt': 'do pull request de baixo\n' }, onMain: { 'da-principal.txt': 'principal\n' } })
+  git(repo.dir, 'switch', '-q', '-c', 'feat/2-y', repo.head)
+  commit(repo.dir, { 'meu.txt': 'deste\n' }, 'de cima')
+  git(repo.dir, 'merge', '-q', '--no-edit', repo.main)
+  return { ...repo, branch: 'feat/2-y', head: git(repo.dir, 'rev-parse', 'HEAD'), base: repo.head }
+}
+
+test('em pull request empilhado que já juntou a principal, o que veio dela não entra na lista e o arquivo avisa', () => {
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...stackedWithMain(), aside })
+  const pull = JSON.parse(read(aside, PR_FILE))
+  assert.deepEqual(named(pull), [['baixo.txt', 'criado'], ['meu.txt', 'criado']])
+  assert.match(pull.aviso, /base deste pull request[^\n]*outro pull request/)
+})
+
+test('o comando que prepara a pasta calcula a lista contra a base recebida', () => {
+  const repo = repository({ onBranch: { 'baixo.txt': 'do pull request de baixo\n' } })
+  git(repo.dir, 'switch', '-q', '-c', 'feat/2-y', repo.head)
+  const head = commit(repo.dir, { 'meu.txt': 'deste\n' }, 'de cima')
+  const aside = h.tempDir('juncao')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js')
+  const result = spawnSync(process.execPath, [script, 'stage'], { cwd: repo.dir, encoding: 'utf8', env: { PATH: process.env.PATH, BRANCH: 'feat/2-y', HEAD_SHA: head, MAIN_SHA: repo.main, BASE_SHA: repo.head, ASIDE_DIR: aside } })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(named(JSON.parse(read(aside, PR_FILE))), [['meu.txt', 'criado']])
+})
+
+const day = (number) => `2026-01-${String(number).padStart(2, '0')}T12:00:00Z`
+
+function dated(dir, date, ...args) {
+  const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: day(date), GIT_COMMITTER_DATE: day(date) } })
+  assert.equal(result.status, 0, result.stderr)
+}
+
+function history(steps) {
+  const dir = h.tempDir('historico')
+  git(dir, 'init', '-q', '-b', 'main')
+  git(dir, 'config', 'user.name', 'teste')
+  git(dir, 'config', 'user.email', 'teste@exemplo.com')
+  const on = (branch) => git(dir, 'switch', '-q', branch)
+  const add = (branch, file, date) => {
+    on(branch)
+    h.write(path.join(dir, file), `${file}\n`)
+    git(dir, 'add', '-A')
+    dated(dir, date, 'commit', '-q', '-m', file)
+  }
+  const merge = (branch, other, date) => {
+    on(branch)
+    dated(dir, date, 'merge', '-q', '--no-ff', '--no-edit', other)
+  }
+  h.write(path.join(dir, LOCK), 'x\n')
+  h.write(path.join(dir, GUIDE), 'guia\n')
+  git(dir, 'add', '-A')
+  dated(dir, 1, 'commit', '-q', '-m', 'base')
+  git(dir, 'branch', 'pai')
+  steps({ dir, add, merge, fork: () => git(dir, 'branch', 'filho', 'pai') })
+  const revision = (name) => git(dir, 'rev-parse', name)
+  const repo = { dir, branch: 'filho', head: revision('filho'), main: revision('main'), base: revision('pai'), sync }
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, aside })
+  const pull = JSON.parse(read(aside, PR_FILE))
+  return { files: pull.arquivos.map((entry) => entry.arquivo), warned: Boolean(pull.aviso) }
+}
+
+const stack = ({ add, fork }, dates = [2, 3]) => {
+  add('pai', 'do-pai', dates[0])
+  fork()
+  add('filho', 'meu', dates[1])
+}
+
+for (const [name, parentDate, mainDate] of [['o commit do pai é mais novo', 6, 3], ['o commit da principal é mais novo', 3, 6]]) {
+  test(`com o pai e o filho tendo juntado a principal, quando ${name}, vai a lista contra a principal com aviso`, () => {
+    const result = history((tools) => {
+      stack(tools, [parentDate, parentDate + 1])
+      tools.add('main', 'da-principal', mainDate)
+      tools.merge('pai', 'main', 8)
+      tools.merge('filho', 'main', 9)
+    })
+    assert.deepEqual(result, { files: ['do-pai', 'meu'], warned: true })
+  })
+}
+
+const SHAPES = [
+  ['o pai juntou a principal e o filho não', (tools) => {
+    stack(tools)
+    tools.add('main', 'da-principal', 4)
+    tools.merge('pai', 'main', 5)
+  }, { files: ['meu'], warned: false }],
+  ['o filho juntou o pai depois', (tools) => {
+    stack(tools)
+    tools.add('pai', 'mais-do-pai', 4)
+    tools.merge('filho', 'pai', 5)
+  }, { files: ['meu'], warned: false }],
+  ['o pai juntou a principal e depois o filho juntou o pai', (tools) => {
+    stack(tools)
+    tools.add('main', 'da-principal', 4)
+    tools.merge('pai', 'main', 5)
+    tools.merge('filho', 'pai', 6)
+  }, { files: ['meu'], warned: false }],
+  ['o pai já foi mesclado na principal', (tools) => {
+    stack(tools)
+    tools.merge('main', 'pai', 4)
+    tools.add('main', 'da-principal', 5)
+  }, { files: ['meu'], warned: false }],
+  ['o pai já foi mesclado na principal e o filho juntou a principal', (tools) => {
+    stack(tools)
+    tools.merge('main', 'pai', 4)
+    tools.add('main', 'da-principal', 5)
+    tools.merge('filho', 'main', 6)
+  }, { files: ['meu'], warned: true }],
+  ['o filho não tem origem comum com o pai', (tools) => {
+    stack(tools)
+    git(tools.dir, 'switch', '-q', '--orphan', 'solto')
+    h.write(path.join(tools.dir, 'de-outro-historico'), 'x\n')
+    git(tools.dir, 'add', '-A')
+    dated(tools.dir, 4, 'commit', '-q', '-m', 'solto')
+    git(tools.dir, 'branch', '-f', 'pai', 'solto')
+  }, { files: ['do-pai', 'meu'], warned: true }]
+]
+
+for (const [name, steps, expected] of SHAPES) {
+  test(`pull request empilhado em que ${name}`, () => assert.deepEqual(history(steps), expected))
+}

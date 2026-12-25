@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
-const { gate, check } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-gate.js'))
+const { gate, check, writeCheck } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-gate.js'))
 
 const REPOSITORY = 'dono/repo'
 const OWNER = { id: 10, type: 'User', login: 'dono' }
@@ -26,6 +26,7 @@ function api({ comment = {}, pull = {}, replies = [], editor = null, edited = nu
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
+    if (h.isRunList(where)) return answer(h.busyQueue())
     if (where === '/graphql') return answer(h.conversationGraphql(sent, edits) || { data: { node: edits[sent.variables.id] || { editor, lastEditedAt: edited } } })
     if (where.endsWith('/issues/comments/7')) return answer(current)
     if (where.endsWith('/pulls/3/reviews') || where.endsWith('/pulls/3/comments')) return answer([])
@@ -53,6 +54,7 @@ test('o comentário do dono que marca o Jerry é recebido e só os números segu
   const calls = api()
   await runGate(event({ body: '@jerry-the-helper $(rm -rf /) `x`' }))
   assert.equal(posted(calls).length, 1)
+  assert.match(posted(calls)[0].sent.body, /fila/)
   assert.deepEqual(dispatched(calls)[0].sent, { ref: 'main', inputs: { pull: '3', comment: '7' } })
 })
 
@@ -248,3 +250,21 @@ test('quando não dá para saber quem editou a pergunta, a conferência falha se
   await assert.rejects(runCheck(), /quem editou/)
   assert.deepEqual(posted(calls), [])
 })
+
+const BASE_CASES = [
+  ['a ponta atual de outra branch, e não o registrado no pull request', 'feat/0-base', 'd'.repeat(40), 'd'.repeat(40)],
+  ['a marca de indisponível quando a branch base não existe mais', 'feat/0-base', null, 'indisponivel'],
+  ['nada quando a base é a principal', 'main', null, '']
+]
+
+for (const [name, ref, tip, expected] of BASE_CASES) {
+  test(`a conferência entrega como base ${name}`, async () => {
+    api({ pull: { base: { ref, sha: 'c'.repeat(40) } } })
+    const original = global.fetch
+    global.fetch = async (url, options) => (String(url).endsWith('/git/ref/heads/feat/0-base') ? { ok: Boolean(tip), status: tip ? 200 : 404, json: async () => ({ object: { sha: tip } }) } : original(url, options))
+    const dir = h.tempDir('base')
+    const output = path.join(dir, 'saida')
+    writeCheck(dir, output, await runCheck())
+    assert.match(fs.readFileSync(output, 'utf8'), new RegExp(`^base=${expected}$`, 'm'))
+  })
+}

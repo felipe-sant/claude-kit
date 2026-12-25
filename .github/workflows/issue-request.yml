@@ -1,5 +1,7 @@
 name: Issue Request
 
+run-name: Pedido do PR ${{ inputs.pull }} (${{ inputs.review && format('review:{0}', inputs.review) || format('comment:{0}', inputs.comment) }})
+
 on:
   workflow_dispatch:
     inputs:
@@ -36,6 +38,7 @@ jobs:
       bare: ${{ steps.check.outputs.bare }}
       confirmable: ${{ steps.check.outputs.confirmable }}
       origins: ${{ steps.check.outputs.origins }}
+      base: ${{ steps.check.outputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -110,7 +113,7 @@ jobs:
         run: node "$SCRIPT" merge
       - id: checks
         name: Checagens
-        if: steps.merge.outputs.state == 'atualizada'
+        if: steps.merge.outputs.state == 'atualizada' && needs.check.outputs.bare == 'true'
         continue-on-error: true
         run: |
           npm ci
@@ -140,6 +143,7 @@ jobs:
       BRANCH: ${{ needs.check.outputs.branch }}
       HEAD_SHA: ${{ needs.check.outputs.head }}
       MAIN_SHA: ${{ needs.check.outputs.main }}
+      BASE_SHA: ${{ needs.check.outputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -161,7 +165,8 @@ jobs:
         with:
           name: pedido
           path: ${{ runner.temp }}/pedido
-      - name: Branch do pull request
+      - id: stage
+        name: Branch do pull request
         env:
           ASIDE_DIR: ${{ runner.temp }}/pedido/juncao
           SCRIPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prepare.js
@@ -175,7 +180,7 @@ jobs:
           REQUEST_DIR: ${{ runner.temp }}/pedido
           OUT_DIR: ${{ runner.temp }}/saida
           PROMPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prompt.md
-          CHECKS: ${{ needs.prepare.outputs.checks }}
+          CHECKS: ${{ needs.prepare.outputs.checks != 'skipped' && needs.prepare.outputs.checks || '' }}
           CONFIRMABLE: ${{ needs.check.outputs.confirmable }}
         run: |
           mkdir -p "$OUT_DIR"
@@ -220,6 +225,7 @@ jobs:
         env:
           ASIDE_DIR: ${{ runner.temp }}/pedido/juncao
           OUT_DIR: ${{ runner.temp }}/saida
+          BASELINE: ${{ steps.stage.outputs.baseline }}
           SCRIPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prepare.js
         run: node "$SCRIPT" finish
       - name: Envio do trabalho
@@ -234,7 +240,7 @@ jobs:
   verify:
     name: Conferência do trabalho
     needs: [check, prepare, agent]
-    if: always() && needs.agent.result == 'success'
+    if: always() && needs.agent.result == 'success' && needs.agent.outputs.state != 'sem-envio'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

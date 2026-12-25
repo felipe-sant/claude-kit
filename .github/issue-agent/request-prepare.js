@@ -1,8 +1,11 @@
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { GENERATED_PATHS } = require('../../.githooks/check-sync')
 const { BUNDLE_FILE } = require('./open-pull-request')
+const { pullRequestChanges } = require('./request-pull')
+const { parseResult } = require('./request-contract')
 const { isUnder, isConfigName, protectedRoots, isEditableInstruction, SYMLINK_MODE } = require('./request-instructions')
 
 const EXECUTABLE_MODE = '100755'
@@ -10,6 +13,7 @@ const AUTHOR = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=4189828
 const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
+const PULL_FILE = 'pull-request.json'
 const PROPOSALS_FOLDER = 'mudancas'
 const PROPOSAL_SUFFIX = '.proposta'
 const SIDE_ACTIONS = ['branch', 'principal', 'apagar']
@@ -142,6 +146,7 @@ function useMainConfig(dir, { entries, files, isProtected }) {
 
 function stageForAgent(options) {
   const { dir, main, aside } = options
+  writeFile(path.join(aside, PULL_FILE), pullRequestChanges({ ...options, isGenerated }))
   const behind = !isUpToDate(options)
   const files = behind ? startMerge(options) : []
   if (!behind) run(dir, ['checkout', '-q', '-B', options.branch, options.head])
@@ -290,10 +295,39 @@ function resolveConflict({ dir, head, main }, { tree, stages }, file, action) {
   return { file, action: kept ? action : 'apagar' }
 }
 
+const kindOf = (status) => {
+  if (!status) return 'ausente'
+  if (status.isSymbolicLink()) return 'atalho'
+  return status.mode & 0o111 ? 'executavel' : 'arquivo'
+}
+
+function snapshotOf({ dir, aside }) {
+  const inFolder = new Set(lines(dir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']))
+  const entries = [...[...inFolder].map((file) => [dir, file]), ...proposalsIn(aside).map((file) => [aside, proposalOf(file)])]
+  const digest = crypto.createHash('sha256')
+  for (const [root, file] of entries.sort(([, first], [, second]) => first.localeCompare(second))) {
+    const content = contentAt(root, file) || Buffer.alloc(0)
+    digest.update(JSON.stringify([file, kindOf(statusAt(root, file)), content.length]))
+    digest.update(content)
+  }
+  return digest.digest('hex')
+}
+
+function asksOnlyAnAnswer(out) {
+  try {
+    return parseResult(fs.readFileSync(path.join(out, RESULT_FILE), 'utf8'))?.update === false
+  } catch {
+    return false
+  }
+}
+
+const isLeftAsStaged = (options) => Boolean(options.baseline) && snapshotOf(options) === options.baseline
+
 function finishAgent(options) {
   const { dir, head, main, out } = options
   const conflicts = conflictsOf(dir, head, main)
   const { files } = conflicts
+  if (files.length === 0 && asksOnlyAnAnswer(out || '') && isLeftAsStaged(options)) return { state: 'sem-envio', files: [], regenerated: false }
   const edited = discardedEdits(dir, mainConfig(dir, main))
   const config = restoreConfig(options, files)
   const { isProtected } = config
@@ -336,14 +370,18 @@ function resumeSpecBranch(dir) {
 }
 
 function cli(mode) {
-  const { BRANCH, HEAD_SHA, MAIN_SHA, ASIDE_DIR, OUT_DIR } = process.env
-  const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, aside: ASIDE_DIR, out: OUT_DIR }
-  if (mode === 'stage') return console.log(JSON.stringify(stageForAgent(options)))
+  const { BRANCH, HEAD_SHA, MAIN_SHA, BASE_SHA, ASIDE_DIR, OUT_DIR, BASELINE, GITHUB_OUTPUT } = process.env
+  const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, base: BASE_SHA, aside: ASIDE_DIR, out: OUT_DIR, baseline: BASELINE }
+  if (mode === 'stage') {
+    console.log(JSON.stringify(stageForAgent(options)))
+    if (GITHUB_OUTPUT) fs.appendFileSync(GITHUB_OUTPUT, `baseline=${snapshotOf(options)}\n`)
+    return
+  }
   if (mode === 'resume') return resumeSpecBranch(process.cwd())
   const result = mode === 'finish' ? finishAgent(options) : mergeMain(options)
   writeFile(path.join(OUT_DIR, STATE_FILE), JSON.stringify(result))
   bundleWork(options, OUT_DIR)
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `state=${result.state}\n`)
+  if (GITHUB_OUTPUT) fs.appendFileSync(GITHUB_OUTPUT, `state=${result.state}\n`)
 }
 
 if (require.main === module) {
@@ -355,4 +393,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { mergeMain, stageForAgent, finishAgent, bundleWork, conflictsOf, isGenerated, mainConfig }
+module.exports = { mergeMain, stageForAgent, snapshotOf, finishAgent, bundleWork, conflictsOf, isGenerated, mainConfig }

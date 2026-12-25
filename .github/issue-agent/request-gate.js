@@ -2,17 +2,18 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request, fetchAllPages } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
-const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN } = require('./request-contract')
+const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, RECEIVED, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN } = require('./request-contract')
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
 const { readConversation, serialized } = require('./request-conversation')
+const { queueRuns, isBusy, isForwarded, requestTitle, REQUEST_WORKFLOW } = require('./request-queue')
 
 const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
 const BOT_TYPE = 'Bot'
 const JERRY_AUTHOR_IDS = [41898282, 361794406]
+const UNKNOWN_BASE = 'indisponivel'
 const PROTECTED_BRANCHES = ['main', 'changeset-release/main']
-const REQUEST_WORKFLOW = 'issue-request.yml'
 const REPLY_MARK = '<!-- jerry-pedido:'
 const CONFIRM_MARK = new RegExp(`<!-- jerry-confirma:(${SPEC_ID_SOURCE}(?:,${SPEC_ID_SOURCE})*) -->`)
 const REVIEW_EVENT = 'pull_request_review'
@@ -25,13 +26,15 @@ async function gate({ payload, event = 'issue_comment', repository, token }) {
   if (event === REVIEW_EVENT || event === LINE_EVENT) return gateReview({ payload, event, repository, token })
   const { issue, comment } = payload
   if (event !== 'issue_comment' || !issue?.pull_request || !isOwner(comment.user, payload.repository.owner.id) || !mentionsJerry(comment.body)) return
+  const runs = await queueRuns(token, `${API_URL}/repos/${repository}`)
   try {
     await dispatch(token, repository, issue.number, { comment: String(comment.id) })
   } catch (error) {
     await createIssueComment(issue.number, NOT_FORWARDED)
     throw error
   }
-  await createIssueComment(issue.number, ACKNOWLEDGEMENT)
+  const notice = noticeFor(runs)
+  if (notice) await createIssueComment(issue.number, notice)
 }
 
 async function gateReview({ payload, event, repository, token }) {
@@ -45,19 +48,28 @@ async function gateReview({ payload, event, repository, token }) {
   if (!reviewId) return createIssueComment(pull.number, LINE_WITHOUT_REVIEW)
   let mentioned = event === LINE_EVENT || mentionsJerry(review.body)
   const key = `review:${reviewId}`
+  let runs
   try {
     if (!mentioned) {
       const lines = await reviewLines(token, base, pull.number, reviewId, ownerId)
       mentioned = lines.some((line) => mentionsJerry(line.body))
       if (!mentioned) return
     }
-    if (await hasMark(token, base, pull.number, receivedMarker(key))) return
+    if (await hasMark(token, base, pull.number, receivedMarker(key), keyMarker(key))) return
+    runs = await queueRuns(token, base)
+    if (isForwarded(runs, requestTitle(pull.number, key))) return
     await dispatch(token, repository, pull.number, { review: String(reviewId) })
   } catch (error) {
     if (mentioned) await warnOnce(token, base, pull.number, key)
     throw error
   }
-  await createIssueComment(pull.number, `${ACKNOWLEDGEMENT}\n\n${receivedMarker(key)}`)
+  const notice = noticeFor(runs)
+  if (notice) await createIssueComment(pull.number, `${notice}\n\n${receivedMarker(key)}`)
+}
+
+function noticeFor(runs) {
+  if (!runs) return RECEIVED
+  return isBusy(runs) ? ACKNOWLEDGEMENT : ''
 }
 
 async function hasMark(token, base, number, ...marks) {
@@ -67,7 +79,8 @@ async function hasMark(token, base, number, ...marks) {
 
 async function warnOnce(token, base, number, key) {
   const warned = await hasMark(token, base, number, receivedMarker(key), failedMarker(key)).catch(() => null)
-  if (!warned) await createIssueComment(number, `${warned === null ? FORWARD_UNKNOWN : NOT_FORWARDED}\n\n${failedMarker(key)}`)
+  const forwarded = isForwarded(await queueRuns(token, base), requestTitle(number, key))
+  if (!warned && !forwarded) await createIssueComment(number, `${warned === null ? FORWARD_UNKNOWN : NOT_FORWARDED}\n\n${failedMarker(key)}`)
 }
 
 const pullComments = async (token, base, number) => (await fetchAllPages(token, `${base}/pulls/${number}/comments`)).sort((first, second) => first.id - second.id)
@@ -202,7 +215,18 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const previous = last?.body || ''
   const pending = confirmableBy(last, askedAt)
   const confirmable = pending && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? pending : ''
-  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
+  const stackedOn = pull.base && pull.base.ref !== 'main' ? { base: await tipOf(token, base, pull.base.ref) } : {}
+  return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
+}
+
+async function tipOf(token, base, branch) {
+  try {
+    const ref = await request(token, `${base}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`)
+    return ref.object.sha
+  } catch (error) {
+    console.log(error.message)
+    return UNKNOWN_BASE
+  }
 }
 
 function confirmableBy(question, askedAt) {
@@ -225,7 +249,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'conversation.json'), serialized(result.conversation))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
-  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '' } : { go: false }
+  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '', base: result.base || '' } : { go: false }
   fs.appendFileSync(outputFile, Object.entries(values).map(([name, value]) => `${name}=${value}\n`).join(''))
 }
 
