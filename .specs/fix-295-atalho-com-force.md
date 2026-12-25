@@ -1,0 +1,94 @@
+# Com a opção de forçar, o kit não troca mais o texto de um arquivo do projeto através de um atalho
+
+> Status: em-andamento (o usuário aprovou de antemão as especificações deste lote, segundo a orchestrator; as decisões D1 a D4 ele ainda não viu)
+> Tipo: bug
+> Tamanho: media
+> Branch: fix/295-atalho-com-force
+> Criada em: 2026-12-24
+
+Issue: #295. Parte da branch da #286 (f7ac014). Aqui, "pastas do kit" são as duas pastas do projeto em que o kit entrega arquivos: a do Claude (`.claude`) e a do GitHub (`.github`). "Atalho" é um link simbólico.
+
+## Comportamento observado
+
+Quando o arquivo que o kit entrega é, no projeto, um atalho para outro arquivo do próprio projeto, a sincronização com a opção de forçar segue o atalho e troca o texto da pessoa pelo do kit. O mesmo acontece quando uma das pastas do kit é um atalho para outra pasta do projeto.
+
+## Comportamento esperado
+
+Com a opção de forçar, o kit não troca, através de um atalho, um texto que está fora das pastas do kit. Ele avisa, diz para onde o atalho leva e como resolver, e segue com os outros itens.
+
+## Impacto
+
+A pessoa pode perder um texto que escreveu, em um lugar que o kit nunca disse que mexeria. É raro: só acontece com a opção de forçar e com atalhos dentro do projeto.
+
+## Como reproduzir
+
+1. Em um projeto, escreva um texto próprio em um arquivo fora das pastas do kit, por exemplo "guia.md" na pasta de documentação.
+2. Na pasta do GitHub, crie o arquivo de contribuição como atalho para esse arquivo.
+3. Rode a sincronização com a opção de forçar.
+4. O texto de "guia.md" vira o texto do kit.
+
+## Evidência
+
+Leitura do código em f7ac014: a sincronização só recusa atalho que sai do projeto, atalho quebrado, atalho para um nome que só difere em maiúsculas (#243) e atalho para um dos nomes reconhecidos na raiz ou na documentação (#286). Nos demais, a gravação forçada segue o atalho. A documentação da #286 registra esse limite.
+
+## Causa suspeita
+
+Hipótese: antes da gravação forçada, falta conferir se o destino real do atalho fica dentro das pastas do kit.
+
+## Regras
+
+- RN-01: Com a opção de forçar, o kit nunca troca, através de um atalho, o texto que está fora das pastas do kit. Fonte: orchestrator e issue #295.
+- RN-02: Nesse caso, o kit avisa, diz para onde o atalho leva e como resolver, e segue com os outros itens. Fonte: orchestrator.
+- RN-03: O kit nunca troca o atalho por um arquivo comum. Fonte: orchestrator.
+
+Decisões do Dev Back que o usuário ainda não viu:
+
+- D1: A recusa vale para a gravação que só a opção de forçar faz, ou seja, por cima de conteúdo que não é o do kit (editado ou nunca instalado). Criar arquivo que falta e atualizar arquivo intacto (igual ao que o kit registrou) através do atalho continuam, com ou sem a opção. Motivo: nada se perde, e forçar não pode gravar menos que a execução comum. Sem a opção de forçar, a gravação não muda.
+- D2: Com uma pasta que é atalho para outra pasta do projeto, quem faz isso de propósito continua recebendo arquivos novos e atualizações dos intactos. O que foi editado não é mais sobrescrito pela opção de forçar.
+- D3: Atalho que leva a outro lugar dentro das pastas do kit continua como hoje.
+- D4: Quando um item deixa de ser entregue e o próprio arquivo é um atalho que leva para fora das pastas do kit, o atalho fica, porque é do usuário, com aviso e registro mantido. Vale com ou sem a opção de forçar. Arquivo comum intacto dentro de uma pasta que é atalho é removido como hoje, porque o conteúdo é do kit.
+
+## Critérios de aceite
+
+- CA-01: QUANDO o arquivo do kit é um atalho para um arquivo do projeto fora das pastas do kit, com conteúdo que não é o do kit, e a sincronização roda com a opção de forçar ENTÃO o sistema DEVE manter o texto igual, byte a byte, e o atalho como está. Cobre RN-01, RN-03, D1.
+- CA-02: QUANDO a gravação é recusada ENTÃO o sistema DEVE mostrar um aviso que cita o arquivo, diz para onde o atalho leva e como resolver, NÃO DEVE listá-lo como sobrescrito e DEVE entregar os outros itens. Cobre RN-02.
+- CA-03: QUANDO a gravação é recusada ENTÃO o sistema DEVE manter o registro anterior do arquivo, se houver, e NÃO DEVE registrá-lo como instalado, se não houver. Cobre RN-01.
+- CA-04: QUANDO uma das pastas do kit, ou uma pasta dentro delas, é atalho para outra pasta do projeto e um arquivo ali foi editado ou nunca foi instalado pelo kit ENTÃO a sincronização com a opção de forçar DEVE se comportar como nos CA-01 a CA-03. Cobre RN-01, D2.
+- CA-05: QUANDO o arquivo falta em uma pasta que é atalho, ou está intacto atrás de um atalho, ENTÃO o sistema DEVE criá-lo ou atualizá-lo, com ou sem a opção de forçar, sem o aviso novo e mantendo o atalho. Cobre D1, D2.
+- CA-06: QUANDO o atalho leva a outro lugar dentro das pastas do kit ENTÃO a opção de forçar DEVE sobrescrever como hoje. Cobre D3.
+- CA-07: QUANDO um item deixa de ser entregue e o próprio arquivo, com conteúdo intacto, é um atalho para fora das pastas do kit ENTÃO o sistema DEVE manter o atalho, o arquivo de destino e o registro, e avisar. Cobre D4.
+- CA-08: QUANDO um item deixa de ser entregue e é um arquivo comum intacto dentro de uma pasta que é atalho ENTÃO o sistema DEVE removê-lo e manter o atalho da pasta, como hoje. Cobre D4.
+- CA-09: QUANDO a sincronização forçada recusada roda de novo sem mudança no projeto ENTÃO nada DEVE mudar e o aviso DEVE aparecer de novo. Cobre RN-01, RN-02.
+- CA-10: QUANDO o caso é o da #243 (nome que só difere em maiúsculas) ou o da #286 (mesmo arquivo na raiz ou na documentação) ENTÃO o sistema DEVE mostrar o aviso que já existe para ele, sem somar o novo.
+- CA-11: QUANDO não há atalho no caminho, ou a sincronização grava sem a opção de forçar, ENTÃO tudo DEVE continuar como antes, e os testes atuais DEVEM passar sem alteração.
+- CA-12: QUANDO alguém lê a documentação ENTÃO ela DEVE explicar o novo comportamento, e a frase que deixava o caso para outra issue NÃO DEVE mais existir.
+
+## Fora do escopo
+
+- Os arquivos de configuração do Claude e o registro do kit: não são arquivos entregues, e a opção de forçar não muda o que acontece com eles.
+- Atalhos que saem do projeto ou estão quebrados: já são recusados.
+
+## Plano de execução
+
+- Fase 1 (sequencial): T1, com um dev.
+- Gate de fase, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm run sync` sem mudança em `git status --short`. O projeto não tem typecheck, build nem formatador.
+
+## Tarefas
+
+### T1 Recusar a gravação forçada através de atalho para fora das pastas do kit
+
+- O quê: a sincronização recusa a gravação forçada e a remoção descritas nas regras, com aviso, e a documentação e a nota de mudança acompanham.
+- Onde: `bin/ai-sync.js` (`syncFiles`, gravação e remoção), `tests/symlinks.test.js`, `README.md` (parágrafo do arquivo de contribuição, frase final criada na #286) e `.changeset/fix-295-atalho-com-force.md` (patch).
+- Dev: Dev Back
+- Depende de: nada
+- Reaproveita: `leavesSyncedRoot`, `isInsideSyncedRoot`, `readLinkAt`, `linksToTwin`, `isSameFile` e os testes de atalho que já existem em `tests/symlinks.test.js` e `tests/github-files.test.js`.
+- Atende: RN-01 a RN-03, D1 a D4, CA-01 a CA-12.
+- Pronto quando: cada critério de comportamento (CA-01 a CA-10) tem teste que lê de volta o arquivo, o atalho e o registro; os testes atuais passam sem alteração; a documentação e a nota estão atualizadas; o gate passa. Sem comentários no código.
+- Teste: integração. Devem falhar primeiro os testes do CA-01 (o texto do projeto é trocado) e do CA-07 (o atalho é removido).
+- Gate: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm run sync` sem mudança.
+- Modelo: padrao
+- Status: em-andamento
+
+## Dúvidas
+
+Nenhuma que bloqueie. As decisões D1 a D4 ainda precisam ser mostradas ao usuário.
