@@ -311,3 +311,10 @@ test('revisão sem texto com uma linha só de marcação é pedido de atualizar'
 test('número de revisão inválido não vira link', () => {
   for (const id of ['x', '0', '5)](http://mau']) assert.doesNotMatch(buildReply({ key: 'review:50', outcome: 'respondida', origin: { repository: REPOSITORY, number: 3, review: id, comments: '61' } }), /Origem|mau/)
 })
+
+test('falha passageira depois de outro evento já ter encaminhado não avisa', async () => {
+  let reads = 0
+  const calls = failing(api({ replies: [{ user: BOT, body: '<!-- jerry-recebido:review:50 -->' }] }), (url, method) => readsReplies(url, method) && (reads += 1) === 1)
+  await assert.rejects(runGate(lineEvent()))
+  assert.deepEqual(posted(calls), [])
+})
