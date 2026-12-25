@@ -119,3 +119,9 @@ test('as instruções separam o pedido dos dados, proíbem o que o dono não pod
   assert.match(prompt, /precisa-de-resposta/)
   for (const forbidden of [/mescle/i, /reescreva o histórico/i, /segredos/i, /etiqueta de aprovação/i, /apague nem afrouxe teste/i]) assert.match(prompt, forbidden)
 })
+
+test('as instruções dizem quais testes falham por causa da configuração da principal', () => {
+  assert.match(prompt, /tests\/self-sync\.test\.js/)
+  assert.match(prompt, /tests\/version-sync\.test\.js/)
+  assert.match(prompt, /não desista por causa dela nem tente consertar/)
+})

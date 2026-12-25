@@ -3,8 +3,9 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { GENERATED_PATHS } = require('../../.githooks/check-sync')
 const { BUNDLE_FILE } = require('./open-pull-request')
+const { isUnder, isConfigName, protectedRoots, SYMLINK_MODE } = require('./request-instructions')
 
-const CONFIG_PATHS = ['.claude', 'CLAUDE.md', '.mcp.json']
+const EXECUTABLE_MODE = '100755'
 const AUTHOR = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', '-c', 'core.hooksPath=/dev/null']
 const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
@@ -20,8 +21,6 @@ function run(dir, args, { allowFailure = false } = {}) {
 const lines = (dir, args) => run(dir, args).stdout.split('\0').filter(Boolean)
 
 const conflicted = (dir) => lines(dir, ['diff', '--name-only', '-z', '--diff-filter=U'])
-
-const isUnder = (file, roots) => roots.some((root) => file === root || file.startsWith(`${root}/`))
 
 const isGenerated = (file) => isUnder(file, GENERATED_PATHS)
 
@@ -82,46 +81,85 @@ function mergeMain(options) {
   return { state: 'atualizada', files, regenerated }
 }
 
-function filesUnder(dir, roots) {
-  return roots.flatMap((root) => {
-    const full = path.join(dir, root)
-    if (!fs.existsSync(full)) return []
-    if (!fs.lstatSync(full).isDirectory()) return [root]
-    return filesUnder(dir, fs.readdirSync(full).map((name) => `${root}/${name}`))
-  })
-}
-
-function writeFile(file, content) {
-  fs.rmSync(file, { force: true })
+function writeFile(file, content, mode) {
+  fs.rmSync(file, { recursive: true, force: true })
   fs.mkdirSync(path.dirname(file), { recursive: true })
+  if (mode === SYMLINK_MODE) return fs.symlinkSync(content.toString('utf8'), file)
   fs.writeFileSync(file, content)
+  if (mode === EXECUTABLE_MODE) fs.chmodSync(file, 0o755)
 }
 
-const blob = (dir, object) => run(dir, ['cat-file', 'blob', object]).stdout
+const blob = (dir, object) => {
+  const result = spawnSync('git', ['cat-file', 'blob', object], { cwd: dir, maxBuffer: 1024 * 1024 * 64 })
+  if (result.status !== 0) throw new Error(`O git não leu ${object}.`)
+  return result.stdout
+}
 
-function useMainConfig(dir, main) {
-  for (const file of filesUnder(dir, CONFIG_PATHS)) fs.rmSync(path.join(dir, file), { force: true })
-  for (const file of lines(dir, ['ls-tree', '-r', '-z', '--name-only', main, '--', ...CONFIG_PATHS])) writeFile(path.join(dir, file), blob(dir, `${main}:${file}`))
+const ancestorsOf = (file) => file.split('/').slice(0, -1).map((part, index, parts) => parts.slice(0, index + 1).join('/'))
+
+function clearBlockedParents(dir, file) {
+  const blocked = ancestorsOf(file).find((parent) => {
+    const status = fs.lstatSync(path.join(dir, parent), { throwIfNoEntry: false })
+    return status && !status.isDirectory()
+  })
+  if (blocked) fs.rmSync(path.join(dir, blocked), { force: true })
+}
+
+function mainConfig(dir, main) {
+  const entries = new Map(lines(dir, ['ls-tree', '-r', '-z', main]).map((line) => {
+    const [meta, file] = line.split('\t')
+    const [mode, type, object] = meta.split(' ')
+    return [file, { mode, type, object }]
+  }))
+  const roots = protectedRoots(entries, (file) => blob(dir, entries.get(file).object))
+  const isProtected = (file) => isConfigName(file) || isUnder(file, roots)
+  const files = [...entries.keys()].filter((file) => isProtected(file) && entries.get(file).type === 'blob')
+  return { entries, files, isProtected }
+}
+
+function removeProtected(dir, isProtected) {
+  for (const file of lines(dir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).filter(isProtected)) {
+    if (!ancestorsOf(file).some((parent) => fs.lstatSync(path.join(dir, parent), { throwIfNoEntry: false })?.isSymbolicLink())) fs.rmSync(path.join(dir, file), { recursive: true, force: true })
+  }
+}
+
+function useMainConfig(dir, { entries, files, isProtected }) {
+  removeProtected(dir, isProtected)
+  for (const file of files) {
+    clearBlockedParents(dir, file)
+    writeFile(path.join(dir, file), blob(dir, entries.get(file).object), entries.get(file).mode)
+  }
 }
 
 function stageForAgent(options) {
   const { dir, main, aside } = options
-  const files = isUpToDate(options) ? [] : startMerge(options)
-  if (isUpToDate(options)) run(dir, ['checkout', '-q', '-B', options.branch, options.head])
-  const held = files.filter((file) => isUnder(file, CONFIG_PATHS) && !isGenerated(file) && fs.existsSync(path.join(dir, file)))
+  const behind = !isUpToDate(options)
+  const files = behind ? startMerge(options) : []
+  if (!behind) run(dir, ['checkout', '-q', '-B', options.branch, options.head])
+  const config = mainConfig(dir, main)
+  const held = files.filter((file) => config.isProtected(file) && !isGenerated(file) && fs.existsSync(path.join(dir, file)))
   for (const file of held) writeFile(path.join(aside, file), fs.readFileSync(path.join(dir, file)))
-  useMainConfig(dir, main)
+  useMainConfig(dir, config)
   for (const file of files.filter((name) => isGenerated(name) && existsIn(dir, main, name))) writeFile(path.join(dir, file), blob(dir, `${main}:${file}`))
   writeFile(path.join(aside, STATE_FILE), JSON.stringify({ files, held }))
   return { files, aside: held }
 }
 
-function restoreConfig(dir, aside, held) {
-  for (const file of filesUnder(dir, CONFIG_PATHS)) fs.rmSync(path.join(dir, file), { force: true })
-  for (const file of lines(dir, ['ls-files', '-z', '--', ...CONFIG_PATHS])) {
-    if (!held.includes(file) && existsIn(dir, '', file)) writeFile(path.join(dir, file), blob(dir, `:${file}`))
+function restoreConfig({ dir, main, aside }, held) {
+  const config = mainConfig(dir, main)
+  removeProtected(dir, config.isProtected)
+  const parents = new Set(config.files.flatMap(ancestorsOf))
+  const committed = lines(dir, ['ls-files', '-z', '-s']).map((line) => line.split('\t')).filter(([meta]) => meta.endsWith(' 0')).map(([, file]) => file)
+  for (const file of committed.filter((name) => !held.includes(name) && (config.isProtected(name) || parents.has(name)))) {
+    clearBlockedParents(dir, file)
+    fs.rmSync(path.join(dir, file), { recursive: true, force: true })
+    run(dir, ['checkout-index', '-f', '--', file])
   }
-  for (const file of held) writeFile(path.join(dir, file), fs.readFileSync(path.join(aside, file)))
+  for (const file of held) {
+    clearBlockedParents(dir, file)
+    writeFile(path.join(dir, file), fs.readFileSync(path.join(aside, file)))
+  }
+  return config
 }
 
 function conflictsOf(dir, head, main) {
@@ -168,7 +206,7 @@ function finishAgent(options) {
   const { dir, head, main, aside, out } = options
   const { held } = JSON.parse(fs.readFileSync(path.join(aside, STATE_FILE), 'utf8'))
   const { tree, files } = conflictsOf(dir, head, main)
-  restoreConfig(dir, aside, held)
+  const { isProtected } = restoreConfig(options, held)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
   const declared = declaredActions(out || '')
   const sources = files.filter((file) => !isGenerated(file))
@@ -180,7 +218,7 @@ function finishAgent(options) {
   }
   if (files.length > 0) run(dir, ['--literal-pathspecs', 'add', '-A', '--', ...files])
   run(dir, ['add', '-u'])
-  const created = lines(dir, ['ls-files', '-z', '--others', '--exclude-standard']).filter((file) => !isUnder(file, CONFIG_PATHS))
+  const created = lines(dir, ['ls-files', '-z', '--others', '--exclude-standard']).filter((file) => !isProtected(file))
   if (created.length > 0) run(dir, ['add', '--', ...created])
   const regenerated = regenerate(options, files.filter(isGenerated))
   if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false }

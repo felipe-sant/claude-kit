@@ -220,3 +220,56 @@ test('o renomeado dos dois lados é resolvido com uma declaração por nome', ()
   assert.equal(result.state, 'atualizada')
   assert.equal(git(repo.dir, 'ls-files', 'a.txt', 'meu.txt', 'deles.txt'), 'meu.txt')
 })
+
+const BRANCH_INSTRUCTIONS = { 'CLAUDE.local.md': 'da branch\n', 'sub/CLAUDE.md': 'da branch\n', 'sub/CLAUDE.local.md': 'da branch\n', 'sub/.claude/rules/x.md': 'da branch\n', 'AGENTS.md': 'da branch\n', 'sub/.mcp.json': '{}\n' }
+const onDisk = (repo, file) => fs.existsSync(path.join(repo.dir, file))
+
+function staged(changes) {
+  const repo = repository(changes)
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  return { repo, aside }
+}
+
+function assertKept({ repo, aside }, files) {
+  finishAgent({ ...repo, aside, out: declare({}) })
+  assert.equal(git(repo.dir, 'status', '--porcelain'), '')
+  for (const [file, content] of Object.entries(files)) assert.equal(git(repo.dir, 'show', `HEAD:${file}`), content.trim())
+}
+
+test('instruções que só a branch tem não chegam ao agente e continuam na branch', () => {
+  const session = staged({ onBranch: BRANCH_INSTRUCTIONS })
+  for (const file of Object.keys(BRANCH_INSTRUCTIONS)) assert.equal(onDisk(session.repo, file), false, file)
+  assertKept(session, BRANCH_INSTRUCTIONS)
+})
+
+const IMPORTING = { [GUIDE]: 'guia\n@../rules/commit.md\n`@../solto.md`\n', 'rules/commit.md': 'regra @extra.md\n', 'solto.md': 'solto\n' }
+const BRANCH_IMPORTS = { 'rules/commit.md': 'regra da branch\n', 'rules/extra.md': 'extra da branch\n', 'solto.md': 'solto da branch\n' }
+
+for (const [name, onMain] of [['em dia', {}], ['atrasada', { 'd.txt': 'principal\n' }]]) {
+  test(`os arquivos que o guia da principal importa vêm da principal, com a branch ${name}`, () => {
+    const session = staged({ base: IMPORTING, onBranch: BRANCH_IMPORTS, onMain })
+    assert.equal(read(session.repo.dir, 'rules/commit.md'), 'regra @extra.md\n')
+    assert.equal(onDisk(session.repo, 'rules/extra.md'), false)
+    assert.equal(read(session.repo.dir, 'solto.md'), 'solto da branch\n')
+    assertKept(session, BRANCH_IMPORTS)
+  })
+}
+
+test('um atalho criado pela branch no lugar de uma pasta não desvia a escrita da principal', () => {
+  const outside = h.tempDir('fora')
+  const repo = repository({ base: IMPORTING })
+  git(repo.dir, 'switch', '-q', 'feat/1-x')
+  fs.rmSync(path.join(repo.dir, 'rules'), { recursive: true })
+  fs.symlinkSync(outside, path.join(repo.dir, 'rules'))
+  git(repo.dir, 'add', '-A')
+  git(repo.dir, 'commit', '-q', '-m', 'atalho')
+  const head = git(repo.dir, 'rev-parse', 'HEAD')
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, head, aside })
+  assert.deepEqual(fs.readdirSync(outside), [])
+  assert.equal(read(repo.dir, 'rules/commit.md'), 'regra @extra.md\n')
+  finishAgent({ ...repo, head, aside, out: declare({}) })
+  assert.equal(git(repo.dir, 'status', '--porcelain'), '')
+  assert.equal(fs.lstatSync(path.join(repo.dir, 'rules')).isSymbolicLink(), true)
+})
