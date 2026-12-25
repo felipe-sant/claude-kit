@@ -14,7 +14,7 @@ Permitir que o dono marque o Jerry em um pull request aberto, escreva com as pr�
 
 ## Regras
 
-Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e passou a valer com a aprovação do usuário em 24/12/2026; "revisão" são as correções da revisão da fase 1, relatadas pelo dev-ops depois dessa aprovação; "fase 2" são as regras novas ou precisadas ao implementá-la, relatadas pelo dev-ops e ajustadas depois da revisão dela.
+Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e passou a valer com a aprovação do usuário em 24/12/2026; "revisão" são as correções da revisão da fase 1, relatadas pelo dev-ops depois dessa aprovação; "fase 2" são as regras novas ou precisadas ao implementá-la, relatadas pelo dev-ops e ajustadas depois da revisão dela; "fase 3" são as precisões feitas ao implementá-la, relatadas pelo dev-ops.
 
 - **RN-01** (issue): só o dono do repositório chama o Jerry. O que outras pessoas ou automações escrevem nunca vale como pedido, nem dentro de um comentário do dono editado por outra pessoa.
 - **RN-02** (issue): vale para pull requests do Jerry e do time neste repositório. Os que vêm de cópia ficam de fora, com aviso.
@@ -105,9 +105,11 @@ Fase 2: mudanças.
 
 Fase 3: linha do código e revisão.
 
-- **CA-34** (RN-04): QUANDO o dono marca o Jerry em um comentário de linha ENTÃO o sistema DEVE atendê-lo sabendo de que arquivo e linha se trata.
-- **CA-35** (RN-04): QUANDO o dono marca o Jerry em qualquer parte de uma revisão ENTÃO todos os comentários do dono nela DEVEM virar um trabalho só, com uma resposta só, que leva a cada comentário de origem.
-- **CA-36** (RN-01): QUANDO o aviso de início chega adulterado ou aponta para comentário de outra pessoa ou de outro pull request ENTÃO o sistema NÃO DEVE atender.
+- **CA-34** (RN-04): QUANDO o dono marca o Jerry em um comentário de linha ENTÃO o sistema DEVE atendê-lo sabendo de que arquivo e linha se trata. QUANDO o comentário de linha não pertence a uma revisão ENTÃO o sistema DEVE avisar para usar o comentário geral.
+- **CA-35** (RN-04): QUANDO o dono marca o Jerry em qualquer parte de uma revisão ENTÃO todos os comentários do dono nela DEVEM virar um trabalho só, com uma resposta só, que leva a cada comentário de origem. DEVE haver um só aviso de início, e a resposta leva também à revisão.
+- **CA-36** (RN-01): QUANDO o aviso de início chega adulterado ou aponta para comentário de outra pessoa ou de outro pull request ENTÃO o sistema NÃO DEVE atender. Revisão em pull request vindo de cópia é ignorada em silêncio (D17).
+- **CA-54** (RN-01, fase 3): QUANDO alguma parte da revisão foi editada por outra pessoa ENTÃO o sistema DEVE recusar a revisão inteira.
+- **CA-55** (RN-23, fase 3): QUANDO um comentário da revisão foi escrito antes da pergunta do Jerry ENTÃO ele NÃO DEVE valer como confirmação.
 
 ## Critérios de sucesso
 
@@ -122,6 +124,7 @@ Fase 3: linha do código e revisão.
 - **O que o impede de publicar:** a etapa do agente não consegue escrever no GitHub. Quem envia é outra etapa, só com programas da versão principal, que confere o histórico, os arquivos de automação e a regra do pull request de especificação. A resposta do agente é limpa e limitada antes de virar comentário.
 - **O que sobra:** a publicação não julga o conteúdo. Um agente desviado pode pôr código ruim na branch do pull request, e a última barreira é o dono no merge.
 - **O que as conferências da fase 2 não pegam:** o registro da revisão pode ser forjado, inclusive pelo próprio agente; teste esvaziado ou afrouxado, ou que encerra a execução logo no início, pode passar; e um texto novo pode anular uma regra aprovada sem tocar nela. Pelo texto, também não dá para separar teste apagado de teste renomeado: por isso a resposta lista os dois casos, e o dono confere.
+- **Limites da fase 3:** resposta de outra pessoa na mesma conversa de linha não chega ao agente. Com o pull request em conflito, o GitHub pode não avisar o Jerry de uma revisão (não provado): nesse caso, o pedido vai pelo comentário geral.
 
 ## Permissões
 
@@ -139,16 +142,16 @@ Fase 3: linha do código e revisão.
 
 ## Desenho
 
-1. **Porteiros:** `issue_comment` (`created`, fase 1), `pull_request_review` (`submitted`) e `pull_request_review_comment` (`created`), ambos na fase 3. Só `GITHUB_TOKEN`, com `actions: write` e o mínimo para comentar; sem checkout da branch e sem agente. Os dois últimos usam `refs/pull/N/merge`, então são tratados como controlados pela branch: só passam números (pull request e comentário ou revisão).
+1. **Porteiros:** `issue_comment` (`created`, fase 1), `pull_request_review` (`submitted`) e `pull_request_review_comment` (`created`), ambos na fase 3. Só `GITHUB_TOKEN`, com `actions: write` e o mínimo para comentar; sem checkout da branch e sem agente. Os dois últimos usam `refs/pull/N/merge`, então são tratados como controlados pela branch: só passam números (pull request e comentário ou revisão). Os dois eventos de revisão viram o número da revisão, com um só aviso e uma só resposta. Só passam os do dono e sem cópia.
 2. **Execução** (`workflow_dispatch`, na main; grupo `issue-agent`, `queue: max`): relê tudo pela API e confere sozinha autor (`id` igual a `repository_owner_id`, tipo `User`), última edição feita pelo dono, marcação, que o id pertence ao pull request, mesmo repositório, aberto e branch permitida. Registra os commits da ponta e da main. Menção em bloco de código, inclusive com til ou quatro crases, não conta.
 3. **Chave do pedido:** id do comentário ou da revisão, em marca oculta na resposta; só vale marca em comentário cujo autor é o próprio Jerry ou o GitHub Actions, pelo id. Chave já respondida encerra sem trabalho.
 4. **Preparo, sem agente e sem segredos** (`contents: read`): junta a main registrada. Conflito nos gerados (lista de `.githooks/check-sync.js`; `.claude/CLAUDE.md` não é gerado): `git checkout origin/main` neles e `npm run sync`. O levantamento ensaiou com o #271, sem push. Menção sem texto e sem conflito real dispensa o agente. Limite de 30 minutos, igual na conferência.
 5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções fixas vindas da main. Também vêm dela `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/` e `.mcp.json`, em qualquer pasta, e o que eles importam; edição do agente neles fora da cópia da junção é descartada. Exceção (RN-27): a mudança pedida é escrita em uma cópia à parte, e a automação aplica só os arquivos declarados, a partir da versão da branch. Recusa caminho fora da lista (orientação, regras e o que importam), com `..`, link simbólico ou gerado. Ajustes, ganchos (inclusive `.githooks`) e `.mcp.json` ficam com o dono. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
 6. **Conferência, sem agente e sem segredos** (proposta desta especificação): lint, testes e `ai-sync --check` sobre o pacote final, para não depender do relato do agente. Junção sem o trabalho entregue reprova.
 7. **Publicação, só scripts da main:** a nova ponta descende da registrada e contém a main registrada; envio sem forçar. Recusa arquivo de `.github/workflows` diferente tanto da ponta anterior quanto da main. Com a etiqueta `Spec`, só envia se a diferença para a main for especificação e nota, sem link simbólico. Só pergunta, ou dúvida em aberto: não envia. Protegido pela RN-21: scripts, dependências e tipo de módulo do `package.json`, arquivo de travamento, `.npmrc`, `.gitignore`, `.gitattributes`, `lint/` e as configurações do lint, do actionlint e da nota de mudança. A lista de casos de teste da RN-25 é calculada por script e, em arquivo em conflito, contra os dois lados. As RN-21 a RN-25 e a RN-28 são conferidas por script. Dependem só da instrução ao agente: o veredito do reviewer, se o comentário é mesmo uma confirmação, contrariar regra do projeto e pedido grande demais.
-8. **Contratos:** pedido (chave, texto, arquivo e linha de origem); resultado por ponto (`mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, com motivo); pacote (commits registrados, trabalho, conflitos e resolução). Resposta sem `@` e com tamanho limitado. Cada arquivo em conflito, fora os gerados, traz a ação da RN-18; "juntado" exige arquivo sem marca de conflito e diferente do que o git deixou. Resultados próprios para branch apagada, remoto sem conferência e envio sem confirmação.
+8. **Contratos:** pedido (chave, texto, arquivo e linha de origem); resultado por ponto (`mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, com motivo); pacote (commits registrados, trabalho, conflitos e resolução). Resposta sem `@` e com tamanho limitado. Cada arquivo em conflito, fora os gerados, traz a ação da RN-18; "juntado" exige arquivo sem marca de conflito e diferente do que o git deixou. Resultados próprios para branch apagada, remoto sem conferência e envio sem confirmação. Na revisão, os textos do dono vão numerados no pedido; arquivo, linha e trecho vão à parte, como dado.
 9. **Cache:** etapa que roda código da branch não usa o cache do npm, para não contaminar o da main.
-10. **Só a execução real prova:** gatilhos, fila, permissões, checagens depois do envio, e se comentário avulso ou resposta em linha gera revisão.
+10. **Só a execução real prova:** gatilhos, fila, permissões, checagens depois do envio, e se comentário avulso ou resposta em linha gera revisão, e se os eventos de revisão rodam com o pull request em conflito.
 
 ## Plano de execução
 
@@ -172,8 +175,8 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 - **T8. O quê:** prova real, com o dono, em pull request de teste. **Onde:** GitHub. **Depende de:** merge da fase e concessão da permissão da D2. **Reaproveita:** nada. **Atende:** critérios da fase que dependem do GitHub (item 10 do desenho). **Teste:** manual. **Gate:** execuções concluídas. **Pronto quando:** cada resultado foi relatado com o link. **Status:** pendente.
 - **T9. O quê:** regras de publicação das mudanças: workflows, aviso de automação, pull request de especificação, revisão pendente e limite esgotado. **Onde:** scripts da T1 e da T4. **Depende de:** fase 1. **Reaproveita:** `NOTE_FILE_PATTERN` e `specFileOf` de `open-pull-request.js`. **Atende:** CA-28, CA-29, CA-32, CA-33. **Teste:** integração; falha primeiro o de workflow alterado. **Pronto quando:** cada recusa mantém a ponta remota. **Vindo da revisão da fase 1:** avisar quando o agente desfaz workflow vindo da principal. **Status:** feita (87095e1, ce4afe0 e ac69c1b; vermelho 24/79 na publicação, ex.: "o que o agente desfaz de uma automação vinda da principal não é enviado, com aviso").
 - **T10. O quê:** instruções e etapas para mudanças, contradição e confirmação, e nota vazia. **Onde:** instruções e workflow da T5, `.changeset/`. **Depende de:** T9. **Reaproveita:** `flow-small.md`, aprovação no pull request da #285. **Atende:** CA-27 a CA-32. **Teste:** unitário do conteúdo; falha primeiro o que tira o "ainda não faço". **Pronto quando:** a confirmação só vale do dono e o gate de fase passa. **Status:** feita (0a4b2f5 e nota em 7e89706; vermelho 5/35 no conteúdo do fluxo).
-- **T11. O quê:** leitura de comentário de linha e de revisão como um pedido só. **Onde:** script da T2. **Depende de:** fase 2. **Reaproveita:** `fetchAllPages` de `select-issues.js`. **Atende:** CA-34 a CA-36. **Teste:** unitário; falha primeiro o de id de outro pull request. **Pronto quando:** comentário de outra pessoa na mesma revisão fica de fora.
-- **T12. O quê:** porteiros de linha e de revisão, e nota vazia. **Onde:** `.github/workflows/`, `.changeset/`. **Depende de:** T11. **Reaproveita:** porteiro da T5. **Atende:** CA-34 a CA-36. **Teste:** unitário do conteúdo; falha primeiro o que só deixa passar números. **Pronto quando:** o gate de fase passa.
+- **T11. O quê:** leitura de comentário de linha e de revisão como um pedido só. **Onde:** script da T2. **Depende de:** fase 2. **Reaproveita:** `fetchAllPages` de `select-issues.js`. **Atende:** CA-34 a CA-36. **Teste:** unitário; falha primeiro o de id de outro pull request. **Pronto quando:** comentário de outra pessoa na mesma revisão fica de fora. **Status:** feita (9d19cdc; vermelho 27/40 no teste novo de revisão antes da implementação, somando a T12). Tocou também a publicação e o contrato das respostas.
+- **T12. O quê:** porteiros de linha e de revisão, e nota vazia. **Onde:** `.github/workflows/`, `.changeset/`. **Depende de:** T11. **Reaproveita:** porteiro da T5. **Atende:** CA-34 a CA-36. **Teste:** unitário do conteúdo; falha primeiro o que só deixa passar números. **Pronto quando:** o gate de fase passa. **Status:** feita (665de3f; vermelho junto com o da T11). Tocou também as instruções do agente e as entradas da execução.
 
 **Andamento da fase 1**, relatado pelo dev-ops: os vermelhos dos três ajustes (T1, T4 e T5) somam 4/59. Gate sobre 66bf132, que já traz a #285 em b85c7c8: `npm test` com 2545 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro sobre f180499, sem shellcheck local. CA-14 e CA-16 valem por construção.
 
@@ -195,6 +198,8 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 **Ajustes depois da revisão da fase 2**, relatados pelo dev-ops na ponta f4d1995: RN-21, RN-23 e RN-28, CA-49 a CA-52 e os limites registrados em Segurança.
 
 **Revisão da fase 2**, relatada pelo dev-ops: o reviewer aprovou a fase 2 em 3073220. Depois disso (fc4595a e a93b747) entraram só testes da lista de casos de teste e um ajuste de texto nas instruções do agente sobre dependências em conflito: no `package.json` ele pode juntar o que é novo dos dois lados, e só o arquivo de travamento e as configurações exigem um lado inteiro.
+
+**Andamento da fase 3**, relatado pelo dev-ops: T11 e T12 feitas na branch `feat/284-jerry-revisao`. Gate e revisão ainda não relatados.
 
 ## Dúvidas
 
