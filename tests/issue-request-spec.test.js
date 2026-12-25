@@ -77,3 +77,23 @@ test('em todas as especificações do repositório, mudar ou apagar uma linha qu
   }
   assert.ok(checked > 1000, `poucas linhas conferidas: ${checked}`)
 })
+
+const CITED_ONLY = [
+  'feat-76-dividir-agente-de-issues RN-16',
+  'feat-76-dividir-agente-de-issues RN-17',
+  'feat-76-dividir-agente-de-issues RN-21',
+  'feat-76-dividir-agente-de-issues RN-22',
+  'feat-76-dividir-agente-de-issues RN-23',
+  'fix-260-textos-da-retomada CA-69'
+]
+
+test('todo código citado nas especificações do repositório é uma regra lida ou uma citação conhecida', () => {
+  const folder = path.join(h.repoRoot, '.specs')
+  const unknown = []
+  for (const file of fs.readdirSync(folder)) {
+    const text = fs.readFileSync(path.join(folder, file), 'utf8')
+    const read = readRules(text)
+    for (const code of new Set(text.match(/\b(RN|CA)-?\d+[a-z]?\b/g))) if (!read.has(code) && !CITED_ONLY.includes(`${file.replace(/\.md$/, '')} ${code}`)) unknown.push(`${file} ${code}`)
+  }
+  assert.deepEqual(unknown, [])
+})
