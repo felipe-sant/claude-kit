@@ -5,7 +5,7 @@ const { createIssueComment } = require('./issue-comment')
 const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN } = require('./request-contract')
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
-const { readConversation } = require('./request-conversation')
+const { readConversation, serialized } = require('./request-conversation')
 
 const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
@@ -222,7 +222,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'request.txt'), result.request)
     fs.writeFileSync(path.join(directory, 'previous.txt'), result.previous)
     if (result.context) fs.writeFileSync(path.join(directory, 'context.json'), JSON.stringify(result.context, null, 2))
-    fs.writeFileSync(path.join(directory, 'conversation.json'), JSON.stringify(result.conversation, null, 2))
+    fs.writeFileSync(path.join(directory, 'conversation.json'), serialized(result.conversation))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
   const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '' } : { go: false }

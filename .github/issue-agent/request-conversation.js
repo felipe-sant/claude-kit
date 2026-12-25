@@ -64,16 +64,18 @@ function roleReader(api, base, ownerId, isJerry) {
   }
 }
 
-function capped(items) {
-  let size = 0
-  let start = items.length
-  while (start > 0) {
-    const next = items[start - 1]
-    size += next.texto.length + (next.trecho?.length || 0)
-    if (size > TOTAL_LIMIT && start < items.length) break
-    start -= 1
+const serialized = (conversation) => JSON.stringify(conversation, null, 2)
+
+function capped(counts, items) {
+  const startingAt = (start) => ({ ...counts, cortados: start, itens: items.slice(start) })
+  let first = 0
+  let last = Math.max(items.length - 1, 0)
+  while (first < last) {
+    const middle = Math.floor((first + last) / 2)
+    if (serialized(startingAt(middle)).length > TOTAL_LIMIT) first = middle + 1
+    else last = middle
   }
-  return { kept: items.slice(start), cut: start }
+  return startingAt(first)
 }
 
 async function sourcesOf(api, { base, repository, number, pull, commentId, reviewId }) {
@@ -126,8 +128,7 @@ async function readConversation({ base, apiUrl, repository, number, pull, ownerI
   const items = trusted
     .map((source) => ({ tipo: source.tipo, autor: source.user.login, papel: source.papel, data: source.data, texto: cutItem(visibleText(source.body)), ...source.extra }))
     .sort((first, second) => String(first.data).localeCompare(String(second.data)))
-  const { kept, cut } = capped(items)
-  return { ...counts, cortados: cut, itens: kept }
+  return capped(counts, items)
 }
 
-module.exports = { readConversation, ITEM_LIMIT, TOTAL_LIMIT }
+module.exports = { readConversation, serialized, ITEM_LIMIT, TOTAL_LIMIT }
