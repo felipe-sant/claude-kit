@@ -526,3 +526,37 @@ test('com a branch em dia a resposta não diz que atualizou com a principal', as
   assert.match(comments[0], /Enviei as mudanças/)
   assert.doesNotMatch(comments[0], /Atualizei a branch/)
 })
+
+function conflictedWorkflow(resolution) {
+  const repo = scenario()
+  git(repo.author, 'switch', '-q', BRANCH)
+  const head = commit(repo.author, { [WORKFLOW]: 'da branch\n' }, 'automação na branch')
+  git(repo.author, 'push', '-q', 'origin', BRANCH)
+  git(repo.author, 'switch', '-q', 'main')
+  const main = commit(repo.author, { [WORKFLOW]: 'da principal\n' }, 'automação na principal')
+  git(repo.author, 'push', '-q', 'origin', 'main')
+  const worker = clone(repo.remote)
+  git(worker, 'switch', '-q', BRANCH)
+  spawnSync('git', ['merge', '--no-ff', '--no-commit', 'origin/main'], { cwd: worker })
+  commit(worker, { [WORKFLOW]: resolution }, 'junção')
+  git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${head}`, `^${main}`)
+  return { ...repo, head, main }
+}
+
+for (const [resolution, outcome] of [['misturada\n', 'workflow'], ['da principal\n', 'atualizada']]) {
+  test(`automação em conflito resolvida com "${resolution.trim()}" dá ${outcome}`, async () => {
+    const repo = conflictedWorkflow(resolution)
+    api()
+    assert.equal(await run(repo), outcome)
+  })
+}
+
+test('teste renomeado para fora dos testes é tratado como apagado', async () => {
+  const body = "test('a', () => {})\ntest('b', () => {})\n"
+  await assertRefused({ onBranch: { 'tests/a.test.js': body }, onTop: { 'tests/a.test.js': null, 'velho.txt': body } }, 'teste-afrouxado')
+})
+
+test('só o registro da execução diz que a revisão foi chamada', () => {
+  const dir = h.tempDir('saida')
+  for (const [value, expected] of [['true', true], ['false', false], ['', false], [undefined, false]]) assert.equal(readAgent(dir, 'success', value).reviewed, expected)
+})
