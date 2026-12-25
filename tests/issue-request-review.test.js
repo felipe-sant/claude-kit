@@ -409,3 +409,14 @@ test('as instruções dizem o que fazer com a conversa anterior', () => {
   assert.match(prompt, /jaRespondidos/)
   assert.match(prompt, /outraPessoa/)
 })
+
+test('duas respostas na mesma conversa e na mesma revisão trazem o anterior uma vez só, sem repetir uma à outra', async () => {
+  api({ comments: [root(), reply({ body: `${MENTION} primeiro` }), reply({ id: 62, node_id: 'C_62', body: 'segundo' })] })
+  const { request } = await runCheck()
+  assert.equal(request, `Antes, na conversa do comentário 1, o dono escreveu:\ntroque o título\n\nComentário 1:\n${MENTION} primeiro\n\nComentário 2:\nsegundo`)
+})
+
+test('comentário anterior editado por outra pessoa recusa também o pedido que tem texto', async () => {
+  api({ comments: [root(), reply({ body: `${MENTION} e o rodapé` })], edits: { C_60: { lastEditedAt: 'x', editor: { databaseId: OTHER.id } } } })
+  assert.deepEqual(await runCheck(), { go: false })
+})
