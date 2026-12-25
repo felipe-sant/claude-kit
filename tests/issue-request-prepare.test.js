@@ -632,3 +632,30 @@ test('quando a base não está disponível, a lista é contra a principal e o ar
   assert.deepEqual(named(pull), [['baixo.txt', 'criado'], ['cima.txt', 'criado']])
   assert.match(pull.aviso, /base deste pull request/)
 })
+
+function stackedWithMain() {
+  const repo = repository({ onBranch: { 'baixo.txt': 'do pull request de baixo\n' }, onMain: { 'da-principal.txt': 'principal\n' } })
+  git(repo.dir, 'switch', '-q', '-c', 'feat/2-y', repo.head)
+  commit(repo.dir, { 'meu.txt': 'deste\n' }, 'de cima')
+  git(repo.dir, 'merge', '-q', '--no-edit', repo.main)
+  return { ...repo, branch: 'feat/2-y', head: git(repo.dir, 'rev-parse', 'HEAD'), base: repo.head }
+}
+
+test('em pull request empilhado que já juntou a principal, o que veio dela não entra na lista e o arquivo avisa', () => {
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...stackedWithMain(), aside })
+  const pull = JSON.parse(read(aside, PR_FILE))
+  assert.deepEqual(named(pull), [['baixo.txt', 'criado'], ['meu.txt', 'criado']])
+  assert.match(pull.aviso, /base deste pull request[^\n]*outro pull request/)
+})
+
+test('o comando que prepara a pasta calcula a lista contra a base recebida', () => {
+  const repo = repository({ onBranch: { 'baixo.txt': 'do pull request de baixo\n' } })
+  git(repo.dir, 'switch', '-q', '-c', 'feat/2-y', repo.head)
+  const head = commit(repo.dir, { 'meu.txt': 'deste\n' }, 'de cima')
+  const aside = h.tempDir('juncao')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js')
+  const result = spawnSync(process.execPath, [script, 'stage'], { cwd: repo.dir, encoding: 'utf8', env: { PATH: process.env.PATH, BRANCH: 'feat/2-y', HEAD_SHA: head, MAIN_SHA: repo.main, BASE_SHA: repo.head, ASIDE_DIR: aside } })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(named(JSON.parse(read(aside, PR_FILE))), [['meu.txt', 'criado']])
+})
