@@ -470,3 +470,17 @@ test('com textos iguais, não avisa à toa quando quem grava vem depois no catá
   assert.equal(warningFor(result.output, AGENT), undefined, result.output)
   assertStable(core, target, [])
 })
+
+test('item retirado cujo link leva ao arquivo de outro item tem o link removido e o arquivo mantido', links, () => {
+  const core = pairKit(['dev', 'qa'])
+  h.setContent(core, 'agents/qa.md', 'agente dev\n')
+  const target = h.makeTarget()
+  sync(core, target)
+  fs.rmSync(path.join(target, AGENT))
+  link(target, AGENT, 'dev.md')
+  h.removeItem(core, 'agents', 'qa')
+  sync(core, target)
+
+  assert.equal(fs.existsSync(path.join(target, AGENT)), false)
+  assert.equal(h.read(target, DEV), 'agente dev\n')
+})
