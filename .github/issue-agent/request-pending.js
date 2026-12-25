@@ -17,13 +17,14 @@ async function lastChain(replies, isTrusted) {
   for (const reply of [...replies].reverse()) {
     const mark = reply.body.match(PENDING_MARK)
     if (!mark) continue
+    const isEnd = !mark[1]
     if (!(await isTrusted(reply))) {
       if (!current) lost += 1
       continue
     }
     current = current || mark
+    if (isEnd) break
     trusted.unshift(reply)
-    if (!current[1]) break
   }
   if (!current?.[1]) return { keys: [], open: [], replies: [], lost }
   return { keys: current[1].split(','), open: current[2].split(',').map(Number), replies: trusted, lost }

@@ -226,3 +226,18 @@ test('o fluxo leva a pendência da conferência à publicação', () => {
     assert.match(flow, new RegExp(`${variable}: \\$\\{\\{ needs\\.check\\.outputs\\.${output} \\}\\}`))
   }
 })
+
+test('as perguntas de uma cadeia já encerrada não voltam na seguinte', async () => {
+  api({ comments: [asked(1, 'review:40', '1', 24, 'PERGUNTA VELHA'), comment(4, JERRY, 'Feito.\n<!-- jerry-pendentes:nenhum -->', 30), asked(5, 'review:40', '2', 40, 'PERGUNTA NOVA')] })
+  const { previous } = written(await run())
+  assert.match(previous, /PERGUNTA NOVA/)
+  assert.doesNotMatch(previous, /PERGUNTA VELHA|Feito/)
+})
+
+test('um ponto feito em parte continua pendente', () => {
+  assert.deepEqual(settled('atualizada', [point('mudou', 'P1', 'P2', 'P3'), point('nao-fez', 'P2')]).open, [2])
+})
+
+test('quando a resposta pede confirmação, nada é dado como resolvido', () => {
+  assert.deepEqual(settled('respondida', [point('respondeu', 'P1', 'P2', 'P3')], { question: true }).open, [1, 2, 3])
+})
