@@ -6,6 +6,7 @@ const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, f
 
 const { SPEC_ID_SOURCE } = require('./request-spec')
 const { readConversation, serialized } = require('./request-conversation')
+const { reactToComment, reactToLine, reactToReview } = require('./request-reaction')
 const { queueRuns, isBusy, isForwarded, requestTitle, REQUEST_WORKFLOW } = require('./request-queue')
 
 const API_URL = 'https://api.github.com'
@@ -33,6 +34,7 @@ async function gate({ payload, event = 'issue_comment', repository, token }) {
     await createIssueComment(issue.number, NOT_FORWARDED)
     throw error
   }
+  await reactToComment(comment.id)
   const notice = noticeFor(runs)
   if (notice) await createIssueComment(issue.number, notice)
 }
@@ -49,10 +51,12 @@ async function gateReview({ payload, event, repository, token }) {
   let mentioned = event === LINE_EVENT || mentionsJerry(review.body)
   const key = `review:${reviewId}`
   let runs
+  let markedLine = event === LINE_EVENT ? comment.id : null
   try {
     if (!mentioned) {
       const lines = await reviewLines(token, base, pull.number, reviewId, ownerId)
-      mentioned = lines.some((line) => mentionsJerry(line.body))
+      markedLine = lines.find((line) => mentionsJerry(line.body))?.id
+      mentioned = Boolean(markedLine)
       if (!mentioned) return
     }
     if (await hasMark(token, base, pull.number, receivedMarker(key), keyMarker(key))) return
@@ -63,6 +67,8 @@ async function gateReview({ payload, event, repository, token }) {
     if (mentioned) await warnOnce(token, base, pull.number, key)
     throw error
   }
+  if (markedLine) await reactToLine({ token, repositoryUrl: base }, markedLine)
+  else await reactToReview({ token, apiUrl: API_URL }, review.node_id)
   const notice = noticeFor(runs)
   if (notice) await createIssueComment(pull.number, `${notice}\n\n${receivedMarker(key)}`)
 }

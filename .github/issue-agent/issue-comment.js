@@ -49,6 +49,10 @@ async function createIssueComment(issueNumber, body) {
   return response.json()
 }
 
+async function createCommentReaction(commentId, content) {
+  await send(`${issueCommentsUrl()}/comments/${commentId}/reactions`, 'POST', JSON.stringify({ content }))
+}
+
 async function updateIssueComment(commentId, body) {
   const response = await send(`${issueCommentsUrl()}/comments/${commentId}`, 'PATCH', commentBody(body))
   return response.json()
@@ -58,4 +62,4 @@ async function deleteIssueComment(commentId) {
   await send(`${issueCommentsUrl()}/comments/${commentId}`, 'DELETE')
 }
 
-module.exports = { createIssueComment, updateIssueComment, deleteIssueComment }
+module.exports = { createIssueComment, createCommentReaction, updateIssueComment, deleteIssueComment }
