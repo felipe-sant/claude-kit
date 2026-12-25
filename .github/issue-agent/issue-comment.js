@@ -9,14 +9,15 @@ function headersFor(token) {
 }
 
 function secretValues() {
-  return [process.env.ISSUE_COMMENT_TOKEN, process.env.ISSUE_REACTION_TOKEN, process.env.GITHUB_TOKEN]
+  return [process.env.ISSUE_COMMENT_TOKEN, process.env.GITHUB_TOKEN]
 }
 
 function issueCommentsUrl() {
   return `${API_URL}/repos/${process.env.GITHUB_REPOSITORY}/issues`
 }
 
-function tokensInOrder(appToken = process.env.ISSUE_COMMENT_TOKEN || '') {
+function tokensInOrder() {
+  const appToken = process.env.ISSUE_COMMENT_TOKEN || ''
   const workflowToken = process.env.GITHUB_TOKEN || ''
   return appToken ? [appToken, workflowToken] : [workflowToken]
 }
@@ -29,9 +30,11 @@ async function sendOnce(token, url, method, body) {
   }
 }
 
-async function send(url, method, body, [first, second] = tokensInOrder()) {
+async function send(url, method, body) {
+  const [first, second] = tokensInOrder()
   let response = await sendOnce(first, url, method, body)
   if (second !== undefined && SWITCH_STATUSES.includes(response.status)) {
+    console.log(`O token do Jerry foi recusado (${response.status}) em ${url}: usando o da automação.`)
     response = await sendOnce(second, url, method, body)
   }
   if (!response.ok) throw new Error(`A API do GitHub respondeu ${response.status} em ${url}.`)
@@ -48,7 +51,7 @@ async function createIssueComment(issueNumber, body) {
 }
 
 async function createCommentReaction(commentId, content) {
-  await send(`${issueCommentsUrl()}/comments/${commentId}/reactions`, 'POST', JSON.stringify({ content }), tokensInOrder(process.env.ISSUE_REACTION_TOKEN || process.env.ISSUE_COMMENT_TOKEN || ''))
+  await send(`${issueCommentsUrl()}/comments/${commentId}/reactions`, 'POST', JSON.stringify({ content }))
 }
 
 async function updateIssueComment(commentId, body) {
