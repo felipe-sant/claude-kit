@@ -137,3 +137,47 @@ test('outro evento de revisão já encaminhada não reage de novo', async () => 
   await run(lineEvent())
   assert.deepEqual(reactions(calls), [])
 })
+
+const withTokens = () => {
+  process.env.ISSUE_COMMENT_TOKEN = 'comentario'
+  process.env.ISSUE_REACTION_TOKEN = 'reacao'
+}
+const comments = (calls) => calls.filter((call) => call.method === 'POST' && call.where.endsWith('/issues/3/comments'))
+
+test('a reação usa o token próprio e o aviso continua com o token de comentário', async () => {
+  withTokens()
+  const calls = api({ runs: [{ status: 'queued' }] })
+  await run(commentEvent())
+  assert.deepEqual(rest(calls).map((call) => call.token), ['reacao'])
+  assert.deepEqual(comments(calls).map((call) => call.token), ['comentario'])
+})
+
+test('token de reação recusado cai no da automação, nunca no de comentário', async () => {
+  withTokens()
+  const calls = api({ denied: ['reacao'] })
+  await run(commentEvent())
+  assert.deepEqual(rest(calls).map((call) => call.token), ['reacao', 'fluxo'])
+})
+
+async function logOf(work) {
+  const lines = []
+  const original = console.log
+  console.log = (...parts) => lines.push(parts.join(' '))
+  try {
+    await work()
+  } finally {
+    console.log = original
+  }
+  return lines.join('\n')
+}
+
+for (const [name, received, options, reason] of [
+  ['no comentário geral', commentEvent(), { reactionStatus: 403 }, /Não consegui reagir: .*403/],
+  ['na linha', lineEvent(), { reactionStatus: 403 }, /Não consegui reagir: .*403/],
+  ['na revisão', reviewEvent(), { reactionStatus: 200, reactionPayload: { errors: [{ message: 'Resource not accessible by integration' }] } }, /Não consegui reagir: .*Resource not accessible by integration/]
+]) {
+  test(`quando a reação falha ${name}, o registro diz o motivo`, async () => {
+    api(options)
+    assert.match(await logOf(() => run(received)), reason)
+  })
+}

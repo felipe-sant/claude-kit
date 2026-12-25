@@ -7,9 +7,9 @@ const REVIEW_REACTION = 'mutation($subject: ID!) { addReaction(input: { subjectI
 async function quietly(react) {
   try {
     const answer = await react()
-    if (answer?.errors) throw new Error('O GitHub não aceitou a reação.')
+    if (answer?.errors) throw new Error(answer.errors.map((error) => error.message).join('; '))
   } catch (error) {
-    console.log(error.message)
+    console.log(`Não consegui reagir: ${error.message}`)
   }
 }
 

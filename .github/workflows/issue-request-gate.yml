@@ -38,8 +38,17 @@ jobs:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           permission-pull-requests: write
+      - name: Token de reação
+        id: reaction-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-issues: write
       - name: Confere o pedido
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_COMMENT_TOKEN: ${{ steps.comment-token.outputs.token }}
+          ISSUE_REACTION_TOKEN: ${{ steps.reaction-token.outputs.token }}
         run: node .github/issue-agent/request-gate.js gate
