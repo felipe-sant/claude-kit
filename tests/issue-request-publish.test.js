@@ -689,3 +689,73 @@ test('especificação sem status continua protegida', async () => {
   const bare = (rule) => `# X\n\n- RN-01: ${rule}\n`
   await assertRefused({ onBranch: { [SPEC]: bare('dois') }, onTop: { [SPEC]: bare('três') } }, 'spec-aprovada')
 })
+
+function conflicted({ file, base, branch, mainSide, resolution, extra = {} }) {
+  const repo = scenario()
+  git(repo.author, 'switch', '-q', 'main')
+  const root = commit(repo.author, { [file]: base }, 'base do arquivo')
+  git(repo.author, 'switch', '-q', '-C', BRANCH, root)
+  const head = commit(repo.author, { [file]: branch }, 'lado da branch')
+  git(repo.author, 'push', '-q', '-f', 'origin', BRANCH)
+  git(repo.author, 'switch', '-q', 'main')
+  const main = commit(repo.author, { [file]: mainSide }, 'lado da principal')
+  git(repo.author, 'push', '-q', 'origin', 'main')
+  const worker = clone(repo.remote)
+  git(worker, 'switch', '-q', BRANCH)
+  spawnSync('git', ['merge', '--no-ff', '--no-commit', 'origin/main'], { cwd: worker })
+  commit(worker, { [file]: resolution, ...extra }, 'junção')
+  git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${head}`, `^${main}`)
+  return { ...repo, head, main }
+}
+
+async function publishResolution(sides, agent = changer({ files: [sides.file] })) {
+  const repo = conflicted(sides)
+  const comments = api()
+  const outcome = await run(repo, { agent })
+  return { outcome, comment: comments[0] }
+}
+
+const manifest = (command, version = '1') => `{\n  "version": "${version}",\n  "scripts": { "test": "${command}" }\n}\n`
+const servers = (name) => `{ "mcpServers": { "${name}": {} } }\n`
+const suite = (...names) => names.map((name) => `test('${name}', () => {})\n`).join('')
+
+const AGENT_WRITTEN = [
+  ['teste desligado', { file: 'tests/a.test.js', base: suite('a'), branch: suite('a', 'b'), mainSide: suite('a', 'c'), resolution: `${suite('a', 'b')}test.skip('c', () => {})\n` }, 'teste-afrouxado'],
+  ['teste dos dois lados perdido', { file: 'tests/a.test.js', base: suite('a'), branch: suite('a', 'b'), mainSide: suite('a', 'c'), resolution: suite('a', 'b', 'd') }, 'teste-afrouxado'],
+  ['comando de checagem trocado', { file: 'package.json', base: manifest('node --test'), branch: manifest('node --test', '2'), mainSide: manifest('node --test', '3'), resolution: manifest('true', '3') }, 'checagens-alteradas'],
+  ['servidor novo', { file: '.mcp.json', base: servers('a'), branch: servers('b'), mainSide: servers('c'), resolution: servers('d') }, 'configuracao-do-dono']
+]
+
+for (const [name, sides, outcome] of AGENT_WRITTEN) {
+  test(`em arquivo em conflito, ${name} por quem juntou não é enviado`, async () => {
+    assert.equal((await publishResolution(sides)).outcome, outcome)
+  })
+}
+
+const SOURCE = { file: 'src/a.js', base: 'um\n', branch: 'meu\n', mainSide: 'deles\n', resolution: 'escrito pelo agente\n' }
+
+test('código escrito na junção exige revisor e aparece nos arquivos que mudaram', async () => {
+  assert.equal((await publishResolution(SOURCE, changer({ reviewed: false, files: [SOURCE.file] }))).outcome, 'sem-revisao')
+  const { outcome, comment } = await publishResolution(SOURCE)
+  assert.equal(outcome, 'atualizada')
+  assert.match(comment, /Arquivos que mudaram \(conferido\)\*\*\n- src\/a\.js/)
+})
+
+for (const [name, resolution] of [['da branch', 'meu\n'], ['da principal', 'deles\n']]) {
+  test(`ficar com o lado ${name} inteiro não exige revisor`, async () => {
+    assert.equal((await publishResolution({ ...SOURCE, resolution }, changer({ reviewed: false, files: [SOURCE.file] }))).outcome, 'atualizada')
+  })
+}
+
+test('juntar os testes e os comandos dos dois lados é enviado', async () => {
+  const sides = { file: 'tests/a.test.js', base: suite('a'), branch: suite('a', 'b'), mainSide: suite('a', 'c'), resolution: suite('a', 'b', 'c') }
+  assert.equal((await publishResolution(sides)).outcome, 'atualizada')
+  const both = `{\n  "version": "2",\n  "scripts": { "test": "node --test" }\n}\n`
+  assert.equal((await publishResolution({ file: 'package.json', base: manifest('node --test'), branch: manifest('node --test', '2'), mainSide: manifest('node --test', '3'), resolution: both })).outcome, 'atualizada')
+})
+
+test('regra de especificação em conflito fica livre só quando vem inteira de um dos lados', async () => {
+  const sides = { file: SPEC, base: plainSpec('um'), branch: plainSpec('dois'), mainSide: plainSpec('três') }
+  assert.equal((await publishResolution({ ...sides, resolution: plainSpec('quatro') })).outcome, 'spec-aprovada')
+  assert.equal((await publishResolution({ ...sides, resolution: plainSpec('três') })).outcome, 'atualizada')
+})

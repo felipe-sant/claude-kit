@@ -32,7 +32,7 @@ Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a br
 
 ## Revisão antes de entregar
 
-Quando mudar qualquer arquivo além de especificação e nota, rode `npm run lint` e `npm test` e chame o subagente `reviewer` em primeiro plano, uma rodada, dizendo o pedido e o que mudou. Ele não pode criar worktree nem simular o merge. Corrija o que bloqueia. Grave `"review": "aprovada"` só se ele respondeu e nada que bloqueia ficou em aberto; senão, grave `"review": "bloqueada"` e explique em um ponto. Sem revisão aprovada, a automação não envia.
+Quando mudar qualquer arquivo além de especificação e nota, inclusive ao juntar os dois lados de um conflito, rode `npm run lint` e `npm test` e chame o subagente `reviewer` em primeiro plano, uma rodada, dizendo o pedido e o que mudou. Ele não pode criar worktree nem simular o merge. Corrija o que bloqueia. Grave `"review": "aprovada"` só se ele respondeu e nada que bloqueia ficou em aberto; senão, grave `"review": "bloqueada"` e explique em um ponto. Sem revisão aprovada, a automação não envia.
 
 ## Junção
 
