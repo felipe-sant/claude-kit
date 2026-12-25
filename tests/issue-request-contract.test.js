@@ -10,7 +10,8 @@ const MARKED = [
   ['no fim da frase, com ponto', 'Atualiza, @jerry-the-helper.'],
   ['no meio da frase', 'Pode olhar, @jerry-the-helper?'],
   ['com outra caixa', '@Jerry-The-Helper atualiza'],
-  ['sozinho', '  @jerry-the-helper  \n']
+  ['sozinho', '  @jerry-the-helper  \n'],
+  ['depois de um bloco fechado', '~~~\nx\n~~~\n@jerry-the-helper atualiza']
 ]
 
 const NOT_MARKED = [
@@ -20,6 +21,10 @@ const NOT_MARKED = [
   ['só citado', '> @jerry-the-helper atualiza\n\nconcordo'],
   ['só em bloco de código', '```\n@jerry-the-helper\n```'],
   ['só em código na linha', 'use `@jerry-the-helper` para chamar'],
+  ['só em bloco com til', '~~~\n@jerry-the-helper\n~~~'],
+  ['só em bloco de quatro crases com três dentro', '````\n```\n@jerry-the-helper\n```\n````'],
+  ['em bloco com til que não fecha', '~~~\n@jerry-the-helper'],
+  ['só em código de duas crases', 'use `` ` @jerry-the-helper `` assim'],
   ['em endereço de e-mail', 'fulano@jerry-the-helper.dev'],
   ['vazio', '']
 ]

@@ -1,6 +1,6 @@
 const MENTION_PATTERN = /(?<![\w-])@jerry-the-helper(?![\w-])/i
 const HIDDEN_PATTERN = /<!--[\s\S]*?(?:-->|$)/g
-const CODE_PATTERN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g
+const CODE_PATTERN = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))|(?<!`)(`+)(?!`)(?:(?!\2(?!`))[^\n])*?\2(?!`)/gm
 const QUOTE_PATTERN = /^\s*>.*$/gm
 const REPLY_LIMIT = 6000
 const RESULT_KINDS = {
