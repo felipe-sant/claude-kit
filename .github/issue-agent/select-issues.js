@@ -77,13 +77,12 @@ function openDependencies(issue, openNumbers) {
   return extractDependencies(issue.body, issue.number).filter((number) => openNumbers.has(number))
 }
 
+function isSizable(issue) {
+  return !issue.isPullRequest && COLLABORATOR_ASSOCIATIONS.includes(issue.authorAssociation) && issue.linkedPullRequests === 0
+}
+
 function isBaseEligible(issue) {
-  return (
-    !issue.isPullRequest &&
-    COLLABORATOR_ASSOCIATIONS.includes(issue.authorAssociation) &&
-    issue.assignees.length === 0 &&
-    issue.linkedPullRequests === 0
-  )
+  return isSizable(issue) && issue.assignees.length === 0
 }
 
 function byOldest(first, second) {
@@ -177,7 +176,7 @@ function choiceFor(issue, specPulls) {
 
 function selectSizeSet({ issues }) {
   const classify = issues
-    .filter(isBaseEligible)
+    .filter(isSizable)
     .filter((issue) => !hasSizeLabel(issue))
     .sort(byOldest)
     .slice(0, MAX_CLASSIFY)
