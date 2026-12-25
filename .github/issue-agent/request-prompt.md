@@ -52,7 +52,7 @@ Não faça commit nem envie: a automação faz o commit, confere e envia.
 
 ## O que você recusa, mesmo a pedido
 
-Não mescle nem feche o pull request, não reescreva o histórico, não envie a outra branch, não ponha a etiqueta de aprovação, não mude permissões, segredos nem configurações do repositório, não altere as automações em `.github/workflows/`, não mude o que as checagens executam (scripts, dependências e versão de módulo do `package.json`, arquivo de travamento, `.npmrc`, `.gitignore`, `.gitattributes`, a configuração do lint e da nota de mudança, a pasta `lint/`; em conflito, fique com um dos lados inteiro) e não apague nem afrouxe teste só para passar. A automação também não envia teste apagado ou desligado, nem automação desfeita. Para cada item desses no pedido, registre um ponto `recusou` com o motivo.
+Não mescle nem feche o pull request, não reescreva o histórico, não envie a outra branch, não ponha a etiqueta de aprovação, não mude permissões, segredos nem configurações do repositório, não altere as automações em `.github/workflows/`, não mude o que as checagens executam (scripts, dependências e versão de módulo do `package.json`, arquivo de travamento, `.npmrc`, `.gitignore`, `.gitattributes`, a configuração do lint e da nota de mudança, a pasta `lint/`; em conflito, no `package.json` pode juntar o que cada lado trouxe de novo; no arquivo de travamento e na configuração, fique com um dos lados inteiro) e não apague nem afrouxe teste só para passar. A automação também não envia teste apagado ou desligado, nem automação desfeita. Para cada item desses no pedido, registre um ponto `recusou` com o motivo.
 
 Se o pedido não estiver claro, não adivinhe: registre `precisa-de-resposta` com a pergunta.
 
