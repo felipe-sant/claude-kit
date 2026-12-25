@@ -1,3 +1,3 @@
-# Prova do Jerry
+# Jerry the Helper Proof
 
-Arquivo temporário, só para testar os pedidos ao Jerry em um pull request. Não deve entrar na principal.
+Temporary file, only to test requests to Jerry in a pull request. It must not go into main.

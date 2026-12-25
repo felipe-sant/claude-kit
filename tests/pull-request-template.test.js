@@ -240,10 +240,8 @@ test('item do modelo retirado do catálogo e editado pelo usuário é mantido co
   assert.match(result.stdout, /\.github\/pull_request_template\.md: saiu do claude-kit, mas você editou este arquivo; não removi/)
 })
 
-test('modelos em outros lugares e outros arquivos do GitHub ficam intocados, com ou sem --force', () => {
+test('a pasta de vários modelos e as automações do GitHub ficam intocadas, sem aviso, com ou sem --force', () => {
   const files = {
-    'pull_request_template.md': 'raiz\n',
-    'docs/pull_request_template.md': 'docs\n',
     '.github/PULL_REQUEST_TEMPLATE/outro.md': 'outro\n',
     '.github/workflows/ci.yml': 'ci\n'
   }
@@ -256,6 +254,36 @@ test('modelos em outros lugares e outros arquivos do GitHub ficam intocados, com
     assert.doesNotMatch(result.stdout, /Avisos/)
     for (const [rel, content] of Object.entries(files)) assert.equal(h.read(target, rel), content)
   }
+})
+
+test('o catálogo real não cria o modelo de pull request quando o projeto tem o seu na pasta de documentação, em maiúsculas', () => {
+  const target = h.makeTarget({ 'docs/PULL_REQUEST_TEMPLATE.md': 'docs\n' })
+  const result = h.run(copyKit(), target)
+
+  assert.equal(result.status, 0, result.output)
+  assert.equal(h.exists(target, TEMPLATE_TARGET), false)
+  assert.equal(locked(target)[TEMPLATE_TARGET], undefined)
+  assert.match(result.stdout, /docs\/PULL_REQUEST_TEMPLATE\.md: o projeto já tem este arquivo/)
+  assert.ok(h.exists(target, CONTRIBUTING_TARGET))
+  assert.ok(h.exists(target, '.github/ISSUE_TEMPLATE/bug.md'))
+  assert.equal(h.read(target, 'docs/PULL_REQUEST_TEMPLATE.md'), 'docs\n')
+})
+
+test('o catálogo real também reconhece o modelo de pull request em texto puro na raiz', () => {
+  const target = h.makeTarget({ 'pull_request_template.txt': 'raiz\n' })
+  h.run(copyKit(), target)
+
+  assert.equal(h.exists(target, TEMPLATE_TARGET), false)
+})
+
+test('com --force o modelo do kit é criado e os do projeto ficam intactos', () => {
+  const files = { 'pull_request_template.md': 'raiz\n', 'docs/pull_request_template.md': 'docs\n' }
+  const target = h.makeTarget(files)
+  const result = h.run(copyKit(), target, '--force')
+
+  assert.equal(h.read(target, TEMPLATE_TARGET), readRepoFile(templateFile))
+  assert.match(result.stdout, /passa na frente de pull_request_template\.md/)
+  for (const [rel, content] of Object.entries(files)) assert.equal(h.read(target, rel), content)
 })
 
 test('modelo em maiúsculas do usuário é mantido com aviso, e com --force recebe o modelo do kit sem mudar de nome', () => {
@@ -286,3 +314,31 @@ test('segunda execução sem mudanças não altera nada', () => {
   assert.match(result.stdout, /Tudo em dia, nada mudou\./)
   assert.equal(h.snapshot(target), before)
 })
+
+test('o catálogo real reconhece o modelo de pull request sem extensão na raiz e em docs', () => {
+  for (const rel of ['pull_request_template', 'PULL_REQUEST_TEMPLATE', 'docs/pull_request_template', 'docs/Pull_Request_Template']) {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    const result = h.run(h.repoRoot, target)
+
+    assert.equal(h.exists(target, '.github/pull_request_template.md'), false, rel)
+    assert.match(result.stdout, new RegExp(`${rel}: o projeto já tem este arquivo`), rel)
+  }
+})
+
+test('a pasta de vários modelos sem extensão no nome não conta como o modelo do projeto', () => {
+  const target = h.makeTarget({ 'docs/PULL_REQUEST_TEMPLATE/um.md': 'um\n' })
+  h.run(h.repoRoot, target)
+
+  assert.ok(h.exists(target, '.github/pull_request_template.md'))
+})
+
+for (const rel of ['pull_request_template.md', 'docs/pull_request_template.md', 'pull_request_template', 'docs/pull_request_template', 'pull_request_template.txt', 'docs/pull_request_template.txt']) {
+  test(`o catálogo real não cria o modelo de pull request quando o projeto tem ${rel}`, () => {
+    const target = h.makeTarget({ [rel]: 'meu\n' })
+    const result = h.run(h.repoRoot, target)
+
+    assert.equal(result.status, 0, result.output)
+    assert.equal(h.exists(target, '.github/pull_request_template.md'), false)
+    assert.equal(h.read(target, rel), 'meu\n')
+  })
+}

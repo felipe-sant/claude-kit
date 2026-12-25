@@ -155,7 +155,7 @@ function runTests(target, command, { lines, exitCode = 0 }) {
   const result = spawnSync('/bin/sh', ['-c', rewrite(target, command).updatedInput.command], {
     cwd: target,
     encoding: 'utf8',
-    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: process.env.HOME }
+    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: h.tempDir('home') }
   })
   return { status: result.status, output: result.stdout + result.stderr }
 }

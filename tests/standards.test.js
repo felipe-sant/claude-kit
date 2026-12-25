@@ -2,12 +2,10 @@ const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
 
-const script = path.join(h.repoRoot, 'bin', 'ai-sync.js')
 const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json'), 'utf8'))
 const general = ['code-standard', 'testing-standard', 'security-standard', 'review-standard', 'commit-standard', 'git-standard', 'feedback-standard', 'pull-request-standard', 'issue-standard']
 const backendRules = ['api-standard', 'api-contract-standard', 'observability-standard', 'http-security-standard']
@@ -21,7 +19,7 @@ const stackRules = {
 }
 
 function sync(target, ...args) {
-  const result = spawnSync('node', [script, target, ...args], { encoding: 'utf8' })
+  const result = h.run(h.repoRoot, target, ...args)
   assert.equal(result.status, 0, result.stderr)
   return result.stdout
 }
@@ -181,7 +179,9 @@ test('cada padrão de stack se limita aos arquivos da stack e todo padrão é cu
     const text = fs.readFileSync(path.join(h.repoRoot, item.path), 'utf8')
     const lines = text.split('\n').length
     assert.ok(lines <= 60, `${name} tem ${lines} linhas`)
-    if (!item.applies.includes('all')) {
+    if (name === 'web-guidance-standard') {
+      assert.doesNotMatch(text, /^---/, `${name} não deve declarar paths`)
+    } else if (!item.applies.includes('all')) {
       assert.match(text, /^---\npaths:\n/, `${name} deve declarar paths`)
     }
   }
@@ -478,7 +478,59 @@ test('a skill react-page traz os passos, a lista de conferência e nenhum caminh
   assert.doesNotMatch(text, /\/\/|\/\*/)
 })
 
-const reactRules = stackRules.react
+const WEB_GUIDANCE_RULE = 'web-guidance-standard'
+const webProjects = {
+  'react-dom': { 'package.json': JSON.stringify({ dependencies: { react: '18', 'react-dom': '18' } }) },
+  next: { 'package.json': JSON.stringify({ dependencies: { next: '14' } }) }
+}
+
+for (const [dependency, files] of Object.entries(webProjects)) {
+  test(`projeto com ${dependency} recebe o padrão dos guias de tela`, () => {
+    const target = h.makeTarget(files)
+    const output = sync(target)
+
+    assert.match(output, /Stacks detectadas: .*web/)
+    assert.ok(rulesOf(target).includes(WEB_GUIDANCE_RULE))
+  })
+}
+
+test('projeto só com react, como um aplicativo React Native, ou sem telas não recebe o padrão dos guias de tela', () => {
+  for (const files of [projects.react, projects.nestjs, {}]) {
+    const target = h.makeTarget(files)
+    sync(target)
+
+    assert.ok(!rulesOf(target).includes(WEB_GUIDANCE_RULE))
+  }
+})
+
+const webGuidancePoints = {
+  'o projeto vence o guia': [/componentes, biblioteca de componentes, variáveis de design e regras do projeto vencem o guia/i],
+  'só consulta o que o projeto não resolve': [/só (quando|para) .*não resolve/i, /foco/, /fechamento/, /animação/, /desempenho da interação/, /suporte dos navegadores/, /texto ou estilo simples/],
+  'troca por elemento nativo é proposta': [/elemento nativo/, /proposta/],
+  'dependência segue o roteiro': [/Dependência nova/],
+  'política de navegadores': [/política de navegadores/, /amplamente disponíve/, /alternativa descrita no guia/],
+  'sem plugin segue como hoje': [/sem o plugin, sem internet ou com o uso recusado/i, /sem cobrar/],
+  'não libera nem muda o plugin': [/liberação permanente/, /`search`/, /`retrieve`/, /`list`/, /`install`/, /`update`/, /`uninstall`/, /`set-allow-/, /`legacy-scan`/, /avise o usuário/i],
+  'vence o obrigatório do plugin': [/obrigatório/, /primeiro/]
+}
+
+test('o padrão dos guias de tela traz cada orientação', () => {
+  const text = fs.readFileSync(path.join(h.repoRoot, catalog.rules[WEB_GUIDANCE_RULE].path), 'utf8')
+
+  for (const [point, patterns] of Object.entries(webGuidancePoints)) {
+    for (const pattern of patterns) assert.match(text, pattern, point)
+  }
+})
+
+test('o padrão dos guias de tela não se limita a arquivos e não tem caminho nem bloco de código', () => {
+  const text = fs.readFileSync(path.join(h.repoRoot, catalog.rules[WEB_GUIDANCE_RULE].path), 'utf8')
+
+  assert.doesNotMatch(text, /^---/)
+  assert.doesNotMatch(text, /```/)
+  assert.doesNotMatch(text, /(^|[\s`(])(\/home\/|\/Users\/|[A-Za-z]:\\|src\/|\.\.\/)/)
+})
+
+const profileRules = [...stackRules.react, WEB_GUIDANCE_RULE]
 const reactSkills = ['react-component', 'react-page', 'accessibility-audit', 'exploratory-qa']
 
 function skillsOf(target) {
@@ -491,7 +543,7 @@ for (const profile of ['frontend', 'default']) {
     const target = h.makeTarget()
     sync(target, '--profile', profile)
 
-    assert.deepEqual(rulesOf(target), [...general, ...reactRules].sort())
+    assert.deepEqual(rulesOf(target), [...general, ...profileRules].sort())
     for (const skill of reactSkills) assert.ok(skillsOf(target).includes(skill), skill)
     for (const skill of ['playwright-e2e', 'unit-component-testing', 'redux-slice', 'rtk-query-endpoint', 'nestjs-module']) {
       assert.ok(!skillsOf(target).includes(skill), skill)
@@ -630,3 +682,12 @@ test('a regra de containers lista os arquivos a que se aplica, tem até 60 linha
   assert.ok(text.split('\n').length <= 60)
   assert.doesNotMatch(text, /```/)
 })
+
+for (const skill of ['react-component', 'react-page']) {
+  test(`a skill ${skill} aponta para o padrão dos guias de tela, se instalado, sem repetir o plugin`, () => {
+    const text = fs.readFileSync(path.join(h.repoRoot, `stacks/react/skills/${skill}/SKILL.md`), 'utf8')
+
+    assert.match(text, /`web-guidance-standard`, se estiver instalada/)
+    assert.doesNotMatch(text, /modern-web-guidance|Modern Web Guidance|npx/i)
+  })
+}

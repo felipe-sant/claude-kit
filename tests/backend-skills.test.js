@@ -2,12 +2,10 @@ const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 afterEach(h.cleanup)
 
-const script = path.join(h.repoRoot, 'bin', 'ai-sync.js')
 const catalog = JSON.parse(fs.readFileSync(path.join(h.repoRoot, 'catalog.json'), 'utf8'))
 const backendStacks = ['nestjs', 'laravel', 'adonisjs']
 const conventionSentence = 'Se o projeto já tem uma convenção própria, ela vence esta skill.'
@@ -43,7 +41,7 @@ const projects = {
 
 function installedSkills(files, ...args) {
   const target = h.makeTarget(files)
-  const result = spawnSync('node', [script, target, ...args], { encoding: 'utf8' })
+  const result = h.run(h.repoRoot, target, ...args)
   assert.equal(result.status, 0, result.stderr)
   const dir = path.join(target, '.claude', 'skills')
   return fs.existsSync(dir) ? fs.readdirSync(dir) : []
