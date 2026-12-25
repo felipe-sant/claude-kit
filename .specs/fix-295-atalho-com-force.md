@@ -1,6 +1,6 @@
 # Com a opção de forçar, o kit não troca mais o texto de um arquivo do projeto através de um atalho
 
-> Status: em-andamento (o usuário aprovou de antemão as especificações deste lote, segundo a orchestrator; as decisões D1 a D4 ele ainda não viu)
+> Status: em-andamento (o usuário aprovou de antemão as especificações deste lote, segundo a orchestrator; as decisões D1 a D4 ele ainda não viu; reviewer-2 aprovou em 2dc7229, segundo o Dev Back; os ajustes pedidos depois pela orchestrator, em de49eb7, aguardam a conferência do reviewer)
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/295-atalho-com-force
@@ -14,7 +14,7 @@ Quando o arquivo que o kit entrega é, no projeto, um atalho para outro arquivo 
 
 ## Comportamento esperado
 
-Com a opção de forçar, o kit não troca, através de um atalho, um texto que está fora das pastas do kit. Ele avisa, diz para onde o atalho leva e como resolver, e segue com os outros itens.
+Com a opção de forçar, o kit não troca, através de um atalho, um texto que está em um arquivo que ele não entrega, em qualquer pasta. Ele avisa, diz para onde o atalho leva e como resolver, e segue com os outros itens.
 
 ## Impacto
 
@@ -37,37 +37,40 @@ Hipótese: antes da gravação forçada, falta conferir se o destino real do ata
 
 ## Regras
 
-- RN-01: Com a opção de forçar, o kit nunca troca, através de um atalho, o texto que está fora das pastas do kit. Fonte: orchestrator e issue #295.
+- RN-01: Com a opção de forçar, o kit nunca troca, através de um atalho, o texto de um arquivo que ele não entrega nesta sincronização. Estar dentro das pastas do kit não basta para poder ser trocado. Fonte: orchestrator e issue #295; ampliada nos ajustes que ela pediu, segundo o Dev Back. (Mudou depois da primeira revisão.)
 - RN-02: Nesse caso, o kit avisa, diz para onde o atalho leva e como resolver, e segue com os outros itens. Fonte: orchestrator.
 - RN-03: O kit nunca troca o atalho por um arquivo comum. Fonte: orchestrator.
-- RN-04: Esta tarefa inverte parte da RN-08 da #243: atalho para dentro do projeto, mas fora das pastas do kit, não é mais sobrescrito com a opção de forçar. O restante da RN-08 continua. Fonte: relato do Dev Back, consequência da RN-01. (Incluída depois da implementação.)
+- RN-04: Esta tarefa inverte parte da RN-08 da #243: atalho para dentro do projeto que leva a um arquivo que o kit não entrega não é mais sobrescrito com a opção de forçar. O restante da RN-08 continua. Fonte: relato do Dev Back, consequência da RN-01. (Incluída depois da implementação.)
 
 Decisões do Dev Back que o usuário ainda não viu:
 
-- D1: A recusa vale para a gravação que só a opção de forçar faz, ou seja, por cima de conteúdo que não é o do kit (editado ou nunca instalado). Criar arquivo que falta e atualizar arquivo intacto (igual ao que o kit registrou) através do atalho continuam, com ou sem a opção. Motivo: nada se perde, e forçar não pode gravar menos que a execução comum. Sem a opção de forçar, a gravação não muda.
+- D1: A recusa vale para a gravação que só a opção de forçar faz, ou seja, por cima de conteúdo que não é o do kit (editado ou nunca instalado). Criar arquivo que falta e atualizar arquivo intacto (igual ao que o kit registrou) através do atalho continuam, com ou sem a opção. Motivo: nada se perde, e forçar não pode gravar menos que a execução comum. A exceção é o atalho para o arquivo de outro item (D3), que não grava em nenhum modo. (Mudou depois da primeira revisão.)
 - D2: Com uma pasta que é atalho para outra pasta do projeto, quem faz isso de propósito continua recebendo arquivos novos e atualizações dos intactos. O que foi editado não é mais sobrescrito pela opção de forçar.
-- D3: Atalho que leva a outro lugar dentro das pastas do kit continua como hoje.
-- D4: Quando um item deixa de ser entregue e o próprio arquivo é um atalho que leva para fora das pastas do kit, o atalho fica, porque é do usuário, com aviso e registro mantido. Vale com ou sem a opção de forçar. Arquivo comum intacto dentro de uma pasta que é atalho é removido como hoje, porque o conteúdo é do kit.
+- D3: Com atalho, a gravação forçada só acontece se o destino real for um arquivo que o kit entrega nesta sincronização, e quem grava é o dono desse arquivo, nunca o item ligado a ele. O item ligado ao arquivo de outro item não grava nem cria, com ou sem a opção de forçar, e o resultado não depende da ordem dos itens. Substitui a D3 anterior, que mantinha como antes o atalho para outro lugar das pastas do kit. (Mudou depois da primeira revisão.)
+- D4: Quando um item deixa de ser entregue e o próprio arquivo é um atalho que leva a um arquivo que o kit não entrega, o atalho fica, porque é do usuário, com aviso e registro mantido. Arquivo alcançado por uma pasta que é atalho não é apagado quando é o arquivo de outro item. Vale com ou sem a opção de forçar. Outro arquivo comum intacto dentro de uma pasta que é atalho é removido como hoje, porque o conteúdo é do kit. (Mudou depois da primeira revisão.)
 
 ## Critérios de aceite
 
-- CA-01: QUANDO o arquivo do kit é um atalho para um arquivo do projeto fora das pastas do kit, com conteúdo que não é o do kit, e a sincronização roda com a opção de forçar ENTÃO o sistema DEVE manter o texto igual, byte a byte, e o atalho como está. Cobre RN-01, RN-03, D1.
-- CA-02: QUANDO a gravação é recusada ENTÃO o sistema DEVE mostrar um aviso que cita o arquivo, diz para onde o atalho leva e como resolver, NÃO DEVE listá-lo como sobrescrito e DEVE entregar os outros itens. Cobre RN-02.
+- CA-01: QUANDO o arquivo do kit é um atalho para um arquivo do projeto que o kit não entrega, dentro ou fora das pastas do kit, com conteúdo que não é o do kit, e a sincronização roda com a opção de forçar ENTÃO o sistema DEVE manter o texto igual, byte a byte, e o atalho como está. Cobre RN-01, RN-03, D1.
+- CA-02: QUANDO a gravação é recusada ENTÃO o sistema DEVE mostrar um aviso que cita o arquivo, diz para onde o atalho leva e como resolver, NÃO DEVE listá-lo como sobrescrito e DEVE entregar os outros itens. Se o arquivo é o atalho, o aviso DEVE dizer para apagar o atalho, que o arquivo da pessoa continua onde está, e rodar de novo; se o atalho é uma pasta, DEVE dizer para copiar antes o que quiser manter. Cobre RN-02. (Mudou depois da primeira revisão.)
 - CA-03: QUANDO a gravação é recusada ENTÃO o sistema DEVE manter o registro anterior do arquivo, se houver, e NÃO DEVE registrá-lo como instalado, se não houver. Cobre RN-01.
 - CA-04: QUANDO uma das pastas do kit, ou uma pasta dentro delas, é atalho para outra pasta do projeto e um arquivo ali foi editado ou nunca foi instalado pelo kit ENTÃO a sincronização com a opção de forçar DEVE se comportar como nos CA-01 a CA-03. Cobre RN-01, D2.
-- CA-05: QUANDO o arquivo falta em uma pasta que é atalho, ou está intacto atrás de um atalho, ENTÃO o sistema DEVE criá-lo ou atualizá-lo, com ou sem a opção de forçar, sem o aviso novo e mantendo o atalho. Cobre D1, D2.
-- CA-06: QUANDO o atalho leva a outro lugar dentro das pastas do kit ENTÃO a opção de forçar DEVE sobrescrever como hoje. Cobre D3.
-- CA-07: QUANDO um item deixa de ser entregue e o próprio arquivo, com conteúdo intacto, é um atalho para fora das pastas do kit ENTÃO o sistema DEVE manter o atalho, o arquivo de destino e o registro, e avisar. Cobre D4.
+- CA-05: QUANDO o arquivo falta em uma pasta que é atalho, ou está intacto atrás de um atalho, ENTÃO o sistema DEVE criá-lo ou atualizá-lo, com ou sem a opção de forçar, sem o aviso novo e mantendo o atalho, salvo o caso do CA-06. Cobre D1, D2. (Mudou depois da primeira revisão.)
+- CA-06: QUANDO o atalho leva ao arquivo que o kit entrega como outro item ENTÃO o item ligado NÃO DEVE gravar nem criar nada por ele, com ou sem a opção de forçar, DEVE avisar quando deixar de gravar, e o arquivo DEVE ficar com o texto do item dono, seja qual for a ordem dos itens. Cobre D3. (Mudou depois da primeira revisão.)
+- CA-07: QUANDO um item deixa de ser entregue e o próprio arquivo, com conteúdo intacto, é um atalho para um arquivo que o kit não entrega, dentro ou fora das pastas do kit, ENTÃO o sistema DEVE manter o atalho, o arquivo de destino e o registro, e avisar. Cobre D4.
 - CA-08: QUANDO um item deixa de ser entregue e é um arquivo comum intacto dentro de uma pasta que é atalho ENTÃO o sistema DEVE removê-lo e manter o atalho da pasta, como hoje. Cobre D4.
+- CA-08a: QUANDO um item deixa de ser entregue e o seu caminho passa por uma pasta que é atalho e leva ao arquivo de outro item ENTÃO o sistema NÃO DEVE apagá-lo, DEVE manter o registro e DEVE avisar. Cobre D4. (Incluído depois da primeira revisão.)
 - CA-09: QUANDO a sincronização forçada recusada roda de novo sem mudança no projeto ENTÃO nada DEVE mudar e o aviso DEVE aparecer de novo. Cobre RN-01, RN-02.
 - CA-10: QUANDO o caso é o da #243 (nome que só difere em maiúsculas) ou o da #286 (mesmo arquivo na raiz ou na documentação) ENTÃO o sistema DEVE mostrar o aviso que já existe para ele, sem somar o novo.
-- CA-11: QUANDO não há atalho no caminho, ou a sincronização grava sem a opção de forçar, ENTÃO tudo DEVE continuar como antes, e os testes atuais DEVEM passar sem alteração, salvo os 4 testes da #243 que esperavam a gravação forçada através do atalho, reescritos de propósito pela RN-04. (Mudou depois da implementação.)
+- CA-11: QUANDO não há atalho no caminho, ou a sincronização grava sem a opção de forçar e o atalho não leva ao arquivo de outro item, ENTÃO tudo DEVE continuar como antes, e os testes atuais DEVEM passar sem alteração, salvo os 4 testes da #243 que esperavam a gravação forçada através do atalho, reescritos de propósito pela RN-04. (Mudou depois da implementação.)
 - CA-12: QUANDO alguém lê a documentação ENTÃO ela DEVE explicar o novo comportamento, e a frase que deixava o caso para outra issue NÃO DEVE mais existir.
 
 ## Fora do escopo
 
 - Os arquivos de configuração do Claude e o registro do kit: não são arquivos entregues, e a opção de forçar não muda o que acontece com eles.
 - Atalhos que saem do projeto ou estão quebrados: já são recusados.
+- Limite conhecido: "intacto" quer dizer igual ao que o kit registrou. Um texto da pessoa idêntico ao do kit, atrás do atalho, conta como do kit.
+- Limite conhecido: link físico (dois nomes para o mesmo arquivo, sem atalho) não é detectado.
 
 ## Plano de execução
 
@@ -83,12 +86,12 @@ Decisões do Dev Back que o usuário ainda não viu:
 - Dev: Dev Back
 - Depende de: nada
 - Reaproveita: `leavesSyncedRoot`, `isInsideSyncedRoot`, `readLinkAt`, `linksToTwin`, `isSameFile` e os testes de atalho que já existem em `tests/symlinks.test.js` e `tests/github-files.test.js`.
-- Atende: RN-01 a RN-04, D1 a D4, CA-01 a CA-12.
+- Atende: RN-01 a RN-04, D1 a D4, CA-01 a CA-12 e CA-08a.
 - Pronto quando: cada critério de comportamento (CA-01 a CA-10) tem teste que lê de volta o arquivo, o atalho e o registro; os testes atuais passam sem alteração, salvo os 4 da #243 citados no CA-11; a documentação e a nota estão atualizadas; o gate passa. Sem comentários no código.
 - Teste: integração. Devem falhar primeiro os testes do CA-01 (o texto do projeto é trocado) e do CA-07 (o atalho é removido).
 - Gate: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm run sync` sem mudança.
 - Modelo: padrao
-- Status: feita (commit 060c1c5, revisão pendente; relato do Dev Back: 7 testes de `tests/link-outside-kit.test.js` falharam antes da correção, por exemplo "com --force, não troca o texto de fora das pastas do kit quando o arquivo é um link para outro arquivo do projeto"; 4 testes de `tests/name-case.test.js` reescritos de propósito pela RN-04; gate: 2582 de 2582 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram)
+- Status: feita (commit 060c1c5, aprovado pelo reviewer-2 em 2dc7229; relato do Dev Back: 7 testes de `tests/link-outside-kit.test.js` falharam antes da correção, por exemplo "com --force, não troca o texto de fora das pastas do kit quando o arquivo é um link para outro arquivo do projeto"; 4 testes de `tests/name-case.test.js` reescritos de propósito pela RN-04; gate: 2582 de 2582 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram; ajustes pedidos pela orchestrator no commit de49eb7, conferência do reviewer pendente, gate: 2599 de 2599 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram)
 
 ## Dúvidas
 
