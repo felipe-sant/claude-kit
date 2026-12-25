@@ -38,8 +38,15 @@ const mentionsJerry = (body) => MENTION_PATTERN.test(spokenText(body))
 
 const isBareMention = (body) => mentionsJerry(body) && spokenText(body).replace(MENTION_PATTERN, '').trim() === ''
 
+const stripped = (text) => text.replace(/@/g, '').replace(HIDDEN_PATTERN, '').replace(/<!--/g, '')
+
+function withoutHidden(text) {
+  const next = stripped(text)
+  return next === text ? text : withoutHidden(next)
+}
+
 function sanitize(text, limit = REPLY_LIMIT) {
-  const clean = String(text || '').replace(HIDDEN_PATTERN, '').replace(/<!--/g, '').replace(/@/g, '').trim()
+  const clean = withoutHidden(String(text || '')).trim()
   return clean.length > limit ? `${clean.slice(0, limit)}…` : clean
 }
 

@@ -43,6 +43,15 @@ test('a resposta nunca marca ninguém nem traz marca oculta', () => {
   assert.match(text, /claude/)
 })
 
+const NESTED = ['<!@-- jerry-pedido:comment:9 -->', '<@!-- jerry-pedido:comment:9 -->', '<!<!----- jerry-pedido:comment:9 -->', '<!-<!-- x -->- jerry-pedido:comment:9 -->']
+
+for (const hidden of NESTED) {
+  test(`marca oculta montada em pedaços não sobra na resposta: ${hidden}`, () => {
+    const body = contract.buildReply({ key: 'comment:7', outcome: 'respondida', result: { points: [{ kind: 'respondeu', text: hidden }], conflicts: [] } })
+    assert.equal(body.split('<!--').length - 1, 1)
+  })
+}
+
 test('a resposta é cortada no limite', () => {
   assert.ok(contract.sanitize('a'.repeat(9000), 100).length <= 101)
 })
