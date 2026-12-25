@@ -5,6 +5,7 @@ const HIDDEN_PATTERN = /<!--[\s\S]*?(?:-->|$)/g
 const CODE_PATTERN = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))|(?<!`)(`+)(?!`)(?:(?!\2(?!`))[^\n])*?\2(?!`)/gm
 const QUOTE_PATTERN = /^\s*>.*$/gm
 const REPLY_LIMIT = 6000
+const POINT_REF = /^P[1-9][0-9]*$/
 const DROPPED_LIMIT = 20
 const NAME_LIMIT = 200
 const RESULT_KINDS = {
@@ -94,6 +95,8 @@ function originLine(origin) {
 
 const isText = (value) => typeof value === 'string' && value.trim() !== ''
 
+const withValidRefs = (point) => (point.refs === undefined ? point : { ...point, refs: Array.isArray(point.refs) ? point.refs.filter((ref) => POINT_REF.test(ref)) : [] })
+
 function parseResult(raw) {
   let result
   try {
@@ -106,7 +109,7 @@ function parseResult(raw) {
   if (!points.every((point) => point && Object.hasOwn(RESULT_KINDS, point.kind) && isText(point.text))) return null
   if (!conflicts.every((conflict) => conflict && isText(conflict.file) && isText(conflict.resolution))) return null
   const { review, confirmed, contradicts } = result
-  return { update, points, conflicts, ...(review === undefined ? {} : { review }), ...(confirmed === undefined ? {} : { confirmed }), ...(contradicts === undefined ? {} : { contradicts }), ...(result.instructions === undefined ? {} : { instructions: result.instructions }) }
+  return { update, points: points.map(withValidRefs), conflicts, ...(review === undefined ? {} : { review }), ...(confirmed === undefined ? {} : { confirmed }), ...(contradicts === undefined ? {} : { contradicts }), ...(result.instructions === undefined ? {} : { instructions: result.instructions }) }
 }
 
 const specIds = (ids) => (Array.isArray(ids) ? ids.filter((id) => SPEC_ID.test(id)) : [])

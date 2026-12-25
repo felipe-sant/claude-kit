@@ -241,4 +241,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { publish, readAgent }
+module.exports = { publish, readAgent, pendingFrom }

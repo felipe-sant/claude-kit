@@ -9,6 +9,7 @@ const MAX_ROUNDS = 5
 const NOTE_LIMIT = 300
 const SETTLED_KINDS = ['retirado', 'impossivel', 'recusou']
 const QUESTION_OUTCOME = 'pergunta'
+const ANSWERED_OUTCOMES = ['atualizada', 'respondida', 'em-dia', QUESTION_OUTCOME]
 const CLOSING_KINDS = {
   atualizada: ['mudou', 'respondeu', ...SETTLED_KINDS],
   respondida: ['respondeu', ...SETTLED_KINDS],
@@ -111,6 +112,8 @@ function settle({ keys, open, last, base, notes = '', inherited, accuse, bare = 
   const isUnfinished = (point) => !SETTLED_KINDS.includes(point.kind) && point.kind !== 'respondeu' && !(point.kind === 'mudou' && outcome === 'atualizada')
   const isNew = (point) => !numbers.some((number) => refsOf(point).includes(idOf(number)))
   const isWhole = !inherited && isQuestion
+  const isRepeatAsked = !inherited && !isQuestion && !ANSWERED_OUTCOMES.includes(outcome)
+  if (isRepeatAsked) return { open: [], forgotten: [], dropped: [], notes: '', marker: '' }
   const added = isFrozen || isWhole ? [] : points.filter((point) => isNew(point) && isUnfinished(point))
   const addedNumbers = added.map((point, index) => Number(last) + index + 1)
   addedNumbers.forEach((number, index) => { known[number] = sanitize(added[index].text, NOTE_LIMIT) })

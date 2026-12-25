@@ -961,3 +961,11 @@ test('quando a resposta esquece um ponto pendente, nada é enviado e os pontos c
   assert.match(comments.at(-1), /Não tratei nesta resposta: comentário 2/)
   assert.match(comments.at(-1), /<!-- jerry-pendentes:review:40,comment:7\/1,2\/2\/2 -->/)
 })
+
+test('marcação sozinha com pergunta em aberto publica o lembrete e mantém os pontos', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { pending: { ...inherited, accuse: false, bare: true, question: '55' } })
+  assert.match(comments.at(-1), /esperando a sua resposta[^\n]*#issuecomment-55\)/)
+  assert.match(comments.at(-1), /<!-- jerry-pendentes:review:40,comment:7\/1,2\/2\/2 -->/)
+})

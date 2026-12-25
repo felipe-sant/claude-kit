@@ -222,7 +222,7 @@ test('o que o dono pode confirmar vem da conferência e não do agente', () => {
 
 test('as instruções dizem que todo envio leva a principal e que arquivo de instruções não muda', () => {
   assert.match(prompt, /todo envio leva a principal junto/)
-  assert.match(prompt, /arquivo de instruções[^\n]*`nao-fez`/)
+  assert.match(prompt, /arquivo de instruções[^\n]*`impossivel`/)
 })
 
 test('o registro da execução só diz se houve revisão quando o fluxo do pedido pede', () => {

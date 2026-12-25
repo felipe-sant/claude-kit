@@ -295,3 +295,35 @@ test('marcação sozinha não resolve nada e lembra o dono com o link da última
   const section = pendingSection({ repository: REPOSITORY, number: 3, keys: 'review:40', base: 3, ...result, points: [], lost: 0, question: '1', bare: true })
   assert.match(section, /esperando a sua resposta[^\n]*#issuecomment-1\)/)
 })
+
+for (const outcome of ['falhou', 'checagem-falhou', 'workflow', 'moveu']) {
+  test(`pedido novo que termina em ${outcome} não abre cadeia, porque a resposta já pede para repetir`, () => {
+    const result = settled(outcome, [point('mudou'), NEW_POINT], { keys: 'comment:7', open: '1', last: 1, base: 1, inherited: false, accuse: false })
+    assert.deepEqual([result.open, result.marker], [[], ''])
+  })
+}
+
+test('numa cadeia aberta, falha não apaga ponto e guarda o novo', () => {
+  assert.deepEqual(settled('checagem-falhou', [point('mudou', 'P1', 'P2', 'P3'), NEW_POINT]).open, [1, 2, 3, 4])
+})
+
+test('só referências no formato P e número valem no resultado', () => {
+  const refsOf = (refs) => parseResult(JSON.stringify({ update: false, points: [{ kind: 'mudou', text: 'x', refs }] })).points[0].refs
+  assert.deepEqual(refsOf(['P1', 'p2', 3, 'P0', 'P12']), ['P1', 'P12'])
+  for (const wrong of ['P12', 1, { P1: true }, null]) assert.deepEqual(refsOf(wrong), [])
+})
+
+test('a publicação recebe a pendência inteira pelas variáveis do fluxo', () => {
+  const { pendingFrom } = require(path.join(agentDir, 'request-publish.js'))
+  assert.equal(pendingFrom({}), undefined)
+  assert.deepEqual(pendingFrom({ PENDING: 'review:40/1,2/4/3', INHERITED: 'true', ACCUSE: 'false', LOST: '2', QUESTION: '9', NOTES: 'e30=', BARE: 'true' }), { keys: 'review:40', open: '1,2', last: 4, base: 3, question: '9', notes: 'e30=', bare: true, inherited: true, accuse: false, lost: 2 })
+})
+
+test('as instruções não repetem o que é proibido nem confundem uma revisão nova com os pontos antigos', () => {
+  const prompt = fs.readFileSync(path.join(agentDir, 'request-prompt.md'), 'utf8')
+  const forbidden = prompt.split('\n').filter((line) => /fica com o dono/.test(line))
+  assert.equal(forbidden.length > 0, true)
+  for (const line of forbidden) assert.doesNotMatch(line, /`nao-fez`/)
+  assert.match(prompt, /sem pontos \[P[^\n]*o comentário n é o ponto Pn/i)
+  assert.match(prompt, /com pontos \[P[^\n]*não são os pontos antigos/i)
+})
