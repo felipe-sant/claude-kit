@@ -11,6 +11,7 @@ const RESULT_KINDS = {
   'nao-fez': 'Não fiz'
 }
 const UNSENT_CHANGE = 'Tentei mudar, sem enviar'
+const UNCONFIRMED_CHANGE = 'Mudei, sem confirmar o envio'
 const APP_CHECKS = 'As checagens do GitHub rodam sozinhas no pull request.'
 const APPROVAL_CHECKS = 'O envio saiu pela automação do GitHub: para as checagens rodarem, abra o pull request e escolha "Approve workflows to run".'
 const REGENERATED = 'Os arquivos gerados foram refeitos a partir das fontes.'
@@ -76,7 +77,8 @@ const listOf = (title, lines) => (lines.length > 0 ? `**${title}**\n${lines.map(
 
 function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail }) {
   const sent = outcome === 'atualizada'
-  const labelOf = (kind) => (kind === 'mudou' && !sent ? UNSENT_CHANGE : RESULT_KINDS[kind])
+  const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
+  const labelOf = (kind) => (kind === 'mudou' && !sent ? unsentChange : RESULT_KINDS[kind])
   const points = (result?.points || []).map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
   const conflicts = (result?.conflicts || []).map((conflict) => `${sanitize(conflict.file)}: ${sanitize(conflict.resolution)}`)
   const parts = [

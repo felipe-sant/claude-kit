@@ -354,3 +354,13 @@ for (const state of BROKEN_STATES) {
     assert.equal(comments.length, 2)
   })
 }
+
+test('envio sem confirmação não é contado como não enviado', async () => {
+  const repo = scenario()
+  const comments = api()
+  hook(repo, 'mv HEAD HEAD.fora\nexit 1')
+  const agent = { ok: true, result: answered({ points: [{ kind: 'mudou', text: 'Juntei.' }] }), state: { state: 'atualizada', files: ['a.txt'] } }
+  assert.equal(await run(repo, { agent }), 'envio-incerto')
+  assert.doesNotMatch(comments[0], /sem enviar|sem resolver|Não enviei/)
+  assert.match(comments[0], /envio sem confirmação/i)
+})

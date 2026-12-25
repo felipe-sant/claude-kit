@@ -103,8 +103,9 @@ function usableState(state) {
   return usable ? state : null
 }
 
-function unsentLine(file, work) {
-  return { file, resolution: work.renamed?.includes(file) ? RENAMED_REFUSAL : 'sem resolver.' }
+function unsentLine(file, work, outcome) {
+  if (work.renamed?.includes(file)) return { file, resolution: RENAMED_REFUSAL }
+  return { file, resolution: outcome === 'envio-incerto' ? 'envio sem confirmação.' : 'sem resolver.' }
 }
 
 function conflictLine(file, work, claimed) {
@@ -134,7 +135,7 @@ async function publish(received) {
   const outcome = decision === 'enviar' ? await sendOrFail(context) : decision
   const work = agent?.state || prepared
   const claimed = agent?.result?.conflicts || []
-  const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : unsentLine(file, work)))
+  const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : unsentLine(file, work, outcome)))
   const result = { points: agent?.result?.points || [], conflicts }
   await createIssueComment(number, buildReply({ key, outcome, result, pushedWithApp: Boolean(pushToken), regenerated: Boolean(work?.regenerated) }))
   return outcome
