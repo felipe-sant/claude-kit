@@ -195,3 +195,17 @@ test('as instruções dizem que todo envio leva a principal e que arquivo de ins
   assert.match(prompt, /todo envio leva a principal junto/)
   assert.match(prompt, /arquivo de instruções[^\n]*`nao-fez`/)
 })
+
+test('o registro da execução só diz se houve revisão quando o fluxo do pedido pede', () => {
+  const run = (env) => {
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'revisao-'))
+    const output = path.join(dir, 'saida')
+    spawnSync(process.execPath, [path.join(h.repoRoot, '.github', 'issue-agent', 'execution-report.js'), path.join(dir, 'nada'), dir], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env } })
+    const written = fs.readFileSync(output, 'utf8')
+    fs.rmSync(dir, { recursive: true, force: true })
+    return written
+  }
+  assert.match(run({ REPORT_REVIEWED: '1' }), /^reviewed=false$/m)
+  assert.doesNotMatch(run({}), /reviewed=/)
+  assert.match(job(flow, 'agent'), /REPORT_REVIEWED: '1'/)
+})

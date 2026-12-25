@@ -605,3 +605,9 @@ test('a resposta diz quais edições em arquivos de instruções não foram leva
   await run(repo, { agent: { ok: true, reviewed: false, result: answered({ update: false }), state: { state: 'em-dia', files: [], discarded: ['CLAUDE.md'] } } })
   assert.match(comments[0], /Não levei as edições em arquivos de instruções: CLAUDE\.md/)
 })
+
+for (const [name, after] of [['apagado', { 'tests/dados.json': null }], ['tirado da pasta de testes', { 'tests/dados.json': null, 'dados.json': '{"a": 1}\n' }]]) {
+  test(`arquivo de teste sem casos declarados, ${name}, também não é enviado`, async () => {
+    await assertRefused({ onBranch: { 'tests/dados.json': '{"a": 1}\n' }, onTop: after }, 'teste-afrouxado')
+  })
+}

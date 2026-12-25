@@ -142,7 +142,8 @@ function main() {
   const messages = parseMessages(redacted)
   const data = buildReportData(messages)
   fs.writeFileSync(path.join(outputDir, DATA_NAME), JSON.stringify(data))
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `reported=${Array.isArray(messages) && messages.length > 0}\nlimit_reached=${data.limitReached}\nreviewed=${data.reviewed}\n`)
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `reported=${Array.isArray(messages) && messages.length > 0}\nlimit_reached=${data.limitReached}\n`)
+  if (process.env.GITHUB_OUTPUT && process.env.REPORT_REVIEWED) fs.appendFileSync(process.env.GITHUB_OUTPUT, `reviewed=${data.reviewed}\n`)
   const summary = `${buildSummary(data.denied)}\n${buildValidationSummary(data.validated)}`
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary)
   console.log(summary)

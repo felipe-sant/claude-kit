@@ -374,3 +374,10 @@ test('a mudança pedida com a branch atrasada vai junto da junção', () => {
   assert.equal(git(session.repo.dir, 'show', 'HEAD:novo.txt'), 'pedido')
   assert.equal(parents(session.repo.dir).length, 2)
 })
+
+const { conflictsOf } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-prepare.js'))
+
+test('a lista de conflitos falha quando o git não consegue simular a junção', () => {
+  const repo = repository()
+  assert.throws(() => conflictsOf(repo.dir, 'f'.repeat(40), repo.main), /merge-tree/)
+})
