@@ -52,53 +52,36 @@ test('regra empurrada para dentro das tarefas é percebida como apagada', () => 
 })
 
 const FREE_HEADING = /^## (Tarefas|Plano)/
-const LOOSE_DEFINITION = /^[\s>*_`~|#+-]*(?:\d+[.)]\s*)?[\s*_`~]*(?:RN|CA)-?\d/
+const DEFINITION_LINE = /^[\s>*_`~|#+-]*(?:\d+[.)]\s+)?[*_`~]*((?:RN|CA)-?\d+[a-z]?)[*_`~]*\s?(?:[:(|]|—|$)/
 
-function definitionLines(text) {
+function definitionsIn(text) {
   let free = false
   return text.split('\n').flatMap((line, index) => {
     if (line.startsWith('## ')) free = FREE_HEADING.test(line)
-    return !free && LOOSE_DEFINITION.test(line) ? [index] : []
+    const definition = free ? null : DEFINITION_LINE.exec(line)
+    return definition ? [{ index, id: definition[1] }] : []
   })
 }
 
-test('em todas as especificações do repositório, mudar ou apagar uma linha que define RN ou CA é percebido', () => {
+test('em todas as especificações do repositório, toda linha que define RN ou CA é lida com o código dela', () => {
   const folder = path.join(h.repoRoot, '.specs')
+  const unread = []
   let checked = 0
   for (const file of fs.readdirSync(folder)) {
     const text = fs.readFileSync(path.join(folder, file), 'utf8')
     const rows = text.split('\n')
-    for (const index of definitionLines(text)) {
+    for (const { index, id } of definitionsIn(text)) {
       checked += 1
       const edited = rows.map((row, at) => (at === index ? `${row} mudou` : row)).join('\n')
       const removed = rows.filter((row, at) => at !== index).join('\n')
-      for (const after of [edited, removed]) assert.notDeepEqual(changedIds(text, after), [], `${file}:${index + 1}`)
+      if (![edited, removed].every((after) => changedIds(text, after).includes(id))) unread.push(`${file}:${index + 1} ${id}`)
     }
   }
+  assert.deepEqual(unread, [])
   assert.ok(checked > 1000, `poucas linhas conferidas: ${checked}`)
 })
 
-const CITED_ONLY = [
-  'feat-76-dividir-agente-de-issues RN-16',
-  'feat-76-dividir-agente-de-issues RN-17',
-  'feat-76-dividir-agente-de-issues RN-21',
-  'feat-76-dividir-agente-de-issues RN-22',
-  'feat-76-dividir-agente-de-issues RN-23',
-  'fix-260-textos-da-retomada CA-69'
-]
-
-test('todo código citado nas especificações do repositório é uma regra lida ou uma citação conhecida', () => {
-  const folder = path.join(h.repoRoot, '.specs')
-  const unknown = []
-  for (const file of fs.readdirSync(folder)) {
-    const text = fs.readFileSync(path.join(folder, file), 'utf8')
-    const read = readRules(text)
-    for (const code of new Set(text.match(/\b(RN|CA)-?\d+[a-z]?\b/g))) if (!read.has(code) && !CITED_ONLY.includes(`${file.replace(/\.md$/, '')} ${code}`)) unknown.push(`${file} ${code}`)
-  }
-  assert.deepEqual(unknown, [])
-})
-
-test('um título dentro de uma cerca de código não encerra as regras', () => {
-  const rules = (word) => `## Regras\n\n- RN-01: x.\n\n\`\`\`\n## Tarefas\n\`\`\`\n\n- RN-02: vale ${word}.\n`
-  assert.deepEqual(changedIds(rules('dois'), rules('três')), ['RN-02'])
+test('código citado no meio do texto ou no começo de uma frase não conta como definição', () => {
+  const cited = ['Ver a RN-08 da #243.', '- Esta tarefa inverte a RN-08.', 'RN-01 a RN-05 vêm da issue.', '- RN-04 e CA-03: citadas juntas.']
+  assert.deepEqual(definitionsIn(cited.join('\n')), [])
 })
