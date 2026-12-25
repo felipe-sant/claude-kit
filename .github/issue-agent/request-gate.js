@@ -214,7 +214,8 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const previous = last?.body || ''
   const pending = confirmableBy(last, askedAt)
   const confirmable = pending && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? pending : ''
-  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
+  const stackedOn = pull.base && pull.base.ref !== 'main' ? { base: pull.base.sha } : {}
+  return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
 }
 
 function confirmableBy(question, askedAt) {
@@ -237,7 +238,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'conversation.json'), serialized(result.conversation))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
-  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '' } : { go: false }
+  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '', base: result.base || '' } : { go: false }
   fs.appendFileSync(outputFile, Object.entries(values).map(([name, value]) => `${name}=${value}\n`).join(''))
 }
 

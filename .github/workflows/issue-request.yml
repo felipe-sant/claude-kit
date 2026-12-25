@@ -38,6 +38,7 @@ jobs:
       bare: ${{ steps.check.outputs.bare }}
       confirmable: ${{ steps.check.outputs.confirmable }}
       origins: ${{ steps.check.outputs.origins }}
+      base: ${{ steps.check.outputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -142,6 +143,7 @@ jobs:
       BRANCH: ${{ needs.check.outputs.branch }}
       HEAD_SHA: ${{ needs.check.outputs.head }}
       MAIN_SHA: ${{ needs.check.outputs.main }}
+      BASE_SHA: ${{ needs.check.outputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:

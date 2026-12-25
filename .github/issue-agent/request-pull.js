@@ -3,6 +3,7 @@ const { spawnSync } = require('node:child_process')
 const ITEM_LIMIT = 8000
 const TOTAL_LIMIT = 60000
 const CUT_MARK = ' [cortado]'
+const BASE_MISSING = 'Não achei a base deste pull request: a lista é contra a principal e pode trazer mudanças de outro pull request.'
 const CHANGES = { A: 'criado', D: 'apagado', M: 'alterado', R: 'renomeado', T: 'alterado' }
 const SAFE_DIFF = ['--literal-pathspecs', '-c', 'core.quotepath=false', 'diff', '--no-ext-diff', '--no-textconv', '-M']
 
@@ -25,8 +26,8 @@ function changedFiles(dir, range) {
 
 const serialized = (pull) => JSON.stringify(pull, null, 2)
 
-function withinNames(entries) {
-  const keeping = (count, reserved = 0) => ({ arquivosDeFora: entries.length - count, diferencasCortadas: reserved, diferencasDeFora: reserved, arquivos: entries.slice(0, count) })
+function withinNames(entries, notice) {
+  const keeping = (count, reserved = 0) => ({ ...notice, arquivosDeFora: entries.length - count, diferencasCortadas: reserved, diferencasDeFora: reserved, arquivos: entries.slice(0, count) })
   let first = 0
   let last = entries.length
   while (first < last) {
@@ -47,10 +48,13 @@ function addDiff(pull, entry, diff) {
   pull.diferencasDeFora += 1
 }
 
-function pullRequestChanges({ dir, head, main, isGenerated }) {
-  const range = `${main}...${head}`
+const hasCommit = (dir, revision) => spawnSync('git', ['cat-file', '-e', `${revision}^{commit}`], { cwd: dir }).status === 0
+
+function pullRequestChanges({ dir, head, main, base, isGenerated }) {
+  const isBaseMissing = Boolean(base) && !hasCommit(dir, base)
+  const range = `${base && !isBaseMissing ? base : main}...${head}`
   const entries = changedFiles(dir, range).map((entry) => (isGenerated(entry.arquivo) ? { ...entry, gerado: true } : entry))
-  const pull = withinNames(entries)
+  const pull = withinNames(entries, isBaseMissing ? { aviso: BASE_MISSING } : {})
   for (const entry of pull.arquivos.filter((listed) => !listed.gerado)) addDiff(pull, entry, git(dir, [range, '--', ...[entry.antes, entry.arquivo].filter(Boolean)]))
   return serialized(pull)
 }

@@ -299,3 +299,8 @@ test('as instruções dizem que pergunta dispensa revisor e testes, e que envio 
   assert.match(prompt, /não altere nada[^\n]*não chame o `reviewer`[^\n]*não rode testes/i)
   assert.match(prompt, /houver envio[^\n]*`npm run lint` e `npm test`[^\n]*junção/i)
 })
+
+test('a base do pull request vai da conferência ao preparo da pasta do agente', () => {
+  assert.match(job(flow, 'check'), /base: \$\{\{ steps\.check\.outputs\.base \}\}/)
+  assert.match(job(flow, 'agent'), /BASE_SHA: \$\{\{ needs\.check\.outputs\.base \}\}/)
+})

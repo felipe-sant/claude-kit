@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
-const { gate, check } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-gate.js'))
+const { gate, check, writeCheck } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-gate.js'))
 
 const REPOSITORY = 'dono/repo'
 const OWNER = { id: 10, type: 'User', login: 'dono' }
@@ -250,3 +250,13 @@ test('quando não dá para saber quem editou a pergunta, a conferência falha se
   await assert.rejects(runCheck(), /quem editou/)
   assert.deepEqual(posted(calls), [])
 })
+
+for (const [name, base, expected] of [['outra branch', { ref: 'feat/0-base', sha: 'c'.repeat(40) }, 'c'.repeat(40)], ['a principal', { ref: 'main', sha: 'c'.repeat(40) }, '']]) {
+  test(`pull request com base em ${name} entrega a base "${expected.slice(0, 3)}" na saída da conferência`, async () => {
+    api({ pull: { base } })
+    const dir = h.tempDir('base')
+    const output = path.join(dir, 'saida')
+    writeCheck(dir, output, await runCheck())
+    assert.match(fs.readFileSync(output, 'utf8'), new RegExp(`^base=${expected}$`, 'm'))
+  })
+}

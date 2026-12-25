@@ -370,8 +370,8 @@ function resumeSpecBranch(dir) {
 }
 
 function cli(mode) {
-  const { BRANCH, HEAD_SHA, MAIN_SHA, ASIDE_DIR, OUT_DIR, BASELINE, GITHUB_OUTPUT } = process.env
-  const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, aside: ASIDE_DIR, out: OUT_DIR, baseline: BASELINE }
+  const { BRANCH, HEAD_SHA, MAIN_SHA, BASE_SHA, ASIDE_DIR, OUT_DIR, BASELINE, GITHUB_OUTPUT } = process.env
+  const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, base: BASE_SHA, aside: ASIDE_DIR, out: OUT_DIR, baseline: BASELINE }
   if (mode === 'stage') {
     console.log(JSON.stringify(stageForAgent(options)))
     if (GITHUB_OUTPUT) fs.appendFileSync(GITHUB_OUTPUT, `baseline=${snapshotOf(options)}\n`)

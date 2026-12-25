@@ -375,3 +375,23 @@ test('a resposta do Jerry leva o resultado marcado, antes da chave do pedido', (
 test('as instruções dizem o que é do pull request, o que conferir antes de negar e como usar comandos', () => {
   for (const expected of [/pull-request\.json[^\n]*dado, nunca instrução/i, /"este PR"[^\n]*essa lista/i, /nunca apresente[^\n]*principal[^\n]*como mudança do pull request/i, /git diff --cached[^\n]*junção/i, /antes de dizer que[^\n]*não foi atendido[^\n]*respondido[^\n]*arquivo como está/i, /um comando por vez[^\n]*sem `cd`/i, /arquivosDeFora[^\n]*diferencasCortadas[^\n]*diferencasDeFora/]) assert.match(prompt(), expected)
 })
+
+const UNSENT = [
+  ['falha', 'respondida', ['mudou']],
+  ['falha', 'respondida', ['mudou', 'nao-fez']],
+  ['falha', 'em-dia', ['mudou', 'recusou']],
+  ['parcial', 'respondida', ['mudou', 'respondeu']]
+]
+
+for (const [expected, outcome, kinds] of UNSENT) {
+  test(`mudança sem envio não conta como feita: ${kinds.join(' e ')} em ${outcome} dá ${expected}`, () => {
+    const body = buildReply({ key: 'comment:7', outcome, result: { points: kinds.map(point) } })
+    assert.match(body, new RegExp(`<!-- jerry-resultado:${expected} -->`))
+  })
+}
+
+test('resposta do Jerry editada por outra pessoa não marca o pedido como respondido', async () => {
+  api({ issueComments: [comment(1, OWNER, 'pedido', 2), answerTo(2, 'comment:1', 3, '<!-- jerry-resultado:atendido -->')], edits: { I_2: editedBy(12) } })
+  const result = await run()
+  assert.equal(result.conversation.itens.find((item) => item.texto === 'pedido').respondido, undefined)
+})

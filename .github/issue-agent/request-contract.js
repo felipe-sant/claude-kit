@@ -122,7 +122,10 @@ const UNDONE_KINDS = ['recusou', 'nao-fez']
 function answerResult(outcome, points, askToConfirm, unproven) {
   if (askToConfirm.length > 0 || outcome === 'pergunta' || points.some((point) => point.kind === 'precisa-de-resposta')) return 'pergunta'
   if (!DONE_OUTCOMES.includes(outcome) || unproven) return 'falha'
-  return points.some((point) => UNDONE_KINDS.includes(point.kind)) ? 'parcial' : 'atendido'
+  const isUnsent = (point) => outcome !== 'atualizada' && point.kind === 'mudou'
+  const hasUnsent = points.some(isUnsent)
+  if (hasUnsent && !points.some((point) => point.kind === 'respondeu')) return 'falha'
+  return hasUnsent || points.some((point) => UNDONE_KINDS.includes(point.kind)) ? 'parcial' : 'atendido'
 }
 
 const resultMarker = (result) => `<!-- jerry-resultado:${result} -->`

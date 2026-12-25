@@ -17,8 +17,8 @@ afterEach(() => {
   global.fetch = originalFetch
 })
 
-const running = (extra = {}) => ({ status: 'in_progress', conclusion: null, display_title: 'outra coisa', ...extra })
-const finished = (extra = {}) => ({ status: 'completed', conclusion: 'success', display_title: 'outra coisa', ...extra })
+const running = (extra = {}) => ({ event: 'workflow_dispatch', head_branch: 'main', status: 'in_progress', conclusion: null, display_title: 'outra coisa', ...extra })
+const finished = (extra = {}) => ({ event: 'workflow_dispatch', head_branch: 'main', status: 'completed', conclusion: 'success', display_title: 'outra coisa', ...extra })
 const SAME = 'Pedido do PR 3 (review:50)'
 
 function api({ runs = {}, replies = [], queue, dispatchStatus = 204 } = {}) {
@@ -137,3 +137,11 @@ test('o nome da execução do pedido traz o pull request e a chave, que é o que
   const flow = fs.readFileSync(path.join(h.repoRoot, '.github', 'workflows', 'issue-request.yml'), 'utf8')
   assert.equal(flow.match(/^run-name: (.*)$/m)[1], "Pedido do PR ${{ inputs.pull }} (${{ inputs.review && format('review:{0}', inputs.review) || format('comment:{0}', inputs.comment) }})")
 })
+
+for (const [name, extra] of [['não veio de um encaminhamento', { event: 'push' }], ['roda o fluxo de outra branch', { head_branch: 'feat/1-x' }]]) {
+  test(`execução com o mesmo título que ${name} não conta como encaminhada`, async () => {
+    const calls = api({ runs: { 'issue-request.yml': [finished({ display_title: SAME, ...extra })] } })
+    await run(reviewEvent)
+    assert.equal(dispatched(calls).length, 1)
+  })
+}

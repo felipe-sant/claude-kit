@@ -596,3 +596,39 @@ test('o comando que prepara a pasta entrega o retrato dela como saída', () => {
   assert.equal(result.status, 0, result.stderr)
   assert.match(fs.readFileSync(output, 'utf8'), /^baseline=[0-9a-f]{64}$/m)
 })
+
+test('a contagem de cortadas não inclui a diferença cortada que acabou ficando de fora', () => {
+  const { ITEM_LIMIT } = PR_LIMITS()
+  const files = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`g${String(index).padStart(2, '0')}.txt`, `${'x'.repeat(ITEM_LIMIT + 100)}\n`]))
+  const { pull } = stagedPull({ onBranch: files })
+  assert.equal(pull.diferencasDeFora > 0, true)
+  assert.equal(pull.diferencasCortadas, pull.arquivos.filter((entry) => entry.diferenca).length)
+})
+
+test('nome de arquivo com sinais de busca não puxa a diferença de outro', () => {
+  const { pull } = stagedPull({ onBranch: { 'f[1].txt': 'do colchete\n', 'f1.txt': 'do numero\n' } })
+  const bracket = pull.arquivos.find((entry) => entry.arquivo === 'f[1].txt')
+  assert.match(bracket.diferenca, /do colchete/)
+  assert.doesNotMatch(bracket.diferenca, /do numero/)
+})
+
+function stacked(extra = {}) {
+  const repo = repository({ onBranch: { 'baixo.txt': 'do pull request de baixo\n' }, onMain: { 'd.txt': 'principal\n' } })
+  git(repo.dir, 'switch', '-q', '-c', 'feat/2-y', repo.head)
+  const head = commit(repo.dir, { 'cima.txt': 'deste\n' }, 'de cima')
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, branch: 'feat/2-y', head, base: repo.head, aside, ...extra })
+  return JSON.parse(read(aside, PR_FILE))
+}
+
+test('em pull request empilhado, a lista é calculada contra a base dele', () => {
+  const pull = stacked()
+  assert.deepEqual(named(pull), [['cima.txt', 'criado']])
+  assert.equal(pull.aviso, undefined)
+})
+
+test('quando a base não está disponível, a lista é contra a principal e o arquivo avisa', () => {
+  const pull = stacked({ base: '0'.repeat(40) })
+  assert.deepEqual(named(pull), [['baixo.txt', 'criado'], ['cima.txt', 'criado']])
+  assert.match(pull.aviso, /base deste pull request/)
+})
