@@ -4,15 +4,16 @@ const { spawnSync } = require('node:child_process')
 const { request } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
 const { pushBranch, specFileOf, NOTE_FILE_PATTERN, BUNDLE_FILE } = require('./open-pull-request')
-const { parseResult, buildReply } = require('./request-contract')
+const { parseResult, buildReply, specIds } = require('./request-contract')
+const { inspectWork, refusalOf } = require('./request-rules')
 const { SPEC_ONLY_LABEL } = require('./issue-vocabulary')
 
 const API_URL = 'https://api.github.com'
-const WORKFLOW_FOLDER = '.github/workflows/'
 const WORK_REF = 'refs/request/work'
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
 const SUCCESS = 'success'
+const STOPPED = 'O agente parou antes de terminar (erro, ou limite de tempo, de turnos ou de uso): nenhum trabalho parcial foi enviado.'
 const SYMLINK_MODE = '120000'
 const CHECKED_ACTIONS = { juntei: 'juntado, sem marca de conflito', branch: 'ficou a versão da branch', principal: 'ficou a versão da principal', apagar: 'apagado' }
 
@@ -53,11 +54,6 @@ function importWork(bundle, branch) {
   return git('rev-parse', WORK_REF).stdout.trim()
 }
 
-function changesWorkflows(head, main, tip) {
-  const fromMain = new Set(changed(main, tip))
-  return changed(head, tip).some((file) => file.startsWith(WORKFLOW_FOLDER) && fromMain.has(file))
-}
-
 const isSymlink = (tip, file) => git('ls-tree', tip, '--', file).stdout.startsWith(`${SYMLINK_MODE} `)
 
 async function breaksSpecOnly({ repository, number, token, branch, main }, tip) {
@@ -72,13 +68,17 @@ function afterRefusedPush(remote, head, tip) {
   return remoteProblem(remote, head) || 'envio-recusado'
 }
 
-async function send(context) {
-  const { branch, head, main, bundle, token, pushToken } = context
+async function send(context, report) {
+  const { branch, head, main, bundle, token, pushToken, agent } = context
   git('fetch', '--quiet', 'origin')
   const tip = importWork(bundle, branch)
   if (!tip || !isAncestor(head, tip) || !isAncestor(main, tip)) return remoteProblem(remoteHeadOf(branch), head) || 'falhou'
-  if (changesWorkflows(head, main, tip)) return 'workflow'
+  const work = inspectWork({ head, main, tip })
+  Object.assign(report, work)
+  if (work.workflow) return work.workflow
   if (await breaksSpecOnly(context, tip)) return 'spec-com-codigo'
+  const refusal = agent ? refusalOf(work, context) : ''
+  if (refusal) return refusal
   const before = remoteProblem(remoteHeadOf(branch), head)
   if (before) return before
   try {
@@ -115,29 +115,48 @@ function conflictLine(file, work, claimed) {
   return { file, resolution: `${explanation ? `${explanation} ` : ''}(conferido: ${CHECKED_ACTIONS[action]})` }
 }
 
-async function sendOrFail(context) {
+async function sendOrFail(context, report) {
   try {
-    return await send(context)
+    return await send(context, report)
   } catch (error) {
     console.log(error.message)
     return 'falhou'
   }
 }
 
+function askedIds(outcome, report, agent) {
+  if (outcome === 'spec-aprovada') return specIds(report.spec.ids)
+  return outcome === 'pergunta' ? specIds(agent.result.contradicts) : []
+}
+
 async function publish(received) {
   const context = {
     ...received,
+    confirmable: received.confirmable || '',
     prepared: usableState(received.prepared),
     agent: received.agent && { ...received.agent, state: usableState(received.agent.state) }
   }
   const { number, key, prepared, agent, pushToken } = context
   const decision = decide(context)
-  const outcome = decision === 'enviar' ? await sendOrFail(context) : decision
+  const report = {}
+  const outcome = decision === 'enviar' ? await sendOrFail(context, report) : decision
   const work = agent?.state || prepared
   const claimed = agent?.result?.conflicts || []
   const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : unsentLine(file, work, outcome)))
   const result = { points: agent?.result?.points || [], conflicts }
-  await createIssueComment(number, buildReply({ key, outcome, result, pushedWithApp: Boolean(pushToken), regenerated: Boolean(work?.regenerated) }))
+  await createIssueComment(number, buildReply({
+    key,
+    outcome,
+    result,
+    pushedWithApp: Boolean(pushToken),
+    regenerated: Boolean(work?.regenerated),
+    merged: !isAncestor(context.main, context.head),
+    changedFiles: report.files,
+    ownAutomation: report.ownAutomation,
+    changedSpec: outcome === 'atualizada' ? report.spec?.ids : [],
+    askToConfirm: askedIds(outcome, report, agent),
+    detail: agent && !agent.ok ? STOPPED : ''
+  }))
   return outcome
 }
 
@@ -149,20 +168,21 @@ function readJson(file) {
   }
 }
 
-function readAgent(directory, agentResult) {
+function readAgent(directory, agentResult, reviewed) {
   if (agentResult === 'skipped') return null
   const file = path.join(directory, RESULT_FILE)
   return {
     ok: agentResult === SUCCESS,
+    reviewed: reviewed === 'true',
     result: fs.existsSync(file) ? parseResult(fs.readFileSync(file, 'utf8')) : null,
     state: readJson(path.join(directory, STATE_FILE))
   }
 }
 
 async function run() {
-  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT } = process.env
+  const { GITHUB_REPOSITORY, GITHUB_TOKEN, PUSH_TOKEN, PULL_NUMBER, COMMENT_ID, BRANCH, HEAD_SHA, MAIN_SHA, PREPARE_DIR, AGENT_DIR, AGENT_RESULT, CHECKS_RESULT, REVIEWED, CONFIRMABLE } = process.env
   if (![PULL_NUMBER, COMMENT_ID].every((value) => /^[1-9][0-9]*$/.test(value || ''))) throw new Error('Informe o pull request e o comentário, só com dígitos.')
-  const agent = readAgent(AGENT_DIR, AGENT_RESULT)
+  const agent = readAgent(AGENT_DIR, AGENT_RESULT, REVIEWED)
   const outcome = await publish({
     repository: GITHUB_REPOSITORY,
     number: Number(PULL_NUMBER),
@@ -173,6 +193,7 @@ async function run() {
     prepared: readJson(path.join(PREPARE_DIR, STATE_FILE)),
     agent,
     checks: CHECKS_RESULT,
+    confirmable: CONFIRMABLE,
     bundle: path.join(agent ? AGENT_DIR : PREPARE_DIR, BUNDLE_FILE),
     token: GITHUB_TOKEN,
     pushToken: PUSH_TOKEN || ''

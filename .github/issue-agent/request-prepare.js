@@ -276,4 +276,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { mergeMain, stageForAgent, finishAgent, bundleWork }
+module.exports = { mergeMain, stageForAgent, finishAgent, bundleWork, conflictsOf, isGenerated }

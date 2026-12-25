@@ -29,7 +29,10 @@ function git(dir, ...args) {
 }
 
 function commit(dir, files, message) {
-  for (const [file, content] of Object.entries(files)) h.write(path.join(dir, file), content)
+  for (const [file, content] of Object.entries(files)) {
+    if (content === null) fs.rmSync(path.join(dir, file))
+    else h.write(path.join(dir, file), content)
+  }
   git(dir, 'add', '-A')
   git(dir, 'commit', '-q', '-m', message)
   return git(dir, 'rev-parse', 'HEAD')
@@ -387,3 +390,139 @@ for (const [pushToken, used] of [['aplicativo', 'aplicativo'], ['', 'fluxo']]) {
     assert.equal(Buffer.from(credential, 'base64').toString(), `x-access-token:${used}`)
   })
 }
+
+const changer = ({ result = {}, reviewed = true, files = [] } = {}) => ({ ok: true, reviewed, result: answered({ review: 'aprovada', points: [{ kind: 'mudou', text: 'Fiz.' }], ...result }), state: { state: 'atualizada', files } })
+
+async function publishWork(changes, agent = changer(), extra = {}) {
+  const repo = scenario(changes)
+  const comments = api(extra)
+  const outcome = await run(repo, { agent, ...extra })
+  return { repo, outcome, comment: comments[0], sent: remoteHead(repo) !== repo.head }
+}
+
+async function assertRefused(changes, outcome, agent, extra) {
+  const published = await publishWork(changes, agent, extra)
+  assert.equal(published.outcome, outcome)
+  assert.equal(published.sent, false)
+  assert.match(published.comment, /Não enviei nada/)
+  return published.comment
+}
+
+test('o que o agente desfaz de uma automação vinda da principal não é enviado, com aviso', async () => {
+  const comment = await assertRefused({ onMain: { [WORKFLOW]: 'dois\n' }, onTop: { [WORKFLOW]: 'um\n' } }, 'workflow-desfeito')
+  assert.match(comment, /desfaria uma mudança de automação que veio da principal/)
+})
+
+test('a resposta lista os arquivos que de fato mudaram no trabalho', async () => {
+  const { outcome, comment } = await publishWork({ onTop: { 'src/a.js': 'x\n' } })
+  assert.equal(outcome, 'atualizada')
+  assert.match(comment, /Arquivos que mudaram \(conferido\)\*\*\n- src\/a\.js/)
+  assert.doesNotMatch(comment, /d\.txt|só vale depois do merge/)
+})
+
+test('mudança alegada sem nenhum arquivo alterado não é dita como feita', async () => {
+  const { comment } = await publishWork({})
+  assert.match(comment, /Disse que mudei, mas nenhum arquivo mudou: Fiz\./)
+  assert.doesNotMatch(comment, /Mudei:/)
+})
+
+for (const file of ['.github/issue-agent/x.js', '.githooks/pre-commit', 'scripts/x.js', '.claude/rules/x.md']) {
+  test(`mudança em ${file} abre a resposta com o aviso de que só vale depois do merge`, async () => {
+    const { comment } = await publishWork({ onTop: { [file]: 'x\n' } })
+    assert.match(comment, /^\*\*Atenção:\*\*.*só vale depois do merge/)
+  })
+}
+
+for (const [name, content] of [['apagado', null], ['pulado', "test.skip('a', () => {})\n"], ['marcado como só ele', "test.only('a', () => {})\n"], ['deixado para depois', "test('a', { todo: true }, () => {})\n"]]) {
+  test(`teste ${name} pelo agente não é enviado`, async () => {
+    await assertRefused({ onBranch: { 'tests/a.test.js': "test('a', () => {})\n" }, onTop: { 'tests/a.test.js': content } }, 'teste-afrouxado')
+  })
+}
+
+test('teste novo ou alterado sem afrouxar é enviado', async () => {
+  const { outcome } = await publishWork({ onTop: { 'tests/b.test.js': "test('b', () => {})\n" } })
+  assert.equal(outcome, 'atualizada')
+})
+
+const specText = ({ status = 'aprovada', rule = 'vale dois', criterion = 'mostra dois', task = 'pendente' } = {}) => `# X\n\n> Status: ${status}\n\n- **RN-01** (issue): ${rule}.\n- **CA-01** (RN-01): ${criterion}.\n\nTarefa: ${task}\n`
+const specChange = (after, before = {}) => ({ onBranch: { [SPEC]: specText(before) }, onTop: { [SPEC]: specText({ ...before, ...after }) } })
+
+test('mudar regra de especificação aprovada sem confirmação não envia e pede a confirmação', async () => {
+  const comment = await assertRefused(specChange({ rule: 'vale três' }), 'spec-aprovada')
+  assert.match(comment, /RN-01/)
+  assert.match(comment, /<!-- jerry-confirma:RN-01 -->/)
+})
+
+const NOT_CONFIRMED = [
+  ['o dono não confirmou', { confirmed: false }, 'RN-01'],
+  ['a confirmação era de outra regra', { confirmed: true }, 'CA-01'],
+  ['não havia pergunta', { confirmed: true }, '']
+]
+
+for (const [name, result, confirmable] of NOT_CONFIRMED) {
+  test(`quando ${name}, a especificação aprovada não muda`, async () => {
+    await assertRefused(specChange({ rule: 'vale três' }), 'spec-aprovada', changer({ result }), { confirmable })
+  })
+}
+
+test('com a confirmação do dono a especificação muda e a resposta avisa que a aprovação continua', async () => {
+  const { outcome, comment } = await publishWork(specChange({ rule: 'vale três' }), changer({ result: { confirmed: true } }), { confirmable: 'RN-01' })
+  assert.equal(outcome, 'atualizada')
+  assert.match(comment, /especificação aprovada: RN-01\. A aprovação continua valendo/)
+  assert.doesNotMatch(comment, /jerry-confirma/)
+})
+
+test('mudar só o andamento de uma especificação aprovada não pede confirmação', async () => {
+  assert.equal((await publishWork(specChange({ task: 'feita' }))).outcome, 'atualizada')
+})
+
+test('especificação em revisão muda sem confirmação', async () => {
+  assert.equal((await publishWork(specChange({ rule: 'vale três' }, { status: 'em-revisao' }))).outcome, 'atualizada')
+})
+
+test('o agente não muda o status da especificação', async () => {
+  await assertRefused(specChange({ status: 'aprovada' }, { status: 'em-revisao' }), 'status-alterado')
+})
+
+test('especificação nova não nasce aprovada', async () => {
+  await assertRefused({ onTop: { '.specs/outra.md': specText() } }, 'status-alterado')
+})
+
+test('a pergunta sobre especificação leva a marca das regras perguntadas, sem aceitar outro texto', async () => {
+  const result = { update: false, points: [{ kind: 'precisa-de-resposta', text: 'Contraria a RN-01. Confirma?' }], contradicts: ['RN-01', 'CA-02', 'x --> y'] }
+  const { outcome, comment } = await publishWork({}, changer({ result }))
+  assert.equal(outcome, 'pergunta')
+  assert.match(comment, /<!-- jerry-confirma:RN-01,CA-02 -->/)
+})
+
+test('código mudado sem chamada de revisão confirmada não é enviado', async () => {
+  await assertRefused({ onTop: { 'src/a.js': 'x\n' } }, 'sem-revisao', changer({ reviewed: false }))
+})
+
+for (const review of ['bloqueada', undefined]) {
+  test(`código com revisão ${review || 'não declarada'} não é enviado`, async () => {
+    await assertRefused({ onTop: { 'src/a.js': 'x\n' } }, 'revisao-bloqueio', changer({ result: { review } }))
+  })
+}
+
+test('mudança só de especificação em revisão dispensa a revisão de código', async () => {
+  assert.equal((await publishWork(specChange({ rule: 'vale três' }, { status: 'em-revisao' }), changer({ reviewed: false, result: { review: undefined } }))).outcome, 'atualizada')
+})
+
+test('agente que parou antes do fim é dito como parado e nada é enviado', async () => {
+  const comment = await assertRefused({ onTop: { 'src/a.js': 'x\n' } }, 'falhou', { ...changer(), ok: false })
+  assert.match(comment, /parou antes de terminar/)
+})
+
+test('com a branch em dia a resposta não diz que atualizou com a principal', async () => {
+  const repo = scenario({ onTop: { 'src/a.js': 'x\n' } })
+  const comments = api()
+  git(repo.publisher, 'fetch', '-q', 'origin')
+  const worker = clone(repo.remote)
+  git(worker, 'switch', '-q', BRANCH)
+  commit(worker, { 'src/b.js': 'y\n' }, 'mudança')
+  git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${repo.head}`)
+  assert.equal(await run(repo, { main: git(repo.remote, 'merge-base', repo.head, repo.main), agent: changer() }), 'atualizada')
+  assert.match(comments[0], /Enviei as mudanças/)
+  assert.doesNotMatch(comments[0], /Atualizei a branch/)
+})

@@ -93,7 +93,13 @@ const OUTCOME_TEXTS = [
   ['falhou', /Não consegui concluir/],
   ['apagada', /não existe mais/],
   ['sem-conferencia', /conferir a branch/],
-  ['envio-incerto', /se chegou/]
+  ['envio-incerto', /se chegou/],
+  ['workflow-desfeito', /desfaria uma mudança de automação/],
+  ['teste-afrouxado', /apagaria ou desligaria um teste/],
+  ['status-alterado', /status de uma especificação/],
+  ['spec-aprovada', /sem a sua confirmação/],
+  ['sem-revisao', /confirmar a revisão/],
+  ['revisao-bloqueio', /problema em aberto/]
 ]
 
 for (const [outcome, pattern] of OUTCOME_TEXTS) {
