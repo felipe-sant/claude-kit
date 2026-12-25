@@ -834,12 +834,21 @@ function traceLinks(rel) {
     if (linkRoot) current = linkRoot
     pending.unshift(...splitPath(link.slice(linkRoot.length)).map((segment) => ({ name: segment, isOwn: false })))
   }
-  return { own, visited }
+  return { own, visited, real: current }
 }
 
 function linksToTwin(rel) {
   const { own, visited } = traceLinks(rel)
   return visited.some((step) => own.some((kit) => step.dir === kit.dir && step.name !== kit.name && sameIgnoringCase(step.name, kit.name)))
+}
+
+const KIT_FOLDERS = ['.claude', '.github']
+
+function destinationOutsideKit(rel) {
+  const { real } = traceLinks(rel)
+  const isInKitFolder = KIT_FOLDERS.some((folder) => real.startsWith(`${path.join(syncedRoot, folder)}${path.sep}`))
+  if (real === path.join(syncedRoot, rel) || isInKitFolder) return null
+  return path.relative(syncedRoot, real)
 }
 
 function resolveOnDisk(rel) {
@@ -1021,6 +1030,13 @@ function syncFiles() {
     }
 
     if (force) {
+      const elsewhere = sharedWith ? null : destinationOutsideKit(actual)
+      if (elsewhere) {
+        if (recorded) manifest[rel] = recorded
+        report.kept.push(actual)
+        report.warnings.push(`${label}: o caminho passa por um link que leva para ${elsewhere}, fora das pastas do claude-kit; não gravei por cima. Para receber a versão do kit, troque o link por um arquivo ou pasta comum e rode de novo.`)
+        continue
+      }
       install(report.overwritten)
       continue
     }
@@ -1071,6 +1087,13 @@ function syncFiles() {
       continue
     }
     const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
+    const elsewhere = untouched && fs.lstatSync(dest).isSymbolicLink() ? destinationOutsideKit(actual) : null
+    if (elsewhere) {
+      manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: é um link que leva para ${elsewhere}, fora das pastas do claude-kit; não removi. Apague o link se não precisar mais dele.`)
+      continue
+    }
     if (untouched) {
       fs.rmSync(dest)
       pruneEmptyDirs(dest)

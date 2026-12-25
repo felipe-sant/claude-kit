@@ -257,8 +257,8 @@ test('trata variante que é link para dentro como o próprio arquivo', links, ()
   fs.symlinkSync(path.join(target, 'docs/meu.md'), path.join(target, UPPER))
   mentions(sync(core, target).output, UPPER, TEMPLATE, 'não mexi nele')
   assert.equal(h.read(target, 'docs/meu.md'), MINE)
-  sync(core, target, '--force')
-  assert.equal(h.read(target, 'docs/meu.md'), KIT)
+  mentions(sync(core, target, '--force').output, UPPER, 'fora das pastas do claude-kit')
+  assert.equal(h.read(target, 'docs/meu.md'), MINE)
   assert.equal(namesIn(target, '.github').includes('pull_request_template.md'), false)
 })
 
@@ -510,12 +510,12 @@ test('não remove a variante que é link para fora quando o item sai do catálog
   assert.deepEqual(recorded(target)[TEMPLATE], before)
 })
 
-test('com --force, continua gravando pelo nome exato que é link para dentro sem ser variante', links, () => {
+test('com --force, não grava pelo nome exato que é link para fora das pastas do kit', links, () => {
   const core = makeKit()
   const target = h.makeTarget({ 'docs/meu.md': MINE, '.github/meu.md': MINE })
   fs.symlinkSync(path.join(target, 'docs/meu.md'), path.join(target, TEMPLATE))
-  sync(core, target, '--force')
-  assert.equal(h.read(target, 'docs/meu.md'), KIT)
+  mentions(sync(core, target, '--force').output, TEMPLATE, 'docs/meu.md', 'fora das pastas do claude-kit')
+  assert.equal(h.read(target, 'docs/meu.md'), MINE)
 })
 
 const link = (target, rel, to) => fs.symlinkSync(to, path.join(target, rel))
@@ -606,19 +606,21 @@ test('com --force, um link circular não trava a sincronização', linkAndTwo, (
   assert.equal(h.read(target, '.claude/agents/qa.md'), 'agente qa\n')
 })
 
-test('com --force, continua gravando por uma pasta ligada a outra do projeto sem variante', links, () => {
+test('com --force, não sobrescreve por uma pasta ligada a outra do projeto sem variante', links, () => {
   const core = makeKit()
   const target = h.makeTarget({ 'gh/pull_request_template.md': MINE })
   link(target, '.github', 'gh')
-  sync(core, target, '--force')
-  assert.equal(h.read(target, 'gh/pull_request_template.md'), KIT)
+  mentions(sync(core, target, '--force').output, TEMPLATE, 'gh/pull_request_template.md', 'fora das pastas do claude-kit')
+  assert.equal(h.read(target, 'gh/pull_request_template.md'), MINE)
 })
 
-test('com --force, grava por links que trocam de caixa fora do caminho do kit', linkAndTwo, () => {
+test('com --force, links que trocam de caixa fora do caminho do kit não contam como variante', linkAndTwo, () => {
   const core = makeKit()
   const target = h.makeTarget({ 'docs/A.md': MINE, '.github/meu.md': MINE })
   link(target, 'docs/a.md', 'A.md')
   link(target, TEMPLATE, '../docs/a.md')
-  sync(core, target, '--force')
-  assert.equal(h.read(target, 'docs/A.md'), KIT)
+  const result = sync(core, target, '--force')
+  assert.doesNotMatch(result.output, /link para um nome que só difere em maiúsculas/)
+  mentions(result.output, TEMPLATE, 'fora das pastas do claude-kit')
+  assert.equal(h.read(target, 'docs/A.md'), MINE)
 })
