@@ -194,6 +194,8 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 
 **Ajustes depois da revisão da fase 2**, relatados pelo dev-ops na ponta f4d1995: RN-21, RN-23 e RN-28, CA-49 a CA-52 e os limites registrados em Segurança.
 
+**Revisão da fase 2**, relatada pelo dev-ops: o reviewer aprovou a fase 2 em 3073220. Depois disso (fc4595a e a93b747) entraram só testes da lista de casos de teste e um ajuste de texto nas instruções do agente sobre dependências em conflito: no `package.json` ele pode juntar o que é novo dos dois lados, e só o arquivo de travamento e as configurações exigem um lado inteiro.
+
 ## Dúvidas
 
 Nenhuma em aberto.
