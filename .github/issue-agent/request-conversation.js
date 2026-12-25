@@ -89,7 +89,7 @@ async function sourcesOf(api, { base, repository, number, pull, commentId, revie
     return entry('linha', line, line.created_at, {
       arquivo: line.path,
       linha: line.line ?? line.original_line ?? null,
-      trecho: String(line.diff_hunk || '').split('\n').slice(-HUNK_LINES).join('\n'),
+      trecho: cutItem(String(line.diff_hunk || '').split('\n').slice(-HUNK_LINES).join('\n')),
       conversa: root,
       resolvida: resolved.get(root) === true,
       ...(reviewId && line.pull_request_review_id === reviewId ? { pedido: true } : {})

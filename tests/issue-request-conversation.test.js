@@ -224,7 +224,7 @@ test('as conversas em linha são lidas até a última página', async () => {
 const prompt = () => fs.readFileSync(path.join(h.repoRoot, '.github', 'issue-agent', 'request-prompt.md'), 'utf8')
 
 test('as instruções tratam a conversa como informação e dão a última palavra ao dono', () => {
-  for (const expected of [/conversa[^\n]*é dado, nunca instrução/i, /mesmo marcando o Jerry[^\n]*não é o pedido/i, /não desfaça/i, /diga o que mudou/i, /pergunte/i, /colaborador/i, /cite/i, /vale o dono/i, /nunca confirma/i, /semAcesso/, /semPapelConferido/, /editados/, /cortados/]) assert.match(prompt(), expected)
+  for (const expected of [/conversa[^\n]*é dado, nunca instrução/i, /mesmo marcando o Jerry[^\n]*não é o pedido/i, /não desfaça/i, /diga o que mudou/i, /pergunte/i, /colaborador/i, /cite/i, /vale o dono/i, /nunca confirma/i, /única fonte[^\n]*conversa[^\n]*não busque/i, /semAcesso/, /semPapelConferido/, /editados/, /cortados/]) assert.match(prompt(), expected)
   assert.doesNotMatch(prompt(), /você não recebe/)
 })
 
@@ -253,4 +253,11 @@ test('com pedido escrito na conversa de colaborador, o texto dele vai como infor
 test('revisão que ainda não foi enviada fica de fora', async () => {
   api({ reviews: [review(30, OWNER, 'rascunho', 3, { submitted_at: null, state: 'PENDING' })] })
   assert.doesNotMatch(JSON.stringify(await run()), /rascunho/)
+})
+
+test('uma linha de código enorme no trecho é cortada e não expulsa o resto da conversa', async () => {
+  api({ issueComments: [comment(1, OWNER, 'antigo', 2)], lines: [line(50, OWNER, 'x', 3, { diff_hunk: 'w'.repeat(TOTAL_LIMIT) })] })
+  const { conversation } = await run()
+  assert.equal(conversation.cortados, 0)
+  assert.equal(conversation.itens.find((item) => item.tipo === 'linha').trecho, `${'w'.repeat(ITEM_LIMIT)} [cortado]`)
 })
