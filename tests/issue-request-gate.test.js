@@ -16,7 +16,7 @@ afterEach(() => {
   h.cleanup()
 })
 
-function api({ comment = {}, pull = {}, replies = [], editor = null, edited = null } = {}) {
+function api({ comment = {}, pull = {}, replies = [], editor = null, edited = null, edits = {} } = {}) {
   const calls = []
   const current = { id: 7, node_id: 'IC_7', body: '@jerry-the-helper atualiza', user: OWNER, issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/3`, ...comment }
   const open = { number: 3, state: 'open', head: { ref: 'feat/1-algo', sha: 'a'.repeat(40), repo: { full_name: REPOSITORY } }, ...pull }
@@ -26,7 +26,7 @@ function api({ comment = {}, pull = {}, replies = [], editor = null, edited = nu
     const sent = options.body ? JSON.parse(options.body) : undefined
     calls.push({ method, where, sent })
     const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
-    if (where === '/graphql') return answer({ data: { node: { editor, lastEditedAt: edited } } })
+    if (where === '/graphql') return answer({ data: { node: edits[sent.variables.id] || { editor, lastEditedAt: edited } } })
     if (where.endsWith('/issues/comments/7')) return answer(current)
     if (where.endsWith('/pulls/3')) return answer(open)
     if (method === 'GET' && where.endsWith('/issues/3/comments')) return answer(replies)
@@ -226,3 +226,14 @@ test('o código de regra com letra também pode ser confirmado', async () => {
   api({ replies: [question({ body: '<!-- jerry-confirma:RN-01a,CA-2b -->\n<!-- jerry-pedido:comment:5 -->' })], comment: AFTER })
   assert.equal((await runCheck()).confirmable, 'RN-01a,CA-2b')
 })
+
+const changedAt = '2026-12-24T10:30:00Z'
+
+for (const [name, editor] of [['outra pessoa', { databaseId: 11 }], ['quem não dá para saber', null]]) {
+  test(`pergunta editada por ${name} não vale para confirmar`, async () => {
+    api({ replies: [question({ node_id: 'IC_Q' })], comment: AFTER, edits: { IC_Q: { editor, lastEditedAt: changedAt } } })
+    const result = await runCheck()
+    assert.equal(result.go, true)
+    assert.equal(result.confirmable || '', '')
+  })
+}

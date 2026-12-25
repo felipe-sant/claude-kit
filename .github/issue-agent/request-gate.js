@@ -67,7 +67,8 @@ async function check({ repository, number, commentId, ownerId, token }) {
   const main = await request(token, `${base}/git/ref/heads/main`)
   const last = replies.filter((reply) => reply.body.includes(REPLY_MARK)).at(-1)
   const previous = last?.body || ''
-  const confirmable = confirmableBy(last, comment)
+  const asked = confirmableBy(last, comment)
+  const confirmable = asked && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? asked : ''
   return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, request: comment.body, bare: isBareMention(comment.body), previous, ...(confirmable ? { confirmable } : {}) }
 }
 
