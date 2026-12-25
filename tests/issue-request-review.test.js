@@ -252,7 +252,7 @@ function failing(calls, matches, status = 500) {
 const readsLines = (url) => url.includes('/pulls/3/comments')
 const readsReplies = (url, method) => method === 'GET' && url.includes('/issues/3/comments')
 
-const UNKNOWN = /^Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", repita o pedido inteiro, marcando o Jerry\./
+const UNKNOWN = /^Não consegui confirmar se o pedido foi encaminhado; se a resposta não vier, repita o pedido inteiro, marcando o Jerry\./
 const NOT_SENT = /^Não consegui encaminhar o pedido/
 
 for (const [name, received, matches] of [['comentário de linha, sem conseguir ler os avisos', lineEvent(), readsReplies], ['revisão marcada no texto, sem conseguir ler os avisos', reviewEvent({ body: MENTION }), readsReplies], ['comentário de linha, sem conseguir encaminhar', lineEvent(), (url) => url.endsWith('/dispatches')]]) {

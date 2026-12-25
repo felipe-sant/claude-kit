@@ -1,5 +1,7 @@
 name: Issue Request
 
+run-name: Pedido do PR ${{ inputs.pull }} (${{ inputs.review && format('review:{0}', inputs.review) || format('comment:{0}', inputs.comment) }})
+
 on:
   workflow_dispatch:
     inputs:

@@ -167,8 +167,9 @@ function sanitizeLength(body) {
 const refusalReply = (key, reason, origin) => [REFUSALS[reason], originLine(origin), resultMarker('falha'), keyMarker(key)].filter(Boolean).join('\n\n')
 
 const ACKNOWLEDGEMENT = 'Recebi o pedido. Começo assim que a fila do Jerry liberar e respondo aqui.'
+const RECEIVED = 'Recebi o pedido. Respondo aqui.'
 const LINE_WITHOUT_REVIEW = 'Não consigo atender este comentário de linha, porque o GitHub não o liga a uma revisão. Peça em um comentário geral.'
-const FORWARD_UNKNOWN = 'Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", repita o pedido inteiro, marcando o Jerry.'
+const FORWARD_UNKNOWN = 'Não consegui confirmar se o pedido foi encaminhado; se a resposta não vier, repita o pedido inteiro, marcando o Jerry.'
 const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Repita o pedido inteiro, marcando o Jerry, em um novo comentário.'
 
-module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN }
+module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, specIds, buildReply, refusalReply, keyMarker, receivedMarker, failedMarker, isNumber, ACKNOWLEDGEMENT, RECEIVED, LINE_WITHOUT_REVIEW, NOT_FORWARDED, FORWARD_UNKNOWN }
