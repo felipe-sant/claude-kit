@@ -215,3 +215,7 @@ test('as instruções mandam escrever a mudança de instruções na cópia à pa
   assert.match(prompt, /`\.proposta`/)
   assert.match(prompt, /"instructions": \[\]/)
 })
+
+test('as instruções dizem que o gancho de git do projeto fica com o dono', () => {
+  assert.match(prompt, /`\.githooks\/`[^\n]*fica com o dono/)
+})

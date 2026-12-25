@@ -7,7 +7,8 @@ const WORKFLOW_FOLDER = '.github/workflows/'
 const SPEC_FILE = /^\.specs\/.+\.md$/
 const TEST_FILE = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/
 const SWITCHED_OFF = /\b(test|it|describe|suite)\s*\.\s*(skip|only|todo)\b|\b(skip|only|todo)\s*:\s*true\b/g
-const OWN_AUTOMATION = /^(\.github\/issue-agent\/|\.githooks\/|scripts\/)/
+const OWN_AUTOMATION = /^(\.github\/issue-agent\/|scripts\/)/
+const GIT_HOOKS_FOLDER = '.githooks/'
 const INSTALL_RECORD = '.claude/claude-kit.lock.json'
 const RECORD_ONLY = /^(\.specs|\.changeset)\//
 const SPEC_STATUS = /^> Status: *(\S+)/m
@@ -112,12 +113,15 @@ function specChanges({ tip, approvedSpec }, changes, baseOf) {
 
 const isLink = (revision, file) => git('ls-tree', revision, '--', `:(literal)${file}`).stdout.startsWith(`${SYMLINK_MODE} `)
 
-function touchesOwnerConfig({ tip }, changes, config, conflicted) {
+const isOneSideOf = ({ head, main, tip }, file) => [head, main].map((revision) => objectAt(revision, file)).includes(objectAt(tip, file))
+
+function touchesOwnerConfig(work, changes, config, conflicted) {
   return changes.some(({ before, file }) => [before, file].some((name) => {
+    if (name.startsWith(GIT_HOOKS_FOLDER)) return !conflicted.has(name) || !isOneSideOf(work, name)
     if (conflicted.has(name)) return false
     if (GRANTS_OR_RUNS.test(name)) return true
     if (isGenerated(name) || !config.isProtected(name)) return false
-    return !config.isEditable(name) || isLink(tip, name)
+    return !config.isEditable(name) || isLink(work.tip, name)
   }))
 }
 

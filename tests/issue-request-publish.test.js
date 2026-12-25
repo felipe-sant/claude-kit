@@ -426,7 +426,7 @@ test('mudança alegada sem nenhum arquivo alterado não é dita como feita', asy
   assert.doesNotMatch(comment, /Mudei:/)
 })
 
-for (const file of ['.github/issue-agent/x.js', '.githooks/pre-commit', 'scripts/x.js', '.claude/rules/x.md']) {
+for (const file of ['.github/issue-agent/x.js', 'scripts/x.js', '.claude/rules/x.md']) {
   test(`mudança em ${file} abre a resposta com o aviso de que só vale depois do merge`, async () => {
     const { comment } = await publishWork({ onTop: { [file]: 'x\n' } })
     assert.match(comment, /^\*\*Atenção:\*\*.*só vale depois do merge/)
@@ -527,18 +527,20 @@ test('com a branch em dia a resposta não diz que atualizou com a principal', as
   assert.doesNotMatch(comments[0], /Atualizei a branch/)
 })
 
-function conflictedWorkflow(resolution) {
+const conflictedWorkflow = (resolution) => conflictedFile(WORKFLOW, resolution)
+
+function conflictedFile(file, resolution) {
   const repo = scenario()
   git(repo.author, 'switch', '-q', BRANCH)
-  const head = commit(repo.author, { [WORKFLOW]: 'da branch\n' }, 'automação na branch')
+  const head = commit(repo.author, { [file]: 'da branch\n' }, 'automação na branch')
   git(repo.author, 'push', '-q', 'origin', BRANCH)
   git(repo.author, 'switch', '-q', 'main')
-  const main = commit(repo.author, { [WORKFLOW]: 'da principal\n' }, 'automação na principal')
+  const main = commit(repo.author, { [file]: 'da principal\n' }, 'automação na principal')
   git(repo.author, 'push', '-q', 'origin', 'main')
   const worker = clone(repo.remote)
   git(worker, 'switch', '-q', BRANCH)
   spawnSync('git', ['merge', '--no-ff', '--no-commit', 'origin/main'], { cwd: worker })
-  commit(worker, { [WORKFLOW]: resolution }, 'junção')
+  commit(worker, { [file]: resolution }, 'junção')
   git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${head}`, `^${main}`)
   return { ...repo, head, main }
 }
@@ -638,3 +640,25 @@ test('a resposta diz o que foi pedido nas instruções e não mudou', async () =
   await run(repo, { agent: { ok: true, reviewed: false, result: answered({ update: false }), state: { state: 'em-dia', files: [], rejected: ['.mcp.json'] } } })
   assert.match(comments[0], /Não mudo \.mcp\.json.*fica com você/)
 })
+
+const HOOK = '.githooks/pre-commit'
+
+test('mudança pedida em gancho de git do projeto não é enviada', async () => {
+  const comment = await assertRefused({ onBranch: { [HOOK]: 'um\n' }, onTop: { [HOOK]: 'dois\n' } }, 'configuracao-do-dono')
+  assert.match(comment, /fica com você/)
+})
+
+test('o gancho de git que vem da principal pela junção entra como está nela', async () => {
+  const { repo, outcome, comment } = await publishWork({ onMain: { [HOOK]: 'da principal\n' } })
+  assert.equal(outcome, 'atualizada')
+  assert.equal(git(repo.remote, 'show', `${BRANCH}:${HOOK}`), 'da principal')
+  assert.doesNotMatch(comment, /Atenção/)
+})
+
+for (const [resolution, outcome] of [['misturado\n', 'configuracao-do-dono'], ['da principal\n', 'atualizada']]) {
+  test(`gancho de git em conflito resolvido com "${resolution.trim()}" dá ${outcome}`, async () => {
+    const repo = conflictedFile(HOOK, resolution)
+    api()
+    assert.equal(await run(repo, { agent: changer({ files: [HOOK] }) }), outcome)
+  })
+}
