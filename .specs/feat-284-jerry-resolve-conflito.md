@@ -40,7 +40,7 @@ Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "propo
 - **RN-22** (fase 2): o status da especificação não muda por comentário.
 - **RN-23** (fase 2): é aprovada a especificação que não está em revisão, ou a do pull request com a etiqueta "Spec Aprovada". Regra ou critério dela só muda com a confirmação do dono para os itens citados na última pergunta do Jerry. Vale para regra em qualquer formato de escrita, com continuação, e também para a apagada. Trecho das regras sem código de identificação não é enviado nem com confirmação: o Jerry o deixa como está e diz na resposta o que ficou desatualizado. Mover a especificação para fora, apagá-la ou deixá-la sem status não tira a proteção. Pergunta do Jerry editada por outra pessoa não pode ser confirmada.
 - **RN-24** (fase 2): código mudado só é enviado com a chamada ao revisor confirmada no registro da execução e com veredito aprovado.
-- **RN-25** (fase 2): a resposta lista os arquivos que mudaram. Caso de teste que sai ou muda de nome não é recusado quando o total se mantém: a resposta o lista, até 20 casos, com a contagem dos demais.
+- **RN-25** (fase 2): a resposta lista os arquivos que mudaram. Fora de conflito, caso de teste que sai ou muda de nome não é recusado quando o total se mantém: a resposta o lista. Em arquivo de teste em conflito, caso que falta e que nenhum dos lados tirou é recusado mesmo com o total mantido, porque ali é mais fácil perder um teste sem querer, e a recusa diz qual faltou. As duas listas vão até 20 casos, com a contagem dos demais.
 - **RN-26** (fase 2): mudança pedida leva a versão principal junto.
 - **RN-27** (exceção posterior à aprovação, D19): a pedido do dono, o Jerry pode mudar arquivos de orientação, as regras e o que eles importam, mas segue as orientações da principal naquela execução. Configuração que dá permissão ou executa comando fica com o dono, e os fluxos do GitHub seguem proibidos. Também ficam com o dono os ganchos de git do projeto (decisão da orchestrator, posterior à aprovação): eles rodam na máquina dele já ao commitar na branch, antes do merge. O que vem da principal pela junção continua entrando igual à principal.
 - **RN-28** (fase 2): em arquivo em conflito, só fica livre das conferências o que veio inteiro de um dos lados. O que foi escrito na junção passa por todas, inclusive a revisão e a lista de arquivos. Arquivo de orientação que o Jerry pode mudar (RN-27) pode ser juntado à mão e é conferido.
@@ -101,7 +101,7 @@ Fase 2: mudanças.
 - **CA-50** (RN-23): QUANDO a pergunta do Jerry foi editada por outra pessoa ENTÃO a confirmação do dono a ela NÃO DEVE valer.
 - **CA-51** (RN-28): QUANDO o Jerry escreve algo ao resolver um conflito ENTÃO isso DEVE passar pelas mesmas conferências de uma mudança pedida.
 - **CA-52** (fase 2): QUANDO a resposta é longa demais e precisa ser cortada ENTÃO o pedido DEVE continuar marcado como respondido.
-- **CA-53** (RN-25): QUANDO o trabalho enviado tira ou renomeia casos de teste ENTÃO a resposta DEVE listá-los, até 20, e dizer quantos mais houve.
+- **CA-53** (RN-25): QUANDO, fora de conflito, o trabalho troca ou renomeia casos de teste e o total se mantém ENTÃO o sistema DEVE enviar e listar na resposta os que saíram. QUANDO, em arquivo de teste em conflito, falta um caso que nenhum dos lados tirou ENTÃO o sistema NÃO DEVE enviar e DEVE dizer qual faltou. Nos dois casos, a lista vai até 20, com a contagem dos demais.
 
 Fase 3: linha do código e revisão.
 
