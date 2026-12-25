@@ -55,9 +55,15 @@ function makeCore({ items = [], stacks = {}, types, profiles = {}, version = '1.
 
   const catalog = { stacks, ...(types ? { types } : {}), agents: {}, rules: {}, skills: {}, settings: {}, github: {} }
   for (const item of items) {
-    const { group, name, applies = ['all'], target } = item
+    const { group, name, applies = ['all'], target, alternatives } = item
     const itemPath = itemPathFor(item)
-    catalog[group][name] = { path: itemPath, applies, description: `${name} de teste`, ...(target === undefined ? {} : { target }) }
+    catalog[group][name] = {
+      path: itemPath,
+      applies,
+      description: `${name} de teste`,
+      ...(target === undefined ? {} : { target }),
+      ...(alternatives === undefined ? {} : { alternatives })
+    }
     writeItemSource(core, item, itemPath)
   }
   write(path.join(core, 'catalog.json'), JSON.stringify(catalog, null, 2))
@@ -86,9 +92,20 @@ function makeTarget(files = {}) {
   return target
 }
 
+let emptyPersonalConfig
+
+function personalConfigDir() {
+  if (!emptyPersonalConfig) {
+    emptyPersonalConfig = fs.mkdtempSync(path.join(os.tmpdir(), 'config-'))
+    process.on('exit', () => fs.rmSync(emptyPersonalConfig, { recursive: true, force: true }))
+  }
+  return emptyPersonalConfig
+}
+
 function run(core, target, ...args) {
   const result = spawnSync('node', [path.join(core, 'bin', 'ai-sync.js'), ...(target ? [target] : []), ...args], {
-    encoding: 'utf8'
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_CONFIG_DIR: personalConfigDir() }
   })
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, output: result.stdout + result.stderr }
 }

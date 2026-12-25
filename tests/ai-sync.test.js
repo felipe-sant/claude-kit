@@ -524,24 +524,21 @@ test('--check reprova item que se aplica a uma stack desconhecida', () => {
 })
 
 test('o catálogo e os perfis do repositório estão consistentes', () => {
-  const { spawnSync } = require('node:child_process')
-  const result = spawnSync('node', [path.join(h.repoRoot, 'bin', 'ai-sync.js'), '--check'], { encoding: 'utf8' })
+  const result = h.run(h.repoRoot, null, '--check')
 
   assert.equal(result.status, 0, result.stdout + result.stderr)
 })
 
 test('cada perfil do repositório aplica em um projeto limpo e roda de novo sem mudar nada', () => {
-  const { spawnSync } = require('node:child_process')
   const profiles = fs.readdirSync(path.join(h.repoRoot, 'profiles')).map((f) => f.replace('.json', ''))
-  const script = path.join(h.repoRoot, 'bin', 'ai-sync.js')
 
   for (const profile of [null, ...profiles]) {
     const target = h.makeTarget()
     const args = profile ? ['--profile', profile] : []
-    const first = spawnSync('node', [script, target, ...args], { encoding: 'utf8' })
+    const first = h.run(h.repoRoot, target, ...args)
     assert.equal(first.status, 0, first.stderr)
     const before = h.snapshot(target)
-    const second = spawnSync('node', [script, target, ...args], { encoding: 'utf8' })
+    const second = h.run(h.repoRoot, target, ...args)
     assert.equal(second.status, 0, second.stderr)
     assert.equal(h.snapshot(target), before)
   }

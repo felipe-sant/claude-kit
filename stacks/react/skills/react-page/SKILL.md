@@ -11,7 +11,7 @@ A convenção do projeto vence esta skill: estrutura, nomes e bibliotecas vêm d
 
 ## Passos
 
-1. Olhe uma página existente e siga a estrutura, os nomes e as bibliotecas do projeto. Se a página tiver um comportamento que o projeto ainda não resolve (diálogo, menu, animação, aviso de erro em formulário), procure primeiro a solução recomendada pela plataforma web e pelas regras já instaladas, antes de criar uma própria.
+1. Olhe uma página existente e siga a estrutura, os nomes e as bibliotecas do projeto. Se a página tiver um comportamento que o projeto ainda não resolve (diálogo, menu, animação, aviso de erro em formulário), procure primeiro a solução recomendada pela plataforma web e pelas regras já instaladas, antes de criar uma própria, seguindo a regra `web-guidance-standard`, se estiver instalada.
 2. Defina o que a pessoa vê e faz, incluindo os estados de carregando, erro e vazio.
 3. Escreva primeiro o teste da tela, pelo texto que a pessoa vê, com a verificação de acessibilidade que a regra de testes de tela pede, e veja-o falhar.
 4. Crie a página. Estado, efeitos e busca de dados ficam em um hook próprio dela, que devolve estado e não texto e chama o serviço de dados do projeto. Página só de apresentação dispensa o hook.

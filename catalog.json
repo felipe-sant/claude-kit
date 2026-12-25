@@ -9,6 +9,12 @@
         "dependencies": ["react"]
       }
     },
+    "web": {
+      "description": "Projetos com telas para navegador (react-dom ou next).",
+      "detect": {
+        "dependencies": ["react-dom", "next"]
+      }
+    },
     "nestjs": {
       "description": "APIs NestJS.",
       "detect": {
@@ -271,6 +277,11 @@
       "applies": ["react"],
       "description": "Padrão de acessibilidade para telas."
     },
+    "web-guidance-standard": {
+      "path": "stacks/web/rules/web-guidance-standard.md",
+      "applies": ["web"],
+      "description": "Como usar os guias de tela do plugin Modern Web Guidance sem passar por cima do projeto."
+    },
     "nestjs-standard": {
       "path": "stacks/nestjs/rules/nestjs-standard.md",
       "applies": ["nestjs"],
@@ -482,6 +493,11 @@
     }
   },
   "settings": {
+    "web-guidance": {
+      "path": "templates/settings.web-guidance.json",
+      "applies": ["web"],
+      "description": "Plugin de guias de tela do Chrome, com a skill de extensões bloqueada."
+    },
     "base": {
       "path": "templates/settings.base.json",
       "applies": ["all"],
@@ -502,12 +518,14 @@
     "contributing": {
       "path": "rules/commit-standard.md",
       "target": ".github/CONTRIBUTING.md",
+      "alternatives": ["CONTRIBUTING.md", "CONTRIBUTING", "CONTRIBUTING.txt", "CONTRIBUTING.rst", "docs/CONTRIBUTING.md", "docs/CONTRIBUTING", "docs/CONTRIBUTING.txt", "docs/CONTRIBUTING.rst"],
       "applies": ["all"],
       "description": "Arquivo de contribuição do GitHub com o padrão de branches e commits, da mesma fonte da regra de commit."
     },
     "pull-request-template": {
       "path": "templates/pull-request.md",
       "target": ".github/pull_request_template.md",
+      "alternatives": ["pull_request_template.md", "pull_request_template", "pull_request_template.txt", "docs/pull_request_template.md", "docs/pull_request_template", "docs/pull_request_template.txt"],
       "applies": ["all"],
       "description": "Modelo de descrição de pull request do GitHub com as seções do padrão de pull request."
     },

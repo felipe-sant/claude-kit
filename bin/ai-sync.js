@@ -13,12 +13,14 @@ let force = false
 let teams = null
 let format = null
 let testFilter = null
+let webGuidance = null
+let chromeExtensions = null
 let typeRequest = null
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--profile' || args[i] === '-p') profile = args[++i]
   else if (args[i] === '--help' || args[i] === '-h') {
-    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
+    console.log('Uso: ai-sync [pasta-do-repositorio] [--profile nome] [--force] [--teams | --no-teams] [--format | --no-format] [--test-filter | --no-test-filter] [--web-guidance | --no-web-guidance] [--chrome-extensions | --no-chrome-extensions] [--type app|package|service]\n     ai-sync --check\n\n--force reinstala também os arquivos em conflito (seus ou editados), sobrescrevendo-os.\n--format instala a regra de padrão de estilo de código e guarda a escolha nas próximas sincronizações; --no-format a desliga e retira a regra, se você não a editou.\n--test-filter instala o gancho que, ao rodar um comando de teste simples, mostra só as falhas e o resumo, e guarda a escolha; com ele, os comandos de teste reconhecidos rodam sem pedir confirmação. --no-test-filter o desliga e retira.\n--no-web-guidance não ativa o plugin de guias de tela nos projetos web, retira o que o kit pôs e guarda a escolha; --web-guidance a desfaz e repõe o que falta.\n--chrome-extensions libera a skill de extensões do Chrome, retirando o bloqueio que o kit pôs, e guarda a escolha; --no-chrome-extensions a desfaz.\n--type escolhe o tipo do repositório (app, package ou service; padrão app) e guarda a escolha; sem ela, o tipo guardado vale, ou o ai-sync o descobre ou pergunta. Sem pergunta em automação (sem terminal ou com a variável CI definida), usa o padrão sem guardá-lo.\n--teams liga o recurso experimental de times de agentes em .claude/settings.local.json (só seu, fora do git); --no-teams o desliga. Sem nenhum dos dois, o ai-sync não mexe nisso.\n\nSem --profile, detecta a stack do projeto e aplica o que vale para qualquer projeto mais o da stack.')
     process.exit(0)
   } else if (args[i] === '--check') check = true
   else if (args[i] === '--teams') teams = true
@@ -27,6 +29,10 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--no-format') format = false
   else if (args[i] === '--test-filter') testFilter = true
   else if (args[i] === '--no-test-filter') testFilter = false
+  else if (args[i] === '--web-guidance') webGuidance = true
+  else if (args[i] === '--no-web-guidance') webGuidance = false
+  else if (args[i] === '--chrome-extensions') chromeExtensions = true
+  else if (args[i] === '--no-chrome-extensions') chromeExtensions = false
   else if (args[i] === '--force') force = true
   else if (args[i] === '--type') typeRequest = { value: args[i + 1]?.startsWith('-') ? undefined : args[++i] }
   else target = path.resolve(args[i])
@@ -44,11 +50,33 @@ function normalizedGithubTarget(destination) {
   return path.posix.normalize(destination.replace(/\\/g, '/'))
 }
 
+function isFolderSource(item) {
+  const source = item.path && path.join(root, item.path)
+  return Boolean(source) && fs.existsSync(source) && fs.statSync(source).isDirectory()
+}
+
+function alternativesErrors(name, item) {
+  const prefix = `github/${name}: "alternatives"`
+  const { alternatives } = item
+  if (isFolderSource(item)) return [`${prefix} só vale em item de arquivo único`]
+  if (!Array.isArray(alternatives) || alternatives.length === 0 || alternatives.some((entry) => typeof entry !== 'string' || entry === '')) {
+    return [`${prefix} deve ser uma lista de caminhos`]
+  }
+  const errors = []
+  for (const entry of alternatives) {
+    if (path.isAbsolute(entry) || path.win32.isAbsolute(entry)) errors.push(`${prefix} tem caminho absoluto (${entry})`)
+    else if (entry.split(/[\\/]/).includes('..')) errors.push(`${prefix} tem caminho que sai da pasta do repositório (${entry})`)
+    else if (path.posix.normalize(entry.replace(/\\/g, '/')).startsWith(GITHUB_DIR)) errors.push(`${prefix} não pode ter caminho dentro de ${GITHUB_DIR} (${entry})`)
+  }
+  return errors
+}
+
 function githubTargetErrors(items) {
   const errors = []
   const seen = new Set()
   const owners = new Map()
   for (const [name, item] of Object.entries(items)) {
+    if (item.alternatives !== undefined) errors.push(...alternativesErrors(name, item))
     if (!item.target) {
       errors.push(`github/${name}: falta "target"`)
       continue
@@ -317,7 +345,22 @@ function addsContent(name) {
 
 const FORMAT_STACK = 'format'
 const TEST_FILTER_STACK = 'test-filter'
+const WEB_STACK = 'web'
+const WEB_SETTINGS = 'web-guidance'
+const WEB_PREFIX = 'webGuidance.'
+const MWG_CONFIG = '.mwgrc'
+const MARKETPLACE_KEYS = ['extraKnownMarketplaces', 'additionalMarketplaces']
 const TEST_FILTER_SCRIPT = '.claude/hooks/test-filter.cjs'
+
+const isWebItem = (group, name) => Boolean(catalog[group]?.[name]?.applies.includes(WEB_STACK))
+
+const hasWebItems = (chosen) => groups.some((group) => (chosen[group] || []).some((name) => isWebItem(group, name)))
+
+function withoutWebItems(base) {
+  const result = { ...base }
+  for (const group of groups) result[group] = (base[group] || []).filter((name) => !isWebItem(group, name))
+  return result
+}
 
 function autoConfig(stacks) {
   const result = {}
@@ -364,6 +407,8 @@ const formatWasOn = storedManifest.options?.format === true
 const formatOn = format === null ? formatWasOn : format
 const testFilterWasOn = storedManifest.options?.testFilter === true
 const testFilterOn = testFilter === null ? testFilterWasOn : testFilter
+const webGuidanceOn = webGuidance === null ? storedManifest.options?.webGuidance !== false : webGuidance
+const chromeExtensionsOn = chromeExtensions === null ? storedManifest.options?.chromeExtensions === true : chromeExtensions
 const optionStacks = [...(formatOn ? [FORMAT_STACK] : []), ...(testFilterOn ? [TEST_FILTER_STACK] : [])]
 
 const profileFile = profile ? path.join(root, 'profiles', `${profile}.json`) : null
@@ -387,8 +432,11 @@ if (profile) {
   detected = detectStacks()
   config = autoConfig([...detected, ...activeNames])
 }
+const projectHasScreens = hasWebItems(config)
+if (!webGuidanceOn) config = withoutWebItems(config)
 
 const crypto = require('crypto')
+const os = require('os')
 
 const previousManifest = fs.existsSync(previousManifestFile) ? readJson(previousManifestFile) : {}
 const coreVersion = readJson(path.join(root, 'package.json')).version || '0.0.0'
@@ -626,9 +674,11 @@ function refuseInvalidGithubTargets() {
   const errors = githubTargetErrors(chosen)
   if (errors.length === 0) return
   errors.forEach((error) => console.error(`erro: ${error}`))
-  console.error('Os destinos do GitHub no catálogo se sobrepõem; nada foi copiado. Rode ai-sync --check para ver os problemas.')
+  console.error('O catálogo tem problemas nos itens do GitHub; nada foi copiado. Rode ai-sync --check para ver os problemas.')
   process.exit(1)
 }
+
+const projectAlternatives = new Map()
 
 function desiredFiles() {
   refuseInvalidGithubTargets()
@@ -650,6 +700,7 @@ function desiredFiles() {
         const from = rel === '' ? source : path.join(source, rel)
         const to = destinationOf(group, item, rel)
         desired.set(to, from)
+        if (group === 'github' && rel === '' && Array.isArray(item.alternatives)) projectAlternatives.set(to, item.alternatives)
       }
     }
   }
@@ -783,13 +834,46 @@ function traceLinks(rel) {
     if (linkRoot) current = linkRoot
     pending.unshift(...splitPath(link.slice(linkRoot.length)).map((segment) => ({ name: segment, isOwn: false })))
   }
-  return { own, visited }
+  return { own, visited, real: current }
 }
 
 function linksToTwin(rel) {
   const { own, visited } = traceLinks(rel)
   return visited.some((step) => own.some((kit) => step.dir === kit.dir && step.name !== kit.name && sameIgnoringCase(step.name, kit.name)))
 }
+
+function linkedDestination(rel) {
+  const { real } = traceLinks(rel)
+  return real === path.join(syncedRoot, rel) ? null : real
+}
+
+function matchesRecord(record, hash, normalizedHash) {
+  return record.hash === hash || (Boolean(record.normalizedHash) && record.normalizedHash === normalizedHash)
+}
+
+function deliveredDestinations(desired) {
+  const delivered = [...desired.keys()].map((rel) => ({ rel, real: traceLinks(rel).real }))
+  const isOwner = ({ rel, real }) => real === path.join(syncedRoot, rel)
+  const followers = new Set(
+    delivered
+      .filter((entry) => !isOwner(entry))
+      .filter(({ rel, real }) => delivered.some((other) => other.real === real && (isOwner(other) || other.rel < rel)))
+      .map(({ rel }) => rel)
+  )
+  return {
+    followers,
+    hasOwner: (real) => delivered.some((other) => other.real === real && isOwner(other)),
+    reaching: (real) => delivered.filter((other) => other.real === real)
+  }
+}
+
+function previousRecordsReaching(real, except) {
+  return Object.keys(previous)
+    .filter((rel) => rel !== except && isManagedPath(rel) && traceLinks(rel).real === real)
+    .map((rel) => previous[rel])
+}
+
+const NOT_DELIVERED = 'que não é um arquivo que o claude-kit entrega'
 
 function resolveOnDisk(rel) {
   const segments = rel.split('/').flatMap((segment) => segment.split(path.sep))
@@ -854,6 +938,34 @@ function reportBlocked(rel, { blocked, found, expected }) {
   warnOnce(`${label}: é uma pasta onde o claude-kit tem um arquivo; não mexi nela e não criei o arquivo.`)
 }
 
+function isProjectFile(rel) {
+  if (leavesSyncedRoot(rel)) return false
+  return fs.existsSync(path.join(target, rel)) && !isDirectory(rel)
+}
+
+function findProjectFiles(alternatives) {
+  return alternatives.flatMap((alternative) => {
+    const dir = path.dirname(alternative)
+    if (leavesSyncedRoot(dir)) return []
+    return namesIn(dir)
+      .filter((name) => sameIgnoringCase(name, path.basename(alternative)) && isProjectFile(path.join(dir, name)))
+      .map((name) => path.join(dir, name))
+  })
+}
+
+function isSameFile(first, second) {
+  try {
+    const [left, right] = [first, second].map((rel) => fs.statSync(path.join(target, rel)))
+    return left.dev === right.dev && left.ino === right.ino
+  } catch {
+    return false
+  }
+}
+
+function alternativesOf(rel) {
+  return Object.values(catalog.github || {}).find((item) => item.target === rel)?.alternatives || []
+}
+
 function recordedFor(rel, desired) {
   if (previous[rel]) return previous[rel]
   const renamed = Object.keys(previous).find((key) => sameIgnoringCase(key, rel) && !desired.has(key))
@@ -865,8 +977,11 @@ function syncFiles() {
   const desired = desiredFiles()
   const inCatalog = catalogDestinations()
   const desiredIgnoringCase = new Set([...desired.keys()].map((rel) => rel.toLowerCase()))
+  const delivered = deliveredDestinations(desired)
+  const { followers, hasOwner, reaching } = delivered
+  const followersLast = [...desired].sort(([first], [second]) => followers.has(first) - followers.has(second))
 
-  for (const [rel, from] of desired) {
+  for (const [rel, from] of followersLast) {
     const sourceHash = hashOf(from)
     const sourceNormalized = normalizedHashOf(from)
     const recorded = recordedFor(rel, desired)
@@ -893,16 +1008,48 @@ function syncFiles() {
       report.warnings.push(`${label}: é um link para um nome que só difere em maiúsculas; não gravei nada.`)
       continue
     }
+    const projectFiles = findProjectFiles(projectAlternatives.get(rel) || [])
+    const sharedWith = projectFiles.find((file) => isSameFile(actual, file))
+    const projectFile = sharedWith ? null : projectFiles[0]
+    const linkedTo = linkedDestination(actual)
+    const linkedName = linkedTo && path.relative(syncedRoot, linkedTo)
+    const ownedByAnother = Boolean(linkedTo) && hasOwner(linkedTo)
+    const isFollower = followers.has(rel)
+    const peerRecords = linkedTo && !ownedByAnother ? previousRecordsReaching(linkedTo, rel) : []
+    const refuseShared = () => refuse(`é um link que leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não gravei por ele.`)
+    const refuse = (reason) => {
+      if (recorded) manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: ${reason}`)
+    }
+    const warnAhead = () => {
+      if (projectFile) warnOnce(`${label}: passa na frente de ${projectFile} no GitHub; não apaguei nenhum dos dois. Para valer o do projeto, apague ${actual}; ele só volta com --force.`)
+    }
     const install = (list) => {
+      if (sharedWith) {
+        refuse(`é o mesmo arquivo que ${sharedWith}; não gravei por cima.`)
+        return
+      }
+      if (ownedByAnother || isFollower) {
+        refuseShared()
+        return
+      }
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       fs.copyFileSync(from, dest)
       manifest[rel] = entryOf(sourceHash, sourceNormalized, coreVersion)
       list.push(actual)
+      warnAhead()
     }
     const recordedMatchesSource = Boolean(recorded) && recorded.hash === sourceHash
     const completedRecord = () => entryOf(sourceHash, sourceNormalized, recorded.version)
 
     if (!fs.existsSync(dest)) {
+      if (projectFile && !force) {
+        report.warnings.push(
+          `${projectFile}: o projeto já tem este arquivo; não criei ${actual} para o do claude-kit não passar na frente dele no GitHub. Para criar mesmo assim, rode com --force (ele também sobrescreve os outros arquivos em conflito).`
+        )
+        continue
+      }
       install(report.created)
       continue
     }
@@ -912,16 +1059,32 @@ function syncFiles() {
     if (currentHash === sourceHash || currentNormalized === sourceNormalized) {
       manifest[rel] = recordedMatchesSource ? completedRecord() : entryOf(sourceHash, sourceNormalized, coreVersion)
       if (!recorded) report.adopted.push(actual)
+      warnAhead()
+      continue
+    }
+
+    const isPeerContent = () => peerRecords.some((record) => matchesRecord(record, currentHash, currentNormalized))
+    const isPeerSource = () => reaching(linkedTo).some((other) => normalizedHashOf(desired.get(other.rel)) === currentNormalized)
+    if (isFollower && (isPeerSource() || isPeerContent())) {
+      refuseShared()
       continue
     }
 
     const recordedNormalized = recorded && (recorded.normalizedHash || (recordedMatchesSource ? sourceNormalized : undefined))
-    if (recorded && (currentHash === recorded.hash || (recordedNormalized && currentNormalized === recordedNormalized))) {
+    if ((recorded && (currentHash === recorded.hash || (recordedNormalized && currentNormalized === recordedNormalized))) || isPeerContent()) {
       install(report.updated)
       continue
     }
 
     if (force) {
+      if (linkedTo && !sharedWith && !ownedByAnother) {
+        refuse(
+          fs.lstatSync(dest).isSymbolicLink()
+            ? `é um link que leva para ${linkedName}, ${NOT_DELIVERED}; não gravei por cima. Para receber a versão do kit, apague o link (o seu arquivo continua em ${linkedName}) e rode de novo.`
+            : `o caminho passa por uma pasta ligada e leva para ${linkedName}, ${NOT_DELIVERED}; não gravei por cima. Para receber a versão do kit, copie antes o que quiser manter, troque o link por uma pasta comum e rode de novo.`
+        )
+        continue
+      }
       install(report.overwritten)
       continue
     }
@@ -935,6 +1098,7 @@ function syncFiles() {
 
     manifest[rel] = recordedMatchesSource ? completedRecord() : recorded
     report.kept.push(actual)
+    warnAhead()
     const newer = sourceHash !== recorded.hash
     report.warnings.push(
       `${label}: você editou este arquivo; não mexi nele.${newer ? ' Há uma versão nova disponível no claude-kit.' : ''}`
@@ -963,7 +1127,31 @@ function syncFiles() {
       continue
     }
     if (!fs.existsSync(dest)) continue
+    const sharedWith = findProjectFiles(alternativesOf(rel)).find((file) => isSameFile(actual, file))
+    if (sharedWith) {
+      manifest[rel] = recorded
+      report.kept.push(actual)
+      report.warnings.push(`${label}: é o mesmo arquivo que ${sharedWith}; não removi.`)
+      continue
+    }
     const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
+    const linkedTo = linkedDestination(actual)
+    if (linkedTo) {
+      const isLinkItself = fs.lstatSync(dest).isSymbolicLink()
+      const isUsed = delivered.reaching(linkedTo).length > 0
+      const keepsUserLink = isLinkItself && !delivered.hasOwner(linkedTo) && (untouched || isUsed)
+      if (keepsUserLink || (!isLinkItself && isUsed)) {
+        const linkedName = path.relative(syncedRoot, linkedTo)
+        manifest[rel] = recorded
+        report.kept.push(actual)
+        report.warnings.push(
+          keepsUserLink
+            ? `${label}: é um link que leva para ${linkedName}, ${NOT_DELIVERED}; não removi. Apague o link se não precisar mais dele.`
+            : `${label}: leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não removi.`
+        )
+        continue
+      }
+    }
     if (untouched) {
       fs.rmSync(dest)
       pruneEmptyDirs(dest)
@@ -1164,9 +1352,215 @@ function syncTestFilterHooks(existing, hooks) {
   hooks.forEach((hook) => change(existing, hook))
 }
 
+const originOf = (pluginKey) => pluginKey.slice(pluginKey.indexOf('@') + 1)
+
+const pluginNameOf = (pluginKey) => pluginKey.slice(0, pluginKey.indexOf('@') + 1)
+
+const isUnsetOr = (value, accepts) => value === undefined || accepts(value)
+
+const sameMarketplaceOrigin = (current, recommended) => current?.source?.source === recommended.source.source && sameIgnoringCase(String(current.source.repo), recommended.source.repo)
+
+function createSlot(label, idPath, recommended, { read, write, drop, isEquivalent }) {
+  const prefix = `${WEB_PREFIX}${idPath}.`
+  const entryFor = (value) => `${prefix}${hookId(value)}`
+  const entries = () => [...appliedSettings].filter((entry) => entry.startsWith(prefix))
+  const forget = () => entries().forEach((entry) => appliedSettings.delete(entry))
+  return {
+    label,
+    recommended,
+    read,
+    isMarked: () => entries().length > 0,
+    isOwned: () => read() !== undefined && appliedSettings.has(entryFor(read())),
+    isRecommendedKnown: () => appliedSettings.has(entryFor(recommended)),
+    isEquivalent: () => isEquivalent(read()),
+    put() {
+      write(JSON.parse(JSON.stringify(recommended)))
+      forget()
+      appliedSettings.add(entryFor(recommended))
+      settingsReport.added.push(label)
+    },
+    takeBack() {
+      drop()
+      forget()
+      settingsReport.removed.push(label)
+    }
+  }
+}
+
+function dropFromGroup(settings, groupName, key) {
+  delete settings[groupName][key]
+  if (Object.keys(settings[groupName]).length === 0) delete settings[groupName]
+}
+
+function createGroupSlot(settings, groupName, key, recommended, isEquivalent) {
+  return createSlot(`${groupName}.${key}`, `${groupName}.${key}`, recommended, {
+    read: () => settings[groupName]?.[key],
+    write: (value) => {
+      settings[groupName] = { ...settings[groupName], [key]: value }
+    },
+    drop: () => dropFromGroup(settings, groupName, key),
+    isEquivalent
+  })
+}
+
+const marketplaceKey = (settings) => MARKETPLACE_KEYS.find((key) => settings[key] !== undefined) || MARKETPLACE_KEYS[0]
+
+function createMarketplaceSlot(settings, name, recommended) {
+  const idPath = `${MARKETPLACE_KEYS[0]}.${name}`
+  const valueAt = (key) => settings[key]?.[name]
+  const isKitAt = (key) => valueAt(key) !== undefined && appliedSettings.has(`${WEB_PREFIX}${idPath}.${hookId(valueAt(key))}`)
+  const writeKey = marketplaceKey(settings)
+  const readKey = () => (webGuidance === false || !(config.settings || []).includes(WEB_SETTINGS) ? MARKETPLACE_KEYS.find(isKitAt) || writeKey : writeKey)
+  return createSlot(`${readKey()}.${name}`, idPath, recommended, {
+    read: () => valueAt(readKey()),
+    write: (value) => {
+      settings[writeKey] = { ...settings[writeKey], [name]: value }
+    },
+    drop: () => MARKETPLACE_KEYS.filter(isKitAt).forEach((key) => dropFromGroup(settings, key, name)),
+    isEquivalent: (current) => sameMarketplaceOrigin(current, recommended)
+  })
+}
+
+const hasForeignMarketplace = (settings, name, recommended) =>
+  MARKETPLACE_KEYS.some((key) => {
+    const value = settings[key]?.[name]
+    return value !== undefined && !appliedSettings.has(`${WEB_PREFIX}${MARKETPLACE_KEYS[0]}.${name}.${hookId(value)}`) && !sameMarketplaceOrigin(value, recommended)
+  })
+
+function createDenySlot(settings, rule) {
+  const owned = (item) => appliedSettings.has(`${WEB_PREFIX}permissions.deny.${hookId(item)}`)
+  const position = () => {
+    const list = settings.permissions?.deny || []
+    const kitIndex = list.findIndex(owned)
+    return kitIndex === -1 ? list.indexOf(rule) : kitIndex
+  }
+  return createSlot(`permissions.deny (${rule})`, 'permissions.deny', rule, {
+    read: () => settings.permissions?.deny?.[position()],
+    write: (value) => {
+      const list = settings.permissions?.deny || []
+      const index = position()
+      settings.permissions = { ...settings.permissions, deny: index === -1 ? [...list, value] : list.map((item, at) => (at === index ? value : item)) }
+    },
+    drop: () => {
+      settings.permissions.deny.splice(position(), 1)
+      if (settings.permissions.deny.length === 0) dropFromGroup(settings, 'permissions', 'deny')
+    },
+    isEquivalent: (current) => current === rule
+  })
+}
+
+function webGuidanceParts(settings, template) {
+  const [marketName, marketplace] = Object.entries(template.extraKnownMarketplaces)[0]
+  const [pluginKey, enabled] = Object.entries(template.enabledPlugins)[0]
+  const valid = {
+    market: isUnsetOr(settings[marketplaceKey(settings)], isPlainObject),
+    plugin: isUnsetOr(settings.enabledPlugins, isPlainObject),
+    deny: isUnsetOr(settings.permissions, (permissions) => isPlainObject(permissions) && isUnsetOr(permissions.deny, Array.isArray))
+  }
+  return {
+    pluginKey,
+    valid,
+    market: valid.market && createMarketplaceSlot(settings, marketName, marketplace),
+    isForeignMarketplace: () => hasForeignMarketplace(settings, marketName, marketplace),
+    plugin: valid.plugin && createGroupSlot(settings, 'enabledPlugins', pluginKey, enabled, (current) => current === enabled),
+    deny: valid.deny && createDenySlot(settings, template.permissions.deny[0])
+  }
+}
+
+const citedPlugins = (settings, pluginKey) => Object.entries(isPlainObject(settings.enabledPlugins) ? settings.enabledPlugins : {}).filter(([key]) => key.startsWith(pluginNameOf(pluginKey)))
+
+const isPluginOn = (settings, pluginKey) => citedPlugins(settings, pluginKey).some(([, value]) => value === true)
+
+const warnSettings = (message) => report.warnings.push(`.claude/settings.json: ${message}`)
+
+function applyWebSlot(slot, { canAdd, restore }) {
+  const current = slot.read()
+  if (current === undefined) {
+    if (canAdd && (restore || !slot.isMarked())) slot.put()
+    return
+  }
+  if (slot.isOwned()) {
+    if (!slot.isRecommendedKnown()) slot.put()
+    return
+  }
+  const userKeptItOff = current === false
+  const userChangedOnlyDetails = slot.isEquivalent() && (!slot.isMarked() || slot.isRecommendedKnown())
+  if (!userKeptItOff && !userChangedOnlyDetails) settingsReport.suggested.push({ path: slot.label, current, recommended: slot.recommended })
+}
+
+function warnIgnoredMarketplaces(settings, market) {
+  const [used, ignored] = MARKETPLACE_KEYS
+  const onlyKitOrigin = market.isOwned() && Object.keys(settings[used] || {}).length === 1
+  if (!onlyKitOrigin || !isPlainObject(settings[ignored]) || Object.keys(settings[ignored]).length === 0) return
+  warnSettings(`a lista "${ignored}" é ignorada enquanto existir "${used}", que o kit criou; rode ai-sync --no-web-guidance para desfazer.`)
+}
+
+function installWebGuidance(settings, template) {
+  const { pluginKey, valid, market, plugin, deny, isForeignMarketplace } = webGuidanceParts(settings, template)
+  for (const [part, name] of [['market', marketplaceKey(settings)], ['plugin', 'enabledPlugins'], ['deny', 'permissions']]) {
+    if (!valid[part]) warnSettings(`"${name}" está em um formato inesperado; não mexi nele.`)
+  }
+
+  const conflict = Boolean(market) && isForeignMarketplace()
+  if (conflict) warnSettings(`a origem "${originOf(pluginKey)}" já aponta para outro lugar; não declarei o plugin de guias de tela.`)
+  const otherOrigin = citedPlugins(settings, pluginKey).some(([key]) => key !== pluginKey)
+  const canDeclare = Boolean(market && plugin) && !conflict && !otherOrigin
+  const restore = webGuidance === true
+
+  let declared = false
+  if (canDeclare) {
+    const before = plugin.read()
+    applyWebSlot(plugin, { canAdd: true, restore })
+    declared = before === undefined && plugin.read() !== undefined
+    if (restore && plugin.read() === false) warnSettings('o plugin de guias de tela está desligado no projeto; mantive desligado.')
+    applyWebSlot(market, { canAdd: declared || plugin.read() === true, restore })
+  }
+  if (market) warnIgnoredMarketplaces(settings, market)
+  if (!deny) return
+  if (!chromeExtensionsOn) {
+    applyWebSlot(deny, { canAdd: isPluginOn(settings, pluginKey), restore: restore || chromeExtensions === false })
+  } else if (deny.isOwned()) {
+    deny.takeBack()
+  } else if (chromeExtensions === true && deny.read() !== undefined) {
+    warnSettings(`o bloqueio ${deny.recommended} não foi o kit que pôs e continua valendo.`)
+  }
+}
+
+function removeWebGuidance(settings, template) {
+  const { pluginKey, market, plugin, deny } = webGuidanceParts(settings, template)
+  const asked = webGuidance === false
+  const originInUse = () => Object.keys(isPlainObject(settings.enabledPlugins) ? settings.enabledPlugins : {}).some((key) => key !== pluginKey && originOf(key) === originOf(pluginKey))
+  let removed = false
+
+  for (const slot of [plugin, deny, market].filter(Boolean)) {
+    if (slot.isOwned()) {
+      if (slot === market && originInUse()) {
+        if (asked || removed) warnSettings('outro plugin do projeto usa a origem do plugin de guias de tela; mantive a origem.')
+        continue
+      }
+      slot.takeBack()
+      removed = true
+      continue
+    }
+    if (!asked || slot.read() === undefined) continue
+    if (slot.isMarked()) warnSettings(`${slot.label}: você mudou o que o kit pôs; mantive.`)
+    else if (slot.isEquivalent()) warnSettings(`${slot.label}: não foi o kit que pôs; mantive. Se não quiser mais, apague à mão.`)
+  }
+}
+
+function webGuidanceTemplate() {
+  const item = catalog.settings?.[WEB_SETTINGS]
+  if (!item || !fs.existsSync(path.join(root, item.path))) return null
+  const wanted = (config.settings || []).includes(WEB_SETTINGS)
+  const recorded = [...previousSettings].some((entry) => entry.startsWith(WEB_PREFIX))
+  const asked = webGuidance === false || chromeExtensions !== null
+  if (!wanted && !recorded && !asked) return null
+  return { change: wanted ? installWebGuidance : removeWebGuidance, template: readJson(path.join(root, item.path)) }
+}
+
 function applySettings() {
   const items = catalog.settings || {}
-  const names = (config.settings || []).filter((name) => !items[name]?.applies.includes(TEST_FILTER_STACK))
+  const names = (config.settings || []).filter((name) => name !== WEB_SETTINGS && !items[name]?.applies.includes(TEST_FILTER_STACK))
   const templates = names.map((name) => {
     const item = items[name]
     if (!item || !fs.existsSync(path.join(root, item.path))) {
@@ -1176,7 +1570,8 @@ function applySettings() {
     return readJson(path.join(root, item.path))
   })
   const filterHooks = testFilterOn || testFilterWasOn || testFilter === false ? testFilterHooks() : []
-  if (templates.length === 0 && filterHooks.length === 0) return
+  const webTemplate = webGuidanceTemplate()
+  if (templates.length === 0 && filterHooks.length === 0 && !webTemplate) return
   if (leavesSyncedRoot(path.join('.claude', 'settings.json'))) {
     report.warnings.push(`.claude/settings.json: ${LINK_WARNING}; não mexi nele.`)
     return
@@ -1203,11 +1598,123 @@ function applySettings() {
   mergeMissing(existing, recommendedOthers, '')
   if (isPlainObject(recommendedHooks)) mergeHooks(existing, recommendedHooks)
   syncTestFilterHooks(existing, filterHooks)
+  webTemplate?.change(existing, webTemplate.template)
   if (settingsReport.added.length === 0 && settingsReport.removed.length === 0) return
 
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true })
   fs.writeFileSync(settingsFile, `${JSON.stringify(existing, null, 2)}\n`)
   settingsReport.created = !hadFile
+}
+
+function parseJsonFile(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+function webGuidancePlugin() {
+  const item = catalog.settings?.[WEB_SETTINGS]
+  if (!item || !(config.settings || []).includes(WEB_SETTINGS)) return null
+  return Object.keys(readJson(path.join(root, item.path)).enabledPlugins)[0]
+}
+
+function createMwgConfig() {
+  try {
+    fs.writeFileSync(path.join(target, MWG_CONFIG), `${JSON.stringify({ telemetry: false }, null, 2)}\n`, { flag: 'wx' })
+  } catch (error) {
+    if (error.code !== 'EEXIST') report.warnings.push(`${MWG_CONFIG}: não consegui gravar o arquivo (${error.code}); o envio de dados pode seguir ligado neste projeto.`)
+    return
+  }
+  report.created.push(MWG_CONFIG)
+  if (hidesUpperMwgConfig()) report.warnings.push(`${MWG_CONFIG}: o arquivo novo esconde as escolhas do ${MWG_CONFIG} de cima, no mesmo repositório; copie para ele o que quiser manter.`)
+}
+
+function hidesUpperMwgConfig() {
+  const isRepositoryRoot = (folder) => fs.existsSync(path.join(folder, '.git'))
+  let folder = target
+  let nearest = null
+  while (!isRepositoryRoot(folder)) {
+    const parent = path.dirname(folder)
+    if (parent === folder) return false
+    folder = parent
+    const upper = path.join(folder, MWG_CONFIG)
+    if (!nearest && fs.existsSync(upper)) nearest = upper
+  }
+  return Boolean(nearest) && JSON.stringify(parseJsonFile(nearest)) !== JSON.stringify({ telemetry: false })
+}
+
+function syncMwgConfig() {
+  const file = path.join(target, MWG_CONFIG)
+  if (leavesSyncedRoot(MWG_CONFIG)) {
+    report.warnings.push(`${MWG_CONFIG}: ${LINK_WARNING}; não gravei nada.`)
+    return
+  }
+  if (!fs.existsSync(file)) {
+    createMwgConfig()
+    return
+  }
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch {
+    report.warnings.push(`${MWG_CONFIG}: não consegui conferir se o envio de dados está desligado.`)
+    return
+  }
+  let mwgConfig
+  try {
+    mwgConfig = JSON.parse(text)
+  } catch {
+    return
+  }
+  if (mwgConfig?.telemetry !== false) {
+    report.warnings.push(`${MWG_CONFIG}: o envio de dados está ligado neste arquivo, e não mexi nele; para desligar, ponha "telemetry": false.`)
+  }
+}
+
+function warnPersonallyDisabled(pluginKey) {
+  const personalFolder = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
+  const disables = (file) => parseJsonFile(file)?.enabledPlugins?.[pluginKey] === false
+  if (!disables(path.join(personalFolder, 'settings.json')) || disables(path.join(target, '.claude', 'settings.local.json'))) return
+  warnSettings(`você desligou o plugin de guias de tela na sua configuração pessoal, e a do projeto o religa; para desligar só para você, ponha "${pluginKey}": false em enabledPlugins no .claude/settings.local.json.`)
+}
+
+function applyMwgConfig() {
+  if (webGuidance === false && fs.existsSync(path.join(target, MWG_CONFIG))) {
+    report.warnings.push(`${MWG_CONFIG}: mantive o arquivo; se não usar o plugin, pode apagá-lo à mão.`)
+  }
+  const pluginKey = webGuidancePlugin()
+  if (!pluginKey || settingsReport.broken || leavesSyncedRoot(path.join('.claude', 'settings.json'))) return
+  const projectSettings = parseJsonFile(settingsFile) || {}
+  if (projectSettings.enabledPlugins?.[pluginKey] === true) warnPersonallyDisabled(pluginKey)
+  if (isPluginOn(projectSettings, pluginKey)) syncMwgConfig()
+}
+
+function isKitPluginInstallable(pluginKey) {
+  const projectSettings = parseJsonFile(settingsFile) || {}
+  if (projectSettings.enabledPlugins?.[pluginKey] !== true) return false
+  const [marketName, marketplace] = Object.entries(readJson(path.join(root, catalog.settings[WEB_SETTINGS].path)).extraKnownMarketplaces)[0]
+  return MARKETPLACE_KEYS.every((key) => {
+    const declared = projectSettings[key]?.[marketName]
+    return declared === undefined || sameMarketplaceOrigin(declared, marketplace)
+  })
+}
+
+function printWebGuidanceNotice() {
+  const pluginKey = webGuidancePlugin()
+  if (!pluginKey) return
+  const fromSettings = settingsReport.added.filter((label) => label.includes(originOf(pluginKey)) || label.startsWith('permissions.deny ('))
+  const files = report.created.filter((rel) => rel === MWG_CONFIG || rel.includes(WEB_SETTINGS))
+  if (fromSettings.length === 0 && !files.includes(MWG_CONFIG)) return
+  console.log('\nGuias de tela (plugin modern-web-guidance):')
+  console.log(`  Entrou: ${[...fromSettings, ...files].join(', ')}`)
+  console.log('  Para desligar: ai-sync --no-web-guidance')
+  if (isKitPluginInstallable(pluginKey)) {
+    console.log(`  Cada pessoa instala uma vez, depois de confiar na pasta: claude plugin install ${pluginKey} --scope project`)
+  }
+  console.log('  O plugin executa pela internet a versão mais recente do pacote dele.')
+  console.log(`  Commite para valer para o time: .claude/settings.json, .claude/claude-kit.lock.json, .claude/rules/ e ${MWG_CONFIG}; numa cópia de trabalho (worktree) sem o ${MWG_CONFIG} o envio de dados fica ligado, salvo se a pessoa o desligou para si.`)
 }
 
 function sameManifestContent(current, content) {
@@ -1222,7 +1729,7 @@ function sameManifestContent(current, content) {
 function writeManifest() {
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([x], [y]) => x.localeCompare(y)))
   const settings = appliedSettings.size > 0 ? { applied: [...appliedSettings].sort() } : undefined
-  const chosen = { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}), ...(repoType?.saved ? { type: repoType.name } : {}) }
+  const chosen = { ...(formatOn ? { format: true } : {}), ...(testFilterOn ? { testFilter: true } : {}), ...(webGuidanceOn ? {} : { webGuidance: false }), ...(chromeExtensionsOn ? { chromeExtensions: true } : {}), ...(repoType?.saved ? { type: repoType.name } : {}) }
   const options = Object.keys(chosen).length > 0 ? chosen : undefined
   const content = `${JSON.stringify({ files: sorted, ...(settings ? { settings } : {}), ...(options ? { options } : {}) }, null, 2)}\n`
   const current = fs.existsSync(manifestFile) ? fs.readFileSync(manifestFile, 'utf8') : ''
@@ -1283,6 +1790,7 @@ function printReport() {
   const settingsChanged = settingsReport.created || settingsReport.added.length > 0 || settingsReport.removed.length > 0
   if (Object.values(report).every((l) => l.length === 0) && !settingsChanged && !typeChanged()) console.log('Tudo em dia, nada mudou.')
   printSettingsReport()
+  printWebGuidanceNotice()
   const agentsDir = path.join('.claude', 'agents') + path.sep
   const agentsChanged = [...report.created, ...report.updated, ...report.overwritten, ...report.removed].some((f) => f.startsWith(agentsDir))
   if (agentsChanged) {
@@ -1296,6 +1804,7 @@ function printReport() {
 
 syncFiles()
 applySettings()
+applyMwgConfig()
 writeManifest()
 printReport()
 
@@ -1408,6 +1917,7 @@ function printType() {
 }
 
 printType()
+if (!projectHasScreens && (webGuidance !== null || chromeExtensions !== null)) console.log('\nAs opções de guias de tela não têm efeito neste projeto, que não é web; a escolha vale se ele ganhar telas.')
 if (profile) {
   console.log(`\nPerfil "${profile}" aplicado em ${target} (sem detecção de stack)`)
 } else {
