@@ -90,12 +90,12 @@ function checkItems(list, requested) {
   return { valid, problems }
 }
 
-function classificationBody({ item, released, link, repeated }) {
+function classificationBody({ item, released, link, repeated, assigned }) {
   const parts = [NEW_CLASSIFICATION_MARK, `${CLASSIFICATION_MARK}: ${item.size.replace(SIZE_PREFIX_PATTERN, '')}.`, `Motivo: ${neutralizeText(item.reason)}`]
   if (item.division) parts.push(`Como dividir: ${neutralizeText(item.division)}`)
   if (item.blocks.length > 0) parts.push(blockMark(labelsOf(item.blocks)), blockReasonsText(item.blocks))
   if (item.decision !== undefined) parts.push(repeated ? 'A issue já aguarda a resposta do dono: a pergunta não foi repetida.' : decisionMessage(item.decision))
-  if (item.blocks.length > 0) parts.push(removalText(labelsOf(item.blocks), item.size))
+  if (item.blocks.length > 0) parts.push(removalText(labelsOf(item.blocks), item.size, assigned))
   if (released.length > 0) parts.push(RELEASED_NOTICE, blockReasonsText(released))
   parts.push(`Acompanhe a execução: ${link}`)
   return parts.join('\n\n')
@@ -122,7 +122,7 @@ async function publishItem({ item, repository, token, link }) {
   if (current.some((name) => name.startsWith(SIZE_PREFIX))) return { outcome: 'skipped' }
   const blockComments = item.blocks.length > 0 ? await fetchBlockComments(token, repository, item.number) : []
   const { pending, released, repeated } = splitReleased(item, blockComments, current)
-  const body = classificationBody({ item: pending, released, link, repeated })
+  const body = classificationBody({ item: pending, released, link, repeated, assigned: issue.assignees?.length > 0 })
   if (body.length > MAX_COMMENT_LENGTH) return { outcome: 'oversized' }
   const labels = [pending.size, ...labelsOf(pending.blocks)].filter((name) => !current.includes(name))
   await githubRequest(token, `${url}/labels`, 'POST', { labels })

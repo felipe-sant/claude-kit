@@ -51,9 +51,9 @@ const RESUMED_NOTE_LABEL = `Não foi possível tirar a etiqueta "${SPEC_ONLY_LAB
 const SPEC_TITLE_SUFFIX = ' (só especificação)'
 const SPEC_GROUP_SIZE_LABEL = 'Size: G'
 const SPEC_NOTICE_OPENING = '> **Só especificação:**'
-const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" na issue.`
+const SPEC_APPROVAL = `> Para **aprovar**, ponha a etiqueta "${SPEC_APPROVED_LABEL}" neste pull request.`
 const SPEC_AGENT_RESUMES = 'O agente de issues retoma a mudança nesta mesma branch e neste pull request.'
-const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" na issue, o pull request sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título. Se o código foi enviado antes da aprovação, o pull request sai do rascunho no envio seguinte.`
+const SPEC_TEAM_CONTINUES = `Na G, depois da aprovação, a mudança segue com o time nesta mesma branch e neste pull request, sem o agente de issues. No primeiro envio de código com a etiqueta "${SPEC_APPROVED_LABEL}" neste pull request, ele sai do rascunho sozinho, sem a etiqueta "${SPEC_ONLY_LABEL}", sem este aviso e sem o "(só especificação)" do título. Se o código foi enviado antes da aprovação, o pull request sai do rascunho no envio seguinte.`
 const specNotice = (isGroup) => [
   `${SPEC_NOTICE_OPENING} este pull request traz só a especificação, sem código. Ele espera a aprovação do dono.`,
   `${SPEC_APPROVAL} ${isGroup ? SPEC_TEAM_CONTINUES : SPEC_AGENT_RESUMES}`,
@@ -483,12 +483,12 @@ function teamSizeOf(labels) {
   return TEAM_SIZE_LABELS.find((label) => labels.includes(label))
 }
 
-function buildRefusal(labels) {
+function buildRefusal(labels, pullLabels) {
   const teamSize = teamSizeOf(labels)
   if (teamSize) return `A issue virou ${teamSize}: a tarefa segue com o time. O pull request não foi atualizado.`
   if (BLOCK_LABELS.some((label) => labels.includes(label))) return 'A issue tem etiqueta de bloqueio: o pull request não foi atualizado.'
   if (!labels.includes(BUILD_SIZE_LABEL)) return 'A issue deixou de ser M: o pull request não foi atualizado.'
-  if (!labels.includes(SPEC_APPROVED_LABEL)) return `A issue perdeu a etiqueta "${SPEC_APPROVED_LABEL}": o pull request não foi atualizado.`
+  if (!pullLabels.includes(SPEC_APPROVED_LABEL)) return `O pull request perdeu a etiqueta "${SPEC_APPROVED_LABEL}": ele não foi atualizado.`
   return ''
 }
 
@@ -625,7 +625,7 @@ async function publishBuild({ token, repository, packageDir, issueNumber, listed
   const { head: approvedHead, pull: specPull } = found
   const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
   const labels = issue.labels.map((label) => label.name)
-  const refusal = buildRefusal(labels)
+  const refusal = buildRefusal(labels, specPull.labels.map((label) => label.name))
   if (refusal) {
     if (teamSizeOf(labels)) recordOutputs(process.env.GITHUB_OUTPUT, { resume_end: 'team' })
     throw new Refusal(refusal)
@@ -743,4 +743,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { main, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE, specFileOf, NOTE_FILE_PATTERN, SPEC_TITLE_SUFFIX, SPEC_NOTICE_OPENING, SPEC_GROUP_SIZE_LABEL }
+module.exports = { main, pushBranch, reportFailure, recordOutputs, createPullRequest, findIssueBranch, newIssueBranches, readExistingBranches, specBranchFromEnv, specBranchProblem, validateDescription, buildBody, buildTitle, checkSize, hasChangesetNote, checkChangesetNote, DESCRIPTION_FILE, REVIEW_BLOCKED_FILE, BRANCHES_FILE, BUNDLE_FILE, PULL_REQUEST_LINE, specFileOf, NOTE_FILE_PATTERN, SPEC_TITLE_SUFFIX, SPEC_NOTICE_OPENING, SPEC_GROUP_SIZE_LABEL }

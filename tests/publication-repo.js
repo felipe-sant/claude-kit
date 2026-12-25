@@ -5,7 +5,7 @@ const h = require('./helpers')
 const IDENTITY = { GIT_AUTHOR_NAME: 'Agente', GIT_AUTHOR_EMAIL: 'agente@exemplo.test', GIT_COMMITTER_NAME: 'Agente', GIT_COMMITTER_EMAIL: 'agente@exemplo.test' }
 
 function git(cwd, ...args) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...IDENTITY, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
+  const result = spawnSync('git', ['-c', 'safe.bareRepository=all', ...args], { cwd, encoding: 'utf8', env: { ...process.env, ...IDENTITY, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
   if (result.status !== 0) throw new Error(`git ${args.join(' ')}: ${result.stderr}`)
   return result.stdout.trim()
 }

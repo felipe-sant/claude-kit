@@ -9,15 +9,14 @@ function headersFor(token) {
 }
 
 function secretValues() {
-  return [process.env.ISSUE_COMMENT_TOKEN, process.env.GITHUB_TOKEN]
+  return [process.env.ISSUE_COMMENT_TOKEN, process.env.ISSUE_REACTION_TOKEN, process.env.GITHUB_TOKEN]
 }
 
 function issueCommentsUrl() {
   return `${API_URL}/repos/${process.env.GITHUB_REPOSITORY}/issues`
 }
 
-function tokensInOrder() {
-  const appToken = process.env.ISSUE_COMMENT_TOKEN || ''
+function tokensInOrder(appToken = process.env.ISSUE_COMMENT_TOKEN || '') {
   const workflowToken = process.env.GITHUB_TOKEN || ''
   return appToken ? [appToken, workflowToken] : [workflowToken]
 }
@@ -30,8 +29,7 @@ async function sendOnce(token, url, method, body) {
   }
 }
 
-async function send(url, method, body) {
-  const [first, second] = tokensInOrder()
+async function send(url, method, body, [first, second] = tokensInOrder()) {
   let response = await sendOnce(first, url, method, body)
   if (second !== undefined && SWITCH_STATUSES.includes(response.status)) {
     response = await sendOnce(second, url, method, body)
@@ -49,6 +47,10 @@ async function createIssueComment(issueNumber, body) {
   return response.json()
 }
 
+async function createCommentReaction(commentId, content) {
+  await send(`${issueCommentsUrl()}/comments/${commentId}/reactions`, 'POST', JSON.stringify({ content }), tokensInOrder(process.env.ISSUE_REACTION_TOKEN || process.env.ISSUE_COMMENT_TOKEN || ''))
+}
+
 async function updateIssueComment(commentId, body) {
   const response = await send(`${issueCommentsUrl()}/comments/${commentId}`, 'PATCH', commentBody(body))
   return response.json()
@@ -58,4 +60,4 @@ async function deleteIssueComment(commentId) {
   await send(`${issueCommentsUrl()}/comments/${commentId}`, 'DELETE')
 }
 
-module.exports = { createIssueComment, updateIssueComment, deleteIssueComment }
+module.exports = { createIssueComment, createCommentReaction, updateIssueComment, deleteIssueComment }

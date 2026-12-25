@@ -94,8 +94,9 @@ function findBlockMarks(body) {
   return [...body.matchAll(BLOCK_MARK_PATTERN)].map((match) => match[1].split(BLOCK_SEPARATOR).map(currentName))
 }
 
-function removalText(blocks, size) {
+function removalText(blocks, size, assigned = false) {
   const labels = blocks.join(', ')
+  if (assigned) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}. Enquanto a issue tiver responsável, o Jerry não trabalha nela.`
   if (![...SMALL_SIZE_LABELS, ...SPEC_SIZE_LABELS].includes(size)) return `Para liberar a issue, retire estas etiquetas da issue: ${labels}.`
   const goal = size === SPEC_ONLY_SIZE ? ' e entregar a especificação' : ''
   return `Para o Jerry retomar${goal}, retire estas etiquetas da issue: ${labels}. Ele só retoma quando nenhuma delas estiver na issue.`

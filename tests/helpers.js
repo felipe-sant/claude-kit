@@ -131,4 +131,13 @@ function snapshot(dir) {
   return hash.digest('hex')
 }
 
-module.exports = { repoRoot, tempDir, cleanup, write, makeCore, setContent, removeItem, makeTarget, run, read, exists, snapshot }
+function conversationGraphql(sent, edits = {}) {
+  if (sent.query.includes('reviewThreads')) return { data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } } }
+  if (sent.query.includes('nodes(ids')) return { data: { nodes: sent.variables.ids.map((id) => edits[id] || { lastEditedAt: null }) } }
+  return null
+}
+
+module.exports = {
+  isRunList: (where) => /\/actions\/workflows\/[^/]+\/runs/.test(where),
+  busyQueue: () => ({ workflow_runs: [{ status: 'in_progress', conclusion: null, display_title: 'outro pedido' }] }),
+  conversationGraphql, repoRoot, tempDir, cleanup, write, makeCore, setContent, removeItem, makeTarget, run, read, exists, snapshot }

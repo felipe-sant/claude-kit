@@ -42,7 +42,7 @@ function useTokens() {
   process.env.GITHUB_REPOSITORY = REPOSITORY
 }
 
-function stubGitHub(labelsByIssue, { commentStatus = 201, commentsByIssue = {}, deleteStatus = 200 } = {}) {
+function stubGitHub(labelsByIssue, { commentStatus = 201, commentsByIssue = {}, assigneesByIssue = {}, deleteStatus = 200 } = {}) {
   const calls = []
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method || 'GET'
@@ -55,7 +55,7 @@ function stubGitHub(labelsByIssue, { commentStatus = 201, commentsByIssue = {}, 
     if (method === 'DELETE') return { ok: deleteStatus === 200, status: deleteStatus, json: async () => [] }
     if (method === 'GET') {
       const names = labelsByIssue[number] || []
-      return { ok: true, status: 200, json: async () => ({ number, labels: names.map((name) => ({ name })) }) }
+      return { ok: true, status: 200, json: async () => ({ number, labels: names.map((name) => ({ name })), assignees: assigneesByIssue[number] || [] }) }
     }
     if (match[2] === '/labels') return { ok: true, status: 200, json: async () => [] }
     if (commentStatus !== 201) return { ok: false, status: commentStatus, json: async () => ({}) }
@@ -327,6 +327,15 @@ test('marca de bloqueio em comentário de outra pessoa não libera bloqueio', as
   const comments = [{ user: { login: 'alguem', type: 'User' }, body: `<!-- jerry-bloqueio: ${BLOCK_DELETE} -->` }]
   const { calls } = await run([item({ blocks: blocksOf(BLOCK_DELETE) })], [5], { 5: [] }, { commentsByIssue: { 5: comments } })
   assert.deepEqual(labelCallOf(calls, 5).body.labels, ['Size: P', BLOCK_DELETE])
+})
+
+test('em issue com responsável, o comentário de bloqueio não promete que o Jerry retoma', async () => {
+  for (const size of ['Size: P', 'Size: G']) {
+    const { calls } = await run([item({ size, blocks: blocksOf(BLOCK_DELETE) })], [5], { 5: [] }, { assigneesByIssue: { 5: [{ login: 'x' }] } })
+    const body = commentCallsOf(calls, 5)[0].body.body
+    assert.doesNotMatch(body, /Para o Jerry retomar|Ele só retoma/, size)
+    assert.match(body, /Para liberar a issue, retire estas etiquetas da issue: Bloqueio: apagar arquivo\. Enquanto a issue tiver responsável, o Jerry não trabalha nela\./, size)
+  }
 })
 
 test('a frase de retomada vem depois da pergunta e só não promete retomada em XG', async () => {
