@@ -21,8 +21,9 @@ const rest = (link) => `## O que muda\nTexto.\n\n${MARK}\n${link}\n\n## Como foi
 
 function scenario({
   draft = true,
-  labels = ['Spec'],
-  issueLabels = ['Size: G', 'Spec Aprovada'],
+  labels = ['Spec', 'Spec Aprovada'],
+  issueLabels = ['Size: G'],
+  approvedBy = 'User',
   files = [SPEC_FILE, 'src/a.js'],
   body = `${NEW_NOTICE}\n\n${rest('Closes #95')}`,
   title = 'Feat :sparkles: [#95] Algo (só especificação)',
@@ -46,6 +47,9 @@ function scenario({
     if (method === 'PATCH') return reply({}, fail.includes('text') ? 500 : 200)
     if (method === 'DELETE') return reply({}, fail.includes('label') ? 403 : 200)
     if (method === 'POST') return reply([], fail.includes('restore') ? 403 : 200)
+    if (where.startsWith('/repos/dono/repo/issues/7/events')) {
+      return reply([{ event: 'labeled', label: { name: 'Spec Aprovada' }, actor: { type: approvedBy } }])
+    }
     if (where.startsWith('/repos/dono/repo/pulls/7/files')) {
       const page = Number(new URL(url).searchParams.get('page'))
       return reply(files.slice((page - 1) * 100, page * 100).map((file) => (typeof file === 'string' ? { filename: file } : file)))
@@ -90,10 +94,14 @@ const KEPT_AS_DRAFT = [
   ['só a especificação', { files: [SPEC_FILE] }],
   ['só a especificação e a nota de mudança', { files: [SPEC_FILE, '.changeset/feat-95-algo.md'] }],
   ['só notas de mudança', { files: ['.changeset/a.md', '.changeset/b.md'] }],
-  ['sem a aprovação', { issueLabels: ['Size: G'] }],
-  ['de issue M', { issueLabels: ['Size: M', 'Spec Aprovada'] }],
-  ['de issue XG', { issueLabels: ['Size: XG', 'Spec Aprovada'] }],
-  ['de issue com mais de uma etiqueta de tamanho', { issueLabels: ['Size: G', 'Size: M', 'Spec Aprovada'] }],
+  ['sem a aprovação', { labels: ['Spec'] }],
+  ['com a aprovação só na issue', { labels: ['Spec'], issueLabels: ['Size: G', 'Spec Aprovada'] }],
+  ['com a aprovação posta por robô', { approvedBy: 'Bot' }],
+  ['sem descrição', { body: null }],
+  ['sem a linha do Jerry', { body: `${NEW_NOTICE}\n\nCorreção.` }],
+  ['de issue M', { issueLabels: ['Size: M'] }],
+  ['de issue XG', { issueLabels: ['Size: XG'] }],
+  ['de issue com mais de uma etiqueta de tamanho', { issueLabels: ['Size: G', 'Size: M'] }],
   ['de uma cópia do repositório', { repo: 'outro/repo' }],
   ['de cópia apagada', { repo: null }],
   ['sem a etiqueta, como depois de liberado e devolvido ao rascunho pelo dono', { labels: [] }],
@@ -131,10 +139,10 @@ test('pull request que já não é rascunho é limpo sem chamar a saída do rasc
   assert.deepEqual(steps(calls), ['PATCH /repos/dono/repo/pulls/7', 'DELETE /repos/dono/repo/issues/7/labels/Spec'])
 })
 
-test('descrição vazia não impede a saída do rascunho', async () => {
-  const calls = scenario({ body: null })
+test('descrição só com a linha do Jerry não impede a saída do rascunho', async () => {
+  const calls = scenario({ body: 'Aberto pelo agente de issues.' })
   await release()
-  assert.equal(writes(calls)[0].sent.body, '')
+  assert.equal(writes(calls)[0].sent.body, 'Aberto pelo agente de issues.')
   assert.equal(steps(calls).at(-1), 'POST /graphql')
 })
 

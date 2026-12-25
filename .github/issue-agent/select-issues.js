@@ -17,6 +17,7 @@ const {
   SPEC_COMMIT_PATTERN
 } = require('./issue-vocabulary')
 
+const PERSON_TYPE = 'User'
 const MAX_CLASSIFY = 10
 const COLLABORATOR_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR']
 const SIZE_PREFIX = 'Size:'
@@ -120,7 +121,7 @@ function isSpecSized(issue) {
 }
 
 function isApproved(issue) {
-  return issue.labels.includes(SPEC_APPROVED_LABEL)
+  return issue.approved === true
 }
 
 function isNewClassification(issue) {
@@ -130,7 +131,7 @@ function isNewClassification(issue) {
 function specPullsOf(pulls) {
   return pulls
     .filter((pull) => pull.fromRepo && pull.labels.includes(SPEC_ONLY_LABEL) && SPEC_BRANCH_PATTERN.test(pull.branch))
-    .map((pull) => ({ number: pull.number, branch: pull.branch, issueNumber: Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1]) }))
+    .map((pull) => ({ number: pull.number, branch: pull.branch, issueNumber: issueNumberOf(pull), approved: isApprovalPull(pull) }))
 }
 
 function specPullsFor(number, specPulls) {
@@ -138,7 +139,8 @@ function specPullsFor(number, specPulls) {
 }
 
 function isBuildReady(issue, specPulls) {
-  return isApproved(issue) && sizeOf(issue) === MEDIUM_SIZE && specPullsFor(issue.number, specPulls).length === 1
+  const own = specPullsFor(issue.number, specPulls)
+  return sizeOf(issue) === MEDIUM_SIZE && own.length === 1 && own[0].approved
 }
 
 function hasMergedSpec(issue, specFiles) {
@@ -217,7 +219,7 @@ function smallRefusal(number, issue, branches, openNumbers) {
 function specRefusal(number, issue, branches, openNumbers, specPulls, specFiles) {
   const pullCount = specPullsFor(number, specPulls).length
   if (isApproved(issue)) return approvedRefusal(number, issue, pullCount)
-  if (pullCount > 0) return `A issue ${number} tem pull request de especificação aberto e está sem a etiqueta "${SPEC_APPROVED_LABEL}". Se o código ainda não foi enviado a ele, aprove com a etiqueta; se já foi, não a ponha: termine o pull request à mão.`
+  if (pullCount > 0) return `A issue ${number} tem pull request de especificação aberto, sem a etiqueta "${SPEC_APPROVED_LABEL}" posta por uma pessoa. Se o código ainda não foi enviado a ele, aprove com a etiqueta no pull request; se já foi, não a ponha: termine o pull request à mão.`
   if (hasMergedSpec(issue, specFiles)) return `A issue ${number} já tem especificação na principal: continue a partir dela, o agente de issues não escreve outra.`
   return smallRefusal(number, issue, branches, openNumbers)
 }
@@ -243,8 +245,22 @@ function isJerryPull(pull) {
   return pull.fromRepo && SPEC_BRANCH_PATTERN.test(pull.branch) && (pull.body || '').split('\n').some((line) => line.trim() === PULL_REQUEST_LINE)
 }
 
+function issueNumberOf(pull) {
+  return Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
+}
+
+function isApprovalPull(pull) {
+  return isJerryPull(pull) && pull.labels.includes(SPEC_APPROVED_LABEL)
+}
+
+function hasApproval(issueNumber, pulls) {
+  const own = pulls.filter((pull) => isJerryPull(pull) && issueNumberOf(pull) === issueNumber)
+  const specOnes = own.filter((pull) => pull.labels.includes(SPEC_ONLY_LABEL))
+  return (specOnes.length > 0 ? specOnes : own).some(isApprovalPull)
+}
+
 function isWaitingOwner(pull, issues) {
-  const number = Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
+  const number = issueNumberOf(pull)
   const issue = issues.find((candidate) => candidate.number === number)
   if (!issue || !isApproved(issue) || sizeLabelsOf(issue).length > 1) return true
   if (sizeOf(issue) === LARGE_SIZE) return false
@@ -254,7 +270,7 @@ function isWaitingOwner(pull, issues) {
 
 function blockedNote(pull, issues) {
   if (!pull.labels.includes(SPEC_ONLY_LABEL)) return ''
-  const number = Number(pull.branch.match(SPEC_BRANCH_PATTERN)[1])
+  const number = issueNumberOf(pull)
   const issue = issues.find((candidate) => candidate.number === number)
   if (!issue || !isApproved(issue) || blocksOf(issue).length === 0) return ''
   return ` (a issue ${number} tem etiqueta de bloqueio: ${blocksOf(issue).join(', ')})`
@@ -307,11 +323,13 @@ function selectAgent({ issues, branches, requested, tried = new Set(), dayStart 
   const openNumbers = new Set(issues.filter((issue) => !issue.isPullRequest).map((issue) => issue.number))
   const specPulls = specPullsOf(pulls)
 
-  if (isAutomaticRequest(requested)) return automaticChoice({ issues, branches, pulls, specPulls, openNumbers, specFiles, tried, dayStart })
+  const judged = issues.map((issue) => ({ ...issue, approved: hasApproval(issue.number, pulls) }))
+
+  if (isAutomaticRequest(requested)) return automaticChoice({ issues: judged, branches, pulls, specPulls, openNumbers, specFiles, tried, dayStart })
 
   if (!REQUESTED_ISSUE_PATTERN.test(requestedText)) return noChoice('O número informado não é válido: use só dígitos, como 76.')
   const number = Number(requestedText)
-  const target = issues.find((issue) => issue.number === number)
+  const target = judged.find((issue) => issue.number === number)
   const reason = refusalReason(target, number, branches, openNumbers, specPulls, specFiles)
   if (reason !== '') return noChoice(reason)
   return choiceFor(target, specPulls)
@@ -444,9 +462,20 @@ function normalizePull(pull, repository) {
   }
 }
 
+async function confirmApproval(token, repository, pull) {
+  if (!isApprovalPull(pull)) return pull
+  const events = await fetchAllPages(token, `${API_URL}/repos/${repository}/issues/${pull.number}/events`)
+  const last = events.filter((event) => event.event === 'labeled' && event.label?.name === SPEC_APPROVED_LABEL).at(-1)
+  if (!last) throw new Error(`Não foi possível saber quem pôs a etiqueta "${SPEC_APPROVED_LABEL}" no pull request ${pull.number}.`)
+  if (last.actor?.type === PERSON_TYPE) return pull
+  return { ...pull, labels: pull.labels.filter((label) => label !== SPEC_APPROVED_LABEL) }
+}
+
 async function fetchOpenPulls(token, repository) {
   const pulls = await fetchAllPages(token, `${API_URL}/repos/${repository}/pulls?state=open`)
-  return pulls.map((pull) => normalizePull(pull, repository))
+  const confirmed = []
+  for (const pull of pulls) confirmed.push(await confirmApproval(token, repository, normalizePull(pull, repository)))
+  return confirmed
 }
 
 async function fetchLabelNames(token, repository) {
@@ -601,6 +630,7 @@ module.exports = {
   normalizePull,
   specPullsOf,
   specPullsFor,
+  confirmApproval,
   sizeOf,
   isBuildReady,
   runSelection,

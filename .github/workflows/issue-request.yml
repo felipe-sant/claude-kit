@@ -1,0 +1,328 @@
+name: Issue Request
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: Número do pull request
+        required: true
+      comment:
+        description: Número do comentário do pedido
+        required: false
+      review:
+        description: Número da revisão do pedido
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: issue-agent
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  check:
+    name: Conferência do pedido
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+      branch: ${{ steps.check.outputs.branch }}
+      head: ${{ steps.check.outputs.head }}
+      main: ${{ steps.check.outputs.main }}
+      bare: ${{ steps.check.outputs.bare }}
+      confirmable: ${{ steps.check.outputs.confirmable }}
+      origins: ${{ steps.check.outputs.origins }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: check
+        name: Confere o pedido
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PULL_NUMBER: ${{ inputs.pull }}
+          COMMENT_ID: ${{ inputs.comment }}
+          REVIEW_ID: ${{ inputs.review }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+          REQUEST_DIR: ${{ runner.temp }}/pedido
+        run: node .github/issue-agent/request-gate.js check
+      - name: Envio do pedido
+        if: steps.check.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pedido
+          path: ${{ runner.temp }}/pedido
+          retention-days: 7
+
+  prepare:
+    name: Junção com a principal
+    needs: check
+    if: needs.check.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.merge.outputs.state }}
+      checks: ${{ steps.checks.outcome }}
+    env:
+      BRANCH: ${{ needs.check.outputs.branch }}
+      HEAD_SHA: ${{ needs.check.outputs.head }}
+      MAIN_SHA: ${{ needs.check.outputs.main }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Cópia da automação
+        env:
+          AUTOMATION_DIR: ${{ runner.temp }}/request-automation
+        run: |
+          mkdir -p "$AUTOMATION_DIR/.github"
+          cp -R .github/issue-agent "$AUTOMATION_DIR/.github/"
+          cp -R .githooks scripts "$AUTOMATION_DIR/"
+      - id: merge
+        name: Junção
+        env:
+          OUT_DIR: ${{ runner.temp }}/preparo
+          SCRIPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prepare.js
+        run: node "$SCRIPT" merge
+      - id: checks
+        name: Checagens
+        if: steps.merge.outputs.state == 'atualizada'
+        continue-on-error: true
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          node bin/ai-sync.js --check
+      - name: Envio do preparo
+        uses: actions/upload-artifact@v4
+        with:
+          name: preparo
+          path: ${{ runner.temp }}/preparo
+          retention-days: 7
+
+  agent:
+    name: Agente do pedido
+    needs: [check, prepare]
+    if: needs.check.outputs.go == 'true' && (needs.check.outputs.bare != 'true' || needs.prepare.outputs.state == 'conflito' || needs.prepare.outputs.checks == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      state: ${{ steps.finish.outputs.state }}
+      reviewed: ${{ steps.report.outputs.reviewed }}
+    env:
+      BRANCH: ${{ needs.check.outputs.branch }}
+      HEAD_SHA: ${{ needs.check.outputs.head }}
+      MAIN_SHA: ${{ needs.check.outputs.main }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Cópia da automação
+        env:
+          AUTOMATION_DIR: ${{ runner.temp }}/request-automation
+        run: |
+          mkdir -p "$AUTOMATION_DIR/.github"
+          cp -R .github/issue-agent "$AUTOMATION_DIR/.github/"
+          cp -R .githooks scripts "$AUTOMATION_DIR/"
+      - name: Pedido do dono
+        uses: actions/download-artifact@v4
+        with:
+          name: pedido
+          path: ${{ runner.temp }}/pedido
+      - name: Branch do pull request
+        env:
+          ASIDE_DIR: ${{ runner.temp }}/pedido/juncao
+          SCRIPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prepare.js
+        run: node "$SCRIPT" stage
+      - name: Dependências
+        continue-on-error: true
+        run: npm ci
+      - id: prompt
+        name: Montagem das instruções
+        env:
+          REQUEST_DIR: ${{ runner.temp }}/pedido
+          OUT_DIR: ${{ runner.temp }}/saida
+          PROMPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prompt.md
+          CHECKS: ${{ needs.prepare.outputs.checks }}
+          CONFIRMABLE: ${{ needs.check.outputs.confirmable }}
+        run: |
+          mkdir -p "$OUT_DIR"
+          {
+            echo "text<<PROMPT_END"
+            cat "$PROMPT"
+            printf '\n## Valores desta execução\n\n- Arquivo do pedido: %s\n- Arquivo da sua resposta anterior: %s\n- Arquivo de contexto dos comentários de linha (só existe em revisão): %s\n- Pasta da junção: %s\n- Checagens depois da junção: %s\n- Arquivo do resultado: %s\n- Regras que o dono pode confirmar agora: %s\n' "$REQUEST_DIR/request.txt" "$REQUEST_DIR/previous.txt" "$REQUEST_DIR/context.json" "$REQUEST_DIR/juncao" "${CHECKS:-não rodaram}" "$OUT_DIR/result.json" "${CONFIRMABLE:-nenhuma}"
+            echo "PROMPT_END"
+          } >> "$GITHUB_OUTPUT"
+      - id: claude
+        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: ${{ steps.prompt.outputs.text }}
+          display_report: true
+          allowed_bots: github-actions
+          claude_args: |
+            --max-turns 100
+            --add-dir ${{ runner.temp }}/pedido
+            --add-dir ${{ runner.temp }}/saida
+            --allowedTools "Read,Glob,Grep,Edit,Write,Agent,Skill,Bash(node --test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(npm ci),Bash(npm run lint),Bash(npm test),Bash(node scripts/test-failures.js:*)"
+            --disallowedTools 'Bash(*$*),Bash(*`*),Bash(*environ*),Bash(*/proc/*),Bash(env:*),Bash(printenv:*),Bash(export:*),Bash(set:*),Bash(declare:*),Read(//proc/**),Bash(gh:*),Bash(git push:*),Bash(git commit:*)'
+            --permission-mode dontAsk
+      - name: Relatório da execução
+        id: report
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          REPORT_DIR: ${{ runner.temp }}/relatorio
+          REPORT_REVIEWED: '1'
+          SCRIPT: ${{ runner.temp }}/request-automation/.github/issue-agent/execution-report.js
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTION_TOKEN: ${{ steps.claude.outputs.github_token }}
+        run: node "$SCRIPT" "$EXECUTION_FILE" "$REPORT_DIR"
+      - name: Fechamento da junção
+        id: finish
+        if: steps.claude.outcome == 'success'
+        env:
+          ASIDE_DIR: ${{ runner.temp }}/pedido/juncao
+          OUT_DIR: ${{ runner.temp }}/saida
+          SCRIPT: ${{ runner.temp }}/request-automation/.github/issue-agent/request-prepare.js
+        run: node "$SCRIPT" finish
+      - name: Envio do trabalho
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agente
+          path: ${{ runner.temp }}/saida
+          retention-days: 7
+          if-no-files-found: ignore
+
+  verify:
+    name: Conferência do trabalho
+    needs: [check, prepare, agent]
+    if: always() && needs.agent.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Trabalho do agente
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agente
+          path: ${{ runner.temp }}/saida
+      - name: Checagens
+        env:
+          BRANCH: ${{ needs.check.outputs.branch }}
+          BUNDLE: ${{ runner.temp }}/saida/work.bundle
+          STATE: ${{ needs.agent.outputs.state }}
+        run: |
+          if [ ! -f "$BUNDLE" ]; then
+            [ "$STATE" != "atualizada" ]
+            exit
+          fi
+          git fetch -q "$BUNDLE" "refs/heads/$BRANCH"
+          git checkout -q FETCH_HEAD
+          npm ci
+          npm run lint
+          npm test
+          node bin/ai-sync.js --check
+
+  publish:
+    name: Publicação e resposta
+    needs: [check, prepare, agent, verify]
+    if: always() && (needs.check.outputs.go == 'true' || needs.check.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Preparo
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: preparo
+          path: ${{ runner.temp }}/preparo
+      - name: Trabalho do agente
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agente
+          path: ${{ runner.temp }}/saida
+      - name: Token de comentário
+        id: comment-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Token de envio
+        id: push-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Publicação
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_COMMENT_TOKEN: ${{ steps.comment-token.outputs.token }}
+          PUSH_TOKEN: ${{ steps.push-token.outputs.token }}
+          PULL_NUMBER: ${{ inputs.pull }}
+          COMMENT_ID: ${{ inputs.comment }}
+          REVIEW_ID: ${{ inputs.review }}
+          ORIGINS: ${{ needs.check.outputs.origins }}
+          BRANCH: ${{ needs.check.outputs.branch }}
+          HEAD_SHA: ${{ needs.check.outputs.head }}
+          MAIN_SHA: ${{ needs.check.outputs.main }}
+          PREPARE_DIR: ${{ runner.temp }}/preparo
+          AGENT_DIR: ${{ runner.temp }}/saida
+          AGENT_RESULT: ${{ needs.agent.result }}
+          REVIEWED: ${{ needs.agent.outputs.reviewed }}
+          CONFIRMABLE: ${{ needs.check.outputs.confirmable }}
+          CHECKS_RESULT: ${{ needs.agent.result == 'skipped' && needs.prepare.outputs.checks || needs.verify.result }}
+        run: node .github/issue-agent/request-publish.js

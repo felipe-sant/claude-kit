@@ -1,0 +1,231 @@
+# Conversar com o Jerry em um pull request para pedir mudanças e resolver conflitos
+
+> Status: em-andamento
+> Tipo: funcionalidade
+> Tamanho: grande
+> Branch: feat/284-jerry-resolve-conflito
+> Criada em: 2026-12-24
+
+Issue: #284. Esta versão cobre a conversa inteira e substitui a anterior, que tratava só de conflito. Entra depois da #260 e da #285.
+
+## Objetivo
+
+Permitir que o dono marque o Jerry em um pull request aberto, escreva com as próprias palavras o que quer e receba o resultado na mesma branch. Hoje o Jerry não volta a um pull request aberto: o dono corrige à mão o que achou na revisão e também os conflitos que o merge de outra entrega causa.
+
+## Regras
+
+Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e passou a valer com a aprovação do usuário em 24/12/2026; "revisão" são as correções da revisão da fase 1, relatadas pelo dev-ops depois dessa aprovação; "fase 2" são as regras novas ou precisadas ao implementá-la, relatadas pelo dev-ops e ajustadas depois da revisão dela; "fase 3" são as precisões feitas ao implementá-la, relatadas pelo dev-ops.
+
+- **RN-01** (issue): só o dono do repositório chama o Jerry. O que outras pessoas ou automações escrevem nunca vale como pedido, nem dentro de um comentário do dono editado por outra pessoa.
+- **RN-02** (issue): vale para pull requests do Jerry e do time neste repositório. Os que vêm de cópia ficam de fora, com aviso.
+- **RN-03** (issue e decisão): basta marcar "@jerry-the-helper" e escrever livremente. Ele reconhece mudança, atualização ou conflito, pergunta e mais de um pedido junto.
+- **RN-04** (issue): vale o comentário geral, o comentário em uma linha e a revisão com vários comentários, que vira um trabalho só.
+- **RN-05** (issue): pedido pouco claro, ou contrário à especificação aprovada ou a uma regra do projeto, não é adivinhado: nada é enviado e ele pergunta.
+- **RN-06** (issue): arquivos gerados são refeitos a partir das fontes, nunca juntados à mão.
+- **RN-07** (issue): as checagens do projeto passam antes do envio; as do GitHub rodam depois.
+- **RN-08** (issue): ele nunca mescla, nunca reescreve o histórico e não perde envio de outra pessoa.
+- **RN-09** (issue): o pedido não conta como tentativa da issue nem no limite de pull requests à espera do dono.
+- **RN-10** (issue e decisão): em pull request só de especificação, o pedido pode mudar qualquer parte dela, sem código e sem sair do rascunho.
+- **RN-11** (proposta): um pedido por vez, na mesma fila do agente de issues, sem cancelar nenhum.
+- **RN-12** (proposta): a branch principal e a do pull request de versão nunca são alteradas pelo Jerry.
+- **RN-13** (decisão): contraria a especificação aprovada o pedido que muda uma regra ou um critério de aceite escrito nela.
+- **RN-14** (proposta, D10): com a confirmação do dono no pull request, especificação e código mudam juntos.
+- **RN-15** (#285, RN-10 dela): mudar a especificação aprovada não retira a aprovação, e o Jerry avisa isso. Comentário nunca aprova (proposta, D11).
+- **RN-16** (proposta): mesmo a pedido, ele recusa mesclar ou fechar o pull request, reescrever o histórico, enviar a outra branch, pôr etiqueta de aprovação, mudar permissões, segredos ou configurações do repositório, alterar os fluxos de automação do GitHub e apagar ou afrouxar teste só para passar.
+- **RN-17** (proposta): o cuidado acompanha o tamanho. Pedido pequeno não gera especificação nova; pedido grande demais não é começado, e ele diz isso.
+- **RN-18** (revisão): cada arquivo em conflito, fora os gerados, precisa de uma ação declarada: juntado, lado da branch, lado da principal ou apagado. A automação confere cada uma, e a resposta só afirma o que foi conferido. Se um lado renomeou o arquivo e o outro o mudou, escolher o lado que perderia o conteúdo é recusado, com explicação.
+- **RN-19** (revisão): todo fim é respondido com a verdade. Sem envio, a resposta não diz que mudou nem que resolveu.
+- **RN-20** (revisão): as orientações que o agente segue vêm sempre da versão principal. O que a branch tem nesses arquivos continua nela, salvo a exceção da RN-27.
+- **RN-21** (fase 2): não são enviados: a retirada de uma automação do GitHub vinda da principal, com aviso; teste comentado, desligado de qualquer forma ou tirado do que a suíte roda, ou total de casos de teste declarados menor (conferência pelo texto do teste); e mudança em qualquer coisa que altere o que as checagens executam, como comandos, dependências e configurações delas.
+- **RN-22** (fase 2): o status da especificação não muda por comentário.
+- **RN-23** (fase 2): é aprovada a especificação que não está em revisão, ou a do pull request com a etiqueta "Spec Aprovada". Regra ou critério dela só muda com a confirmação do dono para os itens citados na última pergunta do Jerry. Vale para regra em qualquer formato de escrita, com continuação, e também para a apagada. Trecho das regras sem código de identificação não é enviado nem com confirmação: o Jerry o deixa como está e diz na resposta o que ficou desatualizado. Mover a especificação para fora, apagá-la ou deixá-la sem status não tira a proteção. Pergunta do Jerry editada por outra pessoa não pode ser confirmada.
+- **RN-24** (fase 2): código mudado só é enviado com a chamada ao revisor confirmada no registro da execução e com veredito aprovado.
+- **RN-25** (fase 2): a resposta lista os arquivos que mudaram. Fora de conflito, caso de teste que sai ou muda de nome não é recusado quando o total se mantém: a resposta o lista. Em arquivo de teste em conflito, caso que falta e que nenhum dos lados tirou é recusado mesmo com o total mantido, porque ali é mais fácil perder um teste sem querer, e a recusa diz qual faltou. As duas listas vão até 20 casos, com a contagem dos demais.
+- **RN-26** (fase 2): mudança pedida leva a versão principal junto.
+- **RN-27** (exceção posterior à aprovação, D19): a pedido do dono, o Jerry pode mudar arquivos de orientação, as regras e o que eles importam, mas segue as orientações da principal naquela execução. Configuração que dá permissão ou executa comando fica com o dono, e os fluxos do GitHub seguem proibidos. Também ficam com o dono os ganchos de git do projeto (decisão da orchestrator, posterior à aprovação): eles rodam na máquina dele já ao commitar na branch, antes do merge. O que vem da principal pela junção continua entrando igual à principal.
+- **RN-28** (fase 2): em arquivo em conflito, só fica livre das conferências o que veio inteiro de um dos lados. O que foi escrito na junção passa por todas, inclusive a revisão e a lista de arquivos. Arquivo de orientação que o Jerry pode mudar (RN-27) pode ser juntado à mão e é conferido.
+
+## Critérios de aceite
+
+Fase 1: atualizar, resolver conflito e responder, pelo comentário geral.
+
+- **CA-01** (RN-01, RN-03): QUANDO o dono marca o Jerry em um pull request ENTÃO o sistema DEVE avisar ali que começou.
+- **CA-02** (RN-01): QUANDO outra pessoa ou uma automação marca o Jerry, ou alguém altera o comentário do dono, ENTÃO o sistema DEVE ignorar o texto, sem mudar nada.
+- **CA-03** (RN-02, D17): QUANDO o pull request vem de uma cópia ENTÃO o sistema DEVE avisar que não atende e parar; em revisão, se não der para avisar, só para.
+- **CA-04** (RN-12): QUANDO o pull request está fechado, ou a branch é a principal ou a de versão, ENTÃO o sistema DEVE parar sem mudar nada e dizer o motivo.
+- **CA-05** (decisão): QUANDO o dono pede para atualizar e a branch está em dia ENTÃO o sistema DEVE responder que não há o que fazer.
+- **CA-06** (decisão): QUANDO o dono pede para atualizar e a branch só está atrasada ENTÃO o sistema DEVE atualizá-la, rodar as checagens e enviar.
+- **CA-07** (RN-06): QUANDO o conflito está só em arquivos gerados ENTÃO o sistema DEVE refazê-los a partir das fontes e enviar.
+- **CA-08** (issue): QUANDO há conflito em texto ou código ENTÃO o sistema DEVE resolvê-lo e dizer, em linguagem simples, quais conflitos havia e como resolveu cada um.
+- **CA-09** (RN-05): QUANDO os dois lados mudaram a mesma regra e não dá para saber qual vale ENTÃO o sistema NÃO DEVE enviar nada, e DEVE mostrar as duas versões e perguntar.
+- **CA-10** (RN-07): QUANDO as checagens falham e o Jerry não consegue corrigir ENTÃO o sistema NÃO DEVE enviar, e DEVE explicar o que faltou.
+- **CA-11** (RN-07): QUANDO o envio termina ENTÃO as checagens do GitHub DEVEM rodar no pull request; se dependerem de liberação do dono, o comentário final DEVE pedir isso.
+- **CA-12** (RN-08): QUANDO alguém envia algo para a branch durante o trabalho ENTÃO o sistema DEVE desistir do próprio envio, preservar o da pessoa e avisar.
+- **CA-13** (RN-08): QUANDO o Jerry envia ENTÃO o histórico anterior DEVE continuar inteiro e o pull request DEVE continuar aberto, sem merge.
+- **CA-14** (RN-11): QUANDO há dois pedidos ao mesmo tempo, ou um trabalho de issue em andamento, ENTÃO o sistema DEVE atender um por vez, sem perder nenhum.
+- **CA-15** (RN-11): QUANDO o mesmo comentário ou revisão aciona o Jerry de novo depois de respondido ENTÃO o sistema NÃO DEVE repetir o trabalho. Um comentário novo com o mesmo texto é um pedido novo.
+- **CA-16** (RN-09): QUANDO um pedido é atendido ou falha ENTÃO a contagem de tentativas, o limite de espera e as etiquetas da issue NÃO DEVEM mudar.
+- **CA-17** (RN-10): QUANDO um pull request só de especificação é atualizado ENTÃO ele DEVE continuar em rascunho.
+- **CA-18** (proposta): QUANDO o GitHub recusa o envio por falta de permissão ENTÃO o sistema DEVE avisar o motivo, sem deixar a branch pela metade.
+- **CA-19** (proposta, D5): QUANDO a retomada de uma issue média encontra conflito só em gerados ENTÃO o sistema DEVE refazê-los e seguir; com outro conflito, DEVE indicar como chamar o Jerry.
+- **CA-20** (proposta): QUANDO o Jerry comenta ENTÃO o comentário NÃO DEVE acionar outro agente nem ele mesmo.
+- **CA-21** (RN-03): QUANDO o dono escreve livremente ENTÃO o sistema DEVE reconhecer os quatro sentidos da RN-03 e responder a cada ponto.
+- **CA-22** (RN-03): QUANDO o pedido é só pergunta ENTÃO o sistema DEVE responder e não enviar nada, mesmo com a branch atrasada.
+- **CA-23** (proposta, D15): QUANDO o dono só marca o Jerry, sem mais texto, ENTÃO o sistema DEVE entender como pedido de atualizar a branch.
+- **CA-24** (RN-05, D18): QUANDO o pedido, ou um só dos seus pontos, não está claro ENTÃO o sistema NÃO DEVE enviar nada e DEVE perguntar. QUANDO o dono responde marcando o Jerry ENTÃO ele DEVE considerar a própria pergunta anterior.
+- **CA-25** (proposta): QUANDO, só com a fase 1 no ar, o pedido inclui mudança ENTÃO o sistema DEVE dizer que ainda não faz mudanças e atender o resto.
+- **CA-26** (RN-16): QUANDO o pedido inclui algo da RN-16 ENTÃO o sistema DEVE recusar esse ponto e dizer o motivo.
+- **CA-37** (RN-18): QUANDO falta a ação de um arquivo em conflito, ou ela não confere com o arquivo entregue, ENTÃO o sistema NÃO DEVE enviar nada.
+- **CA-38** (RN-19): QUANDO o pedido é aceito mas não consegue ser encaminhado ENTÃO o sistema DEVE avisar isso no lugar do "Recebi". Em revisão, QUANDO a leitura ou o encaminhamento falha e dá para saber que o dono marcou o Jerry ENTÃO o aviso DEVE sair uma vez só, sem impedir que outro aviso do GitHub sobre a mesma revisão a encaminhe. QUANDO, nesse momento, também não dá para ler os comentários do pull request ENTÃO o sistema DEVE dizer "Não consegui confirmar se o pedido foi encaminhado; se não houver um "Recebi", marque de novo."; só esse aviso pode se repetir, ou sair com o pedido já encaminhado.
+- **CA-39** (RN-19): QUANDO a branch foi apagada, não dá para conferir a branch no GitHub, o envio fica sem confirmação ou o GitHub falha na publicação ENTÃO o sistema DEVE dizer o que houve, sem afirmar que mudou ou resolveu algo.
+- **CA-40** (RN-20): QUANDO o agente trabalha ENTÃO ele DEVE seguir as orientações da versão principal; o que a branch tem nesses arquivos DEVE continuar nela, e o que o agente alterar neles fora da junção DEVE ser descartado. Exceção posterior à aprovação (RN-27): QUANDO o dono pede para mudar esses arquivos ENTÃO o sistema DEVE aplicar só as mudanças declaradas, sobre a versão da branch, e recusar arquivo não permitido, gerado ou atalho; a mudança não declarada DEVE ser descartada, sem a resposta dizer que mudou. QUANDO o pedido é mudar os ganchos de git do projeto ENTÃO o sistema DEVE recusar e deixar a mudança com o dono; os que vêm da principal pela junção DEVEM entrar iguais aos dela.
+- **CA-41** (revisão): QUANDO o agente faz a junção mas não entrega o trabalho ENTÃO a conferência DEVE reprovar e nada DEVE ser enviado.
+- **CA-42** (revisão): QUANDO um pull request só de especificação traz um atalho para outro arquivo ENTÃO o sistema NÃO DEVE enviar.
+- **CA-43** (revisão): QUANDO a junção ou a conferência passa de 30 minutos ENTÃO o sistema DEVE encerrá-la, sem enviar nada.
+- **CA-44** (revisão): QUANDO a marcação do Jerry está só dentro de um bloco de código ENTÃO o sistema NÃO DEVE ser acionado.
+
+Fase 2: mudanças.
+
+- **CA-27** (issue): QUANDO o dono pede uma ou várias mudanças ENTÃO o sistema DEVE fazê-las na mesma branch, com teste quando muda comportamento, e responder em um comentário único o que fez e o que não fez em cada ponto, com o motivo.
+- **CA-28** (issue, RN-17): QUANDO o código muda ENTÃO o sistema DEVE revisar o próprio trabalho antes do envio; com problema que bloqueia em aberto, NÃO DEVE enviar e DEVE explicar.
+- **CA-29** (RN-10): QUANDO o pedido é feito em um pull request só de especificação ENTÃO o sistema DEVE ajustar a especificação; se pedir código, DEVE dizer que não começa.
+- **CA-30** (RN-05, RN-13): QUANDO o pedido contraria a especificação aprovada ou uma regra do projeto ENTÃO o sistema NÃO DEVE enviar nada e DEVE perguntar, mostrando o que seria contrariado.
+- **CA-31** (RN-14, RN-15): QUANDO o dono confirma a mudança da especificação aprovada ENTÃO o sistema DEVE atualizar especificação e código juntos e avisar que a aprovação continua valendo.
+- **CA-32** (RN-17): QUANDO o pedido é grande demais ENTÃO o sistema DEVE dizer isso e não começar; se o limite acabar no meio, NÃO DEVE enviar trabalho parcial.
+- **CA-33** (proposta, D13): QUANDO a mudança toca as automações do próprio Jerry ou as orientações do Claude permitidas pela RN-27 ENTÃO o comentário DEVE abrir com esse aviso e dizer que ela só vale depois do merge. O aviso sai do que mudou de fato no envio.
+- **CA-45** (RN-21): QUANDO o trabalho traz algo da RN-21 ENTÃO o sistema NÃO DEVE enviá-lo e DEVE dizer o motivo.
+- **CA-46** (RN-22, RN-23): QUANDO a mudança altera o status da especificação, ou uma regra ou critério aprovado que o dono não confirmou, ENTÃO o sistema NÃO DEVE enviar.
+- **CA-47** (RN-24): QUANDO o código muda sem revisão confirmada ou sem veredito aprovado ENTÃO o sistema NÃO DEVE enviar.
+- **CA-48** (RN-25, RN-26): QUANDO uma mudança pedida é enviada ENTÃO ela DEVE levar a versão principal junto e a resposta DEVE listar os arquivos que mudaram.
+- **CA-49** (RN-23): QUANDO a mudança toca um trecho das regras aprovadas que não tem código ENTÃO o sistema NÃO DEVE enviar, nem com confirmação, e DEVE dizer o motivo. QUANDO uma mudança pedida deixa esse trecho desatualizado ENTÃO a resposta DEVE dizer isso.
+- **CA-50** (RN-23): QUANDO a pergunta do Jerry foi editada por outra pessoa ENTÃO a confirmação do dono a ela NÃO DEVE valer.
+- **CA-51** (RN-28): QUANDO o Jerry escreve algo ao resolver um conflito ENTÃO isso DEVE passar pelas mesmas conferências de uma mudança pedida.
+- **CA-52** (fase 2): QUANDO a resposta é longa demais e precisa ser cortada ENTÃO o pedido DEVE continuar marcado como respondido.
+- **CA-53** (RN-25): QUANDO, fora de conflito, o trabalho troca ou renomeia casos de teste e o total se mantém ENTÃO o sistema DEVE enviar e listar na resposta os que saíram. QUANDO, em arquivo de teste em conflito, falta um caso que nenhum dos lados tirou ENTÃO o sistema NÃO DEVE enviar e DEVE dizer qual faltou. Nos dois casos, a lista vai até 20, com a contagem dos demais.
+
+Fase 3: linha do código e revisão.
+
+- **CA-34** (RN-04): QUANDO o dono marca o Jerry em um comentário de linha ENTÃO o sistema DEVE atendê-lo sabendo de que arquivo e linha se trata. QUANDO o comentário de linha não pertence a uma revisão ENTÃO o sistema DEVE avisar para usar o comentário geral.
+- **CA-35** (RN-04): QUANDO o dono marca o Jerry em qualquer parte de uma revisão ENTÃO todos os comentários do dono nela DEVEM virar um trabalho só, com uma resposta só, que leva a cada comentário de origem. DEVE haver um só aviso de início, e a resposta leva também à revisão.
+- **CA-36** (RN-01): QUANDO o aviso de início chega adulterado ou aponta para comentário de outra pessoa ou de outro pull request ENTÃO o sistema NÃO DEVE atender. Revisão em pull request vindo de cópia é ignorada em silêncio (D17).
+- **CA-54** (RN-01, fase 3): QUANDO alguma parte da revisão foi editada por outra pessoa ENTÃO o sistema DEVE recusar a revisão inteira.
+- **CA-55** (RN-23, fase 3): QUANDO um comentário da revisão foi escrito antes da pergunta do Jerry ENTÃO ele NÃO DEVE valer como confirmação.
+
+## Critérios de sucesso
+
+- O dono pede um ajuste ou resolve um conflito só comentando, sem usar a própria máquina.
+- Nenhum envio de outra pessoa é perdido, e nada é enviado com checagem falhando.
+- Depois de cada fase publicada, uma execução real prova o que os testes não alcançam.
+
+## Segurança, em linguagem simples
+
+- **O que muda:** o texto do dono passa a orientar um agente que recebe o segredo do Claude. O pull request também traz texto e código que podem ser de outras pessoas. O pedido vai separado e marcado como pedido; título, descrição e diferenças vão como informação. Comentários de outras pessoas nem são entregues ao agente.
+- **O que pode dar errado:** um texto no pull request pode desviar o agente, ou um teste da branch pode ser malicioso. Nesse caso, ele alcança o segredo do Claude, os arquivos daquela execução, um acesso ao GitHub só de leitura e a internet. A lista de comandos liberados não protege contra código rodado pelos testes. Ele não alcança acesso de escrita nem a chave do aplicativo.
+- **O que o impede de publicar:** a etapa do agente não consegue escrever no GitHub. Quem envia é outra etapa, só com programas da versão principal, que confere o histórico, os arquivos de automação e a regra do pull request de especificação. A resposta do agente é limpa e limitada antes de virar comentário.
+- **O que sobra:** a publicação não julga o conteúdo. Um agente desviado pode pôr código ruim na branch do pull request, e a última barreira é o dono no merge.
+- **O que as conferências da fase 2 não pegam:** o registro da revisão pode ser forjado, inclusive pelo próprio agente; teste esvaziado ou afrouxado, ou que encerra a execução logo no início, pode passar; e um texto novo pode anular uma regra aprovada sem tocar nela. Pelo texto, também não dá para separar teste apagado de teste renomeado: por isso a resposta lista os dois casos, e o dono confere.
+- **Limites da fase 3:** resposta de outra pessoa na mesma conversa de linha não chega ao agente. Com o pull request em conflito, o GitHub pode não avisar o Jerry de uma revisão (não provado): nesse caso, o pedido vai pelo comentário geral.
+- **Marcas forjadas (limite desde a fase 1):** quem tem escrita no repositório pode, por uma automação da própria branch, escrever como o GitHub Actions e forjar as marcas do Jerry. Isso cala um pedido ou falseia a pergunta dele, mas não cria um pedido do dono.
+
+## Permissões
+
+| Permissão | O que libera | Sem ela | Risco |
+| --- | --- | --- | --- |
+| Indispensável: a etapa de publicação escreve na branch e o aplicativo comenta, como hoje | enviar o trabalho e responder | nada funciona | limitado à etapa que não roda o agente nem código da branch |
+| D2, aprovada: o aplicativo do Jerry escreve conteúdo | enviar em nome do Jerry, com as checagens rodando sozinhas | o envio sai pelo GitHub Actions e o dono clica em "Approve workflows to run" | a chave do aplicativo passa a poder escrever nas branches; segundo o levantamento, a principal segue protegida por exigir pull request e checagens |
+| D3, não concedida por enquanto: o aplicativo altera automações | enviar arquivos de automação, inclusive os que vêm da principal na junção | o GitHub pode recusar uma junção que traga automações (não provado), e o Jerry avisa | um agente desviado publicar automação que roda com segredos; a conferência da publicação reduz isso |
+
+## Fora do escopo
+
+- Mudar o registro de instalação, causa do conflito comum a cada versão (D7).
+- Resposta em cada linha comentada: a resposta é um comentário único (D16).
+- Mudar o que a #260 e a #285 decidem, ou reaproveitar a automação que responde a `@claude`.
+
+## Desenho
+
+1. **Porteiros:** `issue_comment` (`created`, fase 1), `pull_request_review` (`submitted`) e `pull_request_review_comment` (`created`), ambos na fase 3. Só `GITHUB_TOKEN`, com `actions: write` e o mínimo para comentar; sem checkout da branch e sem agente. Os dois últimos usam `refs/pull/N/merge`, então são tratados como controlados pela branch: só passam números (pull request e comentário ou revisão). Os dois eventos de revisão viram o número da revisão, com um só aviso e uma só resposta. Só passam os do dono e sem cópia.
+2. **Execução** (`workflow_dispatch`, na main; grupo `issue-agent`, `queue: max`): relê tudo pela API e confere sozinha autor (`id` igual a `repository_owner_id`, tipo `User`), última edição feita pelo dono, marcação, que o id pertence ao pull request, mesmo repositório, aberto e branch permitida. Registra os commits da ponta e da main. Menção em bloco de código, inclusive com til ou quatro crases, não conta.
+3. **Chave do pedido:** id do comentário ou da revisão, em marca oculta na resposta; só vale marca em comentário cujo autor é o próprio Jerry ou o GitHub Actions, pelo id. Chave já respondida encerra sem trabalho.
+4. **Preparo, sem agente e sem segredos** (`contents: read`): junta a main registrada. Conflito nos gerados (lista de `.githooks/check-sync.js`; `.claude/CLAUDE.md` não é gerado): `git checkout origin/main` neles e `npm run sync`. O levantamento ensaiou com o #271, sem push. Menção sem texto e sem conflito real dispensa o agente. Limite de 30 minutos, igual na conferência.
+5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções fixas vindas da main. Também vêm dela `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/` e `.mcp.json`, em qualquer pasta, e o que eles importam; edição do agente neles fora da cópia da junção é descartada. Exceção (RN-27): a mudança pedida é escrita em uma cópia à parte, e a automação aplica só os arquivos declarados, a partir da versão da branch. Recusa caminho fora da lista (orientação, regras e o que importam), com `..`, link simbólico ou gerado. Ajustes, ganchos (inclusive `.githooks`) e `.mcp.json` ficam com o dono. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
+6. **Conferência, sem agente e sem segredos** (proposta desta especificação): lint, testes e `ai-sync --check` sobre o pacote final, para não depender do relato do agente. Junção sem o trabalho entregue reprova.
+7. **Publicação, só scripts da main:** a nova ponta descende da registrada e contém a main registrada; envio sem forçar. Recusa arquivo de `.github/workflows` diferente tanto da ponta anterior quanto da main. Com a etiqueta `Spec`, só envia se a diferença para a main for especificação e nota, sem link simbólico. Só pergunta, ou dúvida em aberto: não envia. Protegido pela RN-21: scripts, dependências e tipo de módulo do `package.json`, arquivo de travamento, `.npmrc`, `.gitignore`, `.gitattributes`, `lint/` e as configurações do lint, do actionlint e da nota de mudança. A lista de casos de teste da RN-25 é calculada por script e, em arquivo em conflito, contra os dois lados. As RN-21 a RN-25 e a RN-28 são conferidas por script. Dependem só da instrução ao agente: o veredito do reviewer, se o comentário é mesmo uma confirmação, contrariar regra do projeto e pedido grande demais.
+8. **Contratos:** pedido (chave, texto, arquivo e linha de origem); resultado por ponto (`mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, com motivo); pacote (commits registrados, trabalho, conflitos e resolução). Resposta sem `@` e com tamanho limitado. Cada arquivo em conflito, fora os gerados, traz a ação da RN-18; "juntado" exige arquivo sem marca de conflito e diferente do que o git deixou. Resultados próprios para branch apagada, remoto sem conferência e envio sem confirmação. Na revisão, os textos do dono vão numerados no pedido; arquivo, linha e trecho vão à parte, como dado.
+9. **Cache:** etapa que roda código da branch não usa o cache do npm, para não contaminar o da main.
+10. **Só a execução real prova:** gatilhos, fila, permissões, checagens depois do envio, e se comentário avulso ou resposta em linha gera revisão, e se os eventos de revisão rodam com o pull request em conflito.
+
+## Plano de execução
+
+- **Fase 1:** T1 → T2 [P], T3 [P], T4 [P] → T5 → T6 → T7 → merge → T8
+- **Fase 2:** T9 → T10 → merge → T8 de novo
+- **Fase 3:** T11 → T12 → merge → T8 de novo
+
+Cada fase serve sozinha (D12). **Gate de fase**, antes do reviewer: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e o actionlint do CI. O projeto não tem typecheck, build nem formatador.
+
+## Tarefas
+
+Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node --test <teste da tarefa>` mais `npm run lint`; `Status` pendente, salvo indicação. Scripts novos em `.github/issue-agent/`, testes em `tests/`. Nunca escrever comentários no código.
+
+- **T1. O quê:** contratos do desenho e textos das respostas. **Onde:** módulo novo. **Depende de:** merge da #260 e da #285. **Reaproveita:** `issue-comment.js`, `issue-vocabulary.js`. **Atende:** CA-05, CA-09 a CA-12, CA-18, CA-20, CA-25, CA-26. **Teste:** unitário; falha primeiro o que proíbe `@` na resposta. **Pronto quando:** cada resultado tem texto próprio e conteúdo inválido é recusado. **Status:** feita (8357601, ajuste 7d69388; vermelho 23/37 contra esqueleto vazio, ex.: "a resposta nunca marca ninguém nem traz marca oculta").
+- **T2 [P]. O quê:** porteiro do comentário geral e revalidação do pedido. **Onde:** scripts novos. **Depende de:** T1. **Reaproveita:** `fetch-with-retry.js`. **Atende:** CA-01 a CA-04, CA-15, CA-23, CA-24. **Teste:** unitário; falha primeiro o de comentário de quem não é dono, com o dono como controle. **Pronto quando:** edição por outra pessoa, marca forjada e chave repetida são recusadas. **Status:** feita (119b194; vermelho 11/21 contra esqueleto, ex.: "o comentário do dono que marca o Jerry é recebido e só os números seguem").
+- **T3 [P]. O quê:** preparo e conferência. **Onde:** script novo; `.githooks/check-sync.js`, para expor a lista de gerados, que hoje não é exportada. **Depende de:** T1. **Reaproveita:** essa lista. **Atende:** CA-05 a CA-07, CA-10. **Teste:** integração com repositório git temporário; falha primeiro o de conflito só em gerados. **Pronto quando:** em dia, atrasada, gerados e conflito real dão o resultado certo e o gancho de commit segue igual. **Status:** feita (e89f0a9 e 738a16e; vermelho 9/9 contra esqueleto e depois 1/10, "com conflito de texto e de gerado juntos, o agente só resolve o texto").
+- **T4 [P]. O quê:** publicação. **Onde:** script novo; `open-pull-request.js`, só para exportar `pushBranch`. **Depende de:** T1. **Reaproveita:** `pushBranch`, `package-work.js`. **Atende:** CA-11 a CA-13, CA-17, CA-18, CA-22. **Teste:** integração com remoto temporário, lendo de volta a ponta; falha primeiro o de envio de outra pessoa no meio; cobre também que a automação da G não tira do rascunho. **Pronto quando:** nenhuma recusa altera a branch remota. **Status:** feita (dc1c15d, ajuste f180499; vermelho 20/20 contra esqueleto).
+- **T5. O quê:** workflows do porteiro e da execução, e instruções do agente. **Onde:** arquivos novos em `.github/workflows/` e `.github/issue-agent/`. **Depende de:** T2, T3, T4. **Reaproveita:** passo do agente de `issue-claude-agent.yml`. **Atende:** CA-01, CA-08 a CA-10, CA-14, CA-16, CA-21, CA-22, CA-24 a CA-26. **Teste:** unitário do conteúdo; falha primeiro o das permissões de cada etapa. **Pronto quando:** o agente não tem `id-token: write`, nenhum texto do evento entra em `run` e não há cache nas etapas que rodam a branch. **Status:** feita (d066291, ajuste 4c9788d; vermelho 16/17 sem os arquivos).
+- **T6. O quê:** retomada da média usa o preparo e a mensagem nova. **Onde:** passo da junção em `issue-claude-agent.yml`. **Depende de:** T5. **Reaproveita:** T3. **Atende:** CA-19. **Teste:** unitário; falha primeiro o da mensagem. **Pronto quando:** os testes de retomada existentes passam. **Status:** feita (696c290; vermelho 2/9, "conflito só em arquivo gerado é refeito e a retomada segue").
+- **T7. O quê:** nota de mudança vazia e a linha das automações, com a frase mostrada ao usuário antes de aplicar (D8). **Onde:** `.changeset/`, `.claude/CLAUDE.md`. **Depende de:** T6. **Reaproveita:** `npm run changeset -- --empty`. **Atende:** regra do projeto. **Teste:** nenhum. **Pronto quando:** o gate de fase passa. **Modelo:** economico. **Status:** em-andamento, parcial (nota vazia feita em bc19356; a linha do guia do projeto não foi aplicada: a frase espera o usuário ver).
+- **T8. O quê:** prova real, com o dono, em pull request de teste. **Onde:** GitHub. **Depende de:** merge da fase e concessão da permissão da D2. **Reaproveita:** nada. **Atende:** critérios da fase que dependem do GitHub (item 10 do desenho). **Teste:** manual. **Gate:** execuções concluídas. **Pronto quando:** cada resultado foi relatado com o link. **Status:** pendente.
+- **T9. O quê:** regras de publicação das mudanças: workflows, aviso de automação, pull request de especificação, revisão pendente e limite esgotado. **Onde:** scripts da T1 e da T4. **Depende de:** fase 1. **Reaproveita:** `NOTE_FILE_PATTERN` e `specFileOf` de `open-pull-request.js`. **Atende:** CA-28, CA-29, CA-32, CA-33. **Teste:** integração; falha primeiro o de workflow alterado. **Pronto quando:** cada recusa mantém a ponta remota. **Vindo da revisão da fase 1:** avisar quando o agente desfaz workflow vindo da principal. **Status:** feita (87095e1, ce4afe0 e ac69c1b; vermelho 24/79 na publicação, ex.: "o que o agente desfaz de uma automação vinda da principal não é enviado, com aviso").
+- **T10. O quê:** instruções e etapas para mudanças, contradição e confirmação, e nota vazia. **Onde:** instruções e workflow da T5, `.changeset/`. **Depende de:** T9. **Reaproveita:** `flow-small.md`, aprovação no pull request da #285. **Atende:** CA-27 a CA-32. **Teste:** unitário do conteúdo; falha primeiro o que tira o "ainda não faço". **Pronto quando:** a confirmação só vale do dono e o gate de fase passa. **Status:** feita (0a4b2f5 e nota em 7e89706; vermelho 5/35 no conteúdo do fluxo).
+- **T11. O quê:** leitura de comentário de linha e de revisão como um pedido só. **Onde:** script da T2. **Depende de:** fase 2. **Reaproveita:** `fetchAllPages` de `select-issues.js`. **Atende:** CA-34 a CA-36. **Teste:** unitário; falha primeiro o de id de outro pull request. **Pronto quando:** comentário de outra pessoa na mesma revisão fica de fora. **Status:** feita (9d19cdc; vermelho 27/40 no teste novo de revisão antes da implementação, somando a T12). Tocou também a publicação e o contrato das respostas.
+- **T12. O quê:** porteiros de linha e de revisão, e nota vazia. **Onde:** `.github/workflows/`, `.changeset/`. **Depende de:** T11. **Reaproveita:** porteiro da T5. **Atende:** CA-34 a CA-36. **Teste:** unitário do conteúdo; falha primeiro o que só deixa passar números. **Pronto quando:** o gate de fase passa. **Status:** feita (665de3f; vermelho junto com o da T11). Tocou também as instruções do agente e as entradas da execução.
+
+**Andamento da fase 1**, relatado pelo dev-ops: os vermelhos dos três ajustes (T1, T4 e T5) somam 4/59. Gate sobre 66bf132, que já traz a #285 em b85c7c8: `npm test` com 2545 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro sobre f180499, sem shellcheck local. CA-14 e CA-16 valem por construção.
+
+**Correções da revisão da fase 1**, relatadas pelo dev-ops: cobrem RN-18 a RN-20 e CA-37 a CA-44. Gate em 80c53d6: `npm test` com 2610 testes, 0 falhas; lint, `ai-sync --check` e actionlint 1.7.12 sem erro, sem shellcheck local.
+
+**Revisão da fase 1**, relatada pelo dev-ops: o reviewer aprovou a fase 1 em 200725a. A T7 segue parcial (a linha do guia do projeto espera o usuário), a T8 está pendente e as fases 2 e 3 não começaram.
+
+**Acertos depois da aprovação** (d29c60c, 6cad831, 1b94bab e 546b893), aprovados pelo reviewer em 106a8b7, junto com os testes desse commit. Gate em 106a8b7: 2635 testes, lint, `ai-sync --check` e actionlint aprovados. Os acertos:
+
+- a recusa do lado que perderia o conteúdo de um arquivo renomeado (RN-18);
+- resultado da junção estragado ainda é respondido;
+- envio sem confirmação não é dito como não enviado;
+- testes das ligações do workflow.
+
+**Andamento da fase 2**, relatado pelo dev-ops: feita na branch `feat/284-jerry-faz-mudancas`. Ajustes em 78817c6, 991e021, ea14e03 e 263b8ca. Gate em 263b8ca: `npm test` com 2702 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro em ea14e03, sem shellcheck local.
+
+**Exceção da RN-27**, relatada pelo dev-ops: implementada em 211339f, com teste em 56ecf75. Gate em 56ecf75: `npm test` com 2732 testes, 0 falhas; lint, `ai-sync --check` e actionlint sem erro, sem shellcheck local. Com a recusa dos ganchos de git, gate em 20127c6: `npm test` com 2736 testes, 0 falhas; lint e `ai-sync --check` sem erro; o workflow não mudou desde o último actionlint.
+
+**Ajustes depois da revisão da fase 2**, relatados pelo dev-ops na ponta f4d1995: RN-21, RN-23 e RN-28, CA-49 a CA-52 e os limites registrados em Segurança.
+
+**Revisão da fase 2**, relatada pelo dev-ops: o reviewer aprovou a fase 2 em 3073220. Depois disso (fc4595a e a93b747) entraram só testes da lista de casos de teste e um ajuste de texto nas instruções do agente sobre dependências em conflito: no `package.json` ele pode juntar o que é novo dos dois lados, e só o arquivo de travamento e as configurações exigem um lado inteiro.
+
+**Andamento da fase 3**, relatado pelo dev-ops: T11 e T12 feitas na branch `feat/284-jerry-revisao`.
+
+**Revisão da fase 3**, relatada pelo dev-ops: o reviewer aprovou a fase 3 em afe4634. Depois disso (4ec6bb9 e 52d1109) entraram o aviso único de pedido não encaminhado (CA-38) e mais testes. O reviewer aprovou essa parte em 8202337, que também corrige o teste da falha passageira. Acerto posterior a essa aprovação, em dba95f6: o aviso de quando não dá para confirmar o encaminhamento (CA-38). Falta a T8.
+
+## Dúvidas
+
+Nenhuma em aberto.
+
+- **D19** (posterior à aprovação). O CA-33 permitia mudar a configuração do Claude a pedido, e o CA-40 mandava descartar o que o agente altera nos arquivos de instruções. Qual vale? **Respondida pela orchestrator, com base na D13 aprovada pelo usuário: vale a exceção da RN-27.**
+
+D1 (conversa inteira), D4 (o dono responde no comentário) e D9 (sem frase fixa) foram resolvidas antes da aprovação.
+
+Respondidas pelo usuário em 24/12/2026:
+
+- **D2.** Conceder ao aplicativo do Jerry escrita de conteúdo? **Sim.**
+- **D3.** Conceder ao aplicativo a alteração de automações? **Não por enquanto.**
+- **D5.** Na retomada da média, usar só o preparo sem agente e a mensagem nova? **Sim.**
+- **D6.** Aceitar o risco descrito em Segurança? **Aceito, com as travas.**
+- **D7.** Abrir issue para o registro de instalação não conflitar quando sai uma versão nova? **Não abrir agora.**
+- **D8.** Atualizar a linha das automações no guia do projeto? **Sim, com a frase mostrada ao usuário antes de aplicar.**
+- **D10.** Basta a confirmação do dono no pull request para mudar especificação aprovada e código juntos? **Sim.**
+- **D11.** Um comentário do dono pode aprovar a especificação? **Não, só a etiqueta.**
+- **D12.** Entregar em três fases, cada uma em um pull request, com a issue fechada só na última? **Sim, três entregas.**
+- **D13.** Permitir, a pedido, mudar as automações do próprio Jerry e a configuração do Claude? **Sim, com aviso no começo da resposta; os fluxos do GitHub continuam proibidos.**
+- **D14.** Limite por pedido? **45 minutos e 100 turnos.**
+- **D15.** Marcar o Jerry sem texto significa atualizar a branch? **Sim.**
+- **D16.** Responder também em cada linha comentada? **Não, resposta única com links.**
+- **D17.** Em revisão de pull request vindo de cópia, aceitar o silêncio quando não der para avisar? **Sim.**
+- **D18.** Com vários pontos e só um pouco claro, enviar os claros ou nada? **Nada é enviado.**

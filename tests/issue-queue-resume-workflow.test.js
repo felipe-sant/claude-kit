@@ -10,13 +10,14 @@ const readQueueWorkflow = () => fs.readFileSync(path.join(h.repoRoot, '.github',
 const { PULL_REQUEST_LINE } = vocabulary
 const PULL_REQUEST_JOB = 'pull-request-closed'
 const LABEL_JOB = 'label-changed'
-const JOBS = [PULL_REQUEST_JOB, LABEL_JOB]
+const APPROVAL_JOB = 'pull-request-approved'
+const JOBS = [PULL_REQUEST_JOB, APPROVAL_JOB, LABEL_JOB]
 const SECRET_TOKEN_EXPRESSION = '${{ secrets.GITHUB_TOKEN }}'
 
-test('a automação escuta só pull request fechado e só etiqueta posta ou tirada em issue, e o fechado com conflito sem mesclar fica para o horário diário', () => {
+test('a automação escuta pull request fechado ou etiquetado e etiqueta tirada de issue, e o conflito fica para o horário diário', () => {
   const top = topLevel(readQueueWorkflow())
-  assert.match(top, /pull_request:\n\s+types: \[closed\]/)
-  assert.match(top, /issues:\n\s+types: \[labeled, unlabeled\]/)
+  assert.match(top, /pull_request:\n\s+types: \[closed, labeled\]/)
+  assert.match(top, /issues:\n\s+types: \[unlabeled\]/)
   assert.doesNotMatch(top, /pull_request_target|opened|synchronize|reopened|workflow_dispatch|schedule|cron/)
 })
 
@@ -58,14 +59,20 @@ test('o trabalho do pull request exige origem do próprio repositório, a frase 
   assert.ok(block.includes("github.event.sender.type == 'User'"), 'pessoa')
 })
 
-test('o trabalho da etiqueta exige issue aberta, uma pessoa e o par certo de ação e etiqueta', () => {
+test('o trabalho da etiqueta da issue exige issue aberta, uma pessoa e um bloqueio tirado', () => {
   const block = jobBlock(readQueueWorkflow(), LABEL_JOB)
   assert.ok(block.includes("github.event.issue.state == 'open'"), 'aberta')
   assert.ok(block.includes("github.event.sender.type == 'User'"), 'pessoa')
-  const approved = block.match(/github\.event\.action == 'labeled' && github\.event\.label\.name == '([^']+)'/)
-  assert.equal(approved[1], vocabulary.SPEC_APPROVED_LABEL, 'aprovação')
+  assert.ok(!block.includes(vocabulary.SPEC_APPROVED_LABEL), 'a aprovação não é lida na issue')
   const unlabeled = block.match(/github\.event\.action == 'unlabeled' && contains\(fromJSON\('(\[[^']*\])'\), github\.event\.label\.name\)/)
   assert.deepEqual(JSON.parse(unlabeled[1]).sort(), [...vocabulary.BLOCK_LABELS].sort(), 'bloqueios')
+})
+
+test('o trabalho da aprovação usa as etiquetas do vocabulário e a frase do Jerry', () => {
+  const block = jobBlock(readQueueWorkflow(), APPROVAL_JOB)
+  assert.ok(block.includes(`github.event.label.name == '${vocabulary.SPEC_APPROVED_LABEL}'`), 'aprovação')
+  assert.ok(block.includes(`contains(github.event.pull_request.labels.*.name, '${vocabulary.SPEC_ONLY_LABEL}')`), 'especificação')
+  assert.ok(block.includes(`contains(github.event.pull_request.body, '${PULL_REQUEST_LINE}')`), 'frase')
 })
 
 test('a etiqueta de bloqueio nunca dispara quando é posta, só quando é tirada', () => {
@@ -76,12 +83,14 @@ test('a etiqueta de bloqueio nunca dispara quando é posta, só quando é tirada
 
 function runs(jobName, event) {
   const block = jobBlock(readQueueWorkflow(), jobName)
-  const expression = block.match(/^ {4}if: >-\n((?: {6}.*\n)+)/m)[1].replace(/github(\.\w+)+/g, (reference) => reference.replaceAll('.', '?.'))
+  const condition = block.match(/^ {4}if: >-\n((?: {6}.*\n)+)/m)[1].replaceAll('labels.*.name', 'labelNames')
+  const expression = condition.replace(/github(\.\w+)+/g, (reference) => reference.replaceAll('.', '?.'))
   const contains = (haystack, needle) => Boolean(haystack?.includes(needle))
   return Boolean(new Function('github', 'contains', 'fromJSON', `return (${expression})`)({ repository: 'dono/repo', event }, contains, JSON.parse))
 }
 
 const closedPull = ({ sender = 'User', repo = 'dono/repo', body = `Texto.\n\n${PULL_REQUEST_LINE}` } = {}) => ({ action: 'closed', sender: { type: sender }, pull_request: { head: { repo: { full_name: repo } }, body } })
+const labeledPull = ({ label = vocabulary.SPEC_APPROVED_LABEL, sender = 'User', repo = 'dono/repo', body = `Texto.\n\n${PULL_REQUEST_LINE}`, state = 'open', labelNames = ['Spec', 'Spec Aprovada'] } = {}) => ({ action: 'labeled', sender: { type: sender }, label: { name: label }, pull_request: { state, head: { repo: { full_name: repo } }, body, labelNames } })
 const labelEvent = ({ action = 'labeled', label = vocabulary.SPEC_APPROVED_LABEL, sender = 'User', state = 'open' } = {}) => ({ action, sender: { type: sender }, label: { name: label }, issue: { state } })
 
 test('o pull request do agente fechado por pessoa confere a fila', () => {
@@ -95,10 +104,27 @@ test('pull request de robô, de cópia de terceiros ou sem a frase não confere 
   }
 })
 
-test('pôr a aprovação ou tirar qualquer bloqueio em issue aberta confere a fila', () => {
-  assert.equal(runs(LABEL_JOB, labelEvent()), true)
+test('uma pessoa que põe a aprovação no pull request de especificação do Jerry confere a fila, e só por esse trabalho', () => {
+  assert.equal(runs(APPROVAL_JOB, labeledPull()), true)
+  assert.equal(runs(PULL_REQUEST_JOB, labeledPull()), false)
+  assert.equal(runs(LABEL_JOB, labeledPull()), false)
+  assert.equal(runs(APPROVAL_JOB, closedPull()), false)
+})
+
+test('etiqueta de robô, outra etiqueta, pull request fechado, de cópia, sem a frase ou sem Spec não confere a fila', () => {
+  const cases = [{ sender: 'Bot' }, { label: 'bug' }, { label: 'Spec' }, { state: 'closed' }, { repo: 'outro/repo' }, { body: 'Correção.' }, { body: null }, { labelNames: ['Spec Aprovada'] }]
+  for (const overrides of cases) {
+    assert.equal(runs(APPROVAL_JOB, labeledPull(overrides)), false, JSON.stringify(overrides))
+    assert.equal(runs(PULL_REQUEST_JOB, labeledPull(overrides)), false, JSON.stringify(overrides))
+  }
+})
+
+test('a aprovação posta na issue não confere a fila', () => {
+  for (const job of JOBS) assert.equal(runs(job, labelEvent()), false, job)
+})
+
+test('tirar qualquer bloqueio de issue aberta confere a fila', () => {
   for (const label of vocabulary.BLOCK_LABELS) assert.equal(runs(LABEL_JOB, labelEvent({ action: 'unlabeled', label })), true, label)
-  assert.equal(runs(PULL_REQUEST_JOB, labelEvent()), false)
 })
 
 test('robô, issue fechada, outra etiqueta ou a ação trocada não conferem a fila', () => {

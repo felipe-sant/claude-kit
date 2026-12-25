@@ -10,24 +10,36 @@ const ABSENT = 'absent'
 const KEPT = 'kept'
 const RELEASED = 'released'
 const FAILED = 'failed'
+const NUMBER_PATTERN = /^[1-9][0-9]*$/
 
-function approvalDecision(labels, refused = false) {
-  if (!labels.includes(SPEC_APPROVED_LABEL)) return ABSENT
+function approvalDecision(issueLabels, pullLabels, refused = false) {
+  if (!pullLabels.includes(SPEC_APPROVED_LABEL)) return ABSENT
   if (refused) return RELEASED
-  const blocked = BLOCK_LABELS.some((label) => labels.includes(label))
-  return labels.includes(BUILD_SIZE_LABEL) && !blocked ? RELEASED : KEPT
+  const blocked = BLOCK_LABELS.some((label) => issueLabels.includes(label))
+  return issueLabels.includes(BUILD_SIZE_LABEL) && !blocked ? RELEASED : KEPT
 }
 
-async function settleApproval(token, repository, issueNumber, refused = false) {
-  const issue = await request(token, `${API_URL}/repos/${repository}/issues/${issueNumber}`)
-  const decision = approvalDecision(issue.labels.map((label) => label.name), refused)
+async function labelsOfNumber(token, repository, number) {
+  const item = await request(token, `${API_URL}/repos/${repository}/issues/${number}`)
+  return item.labels.map((label) => label.name)
+}
+
+async function settleApproval(token, repository, issueNumber, pullNumber, refused = false) {
+  const issueLabels = await labelsOfNumber(token, repository, issueNumber)
+  const decision = approvalDecision(issueLabels, await labelsOfNumber(token, repository, pullNumber), refused)
   if (decision !== RELEASED) return decision
-  await removeIssueLabel(token, repository, issueNumber, SPEC_APPROVED_LABEL)
+  await removeIssueLabel(token, repository, pullNumber, SPEC_APPROVED_LABEL)
   return RELEASED
 }
 
 function wasRefused() {
   return Boolean(process.env.CHECK_DIR) && fs.existsSync(path.join(process.env.CHECK_DIR, WORKFLOW_REFUSED_FILE))
+}
+
+function specPullFromEnv() {
+  const value = process.env.SPEC_PULL || ''
+  if (!NUMBER_PATTERN.test(value)) throw new Error('Informe o número do pull request da especificação.')
+  return Number(value)
 }
 
 function recordApproval(value) {
@@ -37,9 +49,9 @@ function recordApproval(value) {
 
 async function main() {
   const [issueArgument] = process.argv.slice(2)
-  if (!/^[1-9][0-9]*$/.test(issueArgument || '')) throw new Error('Informe o número da issue.')
+  if (!NUMBER_PATTERN.test(issueArgument || '')) throw new Error('Informe o número da issue.')
   try {
-    const outcome = await settleApproval(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY, Number(issueArgument), wasRefused())
+    const outcome = await settleApproval(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY, Number(issueArgument), specPullFromEnv(), wasRefused())
     recordApproval(outcome)
     console.log(`Aprovação da issue ${issueArgument}: ${outcome}.`)
   } catch (error) {

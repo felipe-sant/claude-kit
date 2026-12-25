@@ -254,7 +254,7 @@ test('o fluxo de build trabalha na branch já preparada, sem trocar de branch', 
 
 test('o fluxo de build segue a especificação aprovada e os comentários do dono', () => {
   assert.ok(flowOf('build').includes('comentários do dono'))
-  assert.ok(flowOf('build').includes('Spec Aprovada'))
+  assert.ok(flowOf('build').includes('pela etiqueta "Spec Aprovada" no pull request da especificação'))
 })
 
 test('o fluxo de build chama o qa depois da revisão e corrige o que ele reprovar', () => {

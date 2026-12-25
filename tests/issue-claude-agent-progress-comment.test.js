@@ -371,6 +371,7 @@ test('o fim de um pull request de especificação diz que ele aguarda a aprovaç
   const message = buildEndMessage({ ...base, pullRequestUrl: 'https://github.com/o/r/pull/3', stage: 'spec' })
   assert.match(message, /pull request de especificação/)
   assert.match(message, /aguarda a aprovação do dono/)
+  assert.match(message, /ponha a etiqueta "Spec Aprovada" nesse pull request\./)
   assert.doesNotMatch(message, /sem revisão|rascunho/)
 })
 
@@ -405,17 +406,17 @@ test('falha do agente mostra o motivo que a junção deixou', () => {
 
 test('quando a aprovação foi retirada, o fim diz como tentar de novo', () => {
   const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'released' })
-  assert.match(message, /A aprovação foi retirada da issue\. Para tentar de novo, ponha a etiqueta "Spec Aprovada" outra vez\. Aprovada de novo, a retomada acontece sozinha só no dia seguinte \(horário de Brasília\), ou antes por pedido manual com o número da issue\./)
+  assert.match(message, /A aprovação foi retirada do pull request\. Para tentar de novo, ponha a etiqueta "Spec Aprovada" outra vez no pull request da especificação\. Aprovada de novo, a retomada acontece sozinha só no dia seguinte \(horário de Brasília\), ou antes por pedido manual com o número da issue\./)
 })
 
-test('quando a aprovação ficou na issue, o fim diz por que e pede conferência', () => {
+test('quando a aprovação ficou no pull request, o fim diz por que e pede conferência', () => {
   const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'kept' })
-  assert.match(message, /A aprovação ficou na issue porque ela tem bloqueio ou não é mais M/)
+  assert.match(message, /A aprovação ficou no pull request porque a issue tem bloqueio ou não é mais M/)
 })
 
 test('quando a aprovação não pôde ser retirada, o fim pede que o dono a tire à mão', () => {
   const message = buildEndMessage({ ...base, agentOutcome: 'failure', approval: 'failed' })
-  assert.match(message, /Não foi possível retirar a aprovação da issue: tire a etiqueta "Spec Aprovada" à mão\./)
+  assert.match(message, /Não foi possível retirar a aprovação do pull request: tire a etiqueta "Spec Aprovada" dele à mão\./)
 })
 
 test('sem retirada da aprovação o fim não fala dela', () => {
@@ -430,7 +431,7 @@ test('com o código já entregue, o fim nunca manda pôr a aprovação de novo',
   assert.match(released, /não a ponha de novo/)
   assert.doesNotMatch(released, /outra vez/)
   const failed = buildEndMessage({ ...DELIVERED, approval: 'failed' })
-  assert.match(failed, /tire a etiqueta "Spec Aprovada" da issue à mão: a mudança já foi entregue/)
+  assert.match(failed, /tire a etiqueta "Spec Aprovada" do pull request à mão: a mudança já foi entregue/)
 })
 
 
@@ -527,7 +528,7 @@ test('na retomada sem revisão confirmada, o aviso diz que a revisão automátic
 const BLOCKS_MAY_LEAVE = 'Se a issue tiver etiquetas de bloqueio, elas também precisam sair.'
 const failedResume = (cause, approval) => buildEndMessage({ ...base, stage: 'build', agentOutcome: 'failure', specPullState: cause, cause, approval })
 
-test('com a branch apagada e a aprovação na issue, o aviso de bloqueio é condicional', () => {
+test('com a branch apagada e a aprovação no pull request, o aviso de bloqueio é condicional', () => {
   const message = failedResume('gone', 'kept')
   assert.ok(message.includes(`para ele escrever outra especificação. ${BLOCKS_MAY_LEAVE}`), message)
   assert.doesNotMatch(message, /As etiquetas de bloqueio da issue também precisam sair/)
@@ -539,7 +540,7 @@ test('com a branch apagada e a aprovação retirada, o comentário não fala de 
 
 const CHECK = 'confira que há um único pull request de especificação aberto e que a branch existe'
 
-test('com a conferência falha e a aprovação na issue, o comentário fala do bloqueio depois do que conferir', () => {
+test('com a conferência falha e a aprovação no pull request, o comentário fala do bloqueio depois do que conferir', () => {
   const message = failedResume('unknown', 'kept')
   assert.ok(message.includes(`Antes de tentar de novo, ${CHECK}. ${BLOCKS_MAY_LEAVE}`), message)
 })
@@ -547,6 +548,6 @@ test('com a conferência falha e a aprovação na issue, o comentário fala do b
 for (const approval of ['released', 'absent']) {
   test(`com a conferência falha e a aprovação ${approval}, o comentário fala do bloqueio antes do prazo`, () => {
     const message = failedResume('unknown', approval)
-    assert.ok(message.includes(`e só então ponha a etiqueta "Spec Aprovada". ${BLOCKS_MAY_LEAVE} Aprovada de novo, a retomada`), message)
+    assert.ok(message.includes(`e só então ponha nele a etiqueta "Spec Aprovada". ${BLOCKS_MAY_LEAVE} Aprovada de novo, a retomada`), message)
   })
 }

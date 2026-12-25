@@ -154,6 +154,7 @@ jobs:
           mkdir -p "$AUTOMATION_DIR" "$AUTOMATION_DIR/../../scripts"
           cp -R .github/issue-agent/. "$AUTOMATION_DIR"
           cp scripts/changeset-note.js "$AUTOMATION_DIR/../../scripts"
+          cp -R .githooks "$AUTOMATION_DIR/../../"
       - name: Contexto filtrado da issue
         run: node .github/issue-agent/issue-context.js "$CONTEXT_DIR" "$PR_ISSUE"
         env:
@@ -201,9 +202,11 @@ jobs:
           git checkout -q -B "$SPEC_BRANCH" "origin/$SPEC_BRANCH"
           if ! git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" merge -q --no-edit origin/main; then
             git merge --abort
-            echo "merge_failure=A branch da especificação não pôde ser juntada com a principal: resolva o conflito à mão." >> "$GITHUB_OUTPUT"
-            echo "::error::A branch da especificação não pôde ser juntada com a principal."
-            exit 1
+            if ! node "$AUTOMATION_DIR/request-prepare.js" resume; then
+              echo "merge_failure=A branch da especificação não pôde ser juntada com a principal. No pull request dela, marque o Jerry e peça para atualizar a branch, ou resolva o conflito à mão." >> "$GITHUB_OUTPUT"
+              echo "::error::A branch da especificação não pôde ser juntada com a principal."
+              exit 1
+            fi
           fi
           git rev-parse HEAD > "$CHECK_DIR/merged-head"
       - id: claude
