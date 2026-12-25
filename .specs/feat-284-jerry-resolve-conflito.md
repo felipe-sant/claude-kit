@@ -14,7 +14,7 @@ Permitir que o dono marque o Jerry em um pull request aberto, escreva com as pr�
 
 ## Regras
 
-Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e passou a valer com a aprovação do usuário em 24/12/2026; "revisão" são as correções da revisão da fase 1, relatadas pelo dev-ops depois dessa aprovação; "fase 2" são as regras novas ou precisadas ao implementá-la, relatadas pelo dev-ops e ainda sem revisão.
+Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "proposta" vem do levantamento do dev-ops ou desta especificação, e passou a valer com a aprovação do usuário em 24/12/2026; "revisão" são as correções da revisão da fase 1, relatadas pelo dev-ops depois dessa aprovação; "fase 2" são as regras novas ou precisadas ao implementá-la, relatadas pelo dev-ops e ajustadas depois da revisão dela.
 
 - **RN-01** (issue): só o dono do repositório chama o Jerry. O que outras pessoas ou automações escrevem nunca vale como pedido, nem dentro de um comentário do dono editado por outra pessoa.
 - **RN-02** (issue): vale para pull requests do Jerry e do time neste repositório. Os que vêm de cópia ficam de fora, com aviso.
@@ -36,13 +36,14 @@ Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "propo
 - **RN-18** (revisão): cada arquivo em conflito, fora os gerados, precisa de uma ação declarada: juntado, lado da branch, lado da principal ou apagado. A automação confere cada uma, e a resposta só afirma o que foi conferido. Se um lado renomeou o arquivo e o outro o mudou, escolher o lado que perderia o conteúdo é recusado, com explicação.
 - **RN-19** (revisão): todo fim é respondido com a verdade. Sem envio, a resposta não diz que mudou nem que resolveu.
 - **RN-20** (revisão): as orientações que o agente segue vêm sempre da versão principal. O que a branch tem nesses arquivos continua nela, salvo a exceção da RN-27.
-- **RN-21** (fase 2): não são enviados: a retirada de uma automação do GitHub vinda da principal, com aviso; teste apagado, desligado ou total de casos de teste declarados menor; e mudança nos comandos de checagem do projeto.
+- **RN-21** (fase 2): não são enviados: a retirada de uma automação do GitHub vinda da principal, com aviso; teste apagado, comentado, desligado de qualquer forma ou tirado do que a suíte roda, ou total de casos de teste declarados menor (conferência pelo texto do teste); e mudança em qualquer coisa que altere o que as checagens executam, como comandos, dependências e configurações delas.
 - **RN-22** (fase 2): o status da especificação não muda por comentário.
-- **RN-23** (fase 2): é aprovada a especificação que não está em revisão, ou a do pull request com a etiqueta "Spec Aprovada". Regra ou critério dela só muda com a confirmação do dono para os itens citados na última pergunta do Jerry.
+- **RN-23** (fase 2): é aprovada a especificação que não está em revisão, ou a do pull request com a etiqueta "Spec Aprovada". Regra ou critério dela só muda com a confirmação do dono para os itens citados na última pergunta do Jerry. Vale para regra em qualquer formato de escrita, com continuação, e também para a apagada. Trecho das regras sem código de identificação não é enviado nem com confirmação. Mover a especificação para fora, apagá-la ou deixá-la sem status não tira a proteção. Pergunta do Jerry editada por outra pessoa não pode ser confirmada.
 - **RN-24** (fase 2): código mudado só é enviado com a chamada ao revisor confirmada no registro da execução e com veredito aprovado.
 - **RN-25** (fase 2): a resposta lista os arquivos que mudaram.
 - **RN-26** (fase 2): mudança pedida leva a versão principal junto.
 - **RN-27** (exceção posterior à aprovação, D19): a pedido do dono, o Jerry pode mudar arquivos de orientação, as regras e o que eles importam, mas segue as orientações da principal naquela execução. Configuração que dá permissão ou executa comando fica com o dono, e os fluxos do GitHub seguem proibidos. Também ficam com o dono os ganchos de git do projeto (decisão da orchestrator, posterior à aprovação): eles rodam na máquina dele já ao commitar na branch, antes do merge. O que vem da principal pela junção continua entrando igual à principal.
+- **RN-28** (fase 2): em arquivo em conflito, só fica livre das conferências o que veio inteiro de um dos lados. O que foi escrito na junção passa por todas, inclusive a revisão e a lista de arquivos. Arquivo de orientação que o Jerry pode mudar (RN-27) pode ser juntado à mão e é conferido.
 
 ## Critérios de aceite
 
@@ -96,6 +97,10 @@ Fase 2: mudanças.
 - **CA-46** (RN-22, RN-23): QUANDO a mudança altera o status da especificação, ou uma regra ou critério aprovado que o dono não confirmou, ENTÃO o sistema NÃO DEVE enviar.
 - **CA-47** (RN-24): QUANDO o código muda sem revisão confirmada ou sem veredito aprovado ENTÃO o sistema NÃO DEVE enviar.
 - **CA-48** (RN-25, RN-26): QUANDO uma mudança pedida é enviada ENTÃO ela DEVE levar a versão principal junto e a resposta DEVE listar os arquivos que mudaram.
+- **CA-49** (RN-23): QUANDO a mudança toca um trecho das regras aprovadas que não tem código ENTÃO o sistema NÃO DEVE enviar, nem com confirmação, e DEVE dizer o motivo.
+- **CA-50** (RN-23): QUANDO a pergunta do Jerry foi editada por outra pessoa ENTÃO a confirmação do dono a ela NÃO DEVE valer.
+- **CA-51** (RN-28): QUANDO o Jerry escreve algo ao resolver um conflito ENTÃO isso DEVE passar pelas mesmas conferências de uma mudança pedida.
+- **CA-52** (fase 2): QUANDO a resposta é longa demais e precisa ser cortada ENTÃO o pedido DEVE continuar marcado como respondido.
 
 Fase 3: linha do código e revisão.
 
@@ -115,6 +120,7 @@ Fase 3: linha do código e revisão.
 - **O que pode dar errado:** um texto no pull request pode desviar o agente, ou um teste da branch pode ser malicioso. Nesse caso, ele alcança o segredo do Claude, os arquivos daquela execução, um acesso ao GitHub só de leitura e a internet. A lista de comandos liberados não protege contra código rodado pelos testes. Ele não alcança acesso de escrita nem a chave do aplicativo.
 - **O que o impede de publicar:** a etapa do agente não consegue escrever no GitHub. Quem envia é outra etapa, só com programas da versão principal, que confere o histórico, os arquivos de automação e a regra do pull request de especificação. A resposta do agente é limpa e limitada antes de virar comentário.
 - **O que sobra:** a publicação não julga o conteúdo. Um agente desviado pode pôr código ruim na branch do pull request, e a última barreira é o dono no merge.
+- **O que as conferências da fase 2 não pegam:** o registro da revisão pode ser forjado, inclusive pelo próprio agente; teste esvaziado ou afrouxado, ou que encerra a execução logo no início, pode passar; e um texto novo pode anular uma regra aprovada sem tocar nela.
 
 ## Permissões
 
@@ -138,7 +144,7 @@ Fase 3: linha do código e revisão.
 4. **Preparo, sem agente e sem segredos** (`contents: read`): junta a main registrada. Conflito nos gerados (lista de `.githooks/check-sync.js`; `.claude/CLAUDE.md` não é gerado): `git checkout origin/main` neles e `npm run sync`. O levantamento ensaiou com o #271, sem push. Menção sem texto e sem conflito real dispensa o agente. Limite de 30 minutos, igual na conferência.
 5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções fixas vindas da main. Também vêm dela `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/` e `.mcp.json`, em qualquer pasta, e o que eles importam; edição do agente neles fora da cópia da junção é descartada. Exceção (RN-27): a mudança pedida é escrita em uma cópia à parte, e a automação aplica só os arquivos declarados, a partir da versão da branch. Recusa caminho fora da lista (orientação, regras e o que importam), com `..`, link simbólico ou gerado. Ajustes, ganchos (inclusive `.githooks`) e `.mcp.json` ficam com o dono. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
 6. **Conferência, sem agente e sem segredos** (proposta desta especificação): lint, testes e `ai-sync --check` sobre o pacote final, para não depender do relato do agente. Junção sem o trabalho entregue reprova.
-7. **Publicação, só scripts da main:** a nova ponta descende da registrada e contém a main registrada; envio sem forçar. Recusa arquivo de `.github/workflows` diferente tanto da ponta anterior quanto da main. Com a etiqueta `Spec`, só envia se a diferença para a main for especificação e nota, sem link simbólico. Só pergunta, ou dúvida em aberto: não envia. As RN-21 a RN-25 são conferidas por script. Dependem só da instrução ao agente: o veredito do reviewer, se o comentário é mesmo uma confirmação, contrariar regra do projeto e pedido grande demais.
+7. **Publicação, só scripts da main:** a nova ponta descende da registrada e contém a main registrada; envio sem forçar. Recusa arquivo de `.github/workflows` diferente tanto da ponta anterior quanto da main. Com a etiqueta `Spec`, só envia se a diferença para a main for especificação e nota, sem link simbólico. Só pergunta, ou dúvida em aberto: não envia. Protegido pela RN-21: scripts, dependências e tipo de módulo do `package.json`, arquivo de travamento, `.npmrc`, `.gitignore`, `.gitattributes`, `lint/` e as configurações do lint, do actionlint e da nota de mudança. As RN-21 a RN-25 e a RN-28 são conferidas por script. Dependem só da instrução ao agente: o veredito do reviewer, se o comentário é mesmo uma confirmação, contrariar regra do projeto e pedido grande demais.
 8. **Contratos:** pedido (chave, texto, arquivo e linha de origem); resultado por ponto (`mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, com motivo); pacote (commits registrados, trabalho, conflitos e resolução). Resposta sem `@` e com tamanho limitado. Cada arquivo em conflito, fora os gerados, traz a ação da RN-18; "juntado" exige arquivo sem marca de conflito e diferente do que o git deixou. Resultados próprios para branch apagada, remoto sem conferência e envio sem confirmação.
 9. **Cache:** etapa que roda código da branch não usa o cache do npm, para não contaminar o da main.
 10. **Só a execução real prova:** gatilhos, fila, permissões, checagens depois do envio, e se comentário avulso ou resposta em linha gera revisão.
@@ -183,7 +189,9 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 
 **Andamento da fase 2**, relatado pelo dev-ops: feita na branch `feat/284-jerry-faz-mudancas`. Ajustes em 78817c6, 991e021, ea14e03 e 263b8ca. Gate em 263b8ca: `npm test` com 2702 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro em ea14e03, sem shellcheck local.
 
-**Exceção da RN-27**, relatada pelo dev-ops: implementada em 211339f, com teste em 56ecf75. Gate em 56ecf75: `npm test` com 2732 testes, 0 falhas; lint, `ai-sync --check` e actionlint sem erro, sem shellcheck local. Com a recusa dos ganchos de git, gate em 20127c6: `npm test` com 2736 testes, 0 falhas; lint e `ai-sync --check` sem erro; o workflow não mudou desde o último actionlint. A fase 2 ainda está sem revisão.
+**Exceção da RN-27**, relatada pelo dev-ops: implementada em 211339f, com teste em 56ecf75. Gate em 56ecf75: `npm test` com 2732 testes, 0 falhas; lint, `ai-sync --check` e actionlint sem erro, sem shellcheck local. Com a recusa dos ganchos de git, gate em 20127c6: `npm test` com 2736 testes, 0 falhas; lint e `ai-sync --check` sem erro; o workflow não mudou desde o último actionlint.
+
+**Ajustes depois da revisão da fase 2**, relatados pelo dev-ops na ponta f4d1995: RN-21, RN-23 e RN-28, CA-49 a CA-52 e os limites registrados em Segurança.
 
 ## Dúvidas
 
