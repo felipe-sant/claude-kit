@@ -33,7 +33,7 @@ Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "propo
 - **RN-15** (#285, RN-10 dela): mudar a especificação aprovada não retira a aprovação, e o Jerry avisa isso. Comentário nunca aprova (proposta, D11).
 - **RN-16** (proposta): mesmo a pedido, ele recusa mesclar ou fechar o pull request, reescrever o histórico, enviar a outra branch, pôr etiqueta de aprovação, mudar permissões, segredos ou configurações do repositório, alterar os fluxos de automação do GitHub e apagar ou afrouxar teste só para passar.
 - **RN-17** (proposta): o cuidado acompanha o tamanho. Pedido pequeno não gera especificação nova; pedido grande demais não é começado, e ele diz isso.
-- **RN-18** (revisão): cada arquivo em conflito, fora os gerados, precisa de uma ação declarada: juntado, lado da branch, lado da principal ou apagado. A automação confere cada uma, e a resposta só afirma o que foi conferido.
+- **RN-18** (revisão): cada arquivo em conflito, fora os gerados, precisa de uma ação declarada: juntado, lado da branch, lado da principal ou apagado. A automação confere cada uma, e a resposta só afirma o que foi conferido. Se um lado renomeou o arquivo e o outro o mudou, escolher o lado que perderia o conteúdo é recusado, com explicação.
 - **RN-19** (revisão): todo fim é respondido com a verdade. Sem envio, a resposta não diz que mudou nem que resolveu.
 - **RN-20** (revisão): as orientações que o agente segue vêm sempre da versão principal. O que a branch tem nesses arquivos continua nela.
 
@@ -159,7 +159,16 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 
 **Andamento da fase 1**, relatado pelo dev-ops: os vermelhos dos três ajustes (T1, T4 e T5) somam 4/59. Gate sobre 66bf132, que já traz a #285 em b85c7c8: `npm test` com 2545 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro sobre f180499, sem shellcheck local. CA-14 e CA-16 valem por construção.
 
-**Correções da revisão da fase 1**, relatadas pelo dev-ops: cobrem RN-18 a RN-20 e CA-37 a CA-44. Gate em 80c53d6: `npm test` com 2610 testes, 0 falhas; lint, `ai-sync --check` e actionlint 1.7.12 sem erro, sem shellcheck local. Aguardando nova revisão.
+**Correções da revisão da fase 1**, relatadas pelo dev-ops: cobrem RN-18 a RN-20 e CA-37 a CA-44. Gate em 80c53d6: `npm test` com 2610 testes, 0 falhas; lint, `ai-sync --check` e actionlint 1.7.12 sem erro, sem shellcheck local.
+
+**Revisão da fase 1**, relatada pelo dev-ops: o reviewer aprovou a fase 1 em 200725a. A T7 segue parcial (a linha do guia do projeto espera o usuário), a T8 está pendente e as fases 2 e 3 não começaram.
+
+**Acertos depois da aprovação** (d29c60c, 6cad831, 1b94bab e 546b893), que o reviewer ainda confere:
+
+- a recusa do lado que perderia o conteúdo de um arquivo renomeado (RN-18);
+- resultado da junção estragado ainda é respondido;
+- envio sem confirmação não é dito como não enviado;
+- testes das ligações do workflow.
 
 ## Dúvidas
 
