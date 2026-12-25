@@ -864,3 +864,73 @@ for (const [name, file, expected] of BACK_TO_BASE) {
     assert.equal(outcome, expected)
   })
 }
+
+const LEFT = 'Casos de teste que saíram ou mudaram de nome'
+const cases = (...names) => names.map((name) => `test('${name}', () => {})\n`).join('')
+
+test('caso de teste trocado por outro é enviado e a resposta diz qual saiu', async () => {
+  const { outcome, comment } = await publishWork({ onBranch: { [A_TEST]: cases('um', 'dois') }, onTop: { [A_TEST]: cases('um', 'outro') } })
+  assert.equal(outcome, 'atualizada')
+  assert.match(comment, new RegExp(`${LEFT}[^\n]*\n- dois \\(tests/a\\.test\\.js\\)\n`))
+  assert.doesNotMatch(comment, /- um \(/)
+})
+
+test('sem caso retirado a resposta não fala em casos que saíram', async () => {
+  const { comment } = await publishWork({ onBranch: { [A_TEST]: cases('um') }, onTop: { [A_TEST]: cases('um', 'dois') } })
+  assert.doesNotMatch(comment, new RegExp(LEFT))
+})
+
+test('lista grande de casos que saíram tem teto e diz quantos faltam', async () => {
+  const names = (prefix) => cases(...Array.from({ length: 25 }, (_, index) => `${prefix}${index}`))
+  const { comment } = await publishWork({ onBranch: { [A_TEST]: names('antes') }, onTop: { [A_TEST]: names('depois') } })
+  assert.equal(comment.match(/- antes\d+ \(/g).length, 20)
+  assert.match(comment, /e mais 5\b/)
+})
+
+test('em conflito, ficar com um lado inteiro diz quais casos do outro saíram', async () => {
+  const sides = { file: A_TEST, base: cases('a'), branch: cases('a', 'b'), mainSide: cases('a', 'c'), resolution: cases('a', 'b') }
+  const { outcome, comment } = await publishResolution(sides)
+  assert.equal(outcome, 'atualizada')
+  assert.match(comment, new RegExp(`${LEFT}[^\n]*\n- c \\(tests/a\\.test\\.js\\)`))
+  assert.doesNotMatch(comment, /- b \(/)
+})
+
+test('em conflito, o caso que um dos lados apagou pode ficar de fora sem aviso', async () => {
+  const sides = { file: A_TEST, base: cases('a', 'velho'), branch: cases('a', 'b'), mainSide: cases('a', 'velho', 'c'), resolution: cases('a', 'b', 'c') }
+  const { outcome, comment } = await publishResolution(sides)
+  assert.equal(outcome, 'atualizada')
+  assert.doesNotMatch(comment, new RegExp(LEFT))
+})
+
+test('regras novas dos dois lados de uma especificação em conflito são enviadas sem confirmação', async () => {
+  const rules = (...lines) => `> Status: aprovada\n\n## Regras\n\n${lines.map((line) => `- ${line}\n`).join('')}`
+  const sides = { file: SPEC, base: rules('RN-01: um.'), branch: rules('RN-01: um.', 'RN-02: dois.'), mainSide: rules('RN-01: um.', 'RN-03: três.') }
+  assert.equal((await publishResolution({ ...sides, resolution: rules('RN-01: um.', 'RN-02: dois.', 'RN-03: três.') })).outcome, 'atualizada')
+  for (const whole of [sides.branch, sides.mainSide]) assert.equal((await publishResolution({ ...sides, resolution: whole })).outcome, 'atualizada')
+})
+
+test('dependências novas dos dois lados do package.json são enviadas', async () => {
+  const deps = (entries) => `${JSON.stringify({ dependencies: entries }, null, 2)}\n`
+  const sides = { file: 'package.json', base: deps({ a: '1' }), branch: deps({ a: '1', b: '1' }), mainSide: deps({ a: '1', c: '1' }) }
+  assert.equal((await publishResolution({ ...sides, resolution: deps({ a: '1', b: '1', c: '1' }) })).outcome, 'atualizada')
+})
+
+test('package.json que deixa de ser um JSON válido não é enviado', async () => {
+  await assertRefused({ onBranch: { 'package.json': '{}\n' }, onTop: { 'package.json': '{ quebrado\n' } }, 'checagens-alteradas')
+})
+
+test('qualquer arquivo da pasta de ganchos de git fica com o dono', async () => {
+  await assertRefused({ onTop: { '.githooks/pre-push': 'x\n' } }, 'configuracao-do-dono')
+})
+
+for (const file of ['tests/novo.test.js', 'src/__tests__/novo.js', 'src/novo.spec.ts']) {
+  test(`arquivo de teste novo já desligado em ${file} não é enviado`, async () => {
+    await assertRefused({ onTop: { [file]: "test.skip('n', () => {})\n" } }, 'teste-afrouxado')
+  })
+}
+
+test('mudança só no registro de instalação não avisa que a automação mudou', async () => {
+  const { outcome, comment } = await publishWork({ onTop: { '.claude/claude-kit.lock.json': '{}\n' } })
+  assert.equal(outcome, 'atualizada')
+  assert.doesNotMatch(comment, /Atenção/)
+})

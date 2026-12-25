@@ -161,6 +161,7 @@ async function publish(received) {
     regenerated: Boolean(work?.regenerated),
     merged: !isAncestor(context.main, context.head),
     changedFiles: report.files,
+    droppedTests: report.droppedTests,
     ownAutomation: report.ownAutomation,
     changedSpec: outcome === 'atualizada' ? report.spec?.ids : [],
     askToConfirm: askedIds(outcome, report, agent),

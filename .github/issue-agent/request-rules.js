@@ -73,19 +73,27 @@ const switchedOff = (text) => liveLines(text).filter((line) => SWITCHED_OFF.test
 
 const namesIn = (text) => new Set([...liveText(text).matchAll(TEST_NAME)].map((match) => match[2]))
 
-function losesNamedTests({ head, main, tip }, file) {
+function namesOfBothSides({ head, main }, file) {
   const root = output('merge-base', head, main).trim()
-  const [before, ofBranch, ofMain, sent] = [root, head, main, tip].map((revision) => namesIn(textAt(revision, file)))
+  const [before, ofBranch, ofMain] = [root, head, main].map((revision) => namesIn(textAt(revision, file)))
   const removed = (side) => [...before].filter((name) => !side.has(name))
   const gone = new Set([...removed(ofBranch), ...removed(ofMain)])
-  return [...ofBranch, ...ofMain].some((name) => !gone.has(name) && !sent.has(name))
+  return [...new Set([...ofBranch, ...ofMain])].filter((name) => !gone.has(name))
 }
+
+function missingNames(work, file, sentFile, bases) {
+  const known = bases.length > 1 ? namesOfBothSides(work, file) : [...namesIn(textAt(bases[0], file))]
+  const sent = namesIn(textAt(work.tip, sentFile))
+  return known.filter((name) => !sent.has(name))
+}
+
+const droppedTests = (work, changes, basesOf) => changes.filter(({ before }) => isRunTest(before)).flatMap(({ before, file }) => missingNames(work, before, file, basesOf(before)).map((name) => ({ name, file: before })))
 
 function losesTests(work, changes, basesOf) {
   let balance = 0
   for (const { before, file } of changes) {
     if (basesOf(before).length > 1) {
-      if (isRunTest(before) && losesNamedTests(work, before)) return true
+      if (isRunTest(before) && missingNames(work, before, before, basesOf(before)).length > 0) return true
       continue
     }
     if (isRunTest(before)) balance -= countOf(liveText(textAt(basesOf(before)[0], before)), TEST_DECLARATION)
@@ -175,6 +183,7 @@ function inspectWork(work) {
     checksChanged: changesChecks(work, own, basesOf),
     spec: specChanges(work, written, basesOf),
     files: own.map(({ file }) => file),
+    droppedTests: droppedTests(work, changes, basesOf),
     codeChanged: own.some(({ file }) => !RECORD_ONLY.test(file)),
     ownerOnly: touchesOwnerConfig(work, written, config),
     ownAutomation: changes.some(({ file }) => file !== INSTALL_RECORD && (OWN_AUTOMATION.test(file) || config.isProtected(file)))
