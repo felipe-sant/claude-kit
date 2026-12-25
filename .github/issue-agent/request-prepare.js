@@ -145,8 +145,11 @@ function stageForAgent(options) {
   return { files, aside: held }
 }
 
-function restoreConfig({ dir, main, aside }, held) {
+const isCopied = (aside, file) => fs.lstatSync(path.join(aside, file), { throwIfNoEntry: false })?.isFile() === true
+
+function restoreConfig({ dir, main, aside }, conflictFiles) {
   const config = mainConfig(dir, main)
+  const held = conflictFiles.filter((file) => config.isProtected(file) && !isGenerated(file) && isCopied(aside, file))
   removeProtected(dir, config.isProtected)
   const parents = new Set(config.files.flatMap(ancestorsOf))
   const committed = lines(dir, ['ls-files', '-z', '-s']).map((line) => line.split('\t')).filter(([meta]) => meta.endsWith(' 0')).map(([, file]) => file)
@@ -204,9 +207,8 @@ function resolveConflict({ dir, head, main }, tree, file, action) {
 
 function finishAgent(options) {
   const { dir, head, main, aside, out } = options
-  const { held } = JSON.parse(fs.readFileSync(path.join(aside, STATE_FILE), 'utf8'))
   const { tree, files } = conflictsOf(dir, head, main)
-  const { isProtected } = restoreConfig(options, held)
+  const { isProtected } = restoreConfig(options, files)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
   const declared = declaredActions(out || '')
   const sources = files.filter((file) => !isGenerated(file))

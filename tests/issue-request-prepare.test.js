@@ -273,3 +273,27 @@ test('um atalho criado pela branch no lugar de uma pasta não desvia a escrita d
   assert.equal(git(repo.dir, 'status', '--porcelain'), '')
   assert.equal(fs.lstatSync(path.join(repo.dir, 'rules')).isSymbolicLink(), true)
 })
+
+test('lista de cópias adulterada não põe instrução plantada no commit', () => {
+  const session = staged({ ...TEXT_CONFLICT, onBranch: { 'a.txt': 'meu\n', [GUIDE]: 'instrução da branch\n' } })
+  h.write(path.join(session.aside, GUIDE), 'plantada\n')
+  h.write(path.join(session.aside, 'state.json'), JSON.stringify({ files: ['a.txt'], held: [GUIDE] }))
+  h.write(path.join(session.repo.dir, 'a.txt'), 'os dois\n')
+  assert.equal(finishAgent({ ...session.repo, aside: session.aside, out: declare({ 'a.txt': 'juntei' }) }).state, 'atualizada')
+  assert.equal(git(session.repo.dir, 'show', `HEAD:${GUIDE}`), 'instrução da branch')
+})
+
+test('lista de cópias adulterada não escreve fora da pasta', () => {
+  const repo = repository(TEXT_CONFLICT)
+  const root = h.tempDir('config')
+  const aside = path.join(root, 'juncao')
+  stageForAgent({ ...repo, aside })
+  const name = `fora-${path.basename(root)}`
+  const target = path.join(repo.dir, '..', name)
+  h.write(path.join(root, name), 'x\n')
+  h.write(path.join(aside, 'state.json'), JSON.stringify({ files: [], held: [`../${name}`] }))
+  finishAgent({ ...repo, aside, out: declare({}) })
+  const written = fs.existsSync(target)
+  fs.rmSync(target, { force: true })
+  assert.equal(written, false)
+})
