@@ -35,13 +35,14 @@ Fontes: "issue" é a #284 atual; "decisão" chegou pelo dev-ops em 24/12; "propo
 - **RN-17** (proposta): o cuidado acompanha o tamanho. Pedido pequeno não gera especificação nova; pedido grande demais não é começado, e ele diz isso.
 - **RN-18** (revisão): cada arquivo em conflito, fora os gerados, precisa de uma ação declarada: juntado, lado da branch, lado da principal ou apagado. A automação confere cada uma, e a resposta só afirma o que foi conferido. Se um lado renomeou o arquivo e o outro o mudou, escolher o lado que perderia o conteúdo é recusado, com explicação.
 - **RN-19** (revisão): todo fim é respondido com a verdade. Sem envio, a resposta não diz que mudou nem que resolveu.
-- **RN-20** (revisão): as orientações que o agente segue vêm sempre da versão principal. O que a branch tem nesses arquivos continua nela.
+- **RN-20** (revisão): as orientações que o agente segue vêm sempre da versão principal. O que a branch tem nesses arquivos continua nela, salvo a exceção da RN-27.
 - **RN-21** (fase 2): não são enviados: a retirada de uma automação do GitHub vinda da principal, com aviso; teste apagado, desligado ou total de casos de teste declarados menor; e mudança nos comandos de checagem do projeto.
 - **RN-22** (fase 2): o status da especificação não muda por comentário.
 - **RN-23** (fase 2): é aprovada a especificação que não está em revisão, ou a do pull request com a etiqueta "Spec Aprovada". Regra ou critério dela só muda com a confirmação do dono para os itens citados na última pergunta do Jerry.
 - **RN-24** (fase 2): código mudado só é enviado com a chamada ao revisor confirmada no registro da execução e com veredito aprovado.
 - **RN-25** (fase 2): a resposta lista os arquivos que mudaram.
 - **RN-26** (fase 2): mudança pedida leva a versão principal junto.
+- **RN-27** (exceção posterior à aprovação, D19): a pedido do dono, o Jerry pode mudar arquivos de orientação, as regras e o que eles importam, mas segue as orientações da principal naquela execução. Configuração que dá permissão ou executa comando fica com o dono, e os fluxos do GitHub seguem proibidos.
 
 ## Critérios de aceite
 
@@ -76,7 +77,7 @@ Fase 1: atualizar, resolver conflito e responder, pelo comentário geral.
 - **CA-37** (RN-18): QUANDO falta a ação de um arquivo em conflito, ou ela não confere com o arquivo entregue, ENTÃO o sistema NÃO DEVE enviar nada.
 - **CA-38** (RN-19): QUANDO o pedido é aceito mas não consegue ser encaminhado ENTÃO o sistema DEVE avisar isso no lugar do "Recebi".
 - **CA-39** (RN-19): QUANDO a branch foi apagada, não dá para conferir a branch no GitHub, o envio fica sem confirmação ou o GitHub falha na publicação ENTÃO o sistema DEVE dizer o que houve, sem afirmar que mudou ou resolveu algo.
-- **CA-40** (RN-20): QUANDO o agente trabalha ENTÃO ele DEVE seguir as orientações da versão principal; o que a branch tem nesses arquivos DEVE continuar nela, e o que o agente alterar neles fora da junção DEVE ser descartado.
+- **CA-40** (RN-20): QUANDO o agente trabalha ENTÃO ele DEVE seguir as orientações da versão principal; o que a branch tem nesses arquivos DEVE continuar nela, e o que o agente alterar neles fora da junção DEVE ser descartado. Exceção posterior à aprovação (RN-27): QUANDO o dono pede para mudar esses arquivos ENTÃO o sistema DEVE aplicar só as mudanças declaradas, sobre a versão da branch, e recusar arquivo não permitido, gerado ou atalho; a mudança não declarada DEVE ser descartada, sem a resposta dizer que mudou.
 - **CA-41** (revisão): QUANDO o agente faz a junção mas não entrega o trabalho ENTÃO a conferência DEVE reprovar e nada DEVE ser enviado.
 - **CA-42** (revisão): QUANDO um pull request só de especificação traz um atalho para outro arquivo ENTÃO o sistema NÃO DEVE enviar.
 - **CA-43** (revisão): QUANDO a junção ou a conferência passa de 30 minutos ENTÃO o sistema DEVE encerrá-la, sem enviar nada.
@@ -90,7 +91,7 @@ Fase 2: mudanças.
 - **CA-30** (RN-05, RN-13): QUANDO o pedido contraria a especificação aprovada ou uma regra do projeto ENTÃO o sistema NÃO DEVE enviar nada e DEVE perguntar, mostrando o que seria contrariado.
 - **CA-31** (RN-14, RN-15): QUANDO o dono confirma a mudança da especificação aprovada ENTÃO o sistema DEVE atualizar especificação e código juntos e avisar que a aprovação continua valendo.
 - **CA-32** (RN-17): QUANDO o pedido é grande demais ENTÃO o sistema DEVE dizer isso e não começar; se o limite acabar no meio, NÃO DEVE enviar trabalho parcial.
-- **CA-33** (proposta, D13): QUANDO a mudança toca as automações do próprio Jerry ou a configuração do Claude ENTÃO o comentário DEVE abrir com esse aviso e dizer que ela só vale depois do merge.
+- **CA-33** (proposta, D13): QUANDO a mudança toca as automações do próprio Jerry ou as orientações do Claude permitidas pela RN-27 ENTÃO o comentário DEVE abrir com esse aviso e dizer que ela só vale depois do merge. O aviso sai do que mudou de fato no envio.
 - **CA-45** (RN-21): QUANDO o trabalho traz algo da RN-21 ENTÃO o sistema NÃO DEVE enviá-lo e DEVE dizer o motivo.
 - **CA-46** (RN-22, RN-23): QUANDO a mudança altera o status da especificação, ou uma regra ou critério aprovado que o dono não confirmou, ENTÃO o sistema NÃO DEVE enviar.
 - **CA-47** (RN-24): QUANDO o código muda sem revisão confirmada ou sem veredito aprovado ENTÃO o sistema NÃO DEVE enviar.
@@ -135,7 +136,7 @@ Fase 3: linha do código e revisão.
 2. **Execução** (`workflow_dispatch`, na main; grupo `issue-agent`, `queue: max`): relê tudo pela API e confere sozinha autor (`id` igual a `repository_owner_id`, tipo `User`), última edição feita pelo dono, marcação, que o id pertence ao pull request, mesmo repositório, aberto e branch permitida. Registra os commits da ponta e da main. Menção em bloco de código, inclusive com til ou quatro crases, não conta.
 3. **Chave do pedido:** id do comentário ou da revisão, em marca oculta na resposta; só vale marca em comentário cujo autor é o próprio Jerry ou o GitHub Actions, pelo id. Chave já respondida encerra sem trabalho.
 4. **Preparo, sem agente e sem segredos** (`contents: read`): junta a main registrada. Conflito nos gerados (lista de `.githooks/check-sync.js`; `.claude/CLAUDE.md` não é gerado): `git checkout origin/main` neles e `npm run sync`. O levantamento ensaiou com o #271, sem push. Menção sem texto e sem conflito real dispensa o agente. Limite de 30 minutos, igual na conferência.
-5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções fixas vindas da main. Também vêm dela `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/` e `.mcp.json`, em qualquer pasta, e o que eles importam; edição do agente neles fora da cópia da junção é descartada. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
+5. **Agente:** decide o sentido de cada ponto; não há etapa barata antes. Sem `id-token: write`, `github_token` só de leitura, instruções fixas vindas da main. Também vêm dela `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/` e `.mcp.json`, em qualquer pasta, e o que eles importam; edição do agente neles fora da cópia da junção é descartada. Exceção (RN-27): a mudança pedida é escrita em uma cópia à parte, e a automação aplica só os arquivos declarados, a partir da versão da branch. Recusa caminho fora da lista (orientação, regras e o que importam), com `..`, link simbólico ou gerado. Ajustes, ganchos e `.mcp.json` ficam com o dono. O pedido vai em arquivo, nunca em shell nem em expressão do workflow. Revisão pelo subagente `reviewer` só quando muda código, uma rodada. Limite: 45 minutos e 100 turnos (D14).
 6. **Conferência, sem agente e sem segredos** (proposta desta especificação): lint, testes e `ai-sync --check` sobre o pacote final, para não depender do relato do agente. Junção sem o trabalho entregue reprova.
 7. **Publicação, só scripts da main:** a nova ponta descende da registrada e contém a main registrada; envio sem forçar. Recusa arquivo de `.github/workflows` diferente tanto da ponta anterior quanto da main. Com a etiqueta `Spec`, só envia se a diferença para a main for especificação e nota, sem link simbólico. Só pergunta, ou dúvida em aberto: não envia. As RN-21 a RN-25 são conferidas por script. Dependem só da instrução ao agente: o veredito do reviewer, se o comentário é mesmo uma confirmação, contrariar regra do projeto e pedido grande demais.
 8. **Contratos:** pedido (chave, texto, arquivo e linha de origem); resultado por ponto (`mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, com motivo); pacote (commits registrados, trabalho, conflitos e resolução). Resposta sem `@` e com tamanho limitado. Cada arquivo em conflito, fora os gerados, traz a ação da RN-18; "juntado" exige arquivo sem marca de conflito e diferente do que o git deixou. Resultados próprios para branch apagada, remoto sem conferência e envio sem confirmação.
@@ -180,13 +181,15 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 - envio sem confirmação não é dito como não enviado;
 - testes das ligações do workflow.
 
-**Andamento da fase 2**, relatado pelo dev-ops: feita na branch `feat/284-jerry-faz-mudancas`. Ajustes em 78817c6, 991e021, ea14e03 e 263b8ca. Gate em 263b8ca: `npm test` com 2702 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro em ea14e03, sem shellcheck local. Ainda sem revisão.
+**Andamento da fase 2**, relatado pelo dev-ops: feita na branch `feat/284-jerry-faz-mudancas`. Ajustes em 78817c6, 991e021, ea14e03 e 263b8ca. Gate em 263b8ca: `npm test` com 2702 testes, 0 falhas; lint e `ai-sync --check` sem erro; actionlint 1.7.12 sem erro em ea14e03, sem shellcheck local.
+
+**Exceção da RN-27**, relatada pelo dev-ops: implementada em 211339f, com teste em 56ecf75. Gate em 56ecf75: `npm test` com 2732 testes, 0 falhas; lint, `ai-sync --check` e actionlint sem erro, sem shellcheck local. A fase 2 ainda está sem revisão.
 
 ## Dúvidas
 
-Em aberto, só o usuário responde:
+Nenhuma em aberto.
 
-- **D19.** O CA-33 (com a D13) permite mudar a configuração do Claude a pedido, com aviso; o CA-40 manda descartar o que o agente altera nos arquivos de instruções. Qual vale? Hoje vale a forma restrita: esses arquivos não mudam, e a resposta diz quais edições não foram levadas.
+- **D19** (posterior à aprovação). O CA-33 permitia mudar a configuração do Claude a pedido, e o CA-40 mandava descartar o que o agente altera nos arquivos de instruções. Qual vale? **Respondida pela orchestrator, com base na D13 aprovada pelo usuário: vale a exceção da RN-27.**
 
 D1 (conversa inteira), D4 (o dono responde no comentário) e D9 (sem frase fixa) foram resolvidas antes da aprovação.
 
