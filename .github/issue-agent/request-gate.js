@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { request, fetchAllPages } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
-const { mentionsJerry, isBareMention, refusalReply, keyMarker, ACKNOWLEDGEMENT } = require('./request-contract')
+const { mentionsJerry, isBareMention, refusalReply, keyMarker, ACKNOWLEDGEMENT, NOT_FORWARDED } = require('./request-contract')
 
 const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
@@ -18,8 +18,13 @@ const isOwner = (user, ownerId) => Boolean(user) && user.type === PERSON_TYPE &&
 async function gate({ payload, repository, token }) {
   const { issue, comment } = payload
   if (!issue?.pull_request || !isOwner(comment.user, payload.repository.owner.id) || !mentionsJerry(comment.body)) return
+  try {
+    await dispatch(token, repository, issue.number, comment.id)
+  } catch (error) {
+    await createIssueComment(issue.number, NOT_FORWARDED)
+    throw error
+  }
   await createIssueComment(issue.number, ACKNOWLEDGEMENT)
-  await dispatch(token, repository, issue.number, comment.id)
 }
 
 async function dispatch(token, repository, number, commentId) {

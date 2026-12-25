@@ -85,7 +85,10 @@ const OUTCOME_TEXTS = [
   ['envio-recusado', /GitHub recusou o envio/],
   ['spec-com-codigo', /só de especificação/],
   ['workflow', /automações do GitHub/],
-  ['falhou', /Não consegui concluir/]
+  ['falhou', /Não consegui concluir/],
+  ['apagada', /não existe mais/],
+  ['sem-conferencia', /conferir a branch/],
+  ['envio-incerto', /se chegou/]
 ]
 
 for (const [outcome, pattern] of OUTCOME_TEXTS) {

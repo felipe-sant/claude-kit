@@ -132,3 +132,13 @@ test('a resposta anterior do Jerry entra como contexto', async () => {
   api({ replies: [{ user: { id: 361794406, type: 'Bot' }, body: 'Qual vale?\n\n<!-- jerry-pedido:comment:5 -->' }, { user: OWNER, body: 'outra coisa' }] })
   assert.match((await runCheck()).previous, /Qual vale\?/)
 })
+
+test('encaminhamento que falha é avisado ao dono, sem dizer que o pedido foi recebido', async () => {
+  const calls = api()
+  const answer = global.fetch
+  global.fetch = async (url, options) => (String(url).endsWith('/dispatches') ? { ok: false, status: 500, json: async () => ({}) } : answer(url, options))
+  await assert.rejects(runGate(event()), /500/)
+  assert.equal(posted(calls).length, 1)
+  assert.match(posted(calls)[0].sent.body, /Não consegui encaminhar/)
+  assert.doesNotMatch(posted(calls)[0].sent.body, /Recebi|jerry-pedido/)
+})

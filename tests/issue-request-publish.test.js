@@ -233,3 +233,52 @@ test('sem envio a resposta não diz que o conflito ou a mudança foram feitos', 
   assert.match(comments[0], /Tentei mudar, sem enviar: Juntei\./)
   assert.doesNotMatch(comments[0], /Fiquei com os dois|Mudei:/)
 })
+
+const hook = (repo, script) => {
+  const file = path.join(repo.remote, 'hooks', 'pre-receive')
+  h.write(file, `#!/bin/sh\n${script}\n`)
+  fs.chmodSync(file, 0o755)
+}
+
+test('falha da API no meio da publicação ainda responde ao dono', async () => {
+  const repo = scenario()
+  const comments = api()
+  const answer = global.fetch
+  global.fetch = async (url, options) => (String(url).endsWith('/pulls/3') ? { ok: false, status: 500, text: async () => '', json: async () => ({}) } : answer(url, options))
+  assert.equal(await run(repo), 'falhou')
+  assert.equal(remoteHead(repo), repo.head)
+  assert.match(comments[0], /Não consegui concluir/)
+})
+
+test('sem acesso ao remoto a resposta não diz que alguém enviou algo', async () => {
+  const repo = scenario()
+  const comments = api()
+  git(repo.publisher, 'remote', 'set-url', 'origin', path.join(repo.remote, 'nao-existe'))
+  assert.equal(await run(repo), 'sem-conferencia')
+  assert.doesNotMatch(comments[0], /alguém enviou/i)
+})
+
+test('branch apagada é dita como apagada e não é recriada', async () => {
+  const repo = scenario()
+  const comments = api()
+  git(repo.author, 'push', '-q', 'origin', `:${BRANCH}`)
+  assert.equal(await run(repo), 'apagada')
+  assert.equal(git(repo.remote, 'for-each-ref', `refs/heads/${BRANCH}`), '')
+  assert.match(comments[0], /não existe mais/)
+})
+
+test('envio que falha sem dar para conferir é contado como incerto', async () => {
+  const repo = scenario()
+  const comments = api()
+  hook(repo, 'mv HEAD HEAD.fora\nexit 1')
+  assert.equal(await run(repo), 'envio-incerto')
+  assert.match(comments[0], /não consegui conferir se chegou/)
+})
+
+test('envio que chegou apesar do erro é contado como feito', async () => {
+  const repo = scenario()
+  api()
+  git(repo.remote, 'fetch', '-q', path.join(repo.work, 'work.bundle'), `${BRANCH}:refs/guardado`)
+  hook(repo, `unset GIT_QUARANTINE_PATH\ngit update-ref refs/heads/${BRANCH} ${repo.tip}\nexit 1`)
+  assert.equal(await run(repo), 'atualizada')
+})

@@ -25,7 +25,10 @@ const OUTCOMES = {
   'envio-recusado': `O GitHub recusou o envio, em geral por falta de permissão, por exemplo quando a junção traz mudanças nas automações. ${NOTHING_SENT} Atualize a branch à mão.`,
   'spec-com-codigo': `Este pull request é só de especificação e o trabalho traria código. ${NOTHING_SENT}`,
   workflow: `O trabalho mudaria as automações do GitHub, que eu não altero. ${NOTHING_SENT}`,
-  falhou: `Não consegui concluir o pedido. ${NOTHING_SENT}`
+  falhou: `Não consegui concluir o pedido. ${NOTHING_SENT}`,
+  apagada: 'A branch deste pull request não existe mais. Não enviei nada.',
+  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada. Marque o Jerry de novo.',
+  'envio-incerto': 'O envio falhou e não consegui conferir se chegou ao GitHub. Confira o último commit da branch antes de pedir de novo.'
 }
 const REFUSALS = {
   copia: 'Este pull request vem de uma cópia do repositório, e eu só atendo os deste repositório.',
@@ -95,5 +98,6 @@ function sanitizeLength(body) {
 const refusalReply = (key, reason) => `${REFUSALS[reason]}\n\n${keyMarker(key)}`
 
 const ACKNOWLEDGEMENT = 'Recebi o pedido. Começo assim que a fila do Jerry liberar e respondo aqui.'
+const NOT_FORWARDED = 'Não consegui encaminhar o pedido: o GitHub não confirmou o recebimento. Marque o Jerry de novo em um novo comentário.'
 
-module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, buildReply, refusalReply, keyMarker, ACKNOWLEDGEMENT }
+module.exports = { mentionsJerry, isBareMention, sanitize, parseResult, buildReply, refusalReply, keyMarker, ACKNOWLEDGEMENT, NOT_FORWARDED }

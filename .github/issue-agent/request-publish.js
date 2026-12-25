@@ -21,7 +21,16 @@ const changed = (from, to) => git('diff', '--name-only', '--no-renames', '-z', f
 
 const isAncestor = (ancestor, tip) => git('merge-base', '--is-ancestor', ancestor, tip).status === 0
 
-const remoteHeadOf = (branch) => git('ls-remote', 'origin', `refs/heads/${branch}`).stdout.split('\t')[0]
+function remoteHeadOf(branch) {
+  const listed = git('ls-remote', 'origin', `refs/heads/${branch}`)
+  return listed.status === 0 ? listed.stdout.split('\t')[0] : null
+}
+
+function remoteProblem(remote, head) {
+  if (remote === null) return 'sem-conferencia'
+  if (remote === '') return 'apagada'
+  return remote === head ? '' : 'moveu'
+}
 
 function decide({ prepared, agent, checks }) {
   if (!agent) {
@@ -54,19 +63,26 @@ async function breaksSpecOnly({ repository, number, token, branch, main }, tip) 
   return changed(main, tip).some((file) => file !== specFileOf(branch) && !NOTE_FILE_PATTERN.test(file))
 }
 
+function afterRefusedPush(remote, head, tip) {
+  if (remote === null) return 'envio-incerto'
+  if (remote === tip) return 'atualizada'
+  return remoteProblem(remote, head) || 'envio-recusado'
+}
+
 async function send(context) {
   const { branch, head, main, bundle, token, pushToken } = context
   git('fetch', '--quiet', 'origin')
   const tip = importWork(bundle, branch)
-  if (!tip || !isAncestor(head, tip) || !isAncestor(main, tip)) return 'falhou'
+  if (!tip || !isAncestor(head, tip) || !isAncestor(main, tip)) return remoteProblem(remoteHeadOf(branch), head) || 'falhou'
   if (changesWorkflows(head, main, tip)) return 'workflow'
   if (await breaksSpecOnly(context, tip)) return 'spec-com-codigo'
-  if (remoteHeadOf(branch) !== head) return 'moveu'
+  const before = remoteProblem(remoteHeadOf(branch), head)
+  if (before) return before
   try {
     pushBranch(pushToken || token, tip, branch)
   } catch (error) {
     console.log(error.detail || error.message)
-    return remoteHeadOf(branch) === head ? 'envio-recusado' : 'moveu'
+    return afterRefusedPush(remoteHeadOf(branch), head, tip)
   }
   return 'atualizada'
 }
@@ -78,10 +94,19 @@ function conflictLine(file, work, claimed) {
   return { file, resolution: `${explanation ? `${explanation} ` : ''}(conferido: ${CHECKED_ACTIONS[action]})` }
 }
 
+async function sendOrFail(context) {
+  try {
+    return await send(context)
+  } catch (error) {
+    console.log(error.message)
+    return 'falhou'
+  }
+}
+
 async function publish(context) {
   const { number, key, prepared, agent, pushToken } = context
   const decision = decide(context)
-  const outcome = decision === 'enviar' ? await send(context) : decision
+  const outcome = decision === 'enviar' ? await sendOrFail(context) : decision
   const work = agent?.state || prepared
   const claimed = agent?.result?.conflicts || []
   const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : { file, resolution: 'sem resolver.' }))
