@@ -213,3 +213,23 @@ test('o resultado do agente aceito envia a resolução e conta os conflitos', as
   assert.equal(await run(repo, { agent: { ok: true, result, state: { state: 'atualizada', files: ['a.txt'] } } }), 'atualizada')
   assert.match(comments[0], /a\.txt: Fiquei com os dois\./)
 })
+
+const joined = (resolved) => ({ ok: true, result: answered({ conflicts: [{ file: 'b.txt', resolution: 'Inventado.' }] }), state: { state: 'atualizada', files: ['a.txt'], resolved } })
+
+test('a resposta diz como cada conflito foi conferido e ignora arquivo que não conflitou', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { agent: joined([{ file: 'a.txt', action: 'principal' }]) })
+  assert.match(comments[0], /a\.txt: \(conferido: ficou a versão da principal\)/)
+  assert.doesNotMatch(comments[0], /Inventado|resolvido\./)
+})
+
+test('sem envio a resposta não diz que o conflito ou a mudança foram feitos', async () => {
+  const repo = scenario()
+  const comments = api()
+  const agent = { ok: true, result: answered({ points: [{ kind: 'mudou', text: 'Juntei.' }], conflicts: [{ file: 'a.txt', resolution: 'Fiquei com os dois.' }] }), state: { state: 'atualizada', files: ['a.txt'] } }
+  await run(repo, { agent, checks: 'failure' })
+  assert.match(comments[0], /a\.txt: sem resolver\./)
+  assert.match(comments[0], /Tentei mudar, sem enviar: Juntei\./)
+  assert.doesNotMatch(comments[0], /Fiquei com os dois|Mudei:/)
+})

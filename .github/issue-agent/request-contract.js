@@ -10,6 +10,7 @@ const RESULT_KINDS = {
   recusou: 'Recusei',
   'nao-fez': 'Não fiz'
 }
+const UNSENT_CHANGE = 'Tentei mudar, sem enviar'
 const APP_CHECKS = 'As checagens do GitHub rodam sozinhas no pull request.'
 const APPROVAL_CHECKS = 'O envio saiu pela automação do GitHub: para as checagens rodarem, abra o pull request e escolha "Approve workflows to run".'
 const REGENERATED = 'Os arquivos gerados foram refeitos a partir das fontes.'
@@ -71,9 +72,10 @@ function parseResult(raw) {
 const listOf = (title, lines) => (lines.length > 0 ? `**${title}**\n${lines.map((line) => `- ${line}`).join('\n')}` : '')
 
 function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail }) {
-  const points = (result?.points || []).map((point) => `${RESULT_KINDS[point.kind]}: ${sanitize(point.text)}`)
-  const conflicts = (result?.conflicts || []).map((conflict) => `${sanitize(conflict.file)}: ${sanitize(conflict.resolution)}`)
   const sent = outcome === 'atualizada'
+  const labelOf = (kind) => (kind === 'mudou' && !sent ? UNSENT_CHANGE : RESULT_KINDS[kind])
+  const points = (result?.points || []).map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
+  const conflicts = (result?.conflicts || []).map((conflict) => `${sanitize(conflict.file)}: ${sanitize(conflict.resolution)}`)
   const parts = [
     OUTCOMES[outcome],
     listOf('O pedido, ponto a ponto', points),

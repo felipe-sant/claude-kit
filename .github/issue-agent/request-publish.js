@@ -13,6 +13,7 @@ const WORK_REF = 'refs/request/work'
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
 const SUCCESS = 'success'
+const CHECKED_ACTIONS = { juntei: 'juntado, sem marca de conflito', branch: 'ficou a versão da branch', principal: 'ficou a versão da principal', apagar: 'apagado' }
 
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8' })
 
@@ -70,14 +71,21 @@ async function send(context) {
   return 'atualizada'
 }
 
+function conflictLine(file, work, claimed) {
+  const explanation = claimed.find((conflict) => conflict.file === file)?.resolution
+  const action = work.resolved?.find((entry) => entry.file === file)?.action
+  if (!action) return { file, resolution: explanation || 'refeito a partir das fontes.' }
+  return { file, resolution: `${explanation ? `${explanation} ` : ''}(conferido: ${CHECKED_ACTIONS[action]})` }
+}
+
 async function publish(context) {
   const { number, key, prepared, agent, pushToken } = context
   const decision = decide(context)
   const outcome = decision === 'enviar' ? await send(context) : decision
   const work = agent?.state || prepared
-  const unresolved = (work?.files || []).map((file) => ({ file, resolution: outcome !== 'atualizada' ? 'sem resolver.' : agent ? 'resolvido.' : 'refeito a partir das fontes.' }))
-  const told = agent?.result
-  const result = told ? { ...told, conflicts: told.conflicts.length > 0 ? told.conflicts : unresolved } : { points: [], conflicts: unresolved }
+  const claimed = agent?.result?.conflicts || []
+  const conflicts = (work?.files || []).map((file) => (outcome === 'atualizada' ? conflictLine(file, work, claimed) : { file, resolution: 'sem resolver.' }))
+  const result = { points: agent?.result?.points || [], conflicts }
   await createIssueComment(number, buildReply({ key, outcome, result, pushedWithApp: Boolean(pushToken), regenerated: Boolean(work?.regenerated) }))
   return outcome
 }

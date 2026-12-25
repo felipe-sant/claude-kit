@@ -21,7 +21,10 @@ function git(dir, ...args) {
 const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8')
 
 function commit(dir, files, message) {
-  for (const [file, content] of Object.entries(files)) h.write(path.join(dir, file), content)
+  for (const [file, content] of Object.entries(files)) {
+    if (content === null) fs.rmSync(path.join(dir, file))
+    else h.write(path.join(dir, file), content)
+  }
   git(dir, 'add', '-A')
   git(dir, 'commit', '-q', '-m', message)
   return git(dir, 'rev-parse', 'HEAD')
@@ -30,12 +33,19 @@ function commit(dir, files, message) {
 const lockOf = (dir) => ['a.txt', 'b.txt'].map((file) => `${file}=${fs.existsSync(path.join(dir, file)) ? read(dir, file).trim() : ''}`).join(' ') + '\n'
 const sync = (dir) => h.write(path.join(dir, LOCK), lockOf(dir))
 
-function repository({ onBranch = {}, onMain = {} } = {}) {
+function declare(actions) {
+  const out = h.tempDir('saida')
+  const conflicts = Object.entries(actions).map(([file, action]) => ({ file, action, resolution: 'Explicação.' }))
+  h.write(path.join(out, 'result.json'), JSON.stringify({ update: true, points: [{ kind: 'respondeu', text: 'Feito.' }], conflicts }))
+  return out
+}
+
+function repository({ base = {}, onBranch = {}, onMain = {} } = {}) {
   const dir = h.tempDir('pedido')
   git(dir, 'init', '-q', '-b', 'main')
   git(dir, 'config', 'user.name', 'teste')
   git(dir, 'config', 'user.email', 'teste@exemplo.com')
-  commit(dir, { 'a.txt': 'um\n', 'b.txt': 'um\n', [LOCK]: 'a.txt=um b.txt=um\n', [GUIDE]: 'guia\n' }, 'base')
+  commit(dir, { 'a.txt': 'um\n', 'b.txt': 'um\n', [LOCK]: 'a.txt=um b.txt=um\n', [GUIDE]: 'guia\n', ...base }, 'base')
   git(dir, 'switch', '-q', '-c', 'feat/1-x')
   const head = Object.keys(onBranch).length > 0 ? commit(dir, onBranch, 'branch') : git(dir, 'rev-parse', 'HEAD')
   git(dir, 'switch', '-q', 'main')
@@ -90,7 +100,7 @@ test('depois do agente a junção leva a resolução e devolve a configuração 
   const aside = h.tempDir('config')
   stageForAgent({ ...repo, aside })
   h.write(path.join(repo.dir, 'a.txt'), 'os dois\n')
-  assert.equal(finishAgent({ ...repo, aside }).state, 'atualizada')
+  assert.equal(finishAgent({ ...repo, aside, out: declare({ 'a.txt': 'juntei' }) }).state, 'atualizada')
   assert.equal(git(repo.dir, 'show', 'HEAD:a.txt'), 'os dois')
   assert.equal(git(repo.dir, 'show', `HEAD:${GUIDE}`), 'instrução da branch')
   assert.deepEqual(parents(repo.dir), [repo.head, repo.main])
@@ -104,7 +114,7 @@ test('conflito no guia é resolvido em uma cópia à parte', () => {
   assert.equal(read(repo.dir, GUIDE), 'guia novo\n')
   assert.match(read(aside, GUIDE), /^<<<<<<< /m)
   h.write(path.join(aside, GUIDE), 'guia dos dois\n')
-  assert.equal(finishAgent({ ...repo, aside }).state, 'atualizada')
+  assert.equal(finishAgent({ ...repo, aside, out: declare({ [GUIDE]: 'juntei' }) }).state, 'atualizada')
   assert.equal(git(repo.dir, 'show', `HEAD:${GUIDE}`), 'guia dos dois')
 })
 
@@ -131,8 +141,82 @@ test('com conflito de texto e de gerado juntos, o agente só resolve o texto', (
   assert.deepEqual(stageForAgent({ ...repo, aside }).aside, [])
   assert.doesNotMatch(read(repo.dir, LOCK), /^<<<<<<< /m)
   h.write(path.join(repo.dir, 'a.txt'), 'os dois\n')
-  const result = finishAgent({ ...repo, aside })
+  const result = finishAgent({ ...repo, aside, out: declare({ 'a.txt': 'juntei' }) })
   assert.equal(result.state, 'atualizada')
   assert.equal(result.regenerated, true)
   assert.equal(git(repo.dir, 'show', `HEAD:${LOCK}`), 'a.txt=os dois b.txt=um')
+})
+
+const picture = (tail) => Buffer.from([0, 1, 2, ...tail])
+const SILENT_CONFLICTS = {
+  'apagado na branch e mudado na principal': { onBranch: { 'a.txt': null }, onMain: { 'a.txt': 'deles\n' } },
+  'mudado na branch e apagado na principal': { onBranch: { 'a.txt': 'meu\n' }, onMain: { 'a.txt': null } },
+  binário: { base: { 'f.bin': picture([3]) }, onBranch: { 'f.bin': picture([4]) }, onMain: { 'f.bin': picture([5]) } },
+  'renomeado dos dois lados': { onBranch: { 'a.txt': null, 'meu.txt': 'um\n' }, onMain: { 'a.txt': null, 'deles.txt': 'um\n' } }
+}
+
+function finishUntouched(changes, actions = {}) {
+  const repo = repository(changes)
+  const aside = h.tempDir('config')
+  const { files } = stageForAgent({ ...repo, aside })
+  return { repo, files, result: finishAgent({ ...repo, aside, out: declare(actions) }) }
+}
+
+for (const [name, changes] of Object.entries(SILENT_CONFLICTS)) {
+  test(`conflito sem marca de texto, ${name}, não passa por resolvido sem ninguém tocar`, () => {
+    const { repo, result } = finishUntouched(changes)
+    assert.equal(result.state, 'conflito')
+    assert.equal(git(repo.dir, 'rev-parse', 'HEAD'), repo.head)
+  })
+
+  test(`conflito sem marca de texto, ${name}, não vale como juntado sem nenhuma edição`, () => {
+    const probe = finishUntouched(changes)
+    const actions = Object.fromEntries(probe.files.map((file) => [file, 'juntei']))
+    assert.equal(finishUntouched(changes, actions).result.state, 'conflito')
+  })
+}
+
+test('arquivo editado mas não declarado continua em conflito', () => {
+  const repo = repository(TEXT_CONFLICT)
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  h.write(path.join(repo.dir, 'a.txt'), 'os dois\n')
+  assert.equal(finishAgent({ ...repo, aside, out: declare({}) }).state, 'conflito')
+})
+
+test('a lista de conflitos não vem de arquivo que o agente alcança', () => {
+  const repo = repository(SILENT_CONFLICTS.binário)
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  h.write(path.join(aside, 'state.json'), JSON.stringify({ files: [], held: [] }))
+  assert.equal(finishAgent({ ...repo, aside, out: declare({}) }).state, 'conflito')
+})
+
+const sideOf = (dir, file) => spawnSync('git', ['cat-file', 'blob', `HEAD:${file}`], { cwd: dir }).stdout
+
+for (const [action, expected] of [['branch', picture([4])], ['principal', picture([5])]]) {
+  test(`no binário, escolher o lado ${action} leva os bytes dele`, () => {
+    const { repo, result } = finishUntouched(SILENT_CONFLICTS.binário, { 'f.bin': action })
+    assert.equal(result.state, 'atualizada')
+    assert.deepEqual(sideOf(repo.dir, 'f.bin'), expected)
+    assert.deepEqual(result.resolved, [{ file: 'f.bin', action }])
+  })
+}
+
+test('apagar remove o arquivo em conflito', () => {
+  const { repo, result } = finishUntouched(SILENT_CONFLICTS['mudado na branch e apagado na principal'], { 'a.txt': 'apagar' })
+  assert.equal(result.state, 'atualizada')
+  assert.equal(git(repo.dir, 'ls-files', 'a.txt'), '')
+})
+
+test('escolher o lado que apagou o arquivo o apaga e diz isso', () => {
+  const { repo, result } = finishUntouched(SILENT_CONFLICTS['apagado na branch e mudado na principal'], { 'a.txt': 'branch' })
+  assert.equal(git(repo.dir, 'ls-files', 'a.txt'), '')
+  assert.deepEqual(result.resolved, [{ file: 'a.txt', action: 'apagar' }])
+})
+
+test('o renomeado dos dois lados é resolvido com uma declaração por nome', () => {
+  const { repo, result } = finishUntouched(SILENT_CONFLICTS['renomeado dos dois lados'], { 'a.txt': 'apagar', 'meu.txt': 'branch', 'deles.txt': 'apagar' })
+  assert.equal(result.state, 'atualizada')
+  assert.equal(git(repo.dir, 'ls-files', 'a.txt', 'meu.txt', 'deles.txt'), 'meu.txt')
 })

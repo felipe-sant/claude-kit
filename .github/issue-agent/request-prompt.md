@@ -21,6 +21,8 @@ Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a br
 O arquivo `state.json` da pasta da junção lista em `files` os arquivos em conflito e em `held` os de configuração que estão em conflito. Os de `held` são editados na cópia da própria pasta da junção, no mesmo caminho, porque a configuração da pasta atual é a da principal.
 
 - Resolva os conflitos só quando o pedido pede para atualizar. Junte o que os dois lados querem e não deixe marca de conflito.
+- Cada arquivo de `files` que não é gerado precisa de uma entrada em `conflicts`, com o mesmo caminho em `file` e um `action`, senão nada é enviado. `juntei`: você editou o arquivo, juntando os dois lados. `branch` ou `principal`: fica o arquivo como está naquele lado (se lá ele não existe, é apagado). `apagar`: o arquivo sai.
+- Conflito nem sempre tem marca no texto (apagado de um lado, binário, renomeado dos dois lados). Você não precisa apagar nem copiar nada: declare o `action` e a automação aplica. No renomeado, declare cada nome que estiver em `files`.
 - Quando os dois lados mudaram a mesma regra e não dá para saber qual vale, não escolha: deixe como está e registre um ponto `precisa-de-resposta` mostrando as duas versões.
 - Arquivos gerados são refeitos a partir das fontes pela automação: não os junte à mão e não rode o `npm run sync`. A pasta `.claude/` está com a versão da principal durante a sua sessão: falha de teste que só venha dessa diferença não é da junção.
 - Se as checagens falharam por causa da junção, corrija. Rode `npm run lint` e `npm test`.
@@ -38,7 +40,7 @@ Se o pedido não estiver claro, não adivinhe: registre `precisa-de-resposta` co
 Antes de terminar, grave no arquivo do resultado um JSON neste formato, com um ponto para cada coisa pedida:
 
 ```json
-{"update": true, "points": [{"kind": "respondeu", "text": "..."}], "conflicts": [{"file": "...", "resolution": "..."}]}
+{"update": true, "points": [{"kind": "respondeu", "text": "..."}], "conflicts": [{"file": "...", "action": "juntei", "resolution": "..."}]}
 ```
 
 - `update` diz se a branch deve ser atualizada com o que está na pasta.

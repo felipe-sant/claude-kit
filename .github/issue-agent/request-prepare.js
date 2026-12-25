@@ -8,6 +8,8 @@ const CONFIG_PATHS = ['.claude', 'CLAUDE.md', '.mcp.json']
 const AUTHOR = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', '-c', 'core.hooksPath=/dev/null']
 const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
+const RESULT_FILE = 'result.json'
+const SIDE_ACTIONS = ['branch', 'principal', 'apagar']
 
 function run(dir, args, { allowFailure = false } = {}) {
   const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 1024 * 1024 * 64 })
@@ -122,27 +124,69 @@ function restoreConfig(dir, aside, held) {
   for (const file of held) writeFile(path.join(dir, file), fs.readFileSync(path.join(aside, file)))
 }
 
-const isUnresolved = (dir, file) => fs.existsSync(path.join(dir, file)) && MARKER_PATTERN.test(fs.readFileSync(path.join(dir, file), 'utf8'))
+function conflictsOf(dir, head, main) {
+  const [tree, ...entries] = run(dir, ['merge-tree', '--write-tree', '-z', head, main], { allowFailure: true }).stdout.split('\0')
+  const unmerged = entries.slice(0, entries.indexOf('')).map((entry) => entry.slice(entry.indexOf('\t') + 1))
+  return { tree, files: [...new Set(unmerged)] }
+}
+
+function declaredActions(out) {
+  try {
+    const { conflicts } = JSON.parse(fs.readFileSync(path.join(out, RESULT_FILE), 'utf8'))
+    return new Map(conflicts.map((conflict) => [conflict.file, conflict.action]))
+  } catch {
+    return new Map()
+  }
+}
+
+function takeSide(dir, revision, file) {
+  if (revision && existsIn(dir, revision, file)) {
+    run(dir, ['--literal-pathspecs', 'checkout', '-q', revision, '--', file])
+    return true
+  }
+  fs.rmSync(path.join(dir, file), { force: true })
+  return false
+}
+
+function isJoined(dir, tree, file) {
+  const full = path.join(dir, file)
+  if (!fs.existsSync(full) || !fs.lstatSync(full).isFile()) return false
+  if (MARKER_PATTERN.test(fs.readFileSync(full, 'utf8'))) return false
+  const leftByGit = run(dir, ['rev-parse', '--verify', '-q', `${tree}:${file}`], { allowFailure: true }).stdout.trim()
+  return run(dir, ['hash-object', '--', file]).stdout.trim() !== leftByGit
+}
+
+function resolveConflict({ dir, head, main }, tree, file, action) {
+  if (action === 'juntei') return isJoined(dir, tree, file) ? { file, action } : null
+  if (!SIDE_ACTIONS.includes(action)) return null
+  const revision = { branch: head, principal: main }[action]
+  const kept = takeSide(dir, revision, file)
+  return { file, action: kept ? action : 'apagar' }
+}
 
 function finishAgent(options) {
-  const { dir, main, aside } = options
-  const { files, held } = JSON.parse(fs.readFileSync(path.join(aside, STATE_FILE), 'utf8'))
+  const { dir, head, main, aside, out } = options
+  const { held } = JSON.parse(fs.readFileSync(path.join(aside, STATE_FILE), 'utf8'))
+  const { tree, files } = conflictsOf(dir, head, main)
   restoreConfig(dir, aside, held)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
-  const unresolved = files.filter((file) => !isGenerated(file) && isUnresolved(dir, file))
-  if (unresolved.length > 0) {
+  const declared = declaredActions(out || '')
+  const sources = files.filter((file) => !isGenerated(file))
+  const resolved = sources.map((file) => resolveConflict(options, tree, file, declared.get(file)))
+  const unresolved = sources.filter((file, index) => !resolved[index])
+  if (unresolved.length > 0 || (files.length > 0 && !merging)) {
     abortMerge(dir)
     return { state: 'conflito', files: unresolved, regenerated: false }
   }
-  if (files.length > 0) run(dir, ['add', '-A', '--', ...files])
+  if (files.length > 0) run(dir, ['--literal-pathspecs', 'add', '-A', '--', ...files])
   run(dir, ['add', '-u'])
   const created = lines(dir, ['ls-files', '-z', '--others', '--exclude-standard']).filter((file) => !isUnder(file, CONFIG_PATHS))
   if (created.length > 0) run(dir, ['add', '--', ...created])
-  const regenerated = regenerate({ ...options, main }, files.filter(isGenerated))
+  const regenerated = regenerate(options, files.filter(isGenerated))
   if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false }
   if (merging) commitMerge(dir)
   else run(dir, [...AUTHOR, 'commit', '-q', '--no-verify', '-m', 'Fix :bug: Corrige as checagens depois da junção'])
-  return { state: 'atualizada', files, regenerated }
+  return { state: 'atualizada', files, resolved, regenerated }
 }
 
 function bundleWork({ dir, branch, head, main }, outDir) {
@@ -159,7 +203,7 @@ function resumeSpecBranch(dir) {
 
 function cli(mode) {
   const { BRANCH, HEAD_SHA, MAIN_SHA, ASIDE_DIR, OUT_DIR } = process.env
-  const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, aside: ASIDE_DIR }
+  const options = { dir: process.cwd(), branch: BRANCH, head: HEAD_SHA, main: MAIN_SHA, aside: ASIDE_DIR, out: OUT_DIR }
   if (mode === 'stage') return console.log(JSON.stringify(stageForAgent(options)))
   if (mode === 'resume') return resumeSpecBranch(process.cwd())
   const result = mode === 'finish' ? finishAgent(options) : mergeMain(options)
