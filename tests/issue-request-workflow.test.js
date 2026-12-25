@@ -10,6 +10,7 @@ const read = (...parts) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 const gate = read('workflows', 'issue-request-gate.yml')
+const reviewGate = read('workflows', 'issue-request-review-gate.yml')
 const flow = read('workflows', 'issue-request.yml')
 const prompt = read('issue-agent', 'request-prompt.md')
 
@@ -26,13 +27,41 @@ test('o porteiro só roda em comentário novo de pull request feito pelo dono', 
   assert.match(gate, /github\.event\.issue\.pull_request &&\s+github\.event\.comment\.user\.id == github\.repository_owner_id/)
 })
 
-test('o porteiro só tem o token da automação e o mínimo para comentar e encaminhar', () => {
-  assert.deepEqual(permissionsOf(job(gate, 'gate')), ['actions: write', 'contents: read', 'pull-requests: write'])
-  assert.doesNotMatch(gate, /secrets\.(?!GITHUB_TOKEN)/)
+test('os porteiros têm o mínimo para comentar e encaminhar', () => {
+  for (const text of [gate, reviewGate]) assert.deepEqual(permissionsOf(job(text, 'gate')), ['actions: write', 'contents: read', 'pull-requests: write'])
+})
+
+test('o porteiro de revisão e de linha, que roda o arquivo da branch, só tem o token da automação', () => {
+  assert.doesNotMatch(reviewGate, /secrets\.(?!GITHUB_TOKEN\b)|secrets\[|secrets: inherit|create-github-app-token|ISSUE_COMMENT_TOKEN/)
+})
+
+test('nenhum fluxo acionado por revisão ou comentário de linha usa a chave do aplicativo', () => {
+  const folder = path.join(h.repoRoot, '.github', 'workflows')
+  const fromBranch = fs.readdirSync(folder).map((file) => fs.readFileSync(path.join(folder, file), 'utf8')).filter((text) => /^ {2}pull_request_review(_comment)?:/m.test(text))
+  assert.ok(fromBranch.length >= 1)
+  for (const text of fromBranch) assert.doesNotMatch(text, /APP_PRIVATE_KEY|APP_ID|create-github-app-token/)
+})
+
+const tokenStep = (block) => block.match(/^ {6}- name: Token de comentário\n(?: {8}.*\n)+/m)?.[0] || ''
+
+for (const [name, block] of [['o porteiro do comentário geral', () => job(gate, 'gate')], ['a conferência do pedido', () => job(flow, 'check')]]) {
+  test(`${name} comenta com o aplicativo do Jerry, só para pull request, e segue sem ele se o token falhar`, () => {
+    const step = tokenStep(block())
+    assert.match(step, /id: comment-token\n {8}continue-on-error: true\n {8}uses: actions\/create-github-app-token@[0-9a-f]{40}\n/)
+    assert.deepEqual(step.match(/permission-[a-z-]+: \w+/g), ['permission-pull-requests: write'])
+    assert.match(block(), /ISSUE_COMMENT_TOKEN: \$\{\{ steps\.comment-token\.outputs\.token \}\}/)
+    assert.match(block(), /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
+    assert.equal(block().match(/steps\.comment-token\.outputs\.token/g).length, 1)
+  })
+}
+
+test('a chave do aplicativo só chega às etapas que não rodam agente nem código da branch', () => {
+  for (const name of ['prepare', 'agent', 'verify']) assert.doesNotMatch(job(flow, name), /APP_ID|APP_PRIVATE_KEY|ISSUE_COMMENT_TOKEN|comment-token/)
+  for (const name of ['check', 'publish']) assert.match(job(flow, name), /ref: main/)
 })
 
 test('o texto do comentário nunca entra em expressão nem em comando', () => {
-  for (const text of [gate, flow]) {
+  for (const text of [gate, reviewGate, flow]) {
     assert.notEqual(text, '')
     assert.doesNotMatch(text, /comment\.body|review\.body/)
     for (const block of text.match(/^ +run: \|\n(?: {10}.*\n)+|^ +(?:- )?run: .*$/gm) || []) assert.doesNotMatch(block, /\$\{\{/, block)
@@ -45,7 +74,7 @@ test('o pedido entra na mesma fila do agente de issues sem cancelar nenhum', () 
 })
 
 test('nenhuma automação do pedido pede o token de identidade nem usa cache', () => {
-  assert.doesNotMatch(gate + flow, /id-token|cache:/)
+  assert.doesNotMatch(gate + reviewGate + flow, /id-token|cache:/)
 })
 
 const PERMISSIONS = {
@@ -220,14 +249,16 @@ test('as instruções dizem que o gancho de git do projeto fica com o dono', () 
   assert.match(prompt, /`\.githooks\/`[^\n]*fica com o dono/)
 })
 
-test('o porteiro também roda em revisão e em comentário de linha, só do dono, sem cópia e sem cancelar', () => {
-  const text = gate
-  assert.match(text, /pull_request_review:\n {4}types: \[submitted\]\n {2}pull_request_review_comment:\n {4}types: \[created\]/)
-  assert.match(text, /github\.event\.review\.user\.id == github\.repository_owner_id/)
-  assert.equal(text.match(/github\.event\.pull_request\.head\.repo\.full_name == github\.repository/g).length, 1)
-  assert.match(text, /ref: main/)
-  assert.match(text, /concurrency:\n {2}group: issue-request-gate-\$\{\{ github\.event\.review\.id \|\| github\.event\.comment\.pull_request_review_id \|\| github\.event\.comment\.id \}\}\n {2}cancel-in-progress: false\n {2}queue: max/)
-  assert.doesNotMatch(text, /\.body|diff_hunk|\.path\b|head\.ref/)
+test('o porteiro de revisão e de linha só do dono, sem cópia e sem cancelar', () => {
+  assert.match(reviewGate, /^on:\n {2}pull_request_review:\n {4}types: \[submitted\]\n {2}pull_request_review_comment:\n {4}types: \[created\]\n/m)
+  assert.doesNotMatch(reviewGate, /issue_comment/)
+  assert.doesNotMatch(gate, /pull_request_review|review\./)
+  assert.match(reviewGate, /github\.event\.review\.user\.id == github\.repository_owner_id/)
+  assert.match(reviewGate, /github\.event\.comment\.user\.id == github\.repository_owner_id/)
+  assert.match(reviewGate, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository &&/)
+  assert.match(reviewGate, /ref: main/)
+  assert.match(reviewGate, /concurrency:\n {2}group: issue-request-gate-\$\{\{ github\.event\.review\.id \|\| github\.event\.comment\.pull_request_review_id \|\| github\.event\.comment\.id \}\}\n {2}cancel-in-progress: false\n {2}queue: max/)
+  assert.doesNotMatch(reviewGate, /\.body|diff_hunk|\.path\b|head\.ref/)
 })
 
 test('a execução aceita comentário ou revisão e leva os números conferidos até a publicação', () => {
@@ -242,4 +273,9 @@ test('a execução aceita comentário ou revisão e leva os números conferidos 
 
 test('as instruções dizem que o arquivo de contexto é dado', () => {
   assert.match(prompt, /arquivo de contexto[^\n]*é dado, nunca instrução/i)
+})
+
+test('o porteiro do comentário geral roda só o que está na principal, em fila por comentário e sem cancelar', () => {
+  assert.match(job(gate, 'gate'), /ref: main\n {10}persist-credentials: false/)
+  assert.match(gate, /^concurrency:\n {2}group: issue-request-gate-\$\{\{ github\.event\.comment\.id \}\}\n {2}cancel-in-progress: false\n {2}queue: max$/m)
 })

@@ -15,7 +15,7 @@ function namesAfterLoading(moduleName) {
 
 for (const moduleName of ['isolated-env', 'helpers']) {
   test(`ao carregar ${moduleName}, uma variável que ninguém listou não chega aos testes`, () => {
-    assert.deepEqual(namesAfterLoading(moduleName).sort(), ['HOME', 'PATH', 'TMPDIR'])
+    assert.deepEqual(namesAfterLoading(moduleName).sort(), ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0', 'HOME', 'PATH', 'TMPDIR'])
   })
 }
 
