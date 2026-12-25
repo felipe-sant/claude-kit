@@ -132,7 +132,9 @@ test('pull request só com o dono e o Jerry não consulta permissão', async () 
 
 test('robô que não é o Jerry fica de fora', async () => {
   api({ issueComments: [comment(1, ROBOT, 'relatório do robô', 5)] })
-  assert.doesNotMatch(JSON.stringify(await run()), /relatório do robô/)
+  const result = await run()
+  assert.doesNotMatch(JSON.stringify(result), /relatório do robô/)
+  assert.equal(result.conversation.semAcesso, 0)
 })
 
 const editedBy = (id) => ({ lastEditedAt: day(9), editor: id === null ? null : { databaseId: id } })
@@ -246,4 +248,9 @@ test('com pedido escrito na conversa de colaborador, o texto dele vai como infor
   const result = await run({ commentId: undefined, reviewId: 30 })
   assert.doesNotMatch(result.request, /troque o nome/)
   assert.deepEqual(result.conversation.itens.filter((item) => item.conversa === 50).map((item) => [item.papel, item.texto, Boolean(item.pedido)]), [['colaborador', 'troque o nome', false], ['dono', '@jerry-the-helper faça só o teste', true]])
+})
+
+test('revisão que ainda não foi enviada fica de fora', async () => {
+  api({ reviews: [review(30, OWNER, 'rascunho', 3, { submitted_at: null, state: 'PENDING' })] })
+  assert.doesNotMatch(JSON.stringify(await run()), /rascunho/)
 })
