@@ -1,5 +1,5 @@
-# Segunda prova do Jerry
+# Jerry's second test
 
-Arquivo temporário, só para testar pedidos ao Jerry.
+Temporary file, only to test requests to Jerry.
 
-Esta frase espera um pedido em linha.
+This sentence is waiting for an inline request.
