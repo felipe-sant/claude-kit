@@ -163,7 +163,7 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 
 **Revisão da fase 1**, relatada pelo dev-ops: o reviewer aprovou a fase 1 em 200725a. A T7 segue parcial (a linha do guia do projeto espera o usuário), a T8 está pendente e as fases 2 e 3 não começaram.
 
-**Acertos depois da aprovação** (d29c60c, 6cad831, 1b94bab e 546b893), que o reviewer ainda confere:
+**Acertos depois da aprovação** (d29c60c, 6cad831, 1b94bab e 546b893), aprovados pelo reviewer em 106a8b7, junto com os testes desse commit. Gate em 106a8b7: 2635 testes, lint, `ai-sync --check` e actionlint aprovados. Os acertos:
 
 - a recusa do lado que perderia o conteúdo de um arquivo renomeado (RN-18);
 - resultado da junção estragado ainda é respondido;
