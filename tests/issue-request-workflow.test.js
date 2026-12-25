@@ -142,3 +142,7 @@ test('sem junção do agente a falta de trabalho não reprova a conferência', (
   assert.match(job(flow, 'agent'), /state: \$\{\{ steps\.finish\.outputs\.state \}\}/)
   assert.match(job(flow, 'verify'), /STATE: \$\{\{ needs\.agent\.outputs\.state \}\}/)
 })
+
+for (const name of ['prepare', 'verify']) {
+  test(`o job ${name} tem limite de tempo`, () => assert.match(job(flow, name), /^ {4}timeout-minutes: 30$/m))
+}
