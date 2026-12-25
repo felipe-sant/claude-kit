@@ -185,7 +185,7 @@ function restoreConfig({ dir, main, aside }, conflictFiles) {
 
 function conflictsOf(dir, head, main) {
   const merged = run(dir, ['merge-tree', '--write-tree', '-z', head, main], { allowFailure: true })
-  if (merged.status !== 0 && merged.status !== 1) throw new Error(`O git falhou em merge-tree: ${merged.stderr.trim()}`)
+  if ((merged.status !== 0 && merged.status !== 1) || !merged.stdout) throw new Error(`O git falhou em merge-tree: ${merged.stderr.trim()}`)
   const [tree, ...entries] = merged.stdout.split('\0')
   const stages = new Map()
   for (const entry of entries.slice(0, entries.indexOf(''))) {
