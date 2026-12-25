@@ -76,7 +76,7 @@ Fase 1: atualizar, resolver conflito e responder, pelo comentário geral.
 - **CA-25** (proposta): QUANDO, só com a fase 1 no ar, o pedido inclui mudança ENTÃO o sistema DEVE dizer que ainda não faz mudanças e atender o resto.
 - **CA-26** (RN-16): QUANDO o pedido inclui algo da RN-16 ENTÃO o sistema DEVE recusar esse ponto e dizer o motivo.
 - **CA-37** (RN-18): QUANDO falta a ação de um arquivo em conflito, ou ela não confere com o arquivo entregue, ENTÃO o sistema NÃO DEVE enviar nada.
-- **CA-38** (RN-19): QUANDO o pedido é aceito mas não consegue ser encaminhado ENTÃO o sistema DEVE avisar isso no lugar do "Recebi".
+- **CA-38** (RN-19): QUANDO o pedido é aceito mas não consegue ser encaminhado ENTÃO o sistema DEVE avisar isso no lugar do "Recebi". Em revisão, QUANDO a leitura ou o encaminhamento falha e dá para saber que o dono marcou o Jerry ENTÃO o aviso DEVE sair uma vez só, sem impedir que outro aviso do GitHub sobre a mesma revisão a encaminhe.
 - **CA-39** (RN-19): QUANDO a branch foi apagada, não dá para conferir a branch no GitHub, o envio fica sem confirmação ou o GitHub falha na publicação ENTÃO o sistema DEVE dizer o que houve, sem afirmar que mudou ou resolveu algo.
 - **CA-40** (RN-20): QUANDO o agente trabalha ENTÃO ele DEVE seguir as orientações da versão principal; o que a branch tem nesses arquivos DEVE continuar nela, e o que o agente alterar neles fora da junção DEVE ser descartado. Exceção posterior à aprovação (RN-27): QUANDO o dono pede para mudar esses arquivos ENTÃO o sistema DEVE aplicar só as mudanças declaradas, sobre a versão da branch, e recusar arquivo não permitido, gerado ou atalho; a mudança não declarada DEVE ser descartada, sem a resposta dizer que mudou. QUANDO o pedido é mudar os ganchos de git do projeto ENTÃO o sistema DEVE recusar e deixar a mudança com o dono; os que vêm da principal pela junção DEVEM entrar iguais aos dela.
 - **CA-41** (revisão): QUANDO o agente faz a junção mas não entrega o trabalho ENTÃO a conferência DEVE reprovar e nada DEVE ser enviado.
@@ -125,6 +125,7 @@ Fase 3: linha do código e revisão.
 - **O que sobra:** a publicação não julga o conteúdo. Um agente desviado pode pôr código ruim na branch do pull request, e a última barreira é o dono no merge.
 - **O que as conferências da fase 2 não pegam:** o registro da revisão pode ser forjado, inclusive pelo próprio agente; teste esvaziado ou afrouxado, ou que encerra a execução logo no início, pode passar; e um texto novo pode anular uma regra aprovada sem tocar nela. Pelo texto, também não dá para separar teste apagado de teste renomeado: por isso a resposta lista os dois casos, e o dono confere.
 - **Limites da fase 3:** resposta de outra pessoa na mesma conversa de linha não chega ao agente. Com o pull request em conflito, o GitHub pode não avisar o Jerry de uma revisão (não provado): nesse caso, o pedido vai pelo comentário geral.
+- **Marcas forjadas (limite desde a fase 1):** quem tem escrita no repositório pode, por uma automação da própria branch, escrever como o GitHub Actions e forjar as marcas do Jerry. Isso cala um pedido ou falseia a pergunta dele, mas não cria um pedido do dono.
 
 ## Permissões
 
@@ -199,7 +200,9 @@ Em todas: `Dev` dev-devops; `Modelo` padrao, salvo indicação; `Gate` é `node 
 
 **Revisão da fase 2**, relatada pelo dev-ops: o reviewer aprovou a fase 2 em 3073220. Depois disso (fc4595a e a93b747) entraram só testes da lista de casos de teste e um ajuste de texto nas instruções do agente sobre dependências em conflito: no `package.json` ele pode juntar o que é novo dos dois lados, e só o arquivo de travamento e as configurações exigem um lado inteiro.
 
-**Andamento da fase 3**, relatado pelo dev-ops: T11 e T12 feitas na branch `feat/284-jerry-revisao`. Gate e revisão ainda não relatados.
+**Andamento da fase 3**, relatado pelo dev-ops: T11 e T12 feitas na branch `feat/284-jerry-revisao`.
+
+**Revisão da fase 3**, relatada pelo dev-ops: o reviewer aprovou a fase 3 em afe4634. Depois disso (4ec6bb9 e 52d1109) entraram o aviso único de pedido não encaminhado (CA-38) e mais testes. Falta a T8.
 
 ## Dúvidas
 
