@@ -2,6 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 const read = (...parts) => {
@@ -124,4 +125,20 @@ test('as instruções dizem quais testes falham por causa da configuração da p
   assert.match(prompt, /tests\/self-sync\.test\.js/)
   assert.match(prompt, /tests\/version-sync\.test\.js/)
   assert.match(prompt, /não desista por causa dela nem tente consertar/)
+})
+
+function runChecksWithoutBundle(state) {
+  const block = job(flow, 'verify').match(/- name: Checagens\n(?: {8}.*\n)*? {8}run: \|\n((?: {10}.*\n)+)/)[1]
+  const env = { PATH: process.env.PATH, BRANCH: 'x', BUNDLE: '/nao-existe', STATE: state }
+  return spawnSync('bash', ['-e', '-c', block], { env, encoding: 'utf8' }).status
+}
+
+test('a conferência falha quando o agente fez a junção e o trabalho não chegou', () => {
+  assert.notEqual(runChecksWithoutBundle('atualizada'), 0)
+})
+
+test('sem junção do agente a falta de trabalho não reprova a conferência', () => {
+  for (const state of ['', 'em-dia', 'conflito']) assert.equal(runChecksWithoutBundle(state), 0)
+  assert.match(job(flow, 'agent'), /state: \$\{\{ steps\.finish\.outputs\.state \}\}/)
+  assert.match(job(flow, 'verify'), /STATE: \$\{\{ needs\.agent\.outputs\.state \}\}/)
 })

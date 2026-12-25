@@ -5,7 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
-const { publish } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-publish.js'))
+const { publish, readAgent } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-publish.js'))
 const { releaseSpecDraft } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'release-spec-draft.js'))
 
 const originalFetch = global.fetch
@@ -281,4 +281,39 @@ test('envio que chegou apesar do erro é contado como feito', async () => {
   git(repo.remote, 'fetch', '-q', path.join(repo.work, 'work.bundle'), `${BRANCH}:refs/guardado`)
   hook(repo, `unset GIT_QUARANTINE_PATH\ngit update-ref refs/heads/${BRANCH} ${repo.tip}\nexit 1`)
   assert.equal(await run(repo), 'atualizada')
+})
+
+for (const checks of ['failure', 'cancelled', 'skipped', '']) {
+  test(`o trabalho do agente com a conferência "${checks}" não é enviado`, async () => {
+    const repo = scenario({ onTop: { 'a.txt': 'agente\n' } })
+    api()
+    assert.equal(await run(repo, { agent: { ok: true, result: answered(), state: { state: 'atualizada', files: [] } }, checks }), 'checagem-falhou')
+    assert.equal(remoteHead(repo), repo.head)
+  })
+}
+
+test('trabalho com o histórico reescrito não é enviado', async () => {
+  const repo = scenario()
+  api()
+  const worker = clone(repo.remote)
+  git(worker, 'switch', '-q', '-C', BRANCH, 'origin/main')
+  commit(worker, { 'novo.txt': 'sem a história da branch\n' }, 'reescrito')
+  git(worker, 'bundle', 'create', path.join(repo.work, 'work.bundle'), BRANCH, `^${repo.main}`)
+  assert.equal(await run(repo), 'falhou')
+  assert.equal(remoteHead(repo), repo.head)
+})
+
+for (const [result, ok] of [['success', true], ['failure', false], ['cancelled', false]]) {
+  test(`o agente terminado como ${result} ${ok ? 'vale' : 'não vale'} como certo`, () => {
+    const dir = h.tempDir('saida')
+    h.write(path.join(dir, 'result.json'), JSON.stringify(answered()))
+    assert.equal(readAgent(dir, result).ok, ok)
+  })
+}
+
+test('a publicação recusa número que não é só dígito', () => {
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-publish.js')
+  const result = spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env.PATH, PULL_NUMBER: '3x', COMMENT_ID: '7' } })
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /só com dígitos/)
 })

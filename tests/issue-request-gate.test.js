@@ -1,6 +1,8 @@
 const { test, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const fs = require('node:fs')
+const { spawnSync } = require('node:child_process')
 const h = require('./helpers')
 
 const { gate, check } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-gate.js'))
@@ -11,6 +13,7 @@ const originalFetch = global.fetch
 
 afterEach(() => {
   global.fetch = originalFetch
+  h.cleanup()
 })
 
 function api({ comment = {}, pull = {}, replies = [], editor = null, edited = null } = {}) {
@@ -82,6 +85,7 @@ const SILENT = [
   ['de quem não é o dono', { comment: { user: { id: 11, type: 'User' } } }],
   ['que deixou de marcar o Jerry', { comment: { body: 'deixa' } }],
   ['de outro pull request', { comment: { issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/4` } }],
+  ['de um pull request cujo número termina igual', { comment: { issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/13` } }],
   ['editado por outra pessoa', { editor: { databaseId: 11 }, edited: '2026-12-24T00:00:00Z' }],
   ['editado por quem não dá para saber', { editor: null, edited: '2026-12-24T00:00:00Z' }]
 ]
@@ -142,3 +146,52 @@ test('encaminhamento que falha é avisado ao dono, sem dizer que o pedido foi re
   assert.match(posted(calls)[0].sent.body, /Não consegui encaminhar/)
   assert.doesNotMatch(posted(calls)[0].sent.body, /Recebi|jerry-pedido/)
 })
+
+test('a marca escrita por outro robô não bloqueia o pedido', async () => {
+  api({ replies: [{ user: { id: 999, type: 'Bot' }, body: '<!-- jerry-pedido:comment:7 -->' }] })
+  assert.equal((await runCheck()).go, true)
+})
+
+for (const [name, answer] of [['não devolve o comentário', { data: { node: null } }], ['devolve só erro', { errors: [{ message: 'x' }] }]]) {
+  test(`quando a API ${name} sobre quem editou, o pedido não é atendido`, async () => {
+    api()
+    const original = global.fetch
+    global.fetch = async (url, options) => (String(url).endsWith('/graphql') ? { ok: true, status: 200, json: async () => answer } : original(url, options))
+    await assert.rejects(runCheck(), /quem editou/)
+  })
+}
+
+function runCli(env) {
+  const dir = h.tempDir('cli')
+  const stub = path.join(dir, 'stub.js')
+  const repo = `https://api.github.com/repos/${REPOSITORY}`
+  h.write(stub, `global.fetch = async (url) => {
+  const where = String(url)
+  const payload = where.includes('/issues/comments/7') ? { id: 7, node_id: 'x', body: '@jerry-the-helper atualiza', user: { id: 10, type: 'User' }, issue_url: '${repo}/issues/3' }
+    : where.includes('/graphql') ? { data: { node: { lastEditedAt: null } } }
+      : where.includes('/issues/3/comments') ? []
+        : where.includes('/pulls/3') ? { state: 'open', head: { ref: 'feat/1-x', sha: 'a', repo: { full_name: '${REPOSITORY}' } } }
+          : { object: { sha: 'b' }, id: 1 }
+  return { ok: true, status: 200, json: async () => payload }
+}
+`)
+  const output = path.join(dir, 'saida')
+  const script = path.join(h.repoRoot, '.github', 'issue-agent', 'request-gate.js')
+  const result = spawnSync(process.execPath, ['-r', stub, script, 'check'], { encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_REPOSITORY: REPOSITORY, GITHUB_TOKEN: 't', PULL_NUMBER: '3', COMMENT_ID: '7', OWNER_ID: '10', REQUEST_DIR: path.join(dir, 'pedido'), GITHUB_OUTPUT: output, ...env } })
+  return { status: result.status, log: result.stdout, output: fs.existsSync(output) ? fs.readFileSync(output, 'utf8') : '' }
+}
+
+for (const [owner, go] of [['10', 'true'], ['11', 'false'], ['', 'false']]) {
+  test(`a conferência usa o dono informado: OWNER_ID "${owner}" dá go=${go}`, () => {
+    assert.match(runCli({ OWNER_ID: owner }).output, new RegExp(`^go=${go}$`, 'm'))
+  })
+}
+
+for (const env of [{ PULL_NUMBER: '3x' }, { COMMENT_ID: '0' }, { COMMENT_ID: '' }]) {
+  test(`a conferência recusa número inválido: ${JSON.stringify(env)}`, () => {
+    const result = runCli(env)
+    assert.equal(result.status, 1)
+    assert.match(result.log, /só com dígitos/)
+    assert.equal(result.output, '')
+  })
+}

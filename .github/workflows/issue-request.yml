@@ -117,6 +117,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      state: ${{ steps.finish.outputs.state }}
     env:
       BRANCH: ${{ needs.check.outputs.branch }}
       HEAD_SHA: ${{ needs.check.outputs.head }}
@@ -183,6 +185,7 @@ jobs:
             --disallowedTools 'Bash(*$*),Bash(*`*),Bash(*environ*),Bash(*/proc/*),Bash(env:*),Bash(printenv:*),Bash(export:*),Bash(set:*),Bash(declare:*),Read(//proc/**),Bash(gh:*),Bash(git push:*),Bash(git commit:*)'
             --permission-mode dontAsk
       - name: Fechamento da junção
+        id: finish
         if: steps.claude.outcome == 'success'
         env:
           ASIDE_DIR: ${{ runner.temp }}/pedido/juncao
@@ -224,8 +227,12 @@ jobs:
         env:
           BRANCH: ${{ needs.check.outputs.branch }}
           BUNDLE: ${{ runner.temp }}/saida/work.bundle
+          STATE: ${{ needs.agent.outputs.state }}
         run: |
-          [ -f "$BUNDLE" ] || exit 0
+          if [ ! -f "$BUNDLE" ]; then
+            [ "$STATE" != "atualizada" ]
+            exit
+          fi
           git fetch -q "$BUNDLE" "refs/heads/$BRANCH"
           git checkout -q FETCH_HEAD
           npm ci

@@ -161,4 +161,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { publish }
+module.exports = { publish, readAgent }
