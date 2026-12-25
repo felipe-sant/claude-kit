@@ -287,7 +287,10 @@ for (const args of [[], ['--force']]) {
     const result = sync(core, target, ...args)
 
     assert.equal(h.read(target, '.claude/agents/meu.md'), MINE)
-    if (args.length) assert.match(warningFor(result.output, DEV), /meu\.md, que também é o destino de outro arquivo do claude-kit; não gravei por ele\./)
+    for (const rel of args.length ? [DEV, AGENT] : []) {
+      assert.match(warningFor(result.output, rel), REFUSED)
+      assert.match(warningFor(result.output, rel), /apague o link \(o seu arquivo continua em \.claude\/agents\/meu\.md\)/)
+    }
   })
 }
 
@@ -302,4 +305,168 @@ test('com --force, o aviso de link para o arquivo de outro item não manda apaga
 
   assert.match(warning, /dev\.md, que também é o destino de outro arquivo do claude-kit; não gravei por ele\.$/)
   assert.doesNotMatch(warning, REFUSED)
+})
+
+const SHARED_FILE = 'time/x.md'
+const FIRST = '.claude/agents/x.md'
+const SECOND_REL = '.claude/rules/x.md'
+
+function sharedKit(texts) {
+  return h.makeCore({ items: [{ group: 'agents', name: 'x', files: texts[0] }, { group: 'rules', name: 'x', files: texts[1] }] })
+}
+
+const shapes = [
+  ['link de arquivo', (target) => {
+    for (const rel of [FIRST, SECOND_REL]) {
+      fs.rmSync(path.join(target, rel), { force: true })
+      link(target, rel, '../../time/x.md')
+    }
+  }],
+  ['pasta ligada', (target) => {
+    for (const folder of ['.claude/agents', '.claude/rules']) {
+      fs.rmSync(path.join(target, folder), { recursive: true, force: true })
+      link(target, folder, '../time')
+    }
+  }]
+]
+
+const textCases = [
+  ['textos iguais', ['um\n', 'um\n'], ['dois\n', 'dois\n']],
+  ['textos diferentes', ['agente um\n', 'regra um\n'], ['agente dois\n', 'regra dois\n']]
+]
+
+function linkedInstall(texts, prepare, content) {
+  const core = sharedKit(texts)
+  const target = h.makeTarget()
+  sync(core, target)
+  h.write(path.join(target, SHARED_FILE), content)
+  prepare(target)
+  return { core, target }
+}
+
+function release(core, texts) {
+  h.setContent(core, 'agents/x.md', texts[0])
+  h.setContent(core, 'rules/x.md', texts[1])
+}
+
+function contentsOf(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name)
+    if (entry.isSymbolicLink()) return [`${full} -> ${fs.readlinkSync(full)}`]
+    if (entry.isDirectory()) return contentsOf(full)
+    return [`${full}: ${fs.readFileSync(full, 'utf8')}`]
+  })
+}
+
+function assertStable(core, target, args) {
+  const before = contentsOf(target).sort()
+  sync(core, target, ...args)
+  assert.deepEqual(contentsOf(target).sort(), before)
+}
+
+for (const [shape, prepare] of shapes) {
+  for (const [label, first, next] of textCases) {
+    for (const args of [[], ['--force']]) {
+      const name = `${shape}, ${label}${args.length ? ', com --force' : ''}`
+      const equal = label === 'textos iguais'
+
+      test(`dois itens só por link, intacto: atualiza uma vez (${name})`, links, () => {
+        const { core, target } = linkedInstall(first, prepare, first[0])
+        release(core, next)
+        const result = sync(core, target, ...args)
+        assert.equal(h.read(target, SHARED_FILE), next[0], result.output)
+        assert.equal(warningFor(result.output, FIRST), undefined, result.output)
+        assert.equal(warningFor(result.output, SECOND_REL) === undefined, equal, result.output)
+        assert.doesNotMatch(result.output, /você editou/)
+        assertStable(core, target, args)
+      })
+
+      test(`dois itens só por link, texto seu: não grava (${name})`, links, () => {
+        const { core, target } = linkedInstall(first, prepare, MINE)
+        release(core, next)
+        const result = sync(core, target, ...args)
+        assert.equal(h.read(target, SHARED_FILE), MINE)
+        for (const rel of [FIRST, SECOND_REL]) {
+          assert.match(warningFor(result.output, rel), args.length ? REFUSED : /você editou/)
+        }
+        assertStable(core, target, args)
+      })
+
+      for (const [retired, kept, keptIndex] of [['agents', SECOND_REL, 1], ['rules', FIRST, 0]]) {
+        test(`dois itens só por link: retirar o de ${retired} (${name})`, links, () => {
+          const { core, target } = linkedInstall(first, prepare, first[0])
+          h.removeItem(core, retired, 'x')
+          release(core, next)
+          const result = sync(core, target, ...args)
+          assert.equal(h.read(target, SHARED_FILE), next[keptIndex], result.output)
+          assert.equal(warningFor(result.output, kept), undefined, result.output)
+          assert.doesNotMatch(result.output, /você editou/)
+          assertStable(core, target, args)
+        })
+      }
+    }
+  }
+
+  test(`item retirado não leva junto o texto seu que outro item também alcança (${shape})`, links, () => {
+    const { core, target } = linkedInstall(['um\n', 'um\n'], prepare, MINE)
+    h.removeItem(core, 'rules', 'x')
+    sync(core, target)
+    assert.equal(h.read(target, SHARED_FILE), MINE)
+    assert.equal(fs.existsSync(path.join(target, SECOND_REL)), true)
+  })
+}
+
+test('item retirado mantém o link que leva ao seu arquivo mesmo com outro item levando lá', links, () => {
+  const { core, target } = linkedInstall(['um\n', 'um\n'], shapes[0][1], 'um\n')
+  h.removeItem(core, 'rules', 'x')
+  const result = sync(core, target)
+  assert.equal(isLink(target, SECOND_REL), true)
+  assert.match(warningFor(result.output, SECOND_REL), REFUSED)
+})
+
+for (const [label, first] of textCases) {
+  test(`cria o que falta pela pasta ligada, uma vez só (${label})`, links, () => {
+    const core = sharedKit(first)
+    const target = h.makeTarget({ 'time/meu.md': MINE })
+    shapes[1][1](target)
+    const result = sync(core, target)
+    assert.equal(h.read(target, SHARED_FILE), first[0])
+    assert.equal(warningFor(result.output, FIRST), undefined, result.output)
+    assertStable(core, target, [])
+  })
+}
+
+for (const order of [['dev', 'qa'], ['qa', 'dev']]) {
+  test(`quem grava o arquivo compartilhado segue o nome, não o catálogo (${order.join(' e ')})`, links, () => {
+    const core = pairKit(order)
+    const target = h.makeTarget()
+    sync(core, target)
+    fs.copyFileSync(path.join(target, DEV), path.join(target, '.claude/agents/meu.md'))
+    for (const rel of [DEV, AGENT]) {
+      fs.rmSync(path.join(target, rel))
+      link(target, rel, 'meu.md')
+    }
+    h.setContent(core, 'agents/dev.md', 'dev novo\n')
+    h.setContent(core, 'agents/qa.md', 'qa novo\n')
+    sync(core, target)
+    assert.equal(h.read(target, '.claude/agents/meu.md'), 'dev novo\n')
+  })
+}
+
+test('com textos iguais, não avisa à toa quando quem grava vem depois no catálogo', links, () => {
+  const core = h.makeCore({ items: ['qa', 'dev'].map((name) => ({ group: 'agents', name, files: 'um\n' })) })
+  const target = h.makeTarget()
+  sync(core, target)
+  h.write(path.join(target, '.claude/agents/meu.md'), 'um\n')
+  for (const rel of [DEV, AGENT]) {
+    fs.rmSync(path.join(target, rel))
+    link(target, rel, 'meu.md')
+  }
+  h.setContent(core, 'agents/dev.md', 'dois\n')
+  h.setContent(core, 'agents/qa.md', 'dois\n')
+  const result = sync(core, target)
+
+  assert.equal(h.read(target, '.claude/agents/meu.md'), 'dois\n')
+  assert.equal(warningFor(result.output, AGENT), undefined, result.output)
+  assertStable(core, target, [])
 })

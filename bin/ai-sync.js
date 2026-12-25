@@ -847,6 +847,32 @@ function linkedDestination(rel) {
   return real === path.join(syncedRoot, rel) ? null : real
 }
 
+function matchesRecord(record, hash, normalizedHash) {
+  return record.hash === hash || (Boolean(record.normalizedHash) && record.normalizedHash === normalizedHash)
+}
+
+function deliveredDestinations(desired) {
+  const delivered = [...desired.keys()].map((rel) => ({ rel, real: traceLinks(rel).real }))
+  const isOwner = ({ rel, real }) => real === path.join(syncedRoot, rel)
+  const followers = new Set(
+    delivered
+      .filter((entry) => !isOwner(entry))
+      .filter(({ rel, real }) => delivered.some((other) => other.real === real && (isOwner(other) || other.rel < rel)))
+      .map(({ rel }) => rel)
+  )
+  return {
+    followers,
+    hasOwner: (real) => delivered.some((other) => other.real === real && isOwner(other)),
+    reaching: (real) => delivered.filter((other) => other.real === real)
+  }
+}
+
+function previousRecordsReaching(real, except) {
+  return Object.keys(previous)
+    .filter((rel) => rel !== except && isManagedPath(rel) && traceLinks(rel).real === real)
+    .map((rel) => previous[rel])
+}
+
 const NOT_DELIVERED = 'que não é um arquivo que o claude-kit entrega'
 
 function resolveOnDisk(rel) {
@@ -951,9 +977,11 @@ function syncFiles() {
   const desired = desiredFiles()
   const inCatalog = catalogDestinations()
   const desiredIgnoringCase = new Set([...desired.keys()].map((rel) => rel.toLowerCase()))
-  const delivered = [...desired.keys()].map((rel) => ({ rel, real: traceLinks(rel).real }))
+  const delivered = deliveredDestinations(desired)
+  const { followers, hasOwner, reaching } = delivered
+  const followersLast = [...desired].sort(([first], [second]) => followers.has(first) - followers.has(second))
 
-  for (const [rel, from] of desired) {
+  for (const [rel, from] of followersLast) {
     const sourceHash = hashOf(from)
     const sourceNormalized = normalizedHashOf(from)
     const recorded = recordedFor(rel, desired)
@@ -985,7 +1013,10 @@ function syncFiles() {
     const projectFile = sharedWith ? null : projectFiles[0]
     const linkedTo = linkedDestination(actual)
     const linkedName = linkedTo && path.relative(syncedRoot, linkedTo)
-    const ownedByAnother = Boolean(linkedTo) && delivered.some((other) => other.rel !== rel && other.real === linkedTo)
+    const ownedByAnother = Boolean(linkedTo) && hasOwner(linkedTo)
+    const isFollower = followers.has(rel)
+    const peerRecords = linkedTo && !ownedByAnother ? previousRecordsReaching(linkedTo, rel) : []
+    const refuseShared = () => refuse(`é um link que leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não gravei por ele.`)
     const refuse = (reason) => {
       if (recorded) manifest[rel] = recorded
       report.kept.push(actual)
@@ -999,8 +1030,8 @@ function syncFiles() {
         refuse(`é o mesmo arquivo que ${sharedWith}; não gravei por cima.`)
         return
       }
-      if (ownedByAnother) {
-        refuse(`é um link que leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não gravei por ele.`)
+      if (ownedByAnother || isFollower) {
+        refuseShared()
         return
       }
       fs.mkdirSync(path.dirname(dest), { recursive: true })
@@ -1032,8 +1063,15 @@ function syncFiles() {
       continue
     }
 
+    const isPeerContent = () => peerRecords.some((record) => matchesRecord(record, currentHash, currentNormalized))
+    const isPeerSource = () => reaching(linkedTo).some((other) => normalizedHashOf(desired.get(other.rel)) === currentNormalized)
+    if (isFollower && (isPeerSource() || isPeerContent())) {
+      refuseShared()
+      continue
+    }
+
     const recordedNormalized = recorded && (recorded.normalizedHash || (recordedMatchesSource ? sourceNormalized : undefined))
-    if (recorded && (currentHash === recorded.hash || (recordedNormalized && currentNormalized === recordedNormalized))) {
+    if ((recorded && (currentHash === recorded.hash || (recordedNormalized && currentNormalized === recordedNormalized))) || isPeerContent()) {
       install(report.updated)
       continue
     }
@@ -1097,16 +1135,17 @@ function syncFiles() {
       continue
     }
     const untouched = hashOf(dest) === recorded.hash || (Boolean(recorded.normalizedHash) && normalizedHashOf(dest) === recorded.normalizedHash)
-    const linkedTo = untouched ? linkedDestination(actual) : null
+    const linkedTo = linkedDestination(actual)
     if (linkedTo) {
       const isLinkItself = fs.lstatSync(dest).isSymbolicLink()
-      const isDelivered = delivered.some((other) => other.real === linkedTo)
-      if (isLinkItself !== isDelivered) {
+      const isUsed = delivered.reaching(linkedTo).length > 0
+      const keepsUserLink = isLinkItself && !delivered.hasOwner(linkedTo) && (untouched || isUsed)
+      if (keepsUserLink || (!isLinkItself && isUsed)) {
         const linkedName = path.relative(syncedRoot, linkedTo)
         manifest[rel] = recorded
         report.kept.push(actual)
         report.warnings.push(
-          isLinkItself
+          keepsUserLink
             ? `${label}: é um link que leva para ${linkedName}, ${NOT_DELIVERED}; não removi. Apague o link se não precisar mais dele.`
             : `${label}: leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não removi.`
         )
