@@ -53,7 +53,7 @@ const NESTED = ['<!@-- jerry-pedido:comment:9 -->', '<@!-- jerry-pedido:comment:
 for (const hidden of NESTED) {
   test(`marca oculta montada em pedaços não sobra na resposta: ${hidden}`, () => {
     const body = contract.buildReply({ key: 'comment:7', outcome: 'respondida', result: { points: [{ kind: 'respondeu', text: hidden }], conflicts: [] } })
-    assert.equal(body.split('<!--').length - 1, 1)
+    assert.deepEqual(body.match(/<!--[^>]*-->/g), ['<!-- jerry-resultado:atendido -->', '<!-- jerry-pedido:comment:7 -->'])
   })
 }
 

@@ -472,3 +472,69 @@ test('arquivo de instruções resolvido como conflito e também declarado não �
   assert.equal(result.state, 'atualizada')
   assert.equal(result.rejected, undefined)
 })
+
+const PR_FILE = 'pull-request.json'
+const PR_LIMITS = () => require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-pull.js'))
+
+function stagedPull(changes) {
+  const repo = repository(changes)
+  const aside = h.tempDir('juncao')
+  stageForAgent({ ...repo, aside })
+  const text = read(aside, PR_FILE)
+  return { repo, text, pull: JSON.parse(text) }
+}
+
+const named = (pull) => pull.arquivos.map((entry) => [entry.arquivo, entry.mudanca])
+
+test('com a branch atrás e a junção preparada, a lista do pull request não traz o que veio da principal', () => {
+  const { repo, pull, text } = stagedPull({ onBranch: { 'prova.txt': 'prova\n', 'nota.md': '---\n---\n' }, onMain: { 'conversa.js': 'da principal\n', 'a.txt': 'deles\n' } })
+  assert.match(git(repo.dir, 'diff', '--cached', '--name-only'), /conversa\.js/)
+  assert.deepEqual(named(pull), [['nota.md', 'criado'], ['prova.txt', 'criado']])
+  assert.match(pull.arquivos[1].diferenca, /^\+prova$/m)
+  assert.doesNotMatch(text, /da principal|deles|conversa\.js/)
+})
+
+test('a lista diz o tipo de cada mudança', () => {
+  const { pull } = stagedPull({ base: { 'velho.txt': 'x\ny\nz\n' }, onBranch: { 'a.txt': 'dois\n', 'b.txt': null, 'velho.txt': null, 'novo.txt': 'x\ny\nz\n' } })
+  assert.deepEqual(named(pull), [['a.txt', 'alterado'], ['b.txt', 'apagado'], ['novo.txt', 'renomeado']])
+  assert.equal(pull.arquivos[2].antes, 'velho.txt')
+})
+
+test('com conflito, a diferença continua sendo só a do pull request', () => {
+  const { pull } = stagedPull(TEXT_CONFLICT)
+  assert.deepEqual(named(pull), [['a.txt', 'alterado']])
+  assert.doesNotMatch(pull.arquivos[0].diferenca, /deles|<<<<<<</)
+})
+
+test('arquivo gerado entra na lista sem a diferença', () => {
+  const { pull } = stagedPull({ onBranch: { [LOCK]: 'a.txt=dois b.txt=um\n' } })
+  assert.deepEqual(pull.arquivos, [{ arquivo: LOCK, mudanca: 'alterado', gerado: true }])
+})
+
+test('diferença grande é cortada e contada', () => {
+  const { ITEM_LIMIT } = PR_LIMITS()
+  const { pull } = stagedPull({ onBranch: { 'grande.txt': `${'x'.repeat(ITEM_LIMIT * 2)}\n` } })
+  assert.equal(pull.arquivos[0].diferenca.length, ITEM_LIMIT + ' [cortado]'.length)
+  assert.equal(pull.diferencasCortadas, 1)
+  assert.equal(pull.diferencasDeFora, 0)
+})
+
+test('o arquivo respeita o teto: os nomes ficam e as diferenças que não cabem são contadas', () => {
+  const { TOTAL_LIMIT } = PR_LIMITS()
+  const files = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`f${String(index).padStart(2, '0')}.txt`, `${'x'.repeat(7000)}\n`]))
+  const { pull, text } = stagedPull({ onBranch: files })
+  assert.equal(text.length <= TOTAL_LIMIT, true)
+  assert.equal(pull.arquivos.length, 12)
+  assert.equal(pull.diferencasDeFora > 0, true)
+  assert.equal(pull.arquivos.filter((entry) => entry.diferenca).length + pull.diferencasDeFora, 12)
+  assert.equal(pull.arquivosDeFora, 0)
+})
+
+test('nomes demais também são cortados e contados', () => {
+  const { TOTAL_LIMIT } = PR_LIMITS()
+  const files = Object.fromEntries(Array.from({ length: 700 }, (_, index) => [`${'n'.repeat(60)}${String(index).padStart(3, '0')}`, 'x\n']))
+  const { pull, text } = stagedPull({ onBranch: files })
+  assert.equal(text.length <= TOTAL_LIMIT, true)
+  assert.equal(pull.arquivosDeFora > 0, true)
+  assert.equal(pull.arquivos.length + pull.arquivosDeFora, 700)
+})

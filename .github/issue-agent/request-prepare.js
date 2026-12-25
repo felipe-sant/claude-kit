@@ -3,6 +3,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { GENERATED_PATHS } = require('../../.githooks/check-sync')
 const { BUNDLE_FILE } = require('./open-pull-request')
+const { pullRequestChanges } = require('./request-pull')
 const { isUnder, isConfigName, protectedRoots, isEditableInstruction, SYMLINK_MODE } = require('./request-instructions')
 
 const EXECUTABLE_MODE = '100755'
@@ -10,6 +11,7 @@ const AUTHOR = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=4189828
 const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
+const PULL_FILE = 'pull-request.json'
 const PROPOSALS_FOLDER = 'mudancas'
 const PROPOSAL_SUFFIX = '.proposta'
 const SIDE_ACTIONS = ['branch', 'principal', 'apagar']
@@ -142,6 +144,7 @@ function useMainConfig(dir, { entries, files, isProtected }) {
 
 function stageForAgent(options) {
   const { dir, main, aside } = options
+  writeFile(path.join(aside, PULL_FILE), pullRequestChanges({ ...options, isGenerated }))
   const behind = !isUpToDate(options)
   const files = behind ? startMerge(options) : []
   if (!behind) run(dir, ['checkout', '-q', '-B', options.branch, options.head])

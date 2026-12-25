@@ -1,0 +1,58 @@
+const { spawnSync } = require('node:child_process')
+
+const ITEM_LIMIT = 8000
+const TOTAL_LIMIT = 60000
+const CUT_MARK = ' [cortado]'
+const CHANGES = { A: 'criado', D: 'apagado', M: 'alterado', R: 'renomeado', T: 'alterado' }
+const SAFE_DIFF = ['--literal-pathspecs', '-c', 'core.quotepath=false', 'diff', '--no-ext-diff', '--no-textconv', '-M']
+
+function git(dir, args) {
+  const result = spawnSync('git', [...SAFE_DIFF, ...args], { cwd: dir, encoding: 'utf8', maxBuffer: 1024 * 1024 * 64 })
+  if (result.status !== 0) throw new Error(`O git não leu a diferença do pull request: ${result.stderr.trim()}`)
+  return result.stdout
+}
+
+function changedFiles(dir, range) {
+  const fields = git(dir, ['--name-status', '-z', range]).split('\0').filter(Boolean)
+  const entries = []
+  for (let index = 0; index < fields.length; ) {
+    const status = fields[index++][0]
+    const before = status === 'R' ? fields[index++] : undefined
+    entries.push({ arquivo: fields[index++], mudanca: CHANGES[status], ...(before ? { antes: before } : {}) })
+  }
+  return entries
+}
+
+const serialized = (pull) => JSON.stringify(pull, null, 2)
+
+function withinNames(entries) {
+  const keeping = (count, reserved = 0) => ({ arquivosDeFora: entries.length - count, diferencasCortadas: reserved, diferencasDeFora: reserved, arquivos: entries.slice(0, count) })
+  let first = 0
+  let last = entries.length
+  while (first < last) {
+    const middle = Math.ceil((first + last) / 2)
+    if (serialized(keeping(middle, entries.length)).length > TOTAL_LIMIT) last = middle - 1
+    else first = middle
+  }
+  return keeping(first)
+}
+
+function addDiff(pull, entry, diff) {
+  const isCut = diff.length > ITEM_LIMIT
+  entry.diferenca = isCut ? `${diff.slice(0, ITEM_LIMIT)}${CUT_MARK}` : diff
+  pull.diferencasCortadas += isCut ? 1 : 0
+  if (serialized(pull).length <= TOTAL_LIMIT) return
+  delete entry.diferenca
+  pull.diferencasCortadas -= isCut ? 1 : 0
+  pull.diferencasDeFora += 1
+}
+
+function pullRequestChanges({ dir, head, main, isGenerated }) {
+  const range = `${main}...${head}`
+  const entries = changedFiles(dir, range).map((entry) => (isGenerated(entry.arquivo) ? { ...entry, gerado: true } : entry))
+  const pull = withinNames(entries)
+  for (const entry of pull.arquivos.filter((listed) => !listed.gerado)) addDiff(pull, entry, git(dir, [range, '--', ...[entry.antes, entry.arquivo].filter(Boolean)]))
+  return serialized(pull)
+}
+
+module.exports = { pullRequestChanges, ITEM_LIMIT, TOTAL_LIMIT }
