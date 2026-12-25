@@ -237,3 +237,11 @@ for (const [name, editor] of [['outra pessoa', { databaseId: 11 }], ['quem não 
     assert.equal(result.confirmable || '', '')
   })
 }
+
+test('quando não dá para saber quem editou a pergunta, a conferência falha sem comentar e sobra uma só resposta', async () => {
+  const calls = api({ replies: [question({ node_id: 'IC_Q' })], comment: AFTER, edits: { IC_Q: null } })
+  const original = global.fetch
+  global.fetch = async (url, options) => (String(options?.body).includes('IC_Q') ? { ok: true, status: 200, json: async () => ({ data: { node: null } }) } : original(url, options))
+  await assert.rejects(runCheck(), /quem editou/)
+  assert.deepEqual(posted(calls), [])
+})

@@ -97,3 +97,8 @@ test('todo código citado nas especificações do repositório é uma regra lida
   }
   assert.deepEqual(unknown, [])
 })
+
+test('um título dentro de uma cerca de código não encerra as regras', () => {
+  const rules = (word) => `## Regras\n\n- RN-01: x.\n\n\`\`\`\n## Tarefas\n\`\`\`\n\n- RN-02: vale ${word}.\n`
+  assert.deepEqual(changedIds(rules('dois'), rules('três')), ['RN-02'])
+})
