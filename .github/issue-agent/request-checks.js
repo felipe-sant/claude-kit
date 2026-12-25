@@ -2,7 +2,7 @@ const path = require('node:path')
 
 const RUN_TESTS_GLOB = 'tests/**/*.test.js'
 
-const CHECK_CONFIG = /(^|\/)(\.npmrc|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|package-lock\.json|npm-shrinkwrap\.json|\.gitignore|\.eslintignore)$|^lint\/|^\.changeset\/config\.json$/
+const CHECK_CONFIG = /(^|\/)(\.npmrc|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|package-lock\.json|npm-shrinkwrap\.json|\.gitignore|\.eslintignore)$|^lint\/|^\.github\/actionlint\.ya?ml$|(^|\/)\.gitattributes$|^\.changeset\/config\.json$/
 const MANIFEST_NAME = 'package.json'
 const MANIFEST_SECTIONS = ['scripts', 'dependencies', 'devDependencies', 'optionalDependencies', 'overrides', 'engines']
 const MANIFEST_VALUES = ['type']

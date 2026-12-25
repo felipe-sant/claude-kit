@@ -13,7 +13,7 @@ test('a lista de testes que rodam acompanha o comando de teste do projeto', () =
   assert.equal(checks.isRunTest('tests/a.js'), false)
 })
 
-const CONFIG = ['.npmrc', 'sub/.npmrc', '.oxlintrc.json', 'sub/.oxlintrc.json', 'oxlint.config.ts', '.eslintignore', '.gitignore', 'package-lock.json', 'npm-shrinkwrap.json', 'lint/content.js', 'lint/no-comments-plugin.js', '.changeset/config.json']
+const CONFIG = ['.npmrc', 'sub/.npmrc', '.oxlintrc.json', 'sub/.oxlintrc.json', 'oxlint.config.ts', '.eslintignore', '.gitignore', 'package-lock.json', 'npm-shrinkwrap.json', 'lint/content.js', 'lint/no-comments-plugin.js', '.changeset/config.json', '.github/actionlint.yaml', '.gitattributes']
 
 test('a configuração que muda o que as checagens executam está na lista', () => {
   for (const file of CONFIG) assert.equal(checks.isCheckConfig(file), true, file)

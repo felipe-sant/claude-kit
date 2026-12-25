@@ -29,7 +29,7 @@ const OUTCOMES = {
   'checagem-falhou': `As checagens não passaram no trabalho. ${NOTHING_SENT}`,
   'workflow-desfeito': `O trabalho desfaria uma mudança de automação que veio da principal. ${NOTHING_SENT}`,
   'teste-afrouxado': `O trabalho apagaria ou desligaria um teste, o que eu não faço. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
-  'checagens-alteradas': `O trabalho mudaria os comandos que conferem o próprio trabalho. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
+  'checagens-alteradas': `O trabalho mudaria o que confere o próprio trabalho: comandos, dependências, arquivo de travamento ou configuração das checagens. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
   'configuracao-do-dono': `O trabalho mudaria configuração que dá permissão ou executa comando, ou um arquivo de instruções que eu não mudo. Isso fica com você. ${NOTHING_SENT}`,
   'status-alterado': `O trabalho mudaria o status de uma especificação, e comentário não aprova nem retira aprovação. ${NOTHING_SENT}`,
   'spec-aprovada': `O trabalho mudaria regra ou critério de uma especificação aprovada sem a sua confirmação. ${NOTHING_SENT} Para confirmar, responda marcando o Jerry.`,
