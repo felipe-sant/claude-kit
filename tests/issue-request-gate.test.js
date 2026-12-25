@@ -195,3 +195,29 @@ for (const env of [{ PULL_NUMBER: '3x' }, { COMMENT_ID: '0' }, { COMMENT_ID: '' 
     assert.equal(result.output, '')
   })
 }
+
+const question = (extra = {}) => ({ user: BOT, created_at: '2026-12-24T10:00:00Z', body: 'Confirma?\n\n<!-- jerry-confirma:RN-01,CA-02 -->\n<!-- jerry-pedido:comment:5 -->', ...extra })
+const AFTER = { created_at: '2026-12-24T11:00:00Z' }
+
+test('a resposta do dono depois da pergunta pode confirmar as regras perguntadas', async () => {
+  api({ replies: [question()], comment: AFTER })
+  assert.equal((await runCheck()).confirmable, 'RN-01,CA-02')
+})
+
+const NOTHING_TO_CONFIRM = [
+  ['a pergunta foi escrita por uma pessoa', [question({ user: OWNER })], AFTER],
+  ['a pergunta foi escrita por outro robô', [question({ user: { id: 999, type: 'Bot' } })], AFTER],
+  ['o comentário é anterior à pergunta', [question()], { created_at: '2026-12-24T09:00:00Z' }],
+  ['o Jerry respondeu outra coisa depois', [question(), question({ body: 'Feito.\n\n<!-- jerry-pedido:comment:6 -->' })], AFTER]
+]
+
+for (const [name, replies, comment] of NOTHING_TO_CONFIRM) {
+  test(`não há o que confirmar quando ${name}`, async () => {
+    api({ replies, comment })
+    assert.equal((await runCheck()).confirmable || '', '')
+  })
+}
+
+test('a conferência entrega o que pode ser confirmado como saída', () => {
+  assert.match(runCli({}).output, /^confirmable=$/m)
+})

@@ -11,6 +11,7 @@ const JERRY_AUTHOR_IDS = [41898282, 361794406]
 const PROTECTED_BRANCHES = ['main', 'changeset-release/main']
 const REQUEST_WORKFLOW = 'issue-request.yml'
 const REPLY_MARK = '<!-- jerry-pedido:'
+const CONFIRM_MARK = /<!-- jerry-confirma:((?:RN|CA)-\d+(?:,(?:RN|CA)-\d+)*) -->/
 const EDIT_QUERY = 'query($id: ID!) { node(id: $id) { ... on IssueComment { lastEditedAt editor { ... on User { databaseId } } } } }'
 
 const isOwner = (user, ownerId) => Boolean(user) && user.type === PERSON_TYPE && user.id === ownerId
@@ -62,8 +63,15 @@ async function check({ repository, number, commentId, ownerId, token }) {
     return ignored
   }
   const main = await request(token, `${base}/git/ref/heads/main`)
-  const previous = replies.filter((reply) => reply.body.includes(REPLY_MARK)).at(-1)?.body || ''
-  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, request: comment.body, bare: isBareMention(comment.body), previous }
+  const last = replies.filter((reply) => reply.body.includes(REPLY_MARK)).at(-1)
+  const previous = last?.body || ''
+  const confirmable = confirmableBy(last, comment)
+  return { go: true, key, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, request: comment.body, bare: isBareMention(comment.body), previous, ...(confirmable ? { confirmable } : {}) }
+}
+
+function confirmableBy(question, comment) {
+  if (!question || !(question.created_at < comment.created_at)) return ''
+  return CONFIRM_MARK.exec(question.body)?.[1] || ''
 }
 
 function refusalFor(pull, repository) {
@@ -79,7 +87,7 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'previous.txt'), result.previous)
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
-  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare } : { go: false }
+  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '' } : { go: false }
   fs.appendFileSync(outputFile, Object.entries(values).map(([name, value]) => `${name}=${value}\n`).join(''))
 }
 
