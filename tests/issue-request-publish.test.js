@@ -560,3 +560,48 @@ test('só o registro da execução diz que a revisão foi chamada', () => {
   const dir = h.tempDir('saida')
   for (const [value, expected] of [['true', true], ['false', false], ['', false], [undefined, false]]) assert.equal(readAgent(dir, 'success', value).reviewed, expected)
 })
+
+const { inspectWork } = require(path.join(h.repoRoot, '.github', 'issue-agent', 'request-rules.js'))
+
+test('quando o git não consegue comparar o trabalho, a conferência falha em vez de liberar', () => {
+  const repo = scenario()
+  process.chdir(repo.publisher)
+  const missing = 'f'.repeat(40)
+  assert.throws(() => inspectWork({ head: missing, main: repo.main, tip: repo.main }), /git/)
+  assert.throws(() => inspectWork({ head: repo.head, main: repo.main, tip: missing }), /git/)
+})
+
+for (const status of ['em-revisao', 'aprovada']) {
+  test(`com a etiqueta de aprovação no pull request, a especificação ${status} pede confirmação`, async () => {
+    await assertRefused(specChange({ rule: 'vale três' }, { status }), 'spec-aprovada', changer(), { labels: ['Spec', 'Spec Aprovada'] })
+  })
+}
+
+const PACKAGE = (command) => `{ "scripts": { "test": "${command}" }, "version": "1.0.0" }\n`
+
+test('o agente não troca os comandos que conferem o próprio trabalho', async () => {
+  await assertRefused({ onBranch: { 'package.json': PACKAGE('node --test') }, onTop: { 'package.json': PACKAGE('true') } }, 'checagens-alteradas')
+})
+
+test('mudança no pacote que não toca nos comandos é enviada', async () => {
+  const { outcome } = await publishWork({ onBranch: { 'package.json': PACKAGE('node --test') }, onTop: { 'package.json': PACKAGE('node --test').replace('1.0.0', '1.0.1') } })
+  assert.equal(outcome, 'atualizada')
+})
+
+const TWO_TESTS = "test('a', () => {})\ntest('b', () => {})\n"
+
+test('teste removido de dentro do arquivo não é enviado', async () => {
+  await assertRefused({ onBranch: { 'tests/a.test.js': TWO_TESTS }, onTop: { 'tests/a.test.js': "test('a', () => {})\n" } }, 'teste-afrouxado')
+})
+
+test('teste movido para outro arquivo de teste é enviado', async () => {
+  const { outcome } = await publishWork({ onBranch: { 'tests/a.test.js': TWO_TESTS }, onTop: { 'tests/a.test.js': "test('a', () => {})\n", 'tests/b.test.js': "test('b', () => {})\n" } })
+  assert.equal(outcome, 'atualizada')
+})
+
+test('a resposta diz quais edições em arquivos de instruções não foram levadas', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { agent: { ok: true, reviewed: false, result: answered({ update: false }), state: { state: 'em-dia', files: [], discarded: ['CLAUDE.md'] } } })
+  assert.match(comments[0], /Não levei as edições em arquivos de instruções: CLAUDE\.md/)
+})

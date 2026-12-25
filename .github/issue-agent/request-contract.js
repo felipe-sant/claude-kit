@@ -28,6 +28,7 @@ const OUTCOMES = {
   'checagem-falhou': `As checagens não passaram no trabalho. ${NOTHING_SENT}`,
   'workflow-desfeito': `O trabalho desfaria uma mudança de automação que veio da principal. ${NOTHING_SENT}`,
   'teste-afrouxado': `O trabalho apagaria ou desligaria um teste, o que eu não faço. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
+  'checagens-alteradas': `O trabalho mudaria os comandos que conferem o próprio trabalho. ${NOTHING_SENT} Se for isso mesmo, faça essa parte à mão.`,
   'status-alterado': `O trabalho mudaria o status de uma especificação, e comentário não aprova nem retira aprovação. ${NOTHING_SENT}`,
   'spec-aprovada': `O trabalho mudaria regra ou critério de uma especificação aprovada sem a sua confirmação. ${NOTHING_SENT} Para confirmar, responda marcando o Jerry.`,
   'sem-revisao': `Não consegui confirmar a revisão do trabalho. ${NOTHING_SENT}`,
@@ -88,7 +89,7 @@ const specIds = (ids) => (Array.isArray(ids) ? ids.filter((id) => SPEC_ID.test(i
 
 const listOf = (title, lines) => (lines.length > 0 ? `**${title}**\n${lines.map((line) => `- ${line}`).join('\n')}` : '')
 
-function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [] }) {
+function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [] }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
   const unproven = sent && changedFiles?.length === 0 && (result?.conflicts || []).length === 0
@@ -111,6 +112,7 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     sent && regenerated ? REGENERATED : '',
     sent ? (pushedWithApp ? APP_CHECKS : APPROVAL_CHECKS) : '',
     detail ? sanitize(detail) : '',
+    discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Nesta fase eu não mudo esses arquivos.` : '',
     askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '',
     keyMarker(key)
   ]

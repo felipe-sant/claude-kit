@@ -151,6 +151,18 @@ function stageForAgent(options) {
   return { files, aside: held }
 }
 
+function contentAt(dir, file) {
+  const status = fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })
+  if (status?.isSymbolicLink()) return Buffer.from(fs.readlinkSync(path.join(dir, file)))
+  return status?.isFile() ? fs.readFileSync(path.join(dir, file)) : null
+}
+
+function discardedEdits(dir, { entries, files, isProtected }) {
+  const changed = files.filter((file) => !contentAt(dir, file)?.equals(blob(dir, entries.get(file).object)))
+  const added = lines(dir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).filter((file) => isProtected(file) && !entries.has(file) && contentAt(dir, file))
+  return [...new Set([...changed, ...added])]
+}
+
 const isCopied = (aside, file) => fs.lstatSync(path.join(aside, file), { throwIfNoEntry: false })?.isFile() === true
 
 function restoreConfig({ dir, main, aside }, conflictFiles) {
@@ -172,7 +184,9 @@ function restoreConfig({ dir, main, aside }, conflictFiles) {
 }
 
 function conflictsOf(dir, head, main) {
-  const [tree, ...entries] = run(dir, ['merge-tree', '--write-tree', '-z', head, main], { allowFailure: true }).stdout.split('\0')
+  const merged = run(dir, ['merge-tree', '--write-tree', '-z', head, main], { allowFailure: true })
+  if (merged.status !== 0 && merged.status !== 1) throw new Error(`O git falhou em merge-tree: ${merged.stderr.trim()}`)
+  const [tree, ...entries] = merged.stdout.split('\0')
   const stages = new Map()
   for (const entry of entries.slice(0, entries.indexOf(''))) {
     const [meta, file] = splitEntry(entry)
@@ -222,6 +236,8 @@ function finishAgent(options) {
   const { dir, head, main, out } = options
   const conflicts = conflictsOf(dir, head, main)
   const { files } = conflicts
+  const discarded = discardedEdits(dir, mainConfig(dir, main))
+  const noted = discarded.length > 0 ? { discarded } : {}
   const { isProtected } = restoreConfig(options, files)
   const merging = fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD'))
   const declared = declaredActions(out || '')
@@ -231,17 +247,17 @@ function finishAgent(options) {
   const renamed = sources.filter((file, index) => outcomes[index]?.renamed)
   if (unresolved.length > 0 || (files.length > 0 && !merging)) {
     abortMerge(dir)
-    return { state: 'conflito', files: unresolved, ...(renamed.length > 0 ? { renamed } : {}), regenerated: false }
+    return { state: 'conflito', files: unresolved, ...(renamed.length > 0 ? { renamed } : {}), regenerated: false, ...noted }
   }
   if (files.length > 0) run(dir, ['--literal-pathspecs', 'add', '-A', '--', ...files])
   run(dir, ['add', '-u'])
   const created = lines(dir, ['ls-files', '-z', '--others', '--exclude-standard']).filter((file) => !isProtected(file))
   if (created.length > 0) run(dir, ['add', '--', ...created])
   const regenerated = regenerate(options, files.filter(isGenerated))
-  if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false }
+  if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false, ...noted }
   if (merging) commitMerge(dir)
   else run(dir, [...AUTHOR, 'commit', '-q', '--no-verify', '-m', 'Fix :bug: Faz o trabalho pedido no pull request'])
-  return { state: 'atualizada', files, resolved: outcomes, regenerated }
+  return { state: 'atualizada', files, resolved: outcomes, regenerated, ...noted }
 }
 
 function bundleWork({ dir, branch, head, main }, outDir) {

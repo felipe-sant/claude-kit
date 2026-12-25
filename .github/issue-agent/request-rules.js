@@ -1,3 +1,4 @@
+const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { conflictsOf, isGenerated } = require('./request-prepare')
 
@@ -10,9 +11,16 @@ const RECORD_ONLY = /^(\.specs|\.changeset)\//
 const SPEC_STATUS = /^> Status: *(\S+)/m
 const SPEC_RULE = /^- \*\*((?:RN|CA)-\d+)\*\*.*$/gm
 const OPEN_STATUS = 'em-revisao'
+const TEST_DECLARATION = /(?<![\w.])(test|it)\s*(\.\s*(skip|only|todo)\s*)?\(\s*['"`]/g
 const APPROVED_REVIEW = 'aprovada'
 
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8', maxBuffer: 1024 * 1024 * 64 })
+
+function output(...args) {
+  const result = git(...args)
+  if (result.status !== 0) throw new Error(`O git falhou em ${args[0]}: ${result.stderr.trim()}`)
+  return result.stdout
+}
 
 const textAt = (revision, file) => {
   const shown = git('cat-file', 'blob', `${revision}:${file}`)
@@ -22,7 +30,7 @@ const textAt = (revision, file) => {
 const objectAt = (revision, file) => git('rev-parse', '--verify', '-q', `${revision}:${file}`).stdout.trim()
 
 function changesBetween(from, to) {
-  const fields = git('diff', '--name-status', '-M', '-z', from, to).stdout.split('\0').filter(Boolean)
+  const fields = output('diff', '--name-status', '-M', '-z', from, to).split('\0').filter(Boolean)
   const changes = []
   while (fields.length > 0) {
     const status = fields.shift()[0]
@@ -42,7 +50,30 @@ function workflowProblem({ head, main, tip }, changes, conflicted) {
   return ''
 }
 
-const switchedOff = (text) => (text || '').match(SWITCHED_OFF)?.length || 0
+const countOf = (text, pattern) => (text || '').match(pattern)?.length || 0
+
+const switchedOff = (text) => countOf(text, SWITCHED_OFF)
+
+function losesTests({ tip }, changes, baseOf) {
+  let balance = 0
+  for (const { before, file } of changes) {
+    if (TEST_FILE.test(before)) balance -= countOf(textAt(baseOf(before), before), TEST_DECLARATION)
+    if (TEST_FILE.test(file)) balance += countOf(textAt(tip, file), TEST_DECLARATION)
+  }
+  return balance < 0
+}
+
+function scriptsOf(text) {
+  try {
+    return JSON.stringify(JSON.parse(text).scripts || {})
+  } catch {
+    return text
+  }
+}
+
+function changesChecks({ tip }, changes, baseOf) {
+  return changes.some(({ before, file }) => [before, file].some((name) => path.posix.basename(name) === 'package.json') && scriptsOf(textAt(baseOf(before), before)) !== scriptsOf(textAt(tip, file)))
+}
 
 function loosensTests({ tip }, changes, baseOf) {
   return changes.some(({ status, before, file }) => {
@@ -60,7 +91,7 @@ function rulesOf(text) {
 
 const statusOf = (text) => SPEC_STATUS.exec(text || '')?.[1] || ''
 
-function specChanges({ tip }, changes, baseOf) {
+function specChanges({ tip, approvedSpec }, changes, baseOf) {
   const report = { statusChanged: false, ids: new Set() }
   for (const { before, file } of changes.filter((change) => SPEC_FILE.test(change.before) || SPEC_FILE.test(change.file))) {
     const old = textAt(baseOf(before), before)
@@ -70,7 +101,7 @@ function specChanges({ tip }, changes, baseOf) {
       continue
     }
     if (next !== null && statusOf(next) !== statusOf(old)) report.statusChanged = true
-    if ([OPEN_STATUS, ''].includes(statusOf(old))) continue
+    if (before !== approvedSpec && [OPEN_STATUS, ''].includes(statusOf(old))) continue
     const [was, is] = [rulesOf(old), rulesOf(next)]
     for (const id of new Set([...was.keys(), ...is.keys()])) if (was.get(id) !== is.get(id)) report.ids.add(id)
   }
@@ -86,7 +117,8 @@ function inspectWork(work) {
   const own = changes.filter(({ file }) => !isGenerated(file) && !conflicted.has(file))
   return {
     workflow: workflowProblem(work, changes, conflicted),
-    loosened: loosensTests(work, own, baseOf),
+    loosened: loosensTests(work, own, baseOf) || losesTests(work, own, baseOf),
+    checksChanged: changesChecks(work, own, baseOf),
     spec: specChanges(work, changes, baseOf),
     files: own.map(({ file }) => file),
     codeChanged: own.some(({ file }) => !RECORD_ONLY.test(file)),
@@ -94,8 +126,9 @@ function inspectWork(work) {
   }
 }
 
-function refusalOf({ spec, loosened, codeChanged }, { agent, confirmable }) {
+function refusalOf({ spec, loosened, checksChanged, codeChanged }, { agent, confirmable }) {
   if (loosened) return 'teste-afrouxado'
+  if (checksChanged) return 'checagens-alteradas'
   if (spec.statusChanged) return 'status-alterado'
   const confirmed = agent.result.confirmed === true ? confirmable.split(',') : []
   if (spec.ids.some((id) => !confirmed.includes(id))) return 'spec-aprovada'

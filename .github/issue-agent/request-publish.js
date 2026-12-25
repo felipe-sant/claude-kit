@@ -6,7 +6,7 @@ const { createIssueComment } = require('./issue-comment')
 const { pushBranch, specFileOf, NOTE_FILE_PATTERN, BUNDLE_FILE } = require('./open-pull-request')
 const { parseResult, buildReply, specIds } = require('./request-contract')
 const { inspectWork, refusalOf } = require('./request-rules')
-const { SPEC_ONLY_LABEL } = require('./issue-vocabulary')
+const { SPEC_ONLY_LABEL, SPEC_APPROVED_LABEL } = require('./issue-vocabulary')
 
 const API_URL = 'https://api.github.com'
 const WORK_REF = 'refs/request/work'
@@ -19,7 +19,11 @@ const CHECKED_ACTIONS = { juntei: 'juntado, sem marca de conflito', branch: 'fic
 
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8' })
 
-const changed = (from, to) => git('diff', '--name-only', '--no-renames', '-z', from, to).stdout.split('\0').filter(Boolean)
+function changed(from, to) {
+  const listed = git('diff', '--name-only', '--no-renames', '-z', from, to)
+  if (listed.status !== 0) throw new Error(`O git falhou em diff: ${listed.stderr.trim()}`)
+  return listed.stdout.split('\0').filter(Boolean)
+}
 
 const isAncestor = (ancestor, tip) => git('merge-base', '--is-ancestor', ancestor, tip).status === 0
 
@@ -56,9 +60,13 @@ function importWork(bundle, branch) {
 
 const isSymlink = (tip, file) => git('ls-tree', tip, '--', file).stdout.startsWith(`${SYMLINK_MODE} `)
 
-async function breaksSpecOnly({ repository, number, token, branch, main }, tip) {
+async function labelsOf({ repository, number, token }) {
   const pull = await request(token, `${API_URL}/repos/${repository}/pulls/${number}`)
-  if (!pull.labels.some((label) => label.name === SPEC_ONLY_LABEL)) return false
+  return pull.labels.map((label) => label.name)
+}
+
+function breaksSpecOnly({ branch, main }, labels, tip) {
+  if (!labels.includes(SPEC_ONLY_LABEL)) return false
   return changed(main, tip).some((file) => (file !== specFileOf(branch) && !NOTE_FILE_PATTERN.test(file)) || isSymlink(tip, file))
 }
 
@@ -73,10 +81,11 @@ async function send(context, report) {
   git('fetch', '--quiet', 'origin')
   const tip = importWork(bundle, branch)
   if (!tip || !isAncestor(head, tip) || !isAncestor(main, tip)) return remoteProblem(remoteHeadOf(branch), head) || 'falhou'
-  const work = inspectWork({ head, main, tip })
+  const labels = await labelsOf(context)
+  const work = inspectWork({ head, main, tip, approvedSpec: labels.includes(SPEC_APPROVED_LABEL) ? specFileOf(branch) : '' })
   Object.assign(report, work)
   if (work.workflow) return work.workflow
-  if (await breaksSpecOnly(context, tip)) return 'spec-com-codigo'
+  if (breaksSpecOnly(context, labels, tip)) return 'spec-com-codigo'
   const refusal = agent ? refusalOf(work, context) : ''
   if (refusal) return refusal
   const before = remoteProblem(remoteHeadOf(branch), head)
@@ -99,7 +108,7 @@ const isOptionalList = (value, accepts) => value === undefined || (Array.isArray
 const isResolution = (entry) => Boolean(entry) && isText(entry.file) && Object.hasOwn(CHECKED_ACTIONS, entry.action)
 
 function usableState(state) {
-  const usable = Array.isArray(state?.files) && state.files.every(isText) && isOptionalList(state.renamed, isText) && isOptionalList(state.resolved, isResolution)
+  const usable = Array.isArray(state?.files) && state.files.every(isText) && isOptionalList(state.renamed, isText) && isOptionalList(state.discarded, isText) && isOptionalList(state.resolved, isResolution)
   return usable ? state : null
 }
 
@@ -155,7 +164,8 @@ async function publish(received) {
     ownAutomation: report.ownAutomation,
     changedSpec: outcome === 'atualizada' ? report.spec?.ids : [],
     askToConfirm: askedIds(outcome, report, agent),
-    detail: agent && !agent.ok ? STOPPED : ''
+    detail: agent && !agent.ok ? STOPPED : '',
+    discarded: work?.discarded
   }))
   return outcome
 }

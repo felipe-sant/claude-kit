@@ -190,3 +190,8 @@ test('o que o dono pode confirmar vem da conferência e não do agente', () => {
   assert.match(job(flow, 'check'), /confirmable: \$\{\{ steps\.check\.outputs\.confirmable \}\}/)
   assert.match(job(flow, 'publish'), /CONFIRMABLE: \$\{\{ needs\.check\.outputs\.confirmable \}\}/)
 })
+
+test('as instruções dizem que todo envio leva a principal e que arquivo de instruções não muda', () => {
+  assert.match(prompt, /todo envio leva a principal junto/)
+  assert.match(prompt, /arquivo de instruções[^\n]*`nao-fez`/)
+})

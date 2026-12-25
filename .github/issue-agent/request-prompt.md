@@ -24,6 +24,8 @@ Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a br
 - Nunca mude o `Status` de uma especificação: comentário nunca aprova nem retira aprovação. Uma especificação `em-revisao` pode mudar em qualquer parte.
 - Em pull request só de especificação, ajuste só a especificação, sem código. Se pedirem código, registre `nao-fez` e diga que não começa antes da aprovação.
 - Pedido pequeno não gera especificação nova. Pedido grande demais para o limite desta execução não é começado: diga isso com `nao-fez` e `update` falso.
+- Como todo envio leva a principal junto, se a junção está em conflito e há mudança a fazer, resolva também os conflitos, como na seção "Junção".
+- Mudança em arquivo de instruções (os listados em "Junção") não é feita nesta fase: registre `nao-fez` e diga que o dono precisa fazer à mão.
 - Se não der para terminar tudo, diga `update` falso: nenhum trabalho parcial é enviado.
 
 ## Revisão antes de entregar
@@ -36,7 +38,7 @@ O arquivo `state.json` da pasta da junção lista em `files` os arquivos em conf
 
 Os arquivos de instruções (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, as pastas `.claude/`, o `.mcp.json` e o que eles importam) estão com a versão da principal durante a sua sessão. Edições neles fora da cópia da pasta da junção são descartadas. Para ver a versão da branch, use `git show` no commit da branch. Falha de teste que só venha dessa diferença, como as de `tests/self-sync.test.js` (sincronia e gancho de commit) e de `tests/version-sync.test.js`, é esperada: não desista por causa dela nem tente consertar.
 
-- Resolva os conflitos só quando o pedido pede para atualizar. Junte o que os dois lados querem e não deixe marca de conflito.
+- Resolva os conflitos quando o pedido pede para atualizar ou para mudar algo. Junte o que os dois lados querem e não deixe marca de conflito.
 - Cada arquivo de `files` que não é gerado precisa de uma entrada em `conflicts`, com o mesmo caminho em `file` e um `action`, senão nada é enviado. `juntei`: você editou o arquivo, juntando os dois lados. `branch` ou `principal`: fica o arquivo como está naquele lado (se lá ele não existe, é apagado). `apagar`: o arquivo sai.
 - Conflito nem sempre tem marca no texto (apagado de um lado, binário, renomeado dos dois lados). Você não precisa apagar nem copiar nada: declare o `action` e a automação aplica. No renomeado, declare cada nome que estiver em `files`. Quando um lado renomeou e o outro mudou o mesmo arquivo, escolher o lado que não tem o nome novo é recusado: junte os dois com `juntei`.
 - Quando os dois lados mudaram a mesma regra e não dá para saber qual vale, não escolha: deixe como está e registre um ponto `precisa-de-resposta` mostrando as duas versões.

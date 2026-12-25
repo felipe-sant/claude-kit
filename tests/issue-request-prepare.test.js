@@ -351,3 +351,26 @@ test('arquivo com tabulação no nome em conflito é listado inteiro e resolvido
   assert.equal(result.state, 'atualizada')
   assert.equal(git(repo.dir, 'show', `HEAD:${TABBED}`), 'meu')
 })
+
+test('edição do agente em arquivo de instruções é descartada e listada', () => {
+  const session = staged({ onBranch: { 'c.txt': 'x\n' } })
+  h.write(path.join(session.repo.dir, GUIDE), 'mexido pelo agente\n')
+  h.write(path.join(session.repo.dir, 'sub', 'CLAUDE.md'), 'novo\n')
+  const result = finishAgent({ ...session.repo, aside: session.aside, out: declare({}) })
+  assert.deepEqual(result.discarded.sort(), [GUIDE, 'sub/CLAUDE.md'])
+  assert.equal(git(session.repo.dir, 'show', `HEAD:${GUIDE}`), 'guia')
+})
+
+test('sem edição do agente nada é listado como descartado, mesmo com a branch diferente da principal', () => {
+  const session = staged({ onBranch: { [GUIDE]: 'guia da branch\n', 'CLAUDE.local.md': 'da branch\n' } })
+  assert.equal(finishAgent({ ...session.repo, aside: session.aside, out: declare({}) }).discarded, undefined)
+})
+
+test('a mudança pedida com a branch atrasada vai junto da junção', () => {
+  const session = staged({ ...TEXT_CONFLICT, onBranch: { 'a.txt': 'meu\n', 'c.txt': 'x\n' } })
+  h.write(path.join(session.repo.dir, 'a.txt'), 'os dois\n')
+  h.write(path.join(session.repo.dir, 'novo.txt'), 'pedido\n')
+  assert.equal(finishAgent({ ...session.repo, aside: session.aside, out: declare({ 'a.txt': 'juntei' }) }).state, 'atualizada')
+  assert.equal(git(session.repo.dir, 'show', 'HEAD:novo.txt'), 'pedido')
+  assert.equal(parents(session.repo.dir).length, 2)
+})
