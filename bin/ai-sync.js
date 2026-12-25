@@ -1000,7 +1000,7 @@ function syncFiles() {
         return
       }
       if (ownedByAnother) {
-        refuse(`é um link que leva para ${linkedName}, que o claude-kit entrega como outro arquivo; não gravei por ele.`)
+        refuse(`é um link que leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não gravei por ele.`)
         return
       }
       fs.mkdirSync(path.dirname(dest), { recursive: true })
@@ -1108,7 +1108,7 @@ function syncFiles() {
         report.warnings.push(
           isLinkItself
             ? `${label}: é um link que leva para ${linkedName}, ${NOT_DELIVERED}; não removi. Apague o link se não precisar mais dele.`
-            : `${label}: leva para ${linkedName}, que o claude-kit entrega como outro arquivo; não removi.`
+            : `${label}: leva para ${linkedName}, que também é o destino de outro arquivo do claude-kit; não removi.`
         )
         continue
       }

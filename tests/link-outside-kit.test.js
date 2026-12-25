@@ -270,3 +270,36 @@ test('item retirado com texto editado atrás do link mantém o link e o texto', 
   assert.equal(isLink(target, GUIDE), true)
   assert.equal(h.read(target, 'docs/guia.adoc'), MINE)
 })
+
+for (const args of [[], ['--force']]) {
+  test(`o aviso é verdadeiro quando dois itens estão ligados ao mesmo arquivo seu${args.length ? ', com --force' : ''}`, links, () => {
+    const core = pairKit(['dev', 'qa'])
+    const target = h.makeTarget()
+    sync(core, target)
+    for (const rel of [DEV, AGENT]) {
+      fs.copyFileSync(path.join(target, rel), path.join(target, '.claude/agents/meu.md'))
+      fs.rmSync(path.join(target, rel))
+      link(target, rel, 'meu.md')
+    }
+    h.write(path.join(target, '.claude/agents/meu.md'), MINE)
+    h.setContent(core, 'agents/dev.md', 'dev novo\n')
+    h.setContent(core, 'agents/qa.md', 'qa novo\n')
+    const result = sync(core, target, ...args)
+
+    assert.equal(h.read(target, '.claude/agents/meu.md'), MINE)
+    if (args.length) assert.match(warningFor(result.output, DEV), /meu\.md, que também é o destino de outro arquivo do claude-kit; não gravei por ele\./)
+  })
+}
+
+test('com --force, o aviso de link para o arquivo de outro item não manda apagar o link nem diz que ele não é entregue', links, () => {
+  const core = pairKit(['dev', 'qa'])
+  const target = h.makeTarget()
+  sync(core, target)
+  fs.rmSync(path.join(target, AGENT))
+  link(target, AGENT, 'dev.md')
+  h.setContent(core, 'agents/qa.md', 'qa novo\n')
+  const warning = warningFor(sync(core, target, '--force').output, AGENT)
+
+  assert.match(warning, /dev\.md, que também é o destino de outro arquivo do claude-kit; não gravei por ele\.$/)
+  assert.doesNotMatch(warning, REFUSED)
+})
