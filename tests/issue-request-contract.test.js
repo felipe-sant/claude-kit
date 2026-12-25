@@ -100,6 +100,7 @@ const OUTCOME_TEXTS = [
   ['configuracao-do-dono', /fica com você/],
   ['status-alterado', /status de uma especificação/],
   ['spec-aprovada', /sem a sua confirmação/],
+  ['spec-ilegivel', /não sei ligar a um código/],
   ['sem-revisao', /confirmar a revisão/],
   ['revisao-bloqueio', /problema em aberto/]
 ]

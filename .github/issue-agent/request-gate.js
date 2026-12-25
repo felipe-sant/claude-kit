@@ -4,6 +4,8 @@ const { request, fetchAllPages } = require('./select-issues')
 const { createIssueComment } = require('./issue-comment')
 const { mentionsJerry, isBareMention, refusalReply, keyMarker, ACKNOWLEDGEMENT, NOT_FORWARDED } = require('./request-contract')
 
+const { SPEC_ID_SOURCE } = require('./request-spec')
+
 const API_URL = 'https://api.github.com'
 const PERSON_TYPE = 'User'
 const BOT_TYPE = 'Bot'
@@ -11,7 +13,7 @@ const JERRY_AUTHOR_IDS = [41898282, 361794406]
 const PROTECTED_BRANCHES = ['main', 'changeset-release/main']
 const REQUEST_WORKFLOW = 'issue-request.yml'
 const REPLY_MARK = '<!-- jerry-pedido:'
-const CONFIRM_MARK = /<!-- jerry-confirma:((?:RN|CA)-\d+(?:,(?:RN|CA)-\d+)*) -->/
+const CONFIRM_MARK = new RegExp(`<!-- jerry-confirma:(${SPEC_ID_SOURCE}(?:,${SPEC_ID_SOURCE})*) -->`)
 const EDIT_QUERY = 'query($id: ID!) { node(id: $id) { ... on IssueComment { lastEditedAt editor { ... on User { databaseId } } } } }'
 
 const isOwner = (user, ownerId) => Boolean(user) && user.type === PERSON_TYPE && user.id === ownerId

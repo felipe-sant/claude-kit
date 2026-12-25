@@ -2,6 +2,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { conflictsOf, isGenerated, mainConfig } = require('./request-prepare')
 const { GRANTS_OR_RUNS, SYMLINK_MODE } = require('./request-instructions')
+const { readRules, UNREAD } = require('./request-spec')
 
 const WORKFLOW_FOLDER = '.github/workflows/'
 const SPEC_FILE = /^\.specs\/.+\.md$/
@@ -12,7 +13,6 @@ const GIT_HOOKS_FOLDER = '.githooks/'
 const INSTALL_RECORD = '.claude/claude-kit.lock.json'
 const RECORD_ONLY = /^(\.specs|\.changeset)\//
 const SPEC_STATUS = /^> Status: *(\S+)/m
-const SPEC_RULE = /^- \*\*((?:RN|CA)-\d+)\*\*.*$/gm
 const OPEN_STATUS = 'em-revisao'
 const TEST_DECLARATION = /(?<![\w.])(test|it)\s*(\.\s*(skip|only|todo)\s*)?\(\s*['"`]/g
 const APPROVED_REVIEW = 'aprovada'
@@ -86,26 +86,22 @@ function loosensTests({ tip }, changes, baseOf) {
   }) || changes.some(({ status, file }) => status === 'A' && TEST_FILE.test(file) && switchedOff(textAt(tip, file)) > 0)
 }
 
-function rulesOf(text) {
-  const rules = new Map()
-  for (const [line, id] of (text || '').matchAll(SPEC_RULE)) rules.set(id, `${rules.get(id) || ''}${line.trimEnd()}\n`)
-  return rules
-}
-
 const statusOf = (text) => SPEC_STATUS.exec(text || '')?.[1] || ''
+
+const specText = (tip, file) => (SPEC_FILE.test(file) ? textAt(tip, file) : null)
 
 function specChanges({ tip, approvedSpec }, changes, baseOf) {
   const report = { statusChanged: false, ids: new Set() }
   for (const { before, file } of changes.filter((change) => SPEC_FILE.test(change.before) || SPEC_FILE.test(change.file))) {
-    const old = textAt(baseOf(before), before)
-    const next = textAt(tip, file)
+    const old = SPEC_FILE.test(before) ? textAt(baseOf(before), before) : null
+    const next = specText(tip, file)
     if (old === null) {
       report.statusChanged = report.statusChanged || ![OPEN_STATUS, ''].includes(statusOf(next))
       continue
     }
     if (next !== null && statusOf(next) !== statusOf(old)) report.statusChanged = true
-    if (before !== approvedSpec && [OPEN_STATUS, ''].includes(statusOf(old))) continue
-    const [was, is] = [rulesOf(old), rulesOf(next)]
+    if (before !== approvedSpec && statusOf(old) === OPEN_STATUS) continue
+    const [was, is] = [readRules(old), readRules(next)]
     for (const id of new Set([...was.keys(), ...is.keys()])) if (was.get(id) !== is.get(id)) report.ids.add(id)
   }
   return { statusChanged: report.statusChanged, ids: [...report.ids] }
@@ -150,6 +146,7 @@ function refusalOf({ spec, loosened, checksChanged, codeChanged, ownerOnly }, { 
   if (loosened) return 'teste-afrouxado'
   if (checksChanged) return 'checagens-alteradas'
   if (spec.statusChanged) return 'status-alterado'
+  if (spec.ids.includes(UNREAD)) return 'spec-ilegivel'
   const confirmed = agent.result.confirmed === true ? confirmable.split(',') : []
   if (spec.ids.some((id) => !confirmed.includes(id))) return 'spec-aprovada'
   if (!codeChanged) return ''

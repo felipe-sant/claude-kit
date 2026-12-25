@@ -1,9 +1,10 @@
+const { SPEC_ID } = require('./request-spec')
+
 const MENTION_PATTERN = /(?<![\w-])@jerry-the-helper(?![\w-])/i
 const HIDDEN_PATTERN = /<!--[\s\S]*?(?:-->|$)/g
 const CODE_PATTERN = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))|(?<!`)(`+)(?!`)(?:(?!\2(?!`))[^\n])*?\2(?!`)/gm
 const QUOTE_PATTERN = /^\s*>.*$/gm
 const REPLY_LIMIT = 6000
-const SPEC_ID = /^(RN|CA)-\d+$/
 const RESULT_KINDS = {
   mudou: 'Mudei',
   respondeu: 'Respondi',
@@ -32,6 +33,7 @@ const OUTCOMES = {
   'configuracao-do-dono': `O trabalho mudaria configuração que dá permissão ou executa comando, ou um arquivo de instruções que eu não mudo. Isso fica com você. ${NOTHING_SENT}`,
   'status-alterado': `O trabalho mudaria o status de uma especificação, e comentário não aprova nem retira aprovação. ${NOTHING_SENT}`,
   'spec-aprovada': `O trabalho mudaria regra ou critério de uma especificação aprovada sem a sua confirmação. ${NOTHING_SENT} Para confirmar, responda marcando o Jerry.`,
+  'spec-ilegivel': `O trabalho mudaria, em uma especificação aprovada, um trecho das regras que não sei ligar a um código, e por isso não há como confirmar. ${NOTHING_SENT} Faça essa parte à mão.`,
   'sem-revisao': `Não consegui confirmar a revisão do trabalho. ${NOTHING_SENT}`,
   'revisao-bloqueio': `A revisão do trabalho ficou com problema em aberto ou sem veredito. ${NOTHING_SENT}`,
   moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro: peça de novo.`,

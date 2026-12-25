@@ -221,3 +221,8 @@ for (const [name, replies, comment] of NOTHING_TO_CONFIRM) {
 test('a conferência entrega o que pode ser confirmado como saída', () => {
   assert.match(runCli({}).output, /^confirmable=$/m)
 })
+
+test('o código de regra com letra também pode ser confirmado', async () => {
+  api({ replies: [question({ body: '<!-- jerry-confirma:RN-01a,CA-2b -->\n<!-- jerry-pedido:comment:5 -->' })], comment: AFTER })
+  assert.equal((await runCheck()).confirmable, 'RN-01a,CA-2b')
+})

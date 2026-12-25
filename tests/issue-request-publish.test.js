@@ -662,3 +662,30 @@ for (const [resolution, outcome] of [['misturado\n', 'configuracao-do-dono'], ['
     assert.equal(await run(repo, { agent: changer({ files: [HOOK] }) }), outcome)
   })
 }
+
+const plainSpec = (rule, status = 'aprovada') => `# X\n\n> Status: ${status}\n\n## Regras\n\n- RN-01a: ${rule}\n  em qualquer caso.\n`
+
+test('regra escrita sem negrito e com letra pede confirmação e pode ser confirmada', async () => {
+  const changes = { onBranch: { [SPEC]: plainSpec('vale dois,') }, onTop: { [SPEC]: plainSpec('vale três,') } }
+  const comment = await assertRefused(changes, 'spec-aprovada')
+  assert.match(comment, /<!-- jerry-confirma:RN-01a -->/)
+  assert.equal((await publishWork(changes, changer({ result: { confirmed: true } }), { confirmable: 'RN-01a' })).outcome, 'atualizada')
+})
+
+test('trecho das regras sem código não muda nem com confirmação', async () => {
+  const changes = { onBranch: { [SPEC]: '> Status: aprovada\n\n## Regras\n\nVale para todos.\n' }, onTop: { [SPEC]: '> Status: aprovada\n\n## Regras\n\nVale para ninguém.\n' } }
+  const comment = await assertRefused(changes, 'spec-ilegivel', changer({ result: { confirmed: true } }), { confirmable: 'RN-01' })
+  assert.match(comment, /à mão/)
+  assert.doesNotMatch(comment, /jerry-confirma/)
+})
+
+for (const [name, onTop] of [['movida para fora de .specs', { [SPEC]: null, 'docs/x.md': specText() }], ['apagada', { [SPEC]: null }]]) {
+  test(`especificação aprovada ${name} continua protegida`, async () => {
+    await assertRefused({ onBranch: { [SPEC]: specText() }, onTop }, 'spec-aprovada')
+  })
+}
+
+test('especificação sem status continua protegida', async () => {
+  const bare = (rule) => `# X\n\n- RN-01: ${rule}\n`
+  await assertRefused({ onBranch: { [SPEC]: bare('dois') }, onTop: { [SPEC]: bare('três') } }, 'spec-aprovada')
+})
