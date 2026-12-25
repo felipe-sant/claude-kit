@@ -1,6 +1,6 @@
 # Com a opção de forçar, o kit não troca mais o texto de um arquivo do projeto através de um atalho
 
-> Status: em-andamento (o usuário aprovou de antemão as especificações deste lote, segundo a orchestrator; as decisões D1 a D4 ele ainda não viu; reviewer-2 aprovou em 2dc7229, segundo o Dev Back; os ajustes pedidos depois pela orchestrator, em de49eb7, aguardam a conferência do reviewer)
+> Status: resolvida (o usuário aprovou de antemão as especificações deste lote, segundo a orchestrator; as decisões D1 a D4 ele ainda não viu; reviewer-2 aprovou em bdd48ed, já com os ajustes de de49eb7, segundo o Dev Back; depois só entraram o texto de dois avisos e testes, em 9e93613, sem mudança de lógica)
 > Tipo: bug
 > Tamanho: media
 > Branch: fix/295-atalho-com-force
@@ -71,6 +71,7 @@ Decisões do Dev Back que o usuário ainda não viu:
 - Atalhos que saem do projeto ou estão quebrados: já são recusados.
 - Limite conhecido: "intacto" quer dizer igual ao que o kit registrou. Um texto da pessoa idêntico ao do kit, atrás do atalho, conta como do kit.
 - Limite conhecido: link físico (dois nomes para o mesmo arquivo, sem atalho) não é detectado.
+- Limite conhecido: um arquivo de destino retirado na mesma execução ainda é citado no aviso.
 
 ## Plano de execução
 
@@ -91,7 +92,7 @@ Decisões do Dev Back que o usuário ainda não viu:
 - Teste: integração. Devem falhar primeiro os testes do CA-01 (o texto do projeto é trocado) e do CA-07 (o atalho é removido).
 - Gate: `npm run lint`, `npm test`, `node bin/ai-sync.js --check` e `npm run sync` sem mudança.
 - Modelo: padrao
-- Status: feita (commit 060c1c5, aprovado pelo reviewer-2 em 2dc7229; relato do Dev Back: 7 testes de `tests/link-outside-kit.test.js` falharam antes da correção, por exemplo "com --force, não troca o texto de fora das pastas do kit quando o arquivo é um link para outro arquivo do projeto"; 4 testes de `tests/name-case.test.js` reescritos de propósito pela RN-04; gate: 2582 de 2582 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram; ajustes pedidos pela orchestrator no commit de49eb7, conferência do reviewer pendente, gate: 2599 de 2599 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram)
+- Status: feita (commit 060c1c5, aprovado pelo reviewer-2 em 2dc7229; relato do Dev Back: 7 testes de `tests/link-outside-kit.test.js` falharam antes da correção, por exemplo "com --force, não troca o texto de fora das pastas do kit quando o arquivo é um link para outro arquivo do projeto"; 4 testes de `tests/name-case.test.js` reescritos de propósito pela RN-04; gate: 2582 de 2582 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram; ajustes pedidos pela orchestrator no commit de49eb7, aprovados pelo reviewer-2 em bdd48ed, gate: 2599 de 2599 testes, lint, `--check`, `npm run sync` sem mudança e `npm pack` passaram; texto dos avisos e testes no commit 9e93613, depois da aprovação, gate: 2602 de 2602 testes, lint, `--check` e `npm run sync` sem mudança)
 
 ## Dúvidas
 
