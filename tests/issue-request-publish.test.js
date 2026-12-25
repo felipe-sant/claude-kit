@@ -23,7 +23,7 @@ const SPEC = '.specs/feat-1-x.md'
 const WORKFLOW = '.github/workflows/a.yml'
 
 function git(dir, ...args) {
-  const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+  const result = spawnSync('git', ['-c', 'safe.bareRepository=all', ...args], { cwd: dir, encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
   return result.stdout.trim()
 }
