@@ -50,7 +50,9 @@ const OUTCOMES = {
 const REFUSALS = {
   copia: 'Este pull request vem de uma cópia do repositório, e eu só atendo os deste repositório.',
   fechado: 'Este pull request está fechado: não mudei nada.',
-  protegida: 'Esta branch é a principal ou a do pull request de versão, que eu nunca altero.'
+  protegida: 'Esta branch é a principal ou a do pull request de versão, que eu nunca altero.',
+  'conversa-de-outro': 'Nesta conversa há comentário de outra pessoa, que não leio como pedido, e de você só veio a marcação. Escreva o que quer que eu faça e marque o Jerry.',
+  'conversa-respondida': 'O que você escreveu antes nesta conversa eu já respondi, e agora só veio a marcação. Escreva o que quer que eu faça e marque o Jerry.'
 }
 
 const spokenText = (body) => String(body || '').replace(HIDDEN_PATTERN, ' ').replace(CODE_PATTERN, ' ').replace(QUOTE_PATTERN, ' ')
