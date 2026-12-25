@@ -837,3 +837,30 @@ test('atalho no lugar de um arquivo de instruções não é enviado', async () =
   assert.equal(await run(repo, { agent: changer({}) }), 'configuracao-do-dono')
   assert.equal(remoteHead(repo), repo.head)
 })
+
+for (const file of ['.claude/CLAUDE.md', 'rules/x.md']) {
+  test(`instrução ${file} juntada à mão passa pelas conferências, e um lado inteiro é livre`, async () => {
+    const sides = { file, base: 'um\n', branch: 'dois\n', mainSide: 'três\n' }
+    const merged = { ...sides, resolution: 'escrito pelo agente\n' }
+    assert.equal((await publishResolution(merged, changer({ reviewed: false, files: [file] }))).outcome, 'sem-revisao')
+    assert.equal((await publishResolution({ ...sides, resolution: 'três\n' }, changer({ reviewed: false, files: [file] }))).outcome, 'atualizada')
+  })
+}
+
+test('tirar um teste do que roda não é compensado por outro teste novo', async () => {
+  await assertRefused({ onBranch: { [A_TEST]: ORIGINAL }, onTop: { [A_TEST]: null, 'tests/a.js': ORIGINAL, 'tests/b.test.js': ORIGINAL.replace("'a'", "'b'") } }, 'teste-afrouxado')
+})
+
+const BACK_TO_BASE = [
+  ['de código', 'src/a.js', 'sem-revisao'],
+  ['de teste', 'tests/a.test.js', 'teste-afrouxado'],
+  ['de workflow', '.github/workflows/b.yml', 'workflow']
+]
+
+for (const [name, file, expected] of BACK_TO_BASE) {
+  test(`voltar um conflito ${name} ao que havia antes dos dois lados não é enviado`, async () => {
+    const base = suite('a')
+    const outcome = (await publishResolution({ file, base, branch: suite('a', 'b'), mainSide: suite('a', 'c'), resolution: base }, changer({ reviewed: false, files: [file] }))).outcome
+    assert.equal(outcome, expected)
+  })
+}

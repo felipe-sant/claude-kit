@@ -120,6 +120,7 @@ function loosensTests({ tip }, changes, basesOf) {
   return changes.some(({ status, before, file }) => {
     if (!TEST_FILE.test(before) && !TEST_FILE.test(file)) return false
     if (TEST_FILE.test(before) && (status === 'D' || !TEST_FILE.test(file))) return true
+    if (isRunTest(before) && !isRunTest(file)) return true
     const known = new Set(status === 'A' ? [] : basesOf(before).flatMap((revision) => switchedOff(textAt(revision, before))))
     return switchedOff(textAt(tip, file)).some((line) => !known.has(line))
   })
