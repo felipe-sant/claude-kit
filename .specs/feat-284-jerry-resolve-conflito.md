@@ -145,7 +145,7 @@ Fase 3: linha do código e revisão.
 - **CA-72** (RN-39): QUANDO vários avisos do GitHub chegam da mesma revisão ENTÃO o pedido DEVE ser encaminhado uma vez só, mesmo sem comentário de recebido.
 - **CA-73** (RN-40): QUANDO o pedido é só pergunta, a pasta está igual e nenhum envio foi pedido ENTÃO o sistema DEVE responder sem revisor, sem os testes da conferência e sem envio.
 - **CA-74** (RN-40): QUANDO a pasta mudou, mesmo que o agente diga que só respondeu, ENTÃO o sistema DEVE seguir o caminho completo.
-- **CA-75** (RN-41): QUANDO o pedido do dono é encaminhado ENTÃO o Jerry DEVE reagir com olhos: no comentário geral; no comentário de linha que o marcou; na própria revisão, se a marcação está no texto dela; ou na linha que o marcou, se a revisão só o marca em linha.
+- **CA-75** (RN-41): QUANDO o pedido do dono é encaminhado ENTÃO o Jerry DEVE reagir com olhos: no comentário geral; no comentário de linha que o marcou; na própria revisão, se a marcação está no texto dela; ou na linha que o marcou, se a revisão só o marca em linha. QUANDO a revisão marca no texto e em linha ENTÃO a reação vai para o aviso do GitHub que chegar primeiro, o da revisão ou o da linha.
 - **CA-76** (RN-29, RN-41): QUANDO o pedido é no comentário geral ENTÃO a reação DEVE sair pela conta do Jerry, ou pela automação se a dele for recusada; em linha e revisão, DEVE sair pela automação.
 - **CA-77** (RN-41): QUANDO quem marca não é o dono, ou o pedido não é encaminhado, ENTÃO NÃO DEVE haver reação. QUANDO o Jerry reage de novo ao mesmo pedido ENTÃO a reação NÃO DEVE duplicar. QUANDO a reação falha ENTÃO o pedido DEVE seguir normalmente.
 
