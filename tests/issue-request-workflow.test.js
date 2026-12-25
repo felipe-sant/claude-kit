@@ -146,3 +146,11 @@ test('sem junção do agente a falta de trabalho não reprova a conferência', (
 for (const name of ['prepare', 'verify']) {
   test(`o job ${name} tem limite de tempo`, () => assert.match(job(flow, name), /^ {4}timeout-minutes: 30$/m))
 }
+
+test('a publicação também responde quando a conferência do pedido falha', () => {
+  assert.match(job(flow, 'publish'), /^ {4}if: always\(\) && \(needs\.check\.outputs\.go == 'true' \|\| needs\.check\.result == 'failure'\)$/m)
+})
+
+test('o dono conferido é o dono do repositório informado pelo GitHub', () => {
+  assert.match(job(flow, 'check'), /OWNER_ID: \$\{\{ github\.repository_owner_id \}\}/)
+})

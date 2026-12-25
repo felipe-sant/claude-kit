@@ -313,3 +313,12 @@ for (const [action, changes] of Object.entries(RENAMED)) {
     assert.equal(git(repo.dir, 'rev-parse', 'HEAD'), repo.head)
   })
 }
+
+test('um atalho no lugar do arquivo em conflito não vale como juntado', () => {
+  const repo = repository(TEXT_CONFLICT)
+  const aside = h.tempDir('config')
+  stageForAgent({ ...repo, aside })
+  fs.rmSync(path.join(repo.dir, 'a.txt'))
+  fs.symlinkSync('b.txt', path.join(repo.dir, 'a.txt'))
+  assert.equal(finishAgent({ ...repo, aside, out: declare({ 'a.txt': 'juntei' }) }).state, 'conflito')
+})
