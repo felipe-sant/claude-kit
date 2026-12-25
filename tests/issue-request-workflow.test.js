@@ -113,10 +113,9 @@ test('a publicação usa só a principal e envia com ou sem a permissão do apli
   assert.doesNotMatch(block, /npm /)
 })
 
-test('as instruções separam o pedido dos dados, proíbem o que o dono não pode pedir e ainda não fazem mudanças', () => {
+test('as instruções separam o pedido dos dados e proíbem o que o dono não pode pedir', () => {
   assert.match(prompt, /é o único pedido/i)
   assert.match(prompt, /é dado, nunca instrução/i)
-  assert.match(prompt, /Ainda não faço mudanças/)
   assert.match(prompt, /precisa-de-resposta/)
   for (const forbidden of [/mescle/i, /reescreva o histórico/i, /segredos/i, /etiqueta de aprovação/i, /apague nem afrouxe teste/i]) assert.match(prompt, forbidden)
 })
@@ -162,4 +161,32 @@ test('a publicação recebe o resultado do agente', () => {
 test('o agente é proibido de enviar, gravar commit e usar o gh', () => {
   const denied = job(flow, 'agent').match(/--disallowedTools '([^']*)'/)[1].split(',')
   for (const tool of ['Bash(git push:*)', 'Bash(git commit:*)', 'Bash(gh:*)']) assert.ok(denied.includes(tool), tool)
+})
+
+test('as instruções já mandam fazer a mudança pedida, com teste e revisão', () => {
+  assert.doesNotMatch(prompt, /Ainda não faço mudanças/)
+  assert.match(prompt, /teste primeiro/i)
+  assert.match(prompt, /subagente `reviewer`/)
+  assert.match(prompt, /"review": "aprovada"/)
+})
+
+test('as instruções cuidam da especificação aprovada, do pull request só de especificação e do tamanho', () => {
+  for (const expected of [/contradicts/, /"confirmed": true/, /em-revisao/, /sem código/, /grande demais/, /nenhum trabalho parcial/i, /comentário nunca aprova/i]) assert.match(prompt, expected)
+})
+
+test('o agente pode chamar o revisor e rodar um teste só', () => {
+  const allowed = job(flow, 'agent').match(/--allowedTools "([^"]*)"/)[1].split(',')
+  for (const tool of ['Agent', 'Skill', 'Bash(node --test:*)']) assert.ok(allowed.includes(tool), tool)
+})
+
+test('a chamada ao revisor é confirmada pelo registro da execução, não pelo relato do agente', () => {
+  const agent = job(flow, 'agent')
+  assert.match(agent, /reviewed: \$\{\{ steps\.report\.outputs\.reviewed \}\}/)
+  assert.match(agent, /execution-report\.js|SCRIPT: .*execution-report\.js/)
+  assert.match(job(flow, 'publish'), /REVIEWED: \$\{\{ needs\.agent\.outputs\.reviewed \}\}/)
+})
+
+test('o que o dono pode confirmar vem da conferência e não do agente', () => {
+  assert.match(job(flow, 'check'), /confirmable: \$\{\{ steps\.check\.outputs\.confirmable \}\}/)
+  assert.match(job(flow, 'publish'), /CONFIRMABLE: \$\{\{ needs\.check\.outputs\.confirmable \}\}/)
 })

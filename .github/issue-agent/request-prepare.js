@@ -240,7 +240,7 @@ function finishAgent(options) {
   const regenerated = regenerate(options, files.filter(isGenerated))
   if (!merging && run(dir, ['diff', '--cached', '--quiet'], { allowFailure: true }).status === 0) return { state: 'em-dia', files: [], regenerated: false }
   if (merging) commitMerge(dir)
-  else run(dir, [...AUTHOR, 'commit', '-q', '--no-verify', '-m', 'Fix :bug: Corrige as checagens depois da junção'])
+  else run(dir, [...AUTHOR, 'commit', '-q', '--no-verify', '-m', 'Fix :bug: Faz o trabalho pedido no pull request'])
   return { state: 'atualizada', files, resolved: outcomes, regenerated }
 }
 
