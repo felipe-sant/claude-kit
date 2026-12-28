@@ -145,6 +145,15 @@ function pendingFrom({ PENDING, INHERITED, ACCUSE, LOST, QUESTION, NOTES, BARE, 
   return { keys, open, last: Number(last), base: Number(base), question: QUESTION, notes: NOTES || '', bare: BARE === 'true', inherited: INHERITED === 'true', accuse: ACCUSE === 'true', lost: Number(LOST) || 0, gone: String(GONE || '').split(',').filter(Boolean).map(Number) }
 }
 
+function compose({ pending, outcome, points, question, unproven, repository, number }) {
+  if (!pending) return undefined
+  const settled = settle({ ...pending, outcome, points, question, unproven })
+  const section = settled.marker ? pendingSection({ repository, number, keys: pending.keys, base: pending.base, ...settled, gone: pending.gone, points, lost: pending.lost, question: pending.question, bare: pending.bare }) : ''
+  return { section, marker: settled.marker, isOpen: settled.open.length > 0 }
+}
+
+const forgetsPoint = (pending, points) => Boolean(pending) && settle({ ...pending, outcome: 'atualizada', points }).forgotten.length > 0
+
 async function publish(received) {
   const context = {
     ...received,
@@ -157,7 +166,7 @@ async function publish(received) {
   const points = agent?.result?.points || []
   const asksAnswer = agreed === 'pergunta' || points.some((point) => point.kind === 'precisa-de-resposta')
   const pending = context.pending && { ...context.pending, accuse: context.pending.accuse && Boolean(agent?.result) }
-  const isForgetting = agreed === 'enviar' && pending && settle({ ...pending, outcome: 'atualizada', points }).forgotten.length > 0
+  const isForgetting = agreed === 'enviar' && forgetsPoint(pending, points)
   const decision = isForgetting ? 'pendente-esquecido' : agreed
   const report = {}
   const outcome = decision === 'enviar' ? await sendOrFail(context, report) : decision
@@ -168,8 +177,7 @@ async function publish(received) {
   const askToConfirm = askedIds(outcome, report, agent)
   const isQuestion = asksAnswer || askToConfirm.length > 0
   const unproven = outcome === 'atualizada' && report.files?.length === 0 && claimed.length === 0
-  const settled = pending && settle({ ...pending, outcome, points, question: isQuestion, unproven })
-  const section = settled?.marker ? pendingSection({ repository: context.repository, number, keys: pending.keys, base: pending.base, ...settled, gone: pending.gone, points, lost: pending.lost, question: pending.question, bare: pending.bare }) : ''
+  const tally = compose({ pending, outcome, points, question: isQuestion, unproven, repository: context.repository, number })
   await createIssueComment(number, buildReply({
     key,
     outcome,
@@ -183,7 +191,7 @@ async function publish(received) {
     ownAutomation: report.ownAutomation,
     changedSpec: outcome === 'atualizada' ? report.spec?.ids : [],
     askToConfirm,
-    pending: settled && { section, marker: settled.marker, isOpen: settled.open.length > 0 },
+    pending: tally,
     detail: agent && !agent.ok ? STOPPED : '',
     discarded: work?.discarded,
     rejected: work?.rejected,
@@ -243,4 +251,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { publish, readAgent, pendingFrom }
+module.exports = { publish, readAgent, pendingFrom, compose, forgetsPoint }
