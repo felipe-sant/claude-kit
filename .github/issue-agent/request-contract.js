@@ -15,7 +15,8 @@ const RESULT_KINDS = {
   recusou: 'Recusei',
   'nao-fez': 'Não fiz',
   retirado: 'Tirei, a seu pedido',
-  impossivel: 'Não consigo fazer'
+  impossivel: 'Não consigo fazer',
+  'sem-pedido': ''
 }
 const UNSENT_CHANGE = 'Tentei mudar, sem enviar'
 const UNCONFIRMED_CHANGE = 'Mudei, sem confirmar o envio'
@@ -150,7 +151,7 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
   }
   const files = sent ? (changedFiles || []).map((file) => sanitize(file)) : []
   const dropped = sent ? caseLines(droppedTests) : []
-  const points = (result?.points || []).map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
+  const points = (result?.points || []).filter((point) => point.kind !== 'sem-pedido').map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
   const conflicts = (result?.conflicts || []).map((conflict) => `${sanitize(conflict.file)}: ${sanitize(conflict.resolution)}`)
   const parts = [
     sent && ownAutomation ? OWN_AUTOMATION_WARNING : '',

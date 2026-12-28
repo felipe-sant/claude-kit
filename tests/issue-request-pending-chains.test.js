@@ -8,7 +8,7 @@ const agentDir = path.join(h.repoRoot, '.github', 'issue-agent')
 const { check } = require(path.join(agentDir, 'request-gate.js'))
 const { compose, forgetsPoint, pendingFrom } = require(path.join(agentDir, 'request-publish.js'))
 const { settle, MAX_ROUNDS } = require(path.join(agentDir, 'request-pending.js'))
-const { buildReply } = require(path.join(agentDir, 'request-contract.js'))
+const { buildReply, parseResult } = require(path.join(agentDir, 'request-contract.js'))
 
 const REPOSITORY = 'dono/repo'
 const OWNER = { id: 10, type: 'User', login: 'dono' }
@@ -256,7 +256,7 @@ function ownerTurn(context) {
   if (dice.chance(0.08)) return { kind: 'review', body: '', lines: [MENTION], bare: true }
   const count = dice.below(3) + 1
   const lines = Array.from({ length: count }, (_, index) => (index === 0 ? `${MENTION} ${phrase()}` : dice.chance(0.1) ? MENTION : phrase()))
-  const body = state.lines.length >= 0 && dice.chance(0.6) ? `${MENTION} ${phrase()}` : ''
+  const body = state.lines.length >= 0 && dice.chance(0.6) ? `${MENTION} ${dice.chance(0.5) ? 'arruma ai' : phrase()}` : ''
   return { kind: 'review', body, lines }
 }
 
@@ -316,7 +316,8 @@ function agentTurn(context, received, turn) {
     const entry = registry.p[number]
     const words = tokensIn(textOfPoint(state, entry))
     const isCurrentText = !work.herdado && entry?.c === turn.key
-    if (isCurrentText && dice.chance(0.7)) words.forEach((token) => points.push(point(kindFor(), token)))
+    if (entry?.a && words.length === 0 && dice.chance(0.7)) points.push(noRequest(number))
+    else if (isCurrentText && dice.chance(0.7)) words.forEach((token) => points.push(point(kindFor(), token)))
     else points.push(point(kindFor(), words.join(' ') || 'sem texto', number))
   }
   if (outcome === 'pergunta') points.push(point('precisa-de-resposta', 'qual?'))
@@ -377,7 +378,8 @@ async function converse(seed) {
     }
     if (final === 'atualizada' && !turn.bare && made.received.pendingWork.cobrar && made.received.pendingWork.perdidos === 0 && agent.ran) {
       const cited = agent.points.flatMap((entry) => entry.refs || [])
-      labelsIn(made.received.request).filter((number) => before.includes(number)).forEach((number) => assert.ok(cited.includes(`P${number}`), fail(`enviou sem tratar o ponto ${number}`)))
+      const known = registryOf(`<!-- jerry-pontos:${made.received.pendingWork.notas} -->`).p
+      labelsIn(made.received.request).filter((number) => before.includes(number) && !known[number]?.a).forEach((number) => assert.ok(cited.includes(`P${number}`), fail(`enviou sem tratar o ponto ${number}`)))
     }
     const closing = turn.bare ? [] : closedBy(final, agent.points)
     const handled = new Map()
@@ -395,6 +397,7 @@ async function converse(seed) {
     if (!isStored) spoken.forEach((token) => live.delete(token))
     if (isDropped) live.clear()
     if (tampered && isLost) [...live].filter((token) => !carried.has(token)).forEach((token) => live.delete(token))
+    for (const [quote] of text.matchAll(/Não tratei o texto da revisão: "[^"]*"/g)) tokensIn(quote).forEach((token) => live.delete(token))
     for (const token of erased) {
       if (!live.has(token) || carried.has(token)) continue
       assert.ok(isLost, fail(`${token} saiu de um comentário apagado sem aviso`))
@@ -445,4 +448,71 @@ test('o aviso de mensagem que não deu para reler sai uma vez só', async () => 
   const third = await ask(state, `${MENTION} faz GAMA`)
   const { body } = reply(state, third.asked, third.received, { outcome: 'atualizada', points: [point('mudou', 'GAMA')] })
   assert.doesNotMatch(body, /Não consegui reler/)
+})
+
+const noRequest = (number) => point('sem-pedido', 'só abre a revisão', number)
+
+async function openedReview(body, bodies) {
+  const state = world()
+  serve(state)
+  const review = await submit(state, body, bodies)
+  return { state, review }
+}
+
+test('abertura sem pedido próprio fecha com as linhas feitas, sem linha a mais na resposta', async () => {
+  const { state, review } = await openedReview(`${MENTION} arruma ai`, ['ALFA'])
+  const { body, final } = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), noRequest(2)] })
+  assert.equal(final, 'atualizada')
+  assert.deepEqual(markOf(body), [])
+  assert.doesNotMatch(body, /só abre a revisão|arruma ai|Ainda por fazer|Não tratei/)
+})
+
+test('abertura sem pedido próprio não fica pendente junto com a linha que falta', async () => {
+  const { state, review } = await openedReview(`${MENTION} Corrige ai`, ['ALFA', 'BETA'])
+  const { body } = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), point('nao-fez', 'BETA', 2), noRequest(3)] })
+  assert.deepEqual(markOf(body), [2])
+  assert.doesNotMatch(body, /só abre a revisão|Corrige ai/)
+  assert.deepEqual(registryOf(body).f, ['ALFA'])
+})
+
+test('abertura com pedido que ficou por fazer continua cobrada', async () => {
+  const { state, review } = await openedReview(`${MENTION} Faz também BETA`, ['ALFA'])
+  const { body } = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), point('nao-fez', 'BETA', 2)] })
+  assert.deepEqual(markOf(body), [2])
+})
+
+test('abertura esquecida pelo agente não barra o envio e o dono é avisado com o texto dela', async () => {
+  const { state, review } = await openedReview(`${MENTION} Faz também BETA`, ['ALFA'])
+  const { body, final } = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1)] })
+  assert.equal(final, 'atualizada')
+  assert.deepEqual(markOf(body), [])
+  assert.match(sectionOf(body), /Não tratei o texto da revisão: "Faz também BETA"/)
+})
+
+test('abertura esquecida segue na lista enquanto há linha pendente e nunca barra o envio depois', async () => {
+  const { state, review } = await openedReview(`${MENTION} Faz também BETA`, ['ALFA', 'GAMA'])
+  const first = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), point('nao-fez', 'GAMA', 2)] })
+  assert.deepEqual(markOf(first.body), [2, 3])
+  const next = await ask(state, `${MENTION} vai`)
+  const second = reply(state, next.asked, next.received, { outcome: 'atualizada', points: [point('mudou', 'GAMA', 2), point('mudou', 'vai', 4)] })
+  assert.equal(second.final, 'atualizada')
+  assert.deepEqual(markOf(second.body), [])
+  assert.match(sectionOf(second.body), /Não tratei o texto da revisão: "Faz também BETA"/)
+})
+
+for (const [name, target] of [['uma linha', 1], ['um comentário geral', undefined]]) {
+  test(`dizer que ${name} não traz pedido não fecha o ponto`, async () => {
+    const state = world()
+    serve(state)
+    const made = target ? await submit(state, '', [`${MENTION} ALFA`]) : await ask(state, `${MENTION} faz ALFA`)
+    const item = target ? noRequest(target) : point('sem-pedido', 'nada')
+    const { body } = reply(state, made.asked, made.received, { outcome: 'atualizada', points: [item] })
+    assert.deepEqual(markOf(body), [1])
+  })
+}
+
+test('o resultado aceita a marca de sem pedido e as instruções dizem quando usar', () => {
+  assert.ok(parseResult(JSON.stringify({ update: false, points: [noRequest(2)] })))
+  const prompt = fs.readFileSync(path.join(agentDir, 'request-prompt.md'), 'utf8')
+  assert.match(prompt, /abertura[^\n]*sem pedido próprio[^\n]*`sem-pedido`/i)
 })

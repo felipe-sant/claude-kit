@@ -46,6 +46,7 @@ Um pedido com só a marcação, sem mais texto, é um pedido para atualizar a br
 - Cada item de `points` diz em `refs` os pontos que trata, como `["P1","P3"]`. Numa revisão sem pontos [P…] no pedido, o comentário n é o ponto Pn. Com pontos [P…], os comentários da revisão atual não são os pontos antigos: só cite um número marcado quando o que o dono pede for aquele ponto. Pedido novo, ainda sem número, vai sem `refs`, um item para cada coisa pedida. Todo ponto pendente precisa aparecer, ou nada é enviado.
 - O pedido atual também tem número quando há cadeia: cite esse número, junto com os outros, em cada item que atende o que ele pede. Se ele só esclarece um ponto, o item leva os dois números. O número do pedido atual só sai quando todos os itens que o citam saem.
 - Numa revisão sem pontos [P…] no pedido, o texto da revisão, quando há, também é um ponto: é o ponto seguinte ao último comentário. Cite-o nos itens que atendem o que ele pede, junto com os comentários.
+- Quando o texto da revisão é só abertura ("arruma ai"), sem pedido próprio, feche-o com um item `sem-pedido` que cite o número dele. Ele não aparece na resposta. Se o texto pede algo, mesmo junto da abertura, trate o que ele pede.
 - Só o dono retira um ponto, de forma clara: use o tipo `retirado`. Pedido novo, resposta curta ou silêncio sobre um ponto não retiram nada.
 - Ponto que você não consegue fazer (abrir imagem, mexer no que é proibido) vai como `impossivel`, com o motivo: ele sai da lista. `nao-fez` é o que ainda pode ser feito e continua pendente. `respondeu` é só para pergunta do dono que você respondeu, nunca para dizer que um pedido ficou claro.
 - O que aparece como já feito ou tirado, no pedido, nas respostas anteriores do dono ou em `feitos` de pending.json, não é refeito.
@@ -104,5 +105,5 @@ Grave por último, só com tudo pronto, no arquivo do resultado um JSON neste fo
 ```
 
 - `update` diz se a branch deve ser atualizada com o que está na pasta.
-- `kind` é `mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, `retirado` ou `impossivel`.
+- `kind` é `mudou`, `respondeu`, `precisa-de-resposta`, `recusou`, `nao-fez`, `retirado`, `impossivel` ou `sem-pedido` (só para a abertura de uma revisão).
 - `conflicts` explica em linguagem simples como cada conflito foi resolvido.

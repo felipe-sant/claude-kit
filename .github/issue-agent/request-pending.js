@@ -13,6 +13,7 @@ const REGISTRY_LIMIT = 30000
 const SECTION_LIMIT = 20000
 const SETTLED_KINDS = ['retirado', 'impossivel', 'recusou']
 const QUESTION_OUTCOME = 'pergunta'
+const NO_REQUEST = 'sem-pedido'
 const ANSWERED_OUTCOMES = ['atualizada', 'respondida', 'em-dia', 'pendente-esquecido', QUESTION_OUTCOME]
 const CLOSING_KINDS = {
   atualizada: ['mudou', 'respondeu', ...SETTLED_KINDS],
@@ -85,7 +86,7 @@ const numberOf = (registry, id) => Number(Object.entries(registry.p).find(([, en
 
 const labelOf = (number) => (number ? `[${idOf(number)}] ` : '')
 
-const snippetOf = (body) => sanitize(body.replace(/@jerry-the-helper/gi, '').replace(/\s+/g, ' '), SHORT_NOTE)
+const snippetOf = (body, limit) => sanitize(body.replace(/@jerry-the-helper/gi, '').replace(/\s+/g, ' '), limit)
 
 function commentName(number, base, sources, id) {
   if (number <= base) return `comentário ${number}`
@@ -164,7 +165,8 @@ function register(asked, after, bare) {
     if (!isSilent(section)) entries[after + index + 1] = { c: section.id, k: asked.key }
   })
   const [text] = textOf(asked)
-  if (text) entries[after + lines.length + 1] = { c: text.id, k: asked.key, n: 1, t: snippetOf(text.body) }
+  const opening = lines.length > 0 ? { a: 1 } : {}
+  if (text) entries[after + lines.length + 1] = { c: text.id, k: asked.key, n: 1, t: snippetOf(text.body, opening.a ? NOTE_LIMIT : SHORT_NOTE), ...opening }
   return { entries, last: after + lines.length + (text ? 1 : 0), base: lines.length || 1 }
 }
 
@@ -227,45 +229,50 @@ function settle({ keys, open, last, base, notes = '', inherited, accuse, bare = 
   const closing = unproven ? allowed.filter((kind) => kind !== 'mudou') : allowed
   const isSplit = !isQuestion && Boolean(CLOSING_KINDS[outcome])
   const about = (number) => points.filter((point) => refsOf(point).includes(idOf(number)))
-  const isDone = (list) => list.every((point) => closing.includes(point.kind))
+  const isOpening = (number) => Boolean(registry.p[number]?.a)
+  const isDone = (number, list) => list.every((point) => closing.includes(point.kind) || (isOpening(number) && point.kind === NO_REQUEST))
   const isSent = outcome === 'atualizada' && !unproven
-  const isUnfinished = (point) => !SETTLED_KINDS.includes(point.kind) && point.kind !== 'respondeu' && !(point.kind === 'mudou' && isSent)
+  const isUnfinished = (point) => !SETTLED_KINDS.includes(point.kind) && point.kind !== 'respondeu' && point.kind !== NO_REQUEST && !(point.kind === 'mudou' && isSent)
   const isNew = (point) => !numbers.some((number) => refsOf(point).includes(idOf(number)))
   const isWhole = !inherited && isQuestion
   const isRepeatAsked = !inherited && !isQuestion && !ANSWERED_OUTCOMES.includes(outcome)
-  if (isRepeatAsked) return { open: [], forgotten: [], dropped: [], notes: '', marker: lost > 0 ? NO_PENDING_MARK : '' }
+  if (isRepeatAsked) return { open: [], forgotten: [], dropped: [], ignored: [], notes: '', marker: lost > 0 ? NO_PENDING_MARK : '' }
   const isCovered = current !== undefined && !isSplit
   const added = isFrozen || isWhole || isCovered ? [] : points.filter((point) => isNew(point) && isUnfinished(point))
-  const isHandedOver = current !== undefined && added.length > 0 && isDone(about(current))
+  const isHandedOver = current !== undefined && added.length > 0 && isDone(current, about(current))
   const addedNumbers = added.map((point, index) => (isHandedOver ? (index === 0 ? current : Number(last) + index) : Number(last) + index + 1))
   const origin = registry.p[current]?.c
   addedNumbers.forEach((number, index) => { registry.p[number] = { t: sanitize(added[index].text, NOTE_LIMIT), ...(origin ? { de: origin } : {}) } })
   const isOpen = (number) => {
     if (isFrozen) return true
     if (number === current) {
-      const own = [...about(number), ...points.filter(isNew)]
-      return own.length === 0 || !isDone(isSplit ? about(number) : own)
+      const own = [...about(number), ...points.filter((point) => isNew(point) && point.kind !== NO_REQUEST)]
+      return own.length === 0 || !isDone(number, isSplit ? about(number) : own)
     }
     const isCited = about(number).length > 0
-    if (isWhole || inherited || registry.p[number]?.c) return !(isCited && isDone(about(number)))
-    return isCited && !isDone(about(number))
+    if (isWhole || inherited || registry.p[number]?.c) return !(isCited && isDone(number, about(number)))
+    return isCited && !isDone(number, about(number))
   }
-  const remaining = [...numbers.filter((number) => !(isHandedOver && number === current) && isOpen(number)), ...addedNumbers].sort((first, second) => first - second)
-  const forgotten = accuse ? numbers.filter((number) => number !== current && about(number).length === 0) : []
+  const unsettled = [...numbers.filter((number) => !(isHandedOver && number === current) && isOpen(number)), ...addedNumbers].sort((first, second) => first - second)
+  const isForgottenOpening = (number) => isOpening(number) && about(number).length === 0
+  const isLeftAlone = isSplit && !isFrozen && points.length > 0 && unsettled.every(isForgottenOpening)
+  const remaining = isLeftAlone ? [] : unsettled
+  const ignored = isLeftAlone ? unsettled.map((number) => registry.p[number].t) : []
+  const forgotten = accuse ? numbers.filter((number) => number !== current && !isOpening(number) && about(number).length === 0) : []
   const isOver = !isFrozen && remaining.length > 0 && keys.split(',').length > MAX_ROUNDS
   const kept = isOver ? [] : remaining
   const finished = isFrozen ? [] : points.filter((point) => closing.includes(point.kind)).map((point) => sanitize(point.text, NOTE_LIMIT))
   registry.f = [...registry.f, ...finished].slice(-DONE_LIMIT)
   const keptNotes = kept.length > 0 ? encodeNotes(registry) : ''
   const marker = () => {
-    if (kept.length === 0) return inherited || isOver || lost > 0 ? NO_PENDING_MARK : ''
+    if (kept.length === 0) return inherited || isOver || lost > 0 || ignored.length > 0 ? NO_PENDING_MARK : ''
     const pendingMark = `<!-- jerry-pendentes:${keys}/${kept.join(',')}/${Math.max(Number(last), ...addedNumbers)}/${base} -->`
     return keptNotes ? `${pendingMark}\n<!-- jerry-pontos:${keptNotes} -->` : pendingMark
   }
-  return { open: kept, forgotten, dropped: isOver ? remaining : [], notes: encodeNotes(registry), marker: marker() }
+  return { open: kept, forgotten, dropped: isOver ? remaining : [], ignored, notes: encodeNotes(registry), marker: marker() }
 }
 
-function pendingSection({ repository, number, keys, base, open, forgotten, dropped = [], gone = [], notes = '', points = [], lost, question, bare = false }) {
+function pendingSection({ repository, number, keys, base, open, forgotten, dropped = [], ignored = [], gone = [], notes = '', points = [], lost, question, bare = false }) {
   const [kind, id] = String(keys).split(',')[0].split(':')
   const pull = `https://github.com/${repository}/pull/${number}`
   const link = `[pedido](${pull}#${kind === 'review' ? `pullrequestreview-${id}` : `issuecomment-${id}`})`
@@ -288,6 +295,7 @@ function pendingSection({ repository, number, keys, base, open, forgotten, dropp
     bare && question && open.length > 0 ? `Há pedidos esperando a sua resposta: veja a [última pergunta](${pull}#issuecomment-${question}).` : '',
     open.length > 0 ? `Ainda por fazer (${link}):\n${open.map((point) => `- ${[nameOf(point), withReasons ? reasonOf(point) : ''].filter(Boolean).join(': ')}`).join('\n')}` : '',
     open.length > 0 ? 'Na próxima resposta marcando o Jerry eu retomo; para tirar algum, diga qual.' : '',
+    ...ignored.map((text) => `Não tratei o texto da revisão: "${text}". Se havia um pedido nele, peça de novo.`),
     forgotten.length > 0 ? `Não tratei nesta resposta: ${names(forgotten)}.` : '',
     gone.length > 0 ? `O que você pediu em ${names(gone)} não existe mais, então tirei da lista.` : '',
     dropped.length > 0 ? `Já foram ${MAX_ROUNDS} rodadas, então tirei da lista: ${names(dropped)}. Se ainda quiser, peça de novo.` : '',
