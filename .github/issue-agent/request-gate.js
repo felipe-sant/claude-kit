@@ -7,6 +7,7 @@ const { mentionsJerry, isBareMention, refusalReply, keyMarker, receivedMarker, f
 const { SPEC_ID_SOURCE } = require('./request-spec')
 const { readConversation, serialized } = require('./request-conversation')
 const { reactToComment, reactToLine, reactToReview } = require('./request-reaction')
+const { resume } = require('./request-pending')
 const { queueRuns, isBusy, isForwarded, requestTitle, REQUEST_WORKFLOW } = require('./request-queue')
 
 const API_URL = 'https://api.github.com'
@@ -148,16 +149,17 @@ async function readComment({ base, number, commentId, ownerId, token }) {
 
 const isBareRequest = (bodies) => bodies.filter((body) => body.trim() !== '').every(isBareMention)
 
-function requestText(body, lines, threads) {
+function sectionsOf(lines, threads) {
   const said = new Set()
-  const sections = lines.flatMap((line, index) => {
+  return lines.map((line, index) => {
     const before = threads[index].pending.filter((other) => !said.has(other.id))
     before.forEach((other) => said.add(other.id))
     const earlier = before.length > 0 ? [`Antes, na conversa do comentário ${index + 1}, o dono escreveu:`, before.map((other) => other.body).join('\n\n')].join('\n') : ''
-    return [earlier, `Comentário ${index + 1}:\n${line.body}`]
+    return { id: line.id, earlier, body: line.body }
   })
-  return [body.trim(), ...sections].filter(Boolean).join('\n\n')
 }
+
+const requestText = (body, sections) => [body.trim(), ...sections.flatMap((section, index) => [section.earlier, `Comentário ${index + 1}:\n${section.body}`])].filter(Boolean).join('\n\n')
 
 const contextOf = (lines, threads) => lines.map((line, index) => ({
   comentario: index + 1,
@@ -190,7 +192,8 @@ async function readReview({ base, number, reviewId, ownerId, token }) {
   const bare = isBareRequest([...current, ...pending.map((line) => line.body)])
   const askedAt = [review.submitted_at, ...[...lines, ...pending].map((line) => line.created_at)].sort()[0]
   const unclear = bare ? missingRequest(threads) : ''
-  return { key: `review:${reviewId}`, request: requestText(body, lines, threads), bare, askedAt, context: contextOf(lines, threads), origins: lines.map((line) => line.id).join(','), ...(unclear ? { unclear } : {}) }
+  const sections = sectionsOf(lines, threads)
+  return { key: `review:${reviewId}`, request: requestText(body, sections), ...(sections.length > 0 ? { sections, opening: isBareMention(body) ? '' : body.trim() } : {}), bare, askedAt, context: contextOf(lines, threads), origins: lines.map((line) => line.id).join(','), ...(unclear ? { unclear } : {}) }
 }
 
 async function check({ repository, number, commentId, reviewId, ownerId, token }) {
@@ -199,7 +202,7 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   const source = { base, number, commentId, reviewId, ownerId, token }
   const asked = reviewId ? await readReview(source) : await readComment(source)
   if (!asked) return ignored
-  const { key, askedAt, unclear, ...received } = asked
+  const { key, askedAt, unclear, sections, opening, ...received } = asked
   const replies = (await fetchAllPages(token, `${base}/issues/${number}/comments`)).filter(isFromJerry)
   if (replies.some((reply) => reply.body.includes(keyMarker(key)))) return ignored
   const pull = await request(token, `${base}/pulls/${number}`)
@@ -218,11 +221,19 @@ async function check({ repository, number, commentId, reviewId, ownerId, token }
   }
   const main = await request(token, `${base}/git/ref/heads/main`)
   const last = replies.filter((reply) => reply.body.includes(REPLY_MARK)).at(-1)
-  const previous = last?.body || ''
   const pending = confirmableBy(last, askedAt)
   const confirmable = pending && (await editedByOwnerOrNobody(token, last.node_id, ownerId)) ? pending : ''
   const stackedOn = pull.base && pull.base.ref !== 'main' ? { base: await tipOf(token, base, pull.base.ref) } : {}
-  return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, conversation, previous, ...(confirmable ? { confirmable } : {}) }
+  const read = (earlierKey) => {
+    const [kind, id] = earlierKey.split(':')
+    return kind === 'review' ? readReview({ ...source, reviewId: Number(id) }) : readComment({ ...source, commentId: Number(id) }).catch(() => null)
+  }
+  const isTrusted = (reply) => editedByOwnerOrNobody(token, reply.node_id, ownerId)
+  const chain = await resume({ replies, isTrusted, read, asked: { key, request: received.request, sections, opening }, bare: received.bare })
+  const isResumed = chain.inherited && !received.bare
+  const pendingWork = { pendentes: `${chain.keys.join(',')}/${chain.open.join(',')}/${chain.last}/${chain.base}`, herdado: chain.inherited, cobrar: !received.bare && (chain.inherited || Boolean(sections)), perdidos: chain.lost, pergunta: String(chain.question || ''), notas: chain.notes, sumidos: chain.gone.join(',') }
+  const previous = isResumed ? chain.previous : last?.body || ''
+  return { go: true, key, ...stackedOn, branch: pull.head.ref, head: pull.head.sha, main: main.object.sha, ...received, ...(isResumed ? { request: chain.request, pendingItems: chain.items, doneItems: chain.done } : {}), pendingWork, conversation, previous, ...(confirmable ? { confirmable } : {}) }
 }
 
 async function tipOf(token, base, branch) {
@@ -252,10 +263,11 @@ function writeCheck(directory, outputFile, result) {
     fs.writeFileSync(path.join(directory, 'request.txt'), result.request)
     fs.writeFileSync(path.join(directory, 'previous.txt'), result.previous)
     if (result.context) fs.writeFileSync(path.join(directory, 'context.json'), JSON.stringify(result.context, null, 2))
+    if (result.pendingItems) fs.writeFileSync(path.join(directory, 'pending.json'), JSON.stringify({ itens: result.pendingItems, feitos: result.doneItems }, null, 2))
     fs.writeFileSync(path.join(directory, 'conversation.json'), serialized(result.conversation))
     fs.writeFileSync(path.join(directory, 'check.json'), JSON.stringify({ key: result.key, branch: result.branch, head: result.head, main: result.main, bare: result.bare }))
   }
-  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '', base: result.base || '' } : { go: false }
+  const values = result.go ? { go: true, branch: result.branch, head: result.head, main: result.main, bare: result.bare, confirmable: result.confirmable || '', origins: result.origins || '', base: result.base || '', ...result.pendingWork } : { go: false }
   fs.appendFileSync(outputFile, Object.entries(values).map(([name, value]) => `${name}=${value}\n`).join(''))
 }
 

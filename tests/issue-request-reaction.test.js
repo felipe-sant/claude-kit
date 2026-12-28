@@ -138,26 +138,7 @@ test('outro evento de revisão já encaminhada não reage de novo', async () => 
   assert.deepEqual(reactions(calls), [])
 })
 
-const withTokens = () => {
-  process.env.ISSUE_COMMENT_TOKEN = 'comentario'
-  process.env.ISSUE_REACTION_TOKEN = 'reacao'
-}
 const comments = (calls) => calls.filter((call) => call.method === 'POST' && call.where.endsWith('/issues/3/comments'))
-
-test('a reação usa o token próprio e o aviso continua com o token de comentário', async () => {
-  withTokens()
-  const calls = api({ runs: [{ status: 'queued' }] })
-  await run(commentEvent())
-  assert.deepEqual(rest(calls).map((call) => call.token), ['reacao'])
-  assert.deepEqual(comments(calls).map((call) => call.token), ['comentario'])
-})
-
-test('token de reação recusado cai no da automação, nunca no de comentário', async () => {
-  withTokens()
-  const calls = api({ denied: ['reacao'] })
-  await run(commentEvent())
-  assert.deepEqual(rest(calls).map((call) => call.token), ['reacao', 'fluxo'])
-})
 
 async function logOf(work) {
   const lines = []
@@ -181,3 +162,20 @@ for (const [name, received, options, reason] of [
     assert.match(await logOf(() => run(received)), reason)
   })
 }
+
+test('a reação e o aviso usam o mesmo token de comentário', async () => {
+  process.env.ISSUE_COMMENT_TOKEN = 'comentario'
+  process.env.ISSUE_REACTION_TOKEN = 'reacao'
+  const calls = api({ runs: [{ status: 'queued' }] })
+  await run(commentEvent())
+  assert.deepEqual([...rest(calls), ...comments(calls)].map((call) => call.token), ['comentario', 'comentario'])
+})
+
+test('quando cai no token da automação, o registro diz o motivo', async () => {
+  process.env.ISSUE_COMMENT_TOKEN = 'comentario'
+  const calls = api({ denied: ['comentario'] })
+  const log = await logOf(() => run(commentEvent()))
+  assert.deepEqual(rest(calls).map((call) => call.token), ['comentario', 'fluxo'])
+  assert.match(log, /token do Jerry foi recusado \(403\).*reactions/)
+  assert.doesNotMatch(log, /comentario|fluxo/)
+})

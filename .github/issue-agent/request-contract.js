@@ -5,6 +5,7 @@ const HIDDEN_PATTERN = /<!--[\s\S]*?(?:-->|$)/g
 const CODE_PATTERN = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1[`~]*[ \t]*$|(?![\s\S]))|(?<!`)(`+)(?!`)(?:(?!\2(?!`))[^\n])*?\2(?!`)/gm
 const QUOTE_PATTERN = /^\s*>.*$/gm
 const REPLY_LIMIT = 6000
+const POINT_REF = /^P[1-9][0-9]*$/
 const DROPPED_LIMIT = 20
 const NAME_LIMIT = 200
 const RESULT_KINDS = {
@@ -12,7 +13,10 @@ const RESULT_KINDS = {
   respondeu: 'Respondi',
   'precisa-de-resposta': 'Preciso de uma resposta',
   recusou: 'Recusei',
-  'nao-fez': 'Não fiz'
+  'nao-fez': 'Não fiz',
+  retirado: 'Tirei, a seu pedido',
+  impossivel: 'Não consigo fazer',
+  'sem-pedido': ''
 }
 const UNSENT_CHANGE = 'Tentei mudar, sem enviar'
 const UNCONFIRMED_CHANGE = 'Mudei, sem confirmar o envio'
@@ -38,15 +42,19 @@ const OUTCOMES = {
   'spec-ilegivel': `O trabalho mudaria, em uma especificação aprovada, um trecho das regras que não sei ligar a um código, e por isso não há como confirmar. ${NOTHING_SENT} Faça essa parte à mão.`,
   'sem-revisao': `Não consegui confirmar a revisão do trabalho. ${NOTHING_SENT}`,
   'revisao-bloqueio': `A revisão do trabalho ficou com problema em aberto ou sem veredito. ${NOTHING_SENT}`,
-  moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro. Repita o pedido inteiro, marcando o Jerry.`,
+  moveu: `Alguém enviou algo para a branch enquanto eu trabalhava. ${NOTHING_SENT} O envio de quem chegou primeiro está inteiro.`,
   'envio-recusado': `O GitHub recusou o envio, em geral por falta de permissão, por exemplo quando a junção traz mudanças nas automações. ${NOTHING_SENT} Atualize a branch à mão.`,
   'spec-com-codigo': `Este pull request é só de especificação e o trabalho traria código. ${NOTHING_SENT}`,
+  'pendente-esquecido': `A resposta deixou ponto pendente sem tratar. ${NOTHING_SENT} Para seguir, responda marcando o Jerry.`,
   workflow: `O trabalho mudaria as automações do GitHub, que eu não altero. ${NOTHING_SENT}`,
   falhou: `Não consegui concluir o pedido. ${NOTHING_SENT}`,
   apagada: 'A branch deste pull request não existe mais. Não enviei nada.',
-  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada. Repita o pedido inteiro, marcando o Jerry.',
+  'sem-conferencia': 'Não consegui falar com o GitHub para conferir a branch. Não enviei nada.',
   'envio-incerto': 'O envio falhou e não consegui conferir se chegou ao GitHub. Confira o último commit da branch antes de pedir de novo.'
 }
+const NOT_STORED = 'Este pedido não ficou guardado: repita o pedido inteiro, marcando o Jerry.'
+const KEPT_OUTCOMES = ['em-dia', 'atualizada', 'respondida', 'pergunta', 'apagada']
+const STORED_MARK = /jerry-pendentes:[a-z]+:/
 const REFUSALS = {
   copia: 'Este pull request vem de uma cópia do repositório, e eu só atendo os deste repositório.',
   fechado: 'Este pull request está fechado: não mudei nada.',
@@ -91,6 +99,8 @@ function originLine(origin) {
 
 const isText = (value) => typeof value === 'string' && value.trim() !== ''
 
+const withValidRefs = (point) => (point.refs === undefined ? point : { ...point, refs: Array.isArray(point.refs) ? point.refs.filter((ref) => POINT_REF.test(ref)) : [] })
+
 function parseResult(raw) {
   let result
   try {
@@ -103,7 +113,7 @@ function parseResult(raw) {
   if (!points.every((point) => point && Object.hasOwn(RESULT_KINDS, point.kind) && isText(point.text))) return null
   if (!conflicts.every((conflict) => conflict && isText(conflict.file) && isText(conflict.resolution))) return null
   const { review, confirmed, contradicts } = result
-  return { update, points, conflicts, ...(review === undefined ? {} : { review }), ...(confirmed === undefined ? {} : { confirmed }), ...(contradicts === undefined ? {} : { contradicts }), ...(result.instructions === undefined ? {} : { instructions: result.instructions }) }
+  return { update, points: points.map(withValidRefs), conflicts, ...(review === undefined ? {} : { review }), ...(confirmed === undefined ? {} : { confirmed }), ...(contradicts === undefined ? {} : { contradicts }), ...(result.instructions === undefined ? {} : { instructions: result.instructions }) }
 }
 
 const specIds = (ids) => (Array.isArray(ids) ? ids.filter((id) => SPEC_ID.test(id)) : [])
@@ -117,7 +127,7 @@ function caseLines(cases) {
 }
 
 const DONE_OUTCOMES = ['em-dia', 'atualizada', 'respondida']
-const UNDONE_KINDS = ['recusou', 'nao-fez']
+const UNDONE_KINDS = ['recusou', 'nao-fez', 'impossivel']
 
 function answerResult(outcome, points, askToConfirm, unproven) {
   if (askToConfirm.length > 0 || outcome === 'pergunta' || points.some((point) => point.kind === 'precisa-de-resposta')) return 'pergunta'
@@ -130,7 +140,7 @@ function answerResult(outcome, points, askToConfirm, unproven) {
 
 const resultMarker = (result) => `<!-- jerry-resultado:${result} -->`
 
-function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [], origin }) {
+function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, merged = true, changedFiles, ownAutomation, changedSpec = [], pending, askToConfirm = [], discarded = [], rejected = [], droppedTests = [], lostTests = [], origin }) {
   const sent = outcome === 'atualizada'
   const unsentChange = outcome === 'envio-incerto' ? UNCONFIRMED_CHANGE : UNSENT_CHANGE
   const unproven = sent && changedFiles?.length === 0 && (result?.conflicts || []).length === 0
@@ -141,7 +151,7 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
   }
   const files = sent ? (changedFiles || []).map((file) => sanitize(file)) : []
   const dropped = sent ? caseLines(droppedTests) : []
-  const points = (result?.points || []).map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
+  const points = (result?.points || []).filter((point) => point.kind !== 'sem-pedido').map((point) => `${labelOf(point.kind)}: ${sanitize(point.text)}`)
   const conflicts = (result?.conflicts || []).map((conflict) => `${sanitize(conflict.file)}: ${sanitize(conflict.resolution)}`)
   const parts = [
     sent && ownAutomation ? OWN_AUTOMATION_WARNING : '',
@@ -159,8 +169,10 @@ function buildReply({ key, outcome, result, pushedWithApp, regenerated, detail, 
     discarded.length > 0 ? `Não levei as edições em arquivos de instruções: ${discarded.map((file) => sanitize(file)).join(', ')}. Só vale o que é escrito na cópia à parte e declarado.` : '',
     rejected.length > 0 ? `Não mudo ${rejected.map((file) => sanitize(file)).join(', ')}: dá permissão ou executa comando, é gerado ou está fora da lista de instruções. Isso fica com você.` : '',
   ]
-  const markers = [resultMarker(answerResult(outcome, result?.points || [], askToConfirm, unproven)), askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', keyMarker(key)]
-  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), originLine(origin), ...markers].filter(Boolean).join('\n\n')
+  const answered = answerResult(outcome, result?.points || [], askToConfirm, unproven)
+  const markers = [resultMarker(answered === 'atendido' && pending?.isOpen ? 'parcial' : answered), askToConfirm.length > 0 ? `<!-- jerry-confirma:${askToConfirm.join(',')} -->` : '', pending?.marker || '', keyMarker(key)]
+  const isLost = !KEPT_OUTCOMES.includes(outcome) && askToConfirm.length === 0 && !STORED_MARK.test(pending?.marker || '')
+  return [sanitizeLength(parts.filter(Boolean).join('\n\n')), pending?.section, isLost ? NOT_STORED : '', originLine(origin), ...markers].filter(Boolean).join('\n\n')
 }
 
 function sanitizeLength(body) {

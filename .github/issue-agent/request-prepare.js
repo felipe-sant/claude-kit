@@ -4,7 +4,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { GENERATED_PATHS } = require('../../.githooks/check-sync')
 const { BUNDLE_FILE } = require('./open-pull-request')
-const { pullRequestChanges } = require('./request-pull')
+const { pullRequestChanges, conflictSides } = require('./request-pull')
 const { parseResult } = require('./request-contract')
 const { isUnder, isConfigName, protectedRoots, isEditableInstruction, SYMLINK_MODE } = require('./request-instructions')
 
@@ -14,6 +14,7 @@ const MARKER_PATTERN = /^(<{7}|>{7})( |$)/m
 const STATE_FILE = 'state.json'
 const RESULT_FILE = 'result.json'
 const PULL_FILE = 'pull-request.json'
+const SIDES_FILE = 'lados.json'
 const PROPOSALS_FOLDER = 'mudancas'
 const PROPOSAL_SUFFIX = '.proposta'
 const SIDE_ACTIONS = ['branch', 'principal', 'apagar']
@@ -149,6 +150,8 @@ function stageForAgent(options) {
   writeFile(path.join(aside, PULL_FILE), pullRequestChanges({ ...options, isGenerated }))
   const behind = !isUpToDate(options)
   const files = behind ? startMerge(options) : []
+  const disputed = files.filter((file) => !isGenerated(file))
+  if (disputed.length > 0) writeFile(path.join(aside, SIDES_FILE), conflictSides(options, disputed))
   if (!behind) run(dir, ['checkout', '-q', '-B', options.branch, options.head])
   const config = mainConfig(dir, main)
   const held = files.filter((file) => config.isProtected(file) && !isGenerated(file) && fs.existsSync(path.join(dir, file)))

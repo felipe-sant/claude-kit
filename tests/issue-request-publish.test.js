@@ -949,3 +949,176 @@ test('arquivo de teste só renomeado é enviado sem listar casos', async () => {
   assert.equal(outcome, 'atualizada')
   assert.doesNotMatch(comment, new RegExp(LEFT))
 })
+
+const inherited = { keys: 'review:40,comment:7', open: '1,2', last: 2, base: 2, inherited: true, accuse: true, lost: 0 }
+const finished = (points) => ({ ok: true, reviewed: true, result: answered({ points, review: 'aprovada' }), state: { state: 'atualizada', files: [] } })
+
+test('quando a resposta esquece um ponto pendente, nada é enviado e os pontos continuam', async () => {
+  const repo = scenario({ onTop: { 'a.txt': 'agente\n' } })
+  const comments = api()
+  assert.equal(await run(repo, { pending: inherited, agent: finished([{ kind: 'mudou', text: 'um', refs: ['P1'] }]) }), 'pendente-esquecido')
+  assert.equal(remoteHead(repo), repo.head)
+  assert.match(comments.at(-1), /Não tratei nesta resposta: comentário 2/)
+  assert.match(comments.at(-1), /<!-- jerry-pendentes:review:40,comment:7\/1,2\/2\/2 -->/)
+})
+
+test('marcação sozinha com pergunta em aberto publica o lembrete e mantém os pontos', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { pending: { ...inherited, accuse: false, bare: true, question: '55' } })
+  assert.match(comments.at(-1), /esperando a sua resposta[^\n]*#issuecomment-55\)/)
+  assert.match(comments.at(-1), /<!-- jerry-pendentes:review:40,comment:7\/1,2\/2\/2 -->/)
+})
+
+const agentDir = path.join(h.repoRoot, '.github', 'issue-agent')
+const freshPending = { keys: 'review:40', open: '1,2,3', last: 3, base: 3, inherited: false, accuse: true, lost: 0, notes: Buffer.from(JSON.stringify({ p: { 1: { c: 61, k: 'review:40' }, 2: { c: 62, k: 'review:40' }, 3: { c: 63, k: 'review:40' } } })).toString('base64') }
+
+test('revisão nova com um comentário sem resposta não é enviada nem dada como atendida', async () => {
+  const repo = scenario({ onTop: { 'a.txt': 'agente\n' } })
+  const comments = api()
+  assert.equal(await run(repo, { pending: freshPending, agent: finished([{ kind: 'mudou', text: 'dois', refs: ['P1', 'P2'] }]) }), 'pendente-esquecido')
+  assert.match(comments.at(-1), /Não tratei nesta resposta: comentário 3/)
+  assert.match(comments.at(-1), /jerry-pendentes:review:40\/1,2,3\//)
+  assert.doesNotMatch(comments.at(-1), /não ficou guardado/)
+})
+
+test('sem resultado do agente nada é cobrado como esquecido', async () => {
+  const repo = scenario()
+  const comments = api()
+  await run(repo, { pending: inherited, agent: { ok: false, reviewed: false, result: null, state: null } })
+  assert.doesNotMatch(comments.at(-1), /Não tratei/)
+  assert.match(comments.at(-1), /Ainda por fazer/)
+})
+
+for (const [outcome, extra] of [['checagem-falhou', { checks: 'failure' }], ['falhou', { prepared: null }]]) {
+  test(`pedido novo que termina em ${outcome} avisa que não ficou guardado`, async () => {
+    const repo = scenario()
+    const comments = api()
+    assert.equal(await run(repo, extra), outcome)
+    assert.match(comments.at(-1), /não ficou guardado[^\n]*marcando o Jerry/)
+  })
+
+  test(`numa cadeia aberta, ${outcome} não manda repetir`, async () => {
+    const repo = scenario()
+    const comments = api()
+    await run(repo, { ...extra, pending: { ...inherited, accuse: false } })
+    assert.doesNotMatch(comments.at(-1), /não ficou guardado/)
+  })
+}
+
+test('pedido novo que pede confirmação de regra guarda os pontos', async () => {
+  const comment = await assertRefused(specChange({ rule: 'vale três' }), 'spec-aprovada', changer({ result: { points: [{ kind: 'mudou', text: 'Fiz.', refs: ['P1', 'P2', 'P3'] }] } }), { pending: freshPending })
+  assert.match(comment, /jerry-pendentes:review:40\/1,2,3\//)
+  assert.doesNotMatch(comment, /não ficou guardado/)
+})
+
+test('o aviso do teto e as marcas não são cortados por uma resposta muito longa', async () => {
+  const repo = scenario()
+  const comments = api()
+  const keys = ['review:40', 'comment:1', 'comment:2', 'comment:3', 'comment:4', 'comment:5'].join(',')
+  const points = Array.from({ length: 12 }, () => ({ kind: 'respondeu', text: 'x'.repeat(5000), refs: ['P1'] }))
+  await run(repo, { pending: { ...inherited, keys, accuse: false }, agent: finished(points) })
+  assert.match(comments.at(-1), /rodadas, então tirei da lista: comentário 2/)
+  assert.equal(comments.at(-1).length < 65536, true)
+})
+
+test('dito que mudou sem arquivo mudado, o ponto continua pendente', () => {
+  const { settle } = require(path.join(agentDir, 'request-pending.js'))
+  const points = [{ kind: 'mudou', text: 'x', refs: ['P1'] }]
+  assert.deepEqual(settle({ keys: 'review:40,comment:7', open: '1', last: 1, base: 1, inherited: true, accuse: true, outcome: 'atualizada', unproven: true, points }).open, [1])
+})
+
+const OWNER = { id: 10, type: 'User', login: 'dono' }
+const JERRY = { id: 361794406, type: 'Bot', login: 'jerry-the-helper[bot]' }
+
+function conversation(repo) {
+  const { check, writeCheck } = require(path.join(agentDir, 'request-gate.js'))
+  const { pendingFrom } = require(path.join(agentDir, 'request-publish.js'))
+  const store = { comments: [], reviews: [], lines: [], nextId: 100 }
+  const stamp = () => new Date(Date.UTC(2026, 11, 25, 0, store.nextId)).toISOString()
+  const pullUrl = `https://api.github.com/repos/${REPOSITORY}/pulls/3`
+  const say = (user, body) => {
+    const id = ++store.nextId
+    store.comments.push({ id, node_id: `I_${id}`, user, body, created_at: stamp(), issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/3` })
+    return id
+  }
+  const review = (texts) => {
+    const id = ++store.nextId
+    store.reviews.push({ id, node_id: `R_${id}`, user: OWNER, body: '@jerry-the-helper', submitted_at: stamp(), state: 'COMMENTED', pull_request_url: pullUrl })
+    for (const body of texts) {
+      const line = ++store.nextId
+      store.lines.push({ id: line, node_id: `C_${line}`, user: OWNER, body, path: 'a.txt', line: 1, diff_hunk: '@@', pull_request_review_id: id, created_at: stamp() })
+    }
+    return id
+  }
+  process.env.GITHUB_REPOSITORY = REPOSITORY
+  global.fetch = async (url, options = {}) => {
+    const where = String(url).replace('https://api.github.com', '').replace(/[?&]per_page=\d+&page=\d+/, '')
+    const sent = options.body ? JSON.parse(options.body) : undefined
+    const answer = (payload) => ({ ok: true, status: 200, json: async () => payload })
+    if (where === '/graphql') return answer(h.conversationGraphql(sent, {}) || { data: { node: { lastEditedAt: null } } })
+    const single = where.match(/\/issues\/comments\/(\d+)$/)
+    if (single) return answer(store.comments.find((item) => item.id === Number(single[1])))
+    if (where.endsWith('/issues/3/comments')) {
+      if (options.method === 'POST') say(JERRY, sent.body)
+      return answer(options.method === 'POST' ? { id: store.nextId } : [...store.comments])
+    }
+    if (where.endsWith('/pulls/3/reviews')) return answer([...store.reviews])
+    if (where.endsWith('/pulls/3/comments')) return answer([...store.lines])
+    if (where.endsWith('/pulls/3')) return answer({ state: 'open', user: OWNER, body: '', node_id: 'P', labels: [], created_at: new Date(0).toISOString(), head: { ref: BRANCH, sha: repo.head, repo: { full_name: REPOSITORY } } })
+    if (where.endsWith('/git/ref/heads/main')) return answer({ object: { sha: repo.main } })
+    return answer({ id: 1 })
+  }
+  const ask = async (target, decide) => {
+    const checked = await check({ repository: REPOSITORY, number: 3, ownerId: OWNER.id, token: 'fluxo', ...target })
+    const dir = h.tempDir('pedido')
+    const output = path.join(dir, 'saida')
+    writeCheck(dir, output, checked)
+    const values = Object.fromEntries(fs.readFileSync(output, 'utf8').trim().split('\n').map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+    const request = fs.readFileSync(path.join(dir, 'request.txt'), 'utf8')
+    const pending = pendingFrom({ PENDING: values.pendentes, INHERITED: values.herdado, ACCUSE: values.cobrar, LOST: values.perdidos, QUESTION: values.pergunta, NOTES: values.notas, GONE: values.sumidos, BARE: values.bare })
+    const key = target.reviewId ? `review:${target.reviewId}` : `comment:${target.commentId}`
+    const points = decide(request)
+    await run(repo, { key, pending, repository: REPOSITORY, agent: { ok: true, reviewed: true, result: { update: false, points, conflicts: [] }, state: null } })
+    return { request, reply: store.comments.at(-1).body }
+  }
+  return { store, say, review, ask }
+}
+
+const LABEL = /^\[P([0-9]+)\][^:]*: ?(.*)$/gm
+const labelled = (request) => [...request.matchAll(LABEL)].map(([, number, text]) => ({ number: Number(number), text }))
+const onPoints = (kind, numbers, text = 'ok') => numbers.map((number) => ({ kind, text, refs: [`P${number}`] }))
+
+test('ensaio: em cadeias variadas, cada pedido termina feito, pendente ou avisado, e o feito não volta', async () => {
+  const repo = scenario()
+  const chat = conversation(repo)
+  const first = chat.review(['PEDIDO-A', 'PEDIDO-B', 'PEDIDO-C'])
+  const one = await chat.ask({ reviewId: first }, () => [...onPoints('respondeu', [1]), ...onPoints('precisa-de-resposta', [2])])
+  assert.match(one.reply, /Não tratei nesta resposta: comentário 3/)
+
+  const two = await chat.ask({ commentId: chat.say(OWNER, '@jerry-the-helper o B é assim, e faça PEDIDO-D') }, () => [...onPoints('respondeu', [1, 4]), ...onPoints('nao-fez', [2, 3], 'ainda não'), { kind: 'nao-fez', text: 'PEDIDO-D' }])
+  assert.deepEqual(labelled(two.request).map((point) => point.number), [1, 2, 3])
+
+  const extra = chat.review(['PEDIDO-E', 'PEDIDO-F'])
+  const three = await chat.ask({ reviewId: extra }, (request) => {
+    assert.match(request, /Já feitos[\s\S]*PEDIDO-A/)
+    assert.doesNotMatch(labelled(request).map((point) => point.text).join(' '), /PEDIDO-A/)
+    const fresh = labelled(request).filter((point) => point.number > 4).map((point) => point.number)
+    assert.equal(fresh.length, 2)
+    return [...onPoints('respondeu', [2]), ...onPoints('nao-fez', [3, 4]), ...onPoints('respondeu', [fresh[0]])]
+  })
+  assert.match(three.reply, /Não tratei nesta resposta: ponto 6/)
+
+  chat.store.lines.splice(chat.store.lines.findIndex((line) => line.body === 'PEDIDO-C'), 1)
+  const four = await chat.ask({ commentId: chat.say(OWNER, '@jerry-the-helper segue') }, () => onPoints('nao-fez', [4, 6]))
+  assert.match(four.reply, /não existe mais[^\n]*comentário 3|comentário 3[^\n]*não existe mais/)
+  assert.deepEqual(labelled(four.request).map((point) => point.number), [4, 6])
+  assert.doesNotMatch(labelled(four.request).map((point) => point.text).join(' '), /PEDIDO-A|PEDIDO-B|PEDIDO-C|PEDIDO-E/)
+  assert.match(four.reply, /Ainda por fazer[\s\S]*ponto 4: /)
+  assert.match(four.reply, /ponto 6/)
+
+  const five = await chat.ask({ commentId: chat.say(OWNER, '@jerry-the-helper e agora') }, () => onPoints('nao-fez', [4, 6]))
+  const six = await chat.ask({ commentId: chat.say(OWNER, '@jerry-the-helper vai') }, () => onPoints('nao-fez', [4, 6]))
+  assert.doesNotMatch(five.reply, /tirei da lista/)
+  assert.match(six.reply, /tirei da lista: ponto 4, ponto 6/)
+})
