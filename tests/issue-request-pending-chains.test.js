@@ -278,6 +278,27 @@ function meddle(context) {
   }
 }
 
+function meddleText(context) {
+  const { state, dice, live, word, erased } = context
+  const newest = state.issue.filter((item) => item.user === JERRY).at(-1)
+  if (!newest) return
+  const registry = registryOf(newest.body)
+  const open = markOf(newest.body).map((number) => String(registry.p[number]?.c))
+  const listed = state.issue.filter((item) => open.includes(`comment:${item.id}`))
+  if (listed.length === 0) return
+  const chosen = dice.pick(listed)
+  if (dice.chance(0.04)) {
+    state.issue.splice(state.issue.indexOf(chosen), 1)
+    tokensIn(chosen.body).forEach((token) => erased.add(token))
+    return
+  }
+  if (!dice.chance(0.06) || !tokensIn(chosen.body).some((token) => live.has(token))) return
+  tokensIn(chosen.body).forEach((token) => live.delete(token))
+  const fresh = word()
+  chosen.body = `${MENTION} ${fresh}`
+  live.add(fresh)
+}
+
 function agentTurn(context, received, turn) {
   const { state, dice, cooperative } = context
   if (!cooperative && dice.chance(0.2)) return { outcome: dice.pick(['falhou', 'moveu', 'checagem-falhou']), ran: false, points: [] }
@@ -319,7 +340,8 @@ async function converse(seed) {
   const word = () => `tk${(words += 1)}x`
   const live = new Set()
   const done = new Set()
-  const context = { state, dice, word, live, done, cooperative: false }
+  const erased = new Set()
+  const context = { state, dice, word, live, done, erased, cooperative: false }
   const trail = []
   const fail = (message) => `semente ${seed}, rodada ${trail.length}: ${message}\n${trail.join('\n')}`
   let tampered = false
@@ -328,6 +350,7 @@ async function converse(seed) {
     context.cooperative = round >= ROUNDS
     if (context.cooperative && markOf(state.issue.filter((item) => item.user === JERRY).at(-1)?.body || '').length === 0) return
     if (!context.cooperative) meddle(context)
+    if (!context.cooperative) meddleText(context)
     const jerry = state.issue.filter((item) => item.user === JERRY)
     if (!context.cooperative && !tampered && jerry.length > 0 && dice.chance(0.04)) {
       state.tamper(dice.pick(jerry).node_id)
@@ -372,6 +395,11 @@ async function converse(seed) {
     if (!isStored) spoken.forEach((token) => live.delete(token))
     if (isDropped) live.clear()
     if (tampered && isLost) [...live].filter((token) => !carried.has(token)).forEach((token) => live.delete(token))
+    for (const token of erased) {
+      if (!live.has(token) || carried.has(token)) continue
+      assert.ok(isLost, fail(`${token} saiu de um comentário apagado sem aviso`))
+      live.delete(token)
+    }
     for (const token of live) assert.ok(carried.has(token), fail(`${token} se perdeu`))
     for (const token of done) {
       if (tampered || !carried.has(token)) continue
