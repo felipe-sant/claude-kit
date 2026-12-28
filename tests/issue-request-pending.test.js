@@ -72,7 +72,7 @@ test('a resposta do dono retoma o pedido inteiro, com o que ele já esclareceu n
   assert.match(request, /Jerry com 2 R[\s\S]*mt maneiro|mt maneiro[\s\S]*Jerry com 2 R/)
   assert.ok(request.indexOf('Jerry com 2 R') < request.indexOf('só a aquele arquivo'))
   assert.doesNotMatch(request, /não consigo ver a imagem|qual parte/)
-  assert.match(output, /^pendentes=review:40,comment:2,comment:7\/1,2,3,4\/4\/4$/m)
+  assert.match(output, /^pendentes=review:40,comment:2,comment:7\/1,2,3,4,5\/5\/4$/m)
   assert.match(output, /^herdado=true$/m)
   assert.match(output, /^cobrar=true$/m)
 })
@@ -90,7 +90,7 @@ test('só o que continua aberto é retomado', async () => {
   const { request, output } = written(await run())
   assert.doesNotMatch(request, /\[P1\]|\[P3\]/)
   assert.match(request, /\[P2\][\s\S]*\[P4\]/)
-  assert.match(output, /^pendentes=review:40,comment:7\/2,4\/4\/4$/m)
+  assert.match(output, /^pendentes=review:40,comment:7\/2,4,5\/5\/4$/m)
 })
 
 test('sem pendência o pedido segue como antes e a saída guarda só o pedido atual', async () => {
@@ -106,7 +106,7 @@ test('sem pendência o pedido segue como antes e a saída guarda só o pedido at
 test('uma revisão nova conta um ponto por comentário dela', async () => {
   api({ comments: [] })
   const result = await check({ repository: REPOSITORY, number: 3, reviewId: 40, ownerId: OWNER.id, token: 'fluxo' })
-  assert.match(written(result).output, /^pendentes=review:40\/1,2,3,4\/4\/4$/m)
+  assert.match(written(result).output, /^pendentes=review:40\/1,2,3,4,5\/5\/4$/m)
 })
 
 test('a marca de nenhum pendente encerra a cadeia', async () => {
