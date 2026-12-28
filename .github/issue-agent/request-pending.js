@@ -224,6 +224,7 @@ function settle({ keys, open, last, base, notes = '', inherited, accuse, bare = 
   const current = numbers.find((number) => registry.p[number]?.n)
   Object.values(registry.p).forEach((entry) => delete entry.n)
   const isFrozen = bare && inherited
+  const isSole = !inherited && numbers.length === 1
   const isQuestion = question || outcome === QUESTION_OUTCOME
   const allowed = CLOSING_KINDS[isQuestion ? QUESTION_OUTCOME : outcome] || []
   const closing = unproven ? allowed.filter((kind) => kind !== 'mudou') : allowed
@@ -239,7 +240,7 @@ function settle({ keys, open, last, base, notes = '', inherited, accuse, bare = 
   if (isRepeatAsked) return { open: [], forgotten: [], dropped: [], ignored: [], notes: '', marker: lost > 0 ? NO_PENDING_MARK : '' }
   const isCovered = current !== undefined && !isSplit
   const added = isFrozen || isWhole || isCovered ? [] : points.filter((point) => isNew(point) && isUnfinished(point))
-  const isHandedOver = current !== undefined && added.length > 0 && isDone(current, about(current))
+  const isHandedOver = current !== undefined && added.length > 0 && (isSole || about(current).length > 0) && isDone(current, about(current))
   const addedNumbers = added.map((point, index) => (isHandedOver ? (index === 0 ? current : Number(last) + index) : Number(last) + index + 1))
   const origin = registry.p[current]?.c
   addedNumbers.forEach((number, index) => { registry.p[number] = { t: sanitize(added[index].text, NOTE_LIMIT), ...(origin ? { de: origin } : {}) } })
@@ -247,7 +248,8 @@ function settle({ keys, open, last, base, notes = '', inherited, accuse, bare = 
     if (isFrozen) return true
     if (number === current) {
       const own = [...about(number), ...points.filter((point) => isNew(point) && point.kind !== NO_REQUEST)]
-      return own.length === 0 || !isDone(number, isSplit ? about(number) : own)
+      const cited = isSole ? own : about(number)
+      return cited.length === 0 || !isDone(number, isSplit ? about(number) : own)
     }
     const isCited = about(number).length > 0
     if (isWhole || inherited || registry.p[number]?.c) return !(isCited && isDone(number, about(number)))

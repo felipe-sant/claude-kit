@@ -1096,7 +1096,7 @@ test('ensaio: em cadeias variadas, cada pedido termina feito, pendente ou avisad
   const one = await chat.ask({ reviewId: first }, () => [...onPoints('respondeu', [1]), ...onPoints('precisa-de-resposta', [2])])
   assert.match(one.reply, /Não tratei nesta resposta: comentário 3/)
 
-  const two = await chat.ask({ commentId: chat.say(OWNER, '@jerry-the-helper o B é assim, e faça PEDIDO-D') }, () => [...onPoints('respondeu', [1]), ...onPoints('nao-fez', [2, 3], 'ainda não'), { kind: 'nao-fez', text: 'PEDIDO-D' }])
+  const two = await chat.ask({ commentId: chat.say(OWNER, '@jerry-the-helper o B é assim, e faça PEDIDO-D') }, () => [...onPoints('respondeu', [1, 4]), ...onPoints('nao-fez', [2, 3], 'ainda não'), { kind: 'nao-fez', text: 'PEDIDO-D' }])
   assert.deepEqual(labelled(two.request).map((point) => point.number), [1, 2, 3])
 
   const extra = chat.review(['PEDIDO-E', 'PEDIDO-F'])

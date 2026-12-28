@@ -320,6 +320,7 @@ function agentTurn(context, received, turn) {
     else if (isCurrentText && dice.chance(0.7)) words.forEach((token) => points.push(point(kindFor(), token)))
     else points.push(point(kindFor(), words.join(' ') || 'sem texto', number))
   }
+  if (!cooperative && dice.chance(0.15)) points.filter((entry) => entry.kind !== 'sem-pedido' && dice.chance(0.5)).forEach((entry) => delete entry.refs)
   if (outcome === 'pergunta') points.push(point('precisa-de-resposta', 'qual?'))
   if (points.length === 0) points.push(numbers.length > 0 ? point('nao-fez', 'nada', numbers[0]) : point('respondeu', 'nada'))
   return { outcome, ran: true, points }
@@ -383,7 +384,8 @@ async function converse(seed) {
     }
     const closing = turn.bare ? [] : closedBy(final, agent.points)
     const handled = new Map()
-    agent.points.forEach((entry) => tokensIn(entry.text).forEach((token) => handled.set(token, (handled.get(token) ?? true) && closing.includes(entry.kind))))
+    const isSole = !made.received.pendingWork.herdado && made.received.pendingWork.pendentes.split('/')[1].split(',').length === 1
+    agent.points.forEach((entry) => tokensIn(entry.text).forEach((token) => handled.set(token, (handled.get(token) ?? true) && closing.includes(entry.kind) && (isSole || Boolean(entry.refs)))))
     for (const [token, isClosed] of handled) {
       if (!isClosed || !live.has(token)) continue
       live.delete(token)
@@ -515,4 +517,38 @@ test('o resultado aceita a marca de sem pedido e as instruções dizem quando us
   assert.ok(parseResult(JSON.stringify({ update: false, points: [noRequest(2)] })))
   const prompt = fs.readFileSync(path.join(agentDir, 'request-prompt.md'), 'utf8')
   assert.match(prompt, /abertura[^\n]*sem pedido próprio[^\n]*`sem-pedido`/i)
+})
+
+test('item sem número não fecha o texto da revisão que o agente não citou', async () => {
+  const { state, review } = await openedReview(`${MENTION} Faz também BETA`, ['ALFA', 'GAMA'])
+  const { body } = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), point('nao-fez', 'GAMA', 2), point('respondeu', 'outra coisa')] })
+  assert.deepEqual(markOf(body), [2, 3])
+  assert.match(sectionOf(body), /texto da revisão[^\n]*BETA/)
+})
+
+test('com as linhas feitas, o item sem número não esconde a abertura não citada', async () => {
+  const { state, review } = await openedReview(`${MENTION} Faz também BETA`, ['ALFA'])
+  const { body } = reply(state, review.asked, review.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), point('respondeu', 'outra coisa')] })
+  assert.match(sectionOf(body), /Não tratei o texto da revisão: "Faz também BETA"/)
+})
+
+test('item sem número não fecha o comentário geral não citado no meio da cadeia', async () => {
+  const state = await opened()
+  const next = await ask(state, `${MENTION} faz BETA`)
+  const { body } = reply(state, next.asked, next.received, { outcome: 'atualizada', points: [point('mudou', 'ALFA', 1), point('respondeu', 'outra coisa')] })
+  assert.deepEqual(markOf(body), [2])
+  assert.match(sectionOf(body), /ponto 2[^\n]*BETA/)
+})
+
+test('em pedido único, sem cadeia, o item sem número é dele', async () => {
+  const state = world()
+  serve(state)
+  const made = await ask(state, `${MENTION} faz BETA`)
+  const { body } = reply(state, made.asked, made.received, { outcome: 'atualizada', points: [point('mudou', 'BETA')] })
+  assert.deepEqual(markOf(body), [])
+  assert.doesNotMatch(body, /Ainda por fazer/)
+})
+
+test('as instruções mandam citar sempre o número', () => {
+  assert.match(fs.readFileSync(path.join(agentDir, 'request-prompt.md'), 'utf8'), /cite sempre o número[^\n]*sem número não fecha/i)
 })
